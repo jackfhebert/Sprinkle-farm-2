@@ -1,0 +1,404 @@
+# Sprinkle Farm — v2 PRD
+
+**Status:** Draft for review.
+**Baseline:** [PRD-v1.md](PRD-v1.md) describes the shipped game. Anything not
+changed here keeps its v1 behaviour.
+
+---
+
+## 1. Why v2
+
+v1 is a fun toy that was produced as a one-off AI Studio export: a single
+minified bundle, no source repo, no saves, and flat 2D graphics. v2 has four
+themes:
+
+1. **Make it a real project.** Normal GitHub repo, readable source, tests,
+   repeatable deploys.
+2. **Make it prettier.** An angled, top-down "2.5D" look with depth, so
+   growing crops become the visual centrepiece.
+3. **Make it kinder and a little richer.** Remove the Revolution, let helpers
+   fight foxes, and add a *small* amount of new mechanics.
+4. **Make the farm grow continuously.** Replace manual level selection with a
+   single farm that grows outward into shapes.
+
+## 2. Audience & principles
+
+The players are two kids, **7 and 10**, on the **home computer's browser**
+(mouse and keyboard first; touch is secondary).
+
+Design principles, in priority order:
+
+- **No losing.** Nothing wipes progress. Threats cost a crop or two at most.
+- **Readable at a glance.** Big buttons, short labels, icons alongside words,
+  and numbers shortened (1.2K, 3.4M), so a 7-year-old can play without
+  reading help.
+- **Every click feels good.** Visible, satisfying feedback for plow, plant,
+  harvest and blast.
+- **Simple rules, long tail.** New mechanics must be explainable in one
+  sentence.
+- **Kid requests are requirements.** The farmer keeps the **hat and pipe**.
+  Helpers **candy-blast foxes**. **No Revolution.**
+
+## 3. Goals & non-goals
+
+### Goals
+
+- G1. Repo and tooling that any contributor (human or agent) can clone, run,
+  test and deploy.
+- G2. Fix the v1 bugs and gaps listed in §5.
+- G3. A 2.5D angled renderer with depth, shadows and animated crop growth.
+- G4. Helpers defend the farm.
+- G5. Continuous farm growth through a sequence of shapes.
+- G6. Progress is saved automatically.
+
+### Non-goals (v2)
+
+- Real 3D / WebGL engine, 3D models, free camera rotation.
+- Accounts, cloud saves, leaderboards, multiplayer, ads or purchases.
+- Mobile-first design (it should *work* on a tablet, but isn't optimised for one).
+- Day/night cycles, weather, seasons.
+
+---
+
+## 4. Workstream A — Repo & engineering cleanup
+
+### A1. Repository
+
+- Readable, unminified source checked in. **No framework and no build step:**
+  plain HTML, CSS and ES-module JavaScript, the same approach as Memory-game.
+  v1's React/Tailwind/framer-motion stack is dropped; the game is almost all
+  canvas, and the HUD is a handful of buttons.
+- Standard files: `README.md` (what it is, how to run and test it),
+  `CLAUDE.md` (agent rules: never push to `main`, bump `APP_VERSION`, keep
+  changes scoped, same as Memory-game), `.gitignore`, `LICENSE` (choice in
+  §10), `docs/` (PRDs, design notes).
+- Suggested layout:
+
+  ```
+  index.html
+  css/style.css
+  js/
+    main.js        – boot, game loop, input wiring
+    state.js       – game state shape, new-game, save/load (localStorage)
+    sim.js         – pure tick(state, dt) → state: growth, helpers, threats
+    economy.js     – costs, crop table, unlock rules
+    farmgrowth.js  – shape sequence and land expansion (§7)
+    render/        – camera, tiles, crops, characters, effects
+    hud.js         – DOM HUD and shop
+    version.js     – APP_VERSION
+  test/            – node --test unit tests for the pure modules
+  docs/
+  ```
+
+- Game rules live in **pure, DOM-free modules** (`sim`, `economy`,
+  `farmgrowth`, `state`) so they can be unit-tested; rendering and input are
+  thin layers on top.
+
+### A2. Version display
+
+`APP_VERSION` in `js/version.js`, shown small on screen (e.g. on the title
+card or in a corner), bumped with every behaviour change: patch for fixes,
+minor for features. v2 launches as **2.0.0**.
+
+### A3. Testing
+
+- `npm test` runs `node --test` over `test/*.test.js` and is the default
+  check.
+- Coverage targets: crop unlock rule, cost formulas, harvest value, growth
+  timing, land expansion order, save/load round trip and migration, helper
+  target selection, threat behaviour (with a seeded RNG).
+- **Seedable RNG** in the simulation so threat and helper behaviour is
+  deterministic in tests.
+- An optional real-browser smoke check in GitHub Actions, run on demand only,
+  mirroring Memory-game's `TESTING.md` policy.
+
+### A4. CI & deploy
+
+- GitHub Actions: run `npm test` on every push and PR.
+- Deploy target: **open question (§10)**, either GitHub Pages (simplest for a
+  static site) or Cloud Run like v1 and Memory-game.
+- Remove the AI Studio service-worker and websocket shims.
+- Page `<title>`: "Sprinkle Farm"; add a favicon.
+
+---
+
+## 5. Workstream B — v1 bug fixes & gaps
+
+References are to PRD-v1 §11.
+
+| v1 # | Issue | v2 resolution |
+|---|---|---|
+| 1 | No persistence | Autosave to `localStorage` every few seconds and on `visibilitychange`/`beforeunload`. Versioned save format with a migration hook. A "New farm" option in a small settings menu, behind a confirm. |
+| 2 | Level switching fires helpers | Levels removed entirely (§7). Helpers are never removed. |
+| 3 | Undisclosed Revolution | Revolution removed (§6.3). |
+| 4 | Burglars mislabelled | Burglars are honestly described as crop tramplers (renamed in-game, §6.2). |
+| 5 | Sim tied to the tab | Crop growth uses timestamps, so crops keep growing while the tab is hidden or closed (they'll be ready on return). Helpers and threats **pause** while hidden, so nothing is eaten while the kids are away. |
+| 6 | Late crops lack art | All 26 crops get distinct art in the new renderer (§8.4). |
+| 7 | Uncapped growth / precision | Farm growth has a defined end state (§7.4). Large numbers display as 1.2K / 3.4M / 5.6B / 7.8T. Totals stay within safe integer range (max crop value × max plow level is around 10¹³). |
+| 8 | Touch may double-fire | Use Pointer Events (`pointerdown`/`pointerup`) for all input, with one code path for mouse and touch. |
+| 9 | Dead state fields | Removed in the new state model. |
+| 10 | Default title / AI Studio shims | Fixed in A4. |
+| 11 | No crop choice | Crop picker (§6.4). |
+| 12 | Accessibility | Larger HUD text (minimum 14 px), high-contrast buttons, keyboard shortcuts for shop buttons, and an `aria-live` region for alerts. The canvas playfield stays mouse-driven. |
+
+---
+
+## 6. Workstream C — Gameplay changes
+
+### 6.1 Helpers candy-blast foxes
+
+- When a fox or crook is on the farm, each idle helper drops its farm job and
+  runs toward the **nearest** threat.
+- On reaching it (within about 0.5 tiles) the helper does a **Candy Blast**:
+  the same effect as the player's click, the threat is removed, and the
+  bounty is paid.
+- Helpers move at their normal speed (Speed upgrades help), and foxes enter at
+  the edge, so a quick player click is usually faster. Clicking stays
+  rewarding, while helpers are a safety net.
+- A helper finishes any job it is midway through first, so crops aren't left
+  half-done.
+- Visual: the helper winds up and throws a burst of sprinkles toward the
+  target.
+
+### 6.2 Threats (tuned for kids)
+
+- **Foxes:** unchanged in behaviour (eat crops, leave after 1–2). Spawn rates
+  scale with **farm size** instead of level (§7).
+- **Burglars → "Candy Crooks"** (name open, §10): sneak in and trample up to
+  5 crops. No gold theft. Same bounty.
+- Keep the alert badges, with icons.
+- Threat cap: at most one fox group and one crook at a time (as in v1), and
+  fox groups capped at 8 so large farms don't become overwhelming.
+
+### 6.3 Remove the Revolution
+
+The helper Revolution and its modal are deleted. There is no fail state.
+Helper count gets a soft limit by cost instead: each helper costs more than
+the last (`500 × 1.6^helpersOwned`), and there's a hard cap that scales with
+farm size (for example 1 helper per 20 tiles) so the farm isn't a crowd.
+
+### 6.4 Small new mechanics
+
+Each is a one-sentence rule. **Pick which ones make v2** (§10); the
+recommended set is marked ★.
+
+- ★ **Crop picker:** "Choose which candy you plant." A row of unlocked crop
+  icons; the selected one is what clicks and helpers plant. Defaults to the
+  best crop. Gives kids a choice (favourite crops) and turns the crop list into
+  something to look at.
+- ★ **Golden crops:** "Sometimes a crop grows golden and is worth 5×." About a
+  5% chance at planting; the crop shimmers, and harvesting it plays a bigger
+  effect.
+- ★ **Candy Collection book:** "Harvest every candy to fill your book." A
+  sticker-book page showing every crop, silhouetted until first harvested,
+  with a count of each harvested. A long-term goal that doesn't need numbers.
+- **Watering can (optional):** "Water a growing crop to make it grow faster."
+  A click on a growing crop gives +25% growth, with a short cooldown per tile.
+  Gives the kids something to do while waiting. Risk: more clicking and less
+  idle; consider only if the game feels too passive.
+- **Named helpers (optional):** "Name your helpers." Each new helper gets a
+  random fun name shown on hover, and can be renamed. Pure flavour.
+
+### 6.5 Unchanged from v1
+
+Core loop (§4 of v1), crop values and the prime-number unlock rule, Plow and
+Speed upgrade formulas, fox and crook bounties, 20-second grow time.
+
+---
+
+## 7. Workstream D — Continuous farm growth
+
+### 7.1 Concept
+
+There is **one farm** that never resets. Instead of picking levels, the
+player buys **land**, and the farm grows outward a few tiles at a time,
+filling in a **target shape**. When the shape is complete, a new, larger
+target shape appears around it and the farm keeps growing into that.
+Existing tiles, and the crops on them, are never removed.
+
+### 7.2 Shape sequence
+
+The v1 shapes, in order, each sized to contain the one before:
+
+1. Square (3×3 start, like v1)
+2. Circle
+3. Star
+4. Triangle
+5. USA
+6. Globe
+
+Shapes are defined in a normalised coordinate space (polygon/SDF for the
+geometric ones, scaled bitmaps or polygons for USA and Globe) so any size
+works. Each successive target is scaled up until it **fully contains** all
+tiles owned so far. Where a shape can't contain the previous one at a
+reasonable size (for example a star around a circle), the farm becomes the
+**union**: the old shape stays and the new shape's points grow outward
+from it. That still reads as "the farm is turning into a star".
+
+### 7.3 Buying land
+
+- HUD button **"Grow Farm (+N tiles)"** with a cost. Each purchase adds the
+  next N tiles, chosen as the un-owned tiles inside the current target shape
+  **closest to the farm's centre** (ties broken by a fixed order so growth is
+  deterministic and testable).
+- N starts at 3 and grows slowly with farm size, so late purchases feel as
+  meaningful as early ones.
+- Cost scales per tile owned (for example `25 × 1.07^tilesOwned` per chunk;
+  to be tuned so the pace is roughly like v1's level costs).
+- New tiles **pop in** with a small rise-and-bounce animation and a puff of
+  grass.
+- A **shape progress meter** in the HUD: shape icon, name and percent
+  ("★ Star: 60%").
+- **Completing a shape** plays a celebration (confetti, a short banner such as
+  "Your farm is a STAR!") and pays a one-time bonus. Then the next target
+  appears as a faint dotted outline on the ground.
+
+### 7.4 End state
+
+After the Globe is complete the farm stops growing (the button reads "Farm
+complete!"). Possible future: a second lap of shapes, or new shapes. A final
+globe at the v1 size (45×45 bounding box, about 1,000 tiles) is the upper
+bound, which keeps rendering and the simulation cheap.
+
+### 7.5 Camera
+
+The camera **zooms out smoothly** as the farm grows, so the whole farm fits
+on screen with a margin, replacing v1's tile-size jumps. Minimum on-screen
+tile width is about 14 px. Optional: mouse-wheel zoom and drag to pan for big
+farms, with a "fit farm" button.
+
+### 7.6 Effects on other systems
+
+- Fox and crook spawn rate and group size scale with **tiles owned** instead
+  of level.
+- Helper cap scales with tiles owned (§6.3).
+- v1's "Level" and "Shape" stats are replaced by the shape progress meter and
+  a tile count.
+
+---
+
+## 8. Workstream E — 2.5D graphics
+
+### 8.1 Projection
+
+An **angled top-down (¾ / oblique) view**: the ground plane is drawn
+foreshortened (squashed vertically, about 0.6×) and tilted, so the farm
+looks seen from above and in front. Objects (crops, characters) stand
+upright on it. This keeps a square grid, so the USA and Globe shapes still
+read correctly, and screen-to-tile picking stays simple. A rotated diamond
+(true isometric) view is the alternative; see §10.
+
+Implemented in **Canvas 2D**, with no 3D library. Depth is faked with:
+
+- **Tile thickness:** each tile is a raised block with a visible front and
+  side face (grass top over a soil edge). Farm edges show a cliff-like soil
+  rim.
+- **Plowed soil furrows** drawn as ridges, with planted tiles getting a
+  mounded centre.
+- **Painter's-order sorting:** all upright objects (crops, farmer, helpers,
+  foxes, crooks) are drawn back-to-front by ground Y, so a fox can walk
+  *behind* a tall Pretzel Palm.
+- **Soft drop shadows** under every upright object, growing with height.
+- **Light from one direction** (top-left): highlights and darker faces on
+  crops, tiles and characters.
+- Subtle ambient extras: grass tufts, small flowers on unplanted grass, a
+  faint vignette.
+
+### 8.2 Crop growth (the centrepiece)
+
+Each crop grows through **visible stages** instead of v1's linear scaling:
+
+1. **Seed** (0–10%): a small mound with a sparkle.
+2. **Sprout** (10–40%): leaves unfurl.
+3. **Growing** (40–90%): stem and body rise and fill out; candy parts begin
+   to form, small and pale.
+4. **Ready** (100%): full size, full colour, with a "pop" (squash and
+   stretch), then a gentle idle sway and periodic sparkle. Candy parts glint.
+
+Motion: everything sways slightly (per-tile phase offset so the field ripples,
+not marches), and stage transitions animate rather than snap. Harvest: the
+crop pops off with candy pieces arcing toward the gold counter, and coins
+tick up.
+
+### 8.3 Characters
+
+- **Farmer (player cursor):** redrawn in 2.5D. **Must keep the hat and
+  pipe** (kids' requirement), with little pipe-smoke puffs. Follows the
+  hovered tile with a short hop, and plays a small tool animation (hoe,
+  seed-scatter, basket) matching the action when the player clicks.
+- **Helpers:** a distinct outfit from the farmer (v1: blue shirt, straw hat).
+  Visible walk cycle, work animation, and a blast throw (§6.1).
+- **Foxes:** walk cycle, bushy tail, babies smaller and bouncier. Cartoonish
+  and cute, not scary. On blast they tumble away in a puff instead of
+  vanishing.
+- **Candy Crooks:** comedic sneak (tiptoe), striped shirt and mask. Same
+  tumble on blast.
+
+### 8.4 Crop art
+
+- All **26** crops get bespoke art (v1 had 12).
+- Each crop is drawn by a small function from a shared kit (stem, leaves,
+  candy shape, colour palette), so new art is cheap to add and stays visually
+  consistent. Crops are also drawn as icons for the HUD, picker and collection
+  book.
+- Taller, more impressive silhouettes for higher tiers, so progress is
+  visible from across the room.
+
+### 8.5 Effects
+
+- **Candy Blast:** sprinkle burst, short screen shake (very subtle), "CANDY
+  BLAST!" text kept from v1.
+- **Plow:** dirt puff. **Plant:** seed drop. **Golden crop:** shimmer
+  particles.
+- **Land growth:** tiles rise from below with a bounce.
+- **Shape complete:** confetti.
+
+### 8.6 HUD restyle
+
+The same information as v1, plus the new controls: Gold, shape progress,
+tile count, Active Crop picker, shop (Plow, Grow Farm, Hire Helper, Speed),
+alerts, collection-book button, settings (mute if sound is added, New Farm).
+Chunky, candy-coloured, rounded buttons with icons. Minimum 14 px text.
+
+### 8.7 Performance
+
+Target 60 fps on a typical home laptop at the maximum farm size
+(about 1,000 tiles plus 30 sprites). Techniques: pre-render static tile
+geometry to an offscreen canvas, redrawn only when tiles change; cull
+off-screen objects; cap particle counts. Respect `prefers-reduced-motion` by
+reducing sway, shake and particles.
+
+---
+
+## 9. Milestones
+
+Each milestone is shippable and bumps `APP_VERSION`.
+
+| # | Milestone | Contents | Acceptance |
+|---|---|---|---|
+| M0 | **Repo foundation** | README, CLAUDE.md, .gitignore, LICENSE, package.json, CI running `npm test`, deploy pipeline | CI green on an empty test; deploy serves a placeholder |
+| M1 | **Faithful port** | v1 rebuilt in vanilla JS with pure sim modules and the v1 flat renderer; tests lock in v1 rules | Side-by-side play matches v1; rule tests pass |
+| M2 | **Fixes & saves** | §5 fixes, autosave, timestamp growth, pointer events, revolution removed | Refresh keeps progress; no double-taps; tests for save/load |
+| M3 | **Continuous farm** | §7 land buying, shape sequence, progress meter, camera zoom; levels removed | Farm grows square → globe without resets; expansion-order tests |
+| M4 | **2.5D renderer** | §8 projection, depth sort, shadows, staged crop growth, new characters (hat + pipe!) | Kids approve the look; 60 fps at max farm |
+| M5 | **Helpers & mechanics** | §6.1 helper blasting, chosen §6.4 mechanics, crop art for all 26 | Helpers clear threats; chosen mechanics tested |
+
+M3 and M4 are independent and can be done in either order.
+
+## 10. Open questions
+
+1. **Hosting:** GitHub Pages (free, static, simplest) or Cloud Run (like v1
+   and Memory-game)?
+2. **License:** MIT, all rights reserved, or none for now?
+3. **Which §6.4 mechanics** are in v2? Recommended: crop picker, golden crops,
+   collection book.
+4. **Projection:** oblique ¾ top-down (recommended; keeps the grid and shape
+   bitmaps readable) or true isometric diamonds?
+5. **Burglar name:** keep "Burglar" or rename (e.g. "Candy Crook")? Ask the
+   kids.
+6. **Land growth:** bought with a button (recommended, keeps a decision), or
+   automatic as gold is earned?
+7. **Sound:** add simple sound effects and a mute toggle in v2, or defer?
+8. **v1 saves:** v1 had no saves, so nothing to migrate. Does anyone want a
+   "start with a head start" option to skip the early game?
+9. **After the Globe:** stop, or loop shapes again with bigger crops?
