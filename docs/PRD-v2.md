@@ -207,8 +207,8 @@ recommended set is marked ★.
 
 ### 6.5 Blackberry Bramble (wild plant)
 
-Requested by the family. The rule: **"Brambles creep onto empty land.
-Click one to rip it out."**
+Requested by the family. The rule: **"Brambles creep over the farm, even
+over your crops. Click one to rip it out."**
 
 - **Not a crop.** It can't be planted or picked in the crop picker. It's a
   27th plant with its own art (`js/art/bramble.js`): arching thorny canes,
@@ -219,14 +219,19 @@ Click one to rip it out."**
 - **Growth:** grows like a crop (20 seconds to ripe berries).
 - **Spreading:** a bramble that's at least 60% grown has a **50% chance every
   10 seconds** to spread to one random neighbouring tile (up, down, left,
-  right) that is **empty** (grass or plowed). Left alone, a patch takes over
-  every free tile on the farm.
-- **Crops are safe.** Brambles never spread onto planted crops (the "no
-  losing" principle). The cost of ignoring them is lost space: there's
-  nowhere left to plant, so income stalls until the player clears them.
-- **Ripping out:** clicking a bramble removes it at any stage and leaves the
-  tile **plowed**, ready to plant. If its berries were ripe, it pays
-  **5 × Plow level** gold, deliberately less than even a Sprinkle Tree.
+  right) that isn't already a bramble: grass, plowed, **or a growing or ripe
+  crop** (decided). Left alone, a patch takes over the whole farm.
+- **Smothered crops pause, they aren't destroyed.** A crop that a bramble
+  grows over stops growing and stays underneath, drawn dimmed and still,
+  peeking out of the thicket. It can't be harvested while smothered. This
+  keeps the "no losing" principle: ignoring brambles costs time and income,
+  not crops. (If it proves too gentle, the knob is to destroy a crop smothered
+  for more than about a minute.)
+- **Ripping out:** clicking a bramble removes it at any stage. An empty tile is
+  left **plowed**, ready to plant. A smothered crop comes back and resumes
+  growing from where it stopped (a ripe one pops back, ready to harvest). If
+  the bramble's berries were ripe, it pays **5 × Plow level** gold,
+  deliberately less than even a Sprinkle Tree.
 - **Helpers** pull brambles too. Helper priority: threats (§6.1) → ripe crops
   → brambles → grass → plowed tiles.
 - **Looks:** neighbouring brambles reach their canes toward each other, so a
@@ -513,7 +518,7 @@ M3 and M4 are independent and can be done in either order.
 | Sound | Sound effects in v2, with an on/off toggle; no music (§8.8) |
 | Land growth | Bought with a **Grow Farm** button (§7.3) |
 | Repo visibility | Public, for free GitHub Pages (§A4) |
-| Blackberry Bramble | Added: a wild plant that spreads onto empty tiles until ripped out; worth little gold (§6.5) |
+| Blackberry Bramble | Added: a wild plant that spreads until ripped out, including over crops, which pause underneath until freed; worth little gold (§6.5) |
 
 ## 11. Open questions
 
@@ -527,5 +532,3 @@ M3 and M4 are independent and can be done in either order.
 4. **v1 saves:** v1 had no saves, so nothing to migrate. Does anyone want a
    "start with a head start" option to skip the early game?
 5. **After the Globe:** stop, or loop shapes again with bigger crops?
-6. **Bramble toughness:** should brambles ever overgrow growing crops (more
-   challenge), or stay on empty tiles only (current, gentler)?

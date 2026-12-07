@@ -52,7 +52,13 @@ import { sprinkle } from './art/kit.js';
   ].forEach(([x, y, id, p]) => plant(x, y, id, p));
   [[6, 1], [7, 1], [4, 5]].forEach(([x, y]) => (tiles.get(`${x},${y}`).type = 'plowed'));
   // A bramble patch creeping in from the left edge.
-  const growBramble = (x, y, p) => Object.assign(tiles.get(`${x},${y}`), { type: 'bramble', crop: BRAMBLE.id, plantedAt: now() - p * GROW_MS });
+  // A bramble can grow over a crop: the crop is kept underneath, paused at its
+  // current growth, and comes back when the bramble is ripped out.
+  const growBramble = (x, y, p) => {
+    const tile = tiles.get(`${x},${y}`);
+    const under = tile.type === 'planted' ? { crop: tile.crop, p: Math.min(1, (now() - tile.plantedAt) / GROW_MS) } : null;
+    Object.assign(tile, { type: 'bramble', crop: BRAMBLE.id, plantedAt: now() - p * GROW_MS, under });
+  };
   growBramble(1, 3, 1);
   growBramble(1, 4, 1);
   growBramble(2, 4, 0.3);
@@ -112,7 +118,8 @@ import { sprinkle } from './art/kit.js';
     } else if (tile.type === 'bramble') {
       // Ripping out a bramble: always allowed; ripe berries pay a little.
       const ripe = progress(tile) >= 1;
-      tile.type = 'plowed';
+      if (tile.under) Object.assign(tile, { type: 'planted', crop: tile.under.crop, plantedAt: now() - tile.under.p * GROW_MS, under: null });
+      else tile.type = 'plowed';
       burst(c.x, c.y - view.T * 0.2, [EARTH.bramble, EARTH.cane, ...(ripe ? ['#3a1d4f', '#3a1d4f'] : [])], 14, view.T * 0.06);
       if (ripe) {
         gold += BRAMBLE.value;
@@ -154,7 +161,7 @@ import { sprinkle } from './art/kit.js';
     if (hover) act(hover.x, hover.y);
   });
 
-  // Brambles spread onto empty neighbours (grass or plowed), never onto crops.
+  // Brambles spread onto any neighbour, crops included (the crop waits underneath).
   const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
   function countBrambles() {
     let n = 0;
@@ -169,7 +176,7 @@ import { sprinkle } from './art/kit.js';
       const grown = [...tiles.values()].filter((tile) => tile.type === 'bramble' && progress(tile, t) >= 0.6);
       for (const b of grown) {
         if (Math.random() > 0.5) continue;
-        const open = DIRS.map(([dx, dy]) => tiles.get(`${b.x + dx},${b.y + dy}`)).filter((n) => n && (n.type === 'grass' || n.type === 'plowed'));
+        const open = DIRS.map(([dx, dy]) => tiles.get(`${b.x + dx},${b.y + dy}`)).filter((n) => n && n.type !== 'bramble');
         if (!open.length) continue;
         const n = open[Math.floor(Math.random() * open.length)];
         growBramble(n.x, n.y, 0);
@@ -240,7 +247,17 @@ import { sprinkle } from './art/kit.js';
         const p = progress(tile, nowMs);
         const c = view.center(tile.x, tile.y);
         const links = DIRS.filter(([dx, dy]) => tiles.get(`${tile.x + dx},${tile.y + dy}`)?.type === 'bramble');
-        items.push({ gy: tile.y + 0.5, draw: () => drawCrop(ctx, BRAMBLE, c.x, c.y, s, p, t, { phase: tile.x * 1.3 + tile.y * 0.7, readyAge: 5, sway: SWAY * 0.5, links }) });
+        const under = tile.under;
+        items.push({ gy: tile.y + 0.5, draw: () => {
+          if (under) {
+            // The smothered crop, dimmed and still, peeking out of the thicket.
+            ctx.save();
+            ctx.filter = 'saturate(0.45) brightness(0.8)';
+            drawCrop(ctx, CROP_BY_ID[under.crop], c.x, c.y, s, under.p, 0, { phase: 0, readyAge: 5, sway: 0 });
+            ctx.restore();
+          }
+          drawCrop(ctx, BRAMBLE, c.x, c.y, s, p, t, { phase: tile.x * 1.3 + tile.y * 0.7, readyAge: 5, sway: SWAY * 0.5, links });
+        } });
         continue;
       }
       if (tile.type !== 'planted') continue;
