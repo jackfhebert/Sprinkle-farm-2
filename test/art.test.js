@@ -1,0 +1,82 @@
+// Smoke tests for the art code: run every drawing at many growth values and
+// times against a fake 2D context, and fail on exceptions or non-finite
+// coordinates (the usual symptom of a maths slip in draw code).
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { CROPS, drawCrop } from '../js/art/crops.js';
+import { drawFarmer, drawBurglar, drawFox, drawHelper } from '../js/art/characters.js';
+import { makeView, drawTile, drawHover } from '../js/art/tiles.js';
+import { mix, shade, hash } from '../js/art/kit.js';
+
+function fakeCtx() {
+  const bad = [];
+  const check = (name, args) => {
+    args.forEach((a, i) => {
+      if (typeof a === 'number' && !Number.isFinite(a)) bad.push(`${name} arg ${i} = ${a}`);
+    });
+  };
+  const gradient = () => ({ addColorStop(o, c) { check('addColorStop', [o]); if (!/^(#[0-9a-f]{6}|rgba?\()/i.test(c)) bad.push(`bad colour ${c}`); } });
+  const ctx = new Proxy({}, {
+    get(target, prop) {
+      if (prop === '__bad') return bad;
+      if (prop in target) return target[prop];
+      if (prop === 'createLinearGradient' || prop === 'createRadialGradient')
+        return (...a) => { check(prop, a); return gradient(); };
+      return (...a) => check(String(prop), a);
+    },
+    set(target, prop, v) { target[prop] = v; return true; },
+  });
+  return ctx;
+}
+
+test('colour helpers produce valid hex', () => {
+  assert.match(mix('#000000', '#ffffff', 0.5), /^#[0-9a-f]{6}$/);
+  assert.equal(mix('#102030', '#405060', 0), '#102030');
+  assert.match(shade('#ff9fd2', 0.4), /^#[0-9a-f]{6}$/);
+  assert.match(shade('#ff9fd2', -0.4), /^#[0-9a-f]{6}$/);
+  const h = hash(3, 4);
+  assert.ok(h >= 0 && h < 1);
+  assert.equal(hash(3, 4), h, 'hash is deterministic');
+});
+
+test('every crop draws cleanly at every growth value', () => {
+  for (const crop of CROPS) {
+    for (let i = 0; i <= 40; i++) {
+      const p = i / 40;
+      for (const t of [0, 1.3, 7.7, 123.4]) {
+        const ctx = fakeCtx();
+        drawCrop(ctx, crop, 100, 100, 1, p, t, { phase: i, readyAge: p >= 1 ? t % 2 : null });
+        drawCrop(ctx, crop, 100, 100, 0.25, p, t, {});
+        assert.deepEqual(ctx.__bad, [], `${crop.id} p=${p} t=${t}`);
+      }
+    }
+  }
+});
+
+test('characters draw cleanly', () => {
+  for (const t of [0, 0.5, 3.3, 99.9]) {
+    const ctx = fakeCtx();
+    drawFarmer(ctx, 50, 50, 1, t, { hop: 0.5, dir: -1, action: 0.4 });
+    drawHelper(ctx, 50, 50, 1, t, { dir: 1 });
+    drawFox(ctx, 50, 50, 1, t, {});
+    drawFox(ctx, 50, 50, 1, t, { baby: true, dir: -1 });
+    drawBurglar(ctx, 50, 50, 1, t, { dir: -1 });
+    assert.deepEqual(ctx.__bad, [], `t=${t}`);
+  }
+});
+
+test('tiles draw for every type and edge case, and picking inverts centre', () => {
+  const v = makeView(64, 10, 20);
+  for (const type of ['grass', 'plowed', 'planted']) {
+    for (const hasAll of [true, false]) {
+      const ctx = fakeCtx();
+      drawTile(ctx, v, { x: 2, y: 3, type }, () => hasAll);
+      drawHover(ctx, v, 2, 3);
+      assert.deepEqual(ctx.__bad, [], `${type} ${hasAll}`);
+    }
+  }
+  for (const [x, y] of [[0, 0], [3, 5], [8, 2]]) {
+    const c = v.center(x, y);
+    assert.deepEqual(v.pick(c.x, c.y), { x, y });
+  }
+});

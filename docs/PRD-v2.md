@@ -285,6 +285,52 @@ farms, with a "fit farm" button.
 
 ## 8. Workstream E — 2.5D graphics
 
+### 8.0 Art approach
+
+**All art is drawn in code; nobody needs to draw.** Every tile, crop,
+character and effect is a small Canvas 2D function written by Claude (or any
+contributor). The family acts as **art directors**: reacting to what's on
+screen, choosing between options, and supplying ideas or kid drawings as
+references to translate into code.
+
+Why code instead of image files:
+
+- **Growth animates for free.** Each crop is drawn from a growth value
+  0 → 1: stems lengthen, leaves unfurl and candy swells smoothly, with no
+  frame-by-frame art.
+- **Consistent by construction.** All drawings use one shared palette and kit
+  of helpers, so 26 crops look like one family.
+- **Cheap to change.** "Make the donuts pinker" is a one-line edit. No assets
+  to license, host or load.
+- **Swappable.** Each thing has its own draw function, so any one can later be
+  replaced by a bitmap (a kid's drawing, a free CC0 sprite) without touching
+  the rest of the game.
+
+**Style guide** (every drawing follows it):
+
+| Rule | Detail |
+|---|---|
+| Palette | One fixed set of candy pastels plus earth tones (`js/art/palette.js`); no ad-hoc colours |
+| Light | Always from the top-left: lighter top, darker underside, white glossy highlight on round shapes |
+| Outlines | Thin "sticker" outline in a darker shade of the fill colour, never pure black |
+| Shapes | Round, chunky and friendly; higher-tier crops are taller and more elaborate |
+| Shadows | Soft oval drop shadow under every upright object |
+| Motion | Gentle sway with per-tile phase offset, squash-and-stretch "pop" on ready, sparkles |
+| Exceptions | The **Burglar** is a pure black "shadow man" silhouette: no highlight, no face |
+
+**Process:**
+
+1. **Art lab** (`art-lab.html`): a page outside the game that shows the
+   style guide, a sample farm patch, every crop at every growth stage, and
+   every character. It's where art is built and reviewed.
+2. **Style test first:** a small farm patch, 3 crops (Sprinkle Tree, Donut
+   Bush, Gumdrop Flower), the farmer, the burglar and a fox. The family
+   reviews and gives feedback, and the look is locked before the remaining
+   crops are drawn.
+3. **Scale out:** the remaining 23 crops use the agreed kit and style, reviewed
+   in batches in the art lab.
+4. Art code lives in `js/art/` and is used unchanged by the game renderer.
+
 ### 8.1 Projection
 
 An **angled top-down (¾ / oblique) view**: the ground plane is drawn

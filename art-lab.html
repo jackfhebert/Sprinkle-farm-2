@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sprinkle Farm Style Test</title>
+<meta name="claude:search" content="A style test for a candy-themed farming game, drawn in an angled top-down 2.5D view. Click tiles on a small farm patch to plow, plant and harvest candy crops, scrub through each crop's growth stages, and see the farmer, helper, foxes and a shadow-man burglar up close. Also shows the game's colour palette and art rules. Similar to cozy farm sims and idle clicker games.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: playful, warm, made for kids and the grown-up reviewing with them.
+   IDEA: a seed-packet / sticker sheet — the art laid out to be judged.
+   PICTURE: the live, clickable farm patch, big, right under the title.
+   COLOUR and TYPE: vanilla cream ground, chocolate ink, bubblegum accent; Baloo 2 + Nunito.
+   LAYOUT: title, farm, then growth stages, cast, palette and questions as bands. */
+:root{color-scheme:light dark;--bg:light-dark(#fff6e8,#1f1628);--ink:light-dark(#3b2418,#fbeee0);--soft:light-dark(#7a5a48,#cdb8a8);--card:light-dark(#ffffff,#2b2036);--line:light-dark(#f0dcc4,#3e3050);--pink:#ff6f9c;--pinkInk:light-dark(#c2185b,#ff9fc2)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Nunito,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Baloo 2",system-ui,sans-serif;line-height:1.05;margin:0;text-wrap:balance}
+h1{font-size:clamp(32px,5vw,48px);font-weight:800}
+h2{font-size:28px;font-weight:800;margin-bottom:6px}
+h3{font-size:18px;font-weight:800;margin-bottom:8px}
+.band{padding:clamp(20px,3.2vw,44px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.lede{color:var(--soft);max-width:68ch;margin:8px 0 0}
+.top{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:end;justify-content:space-between}
+.gold{font-family:"Baloo 2",sans-serif;font-weight:800;font-size:22px;background:#ffd84a;color:#5a3412;border-radius:999px;padding:6px 18px 4px;box-shadow:0 3px 0 #e0a92a;white-space:nowrap;display:inline-flex;align-items:center;gap:8px}
+.coin{width:18px;height:18px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#fff3b0,#f5b62a 60%,#c98612);box-shadow:0 0 0 2px #c98612}
+.fig{position:relative;border-radius:28px;overflow:hidden;box-shadow:0 10px 0 var(--line),0 18px 40px rgba(90,50,30,.15);margin-top:18px}
+.fig>canvas{display:block;width:100%;touch-action:manipulation}
+#farm{height:clamp(380px,56vw,560px)}
+.controls{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin-top:18px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+button{font:700 15px Nunito,system-ui,sans-serif;color:var(--ink);background:var(--card);border:2px solid var(--line);border-radius:999px;min-height:44px;padding:0 16px;cursor:pointer;display:inline-flex;align-items:center;gap:8px}
+button[aria-pressed=true]{border-color:var(--pink);background:light-dark(#ffe3ee,#4a2238);color:var(--pinkInk)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--pink);outline-offset:2px}
+button i{width:14px;height:14px;border-radius:50%;display:inline-block;box-shadow:inset 0 -2px 0 rgba(0,0,0,.15)}
+label{font-weight:700;display:inline-flex;align-items:center;gap:10px}
+input[type=range]{width:min(220px,50vw);accent-color:var(--pink);height:44px}
+output{font-variant-numeric:tabular-nums;color:var(--soft);min-width:4ch}
+.hint{color:var(--soft);font-size:15px;margin:10px 0 0}
+.panel{background:var(--card);border:2px solid var(--line);border-radius:24px;padding:14px;margin-top:14px}
+#stages{height:clamp(420px,62vw,560px);display:block;width:100%}
+#cast{height:clamp(220px,30vw,300px);display:block;width:100%}
+.palette{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:18px;margin-top:14px}
+.swatches{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}
+.sw{display:grid;grid-template-columns:28px minmax(0,1fr);column-gap:8px;align-items:center;font-size:13px}
+.sw span{grid-row:span 2;width:28px;height:28px;border-radius:50%;border:2px solid rgba(0,0,0,.12)}
+.sw b{font-weight:700}.sw code{color:var(--soft);font-size:13px}
+.rules{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:12px;margin:14px 0 0;padding:0;list-style:none}
+.rules li{background:var(--card);border:2px solid var(--line);border-radius:18px;padding:12px 14px}
+.rules b{display:block;font-family:"Baloo 2",sans-serif;font-size:17px}
+.ask{columns:2 280px;column-gap:28px;margin:12px 0 0;padding-left:20px}
+.ask li{break-inside:avoid;margin-bottom:8px}
+.foot{color:var(--soft);font-size:14px}
+@media(max-width:600px){.gold{font-size:18px}h2{font-size:24px}}
+</style>
+</head>
+<body>
+<main>
+<section class="band wrap">
+  <div class="top">
+    <div>
+      <h1>Sprinkle Farm style test</h1>
+      <p class="lede">A first look at the new angled, 2.5D art. Everything here is drawn in code. Click the farm and tell us what you think.</p>
+    </div>
+    <div class="gold" aria-live="polite"><i class="coin" aria-hidden="true"></i>Gold <span id="gold">0</span></div>
+  </div>
+  <div class="fig"><canvas id="farm" aria-label="A small candy farm. Click tiles to plow, plant and harvest."></canvas></div>
+  <div class="controls">
+    <div class="chips" id="picker" role="group" aria-label="Crop to plant"></div>
+    <label for="zoom">Tile size <input id="zoom" type="range" min="0" max="120" step="4" value="0"> <output id="zoomval">Fit</output></label>
+  </div>
+  <p class="hint">Click grass to plow it, click again to plant the chosen crop, and click a ready crop to harvest. The farmer follows your mouse. Try a small tile size to see how a big farm will look.</p>
+</section>
+
+<section class="band wrap">
+  <h2>How crops grow</h2>
+  <p class="lede">Every crop goes seed → sprout → growing → ready, then pops and sways when it's ripe. The last column plays the whole growth live.</p>
+  <div class="controls">
+    <button type="button" id="play" aria-pressed="true">Pause</button>
+    <label for="growth">Growth <input id="growth" type="range" min="0" max="100" value="0"></label>
+  </div>
+  <div class="panel"><canvas id="stages" aria-label="Sprinkle Tree, Donut Bush and Gumdrop Flower at five growth stages, plus a live column."></canvas></div>
+</section>
+
+<section class="band wrap">
+  <h2>The cast</h2>
+  <p class="lede">The farmer keeps the hat and pipe. The burglar stays a shadow man. Helpers get green shirts so they're easy to tell apart.</p>
+  <div class="panel"><canvas id="cast" aria-label="Farmer, helper, fox, baby fox and burglar standing in a row."></canvas></div>
+</section>
+
+<section class="band wrap">
+  <h2>Style rules</h2>
+  <ul class="rules">
+    <li><b>Light from the top-left</b>Lighter tops, darker undersides, and a white shine on round things.</li>
+    <li><b>Sticker outlines</b>Every shape is outlined in a darker shade of its own colour, never black.</li>
+    <li><b>Round and chunky</b>Friendly shapes. Better crops grow taller and fancier.</li>
+    <li><b>Soft shadows</b>Everything that stands up has an oval shadow under it.</li>
+    <li><b>Always a little alive</b>Crops sway, ripe crops sparkle, the farmer's pipe puffs.</li>
+    <li><b>One exception</b>The burglar is pure black: no shine, no face.</li>
+  </ul>
+  <div class="palette" id="palette"></div>
+</section>
+
+<section class="band wrap">
+  <h2>Questions for the family</h2>
+  <ol class="ask">
+    <li>Do the crops look yummy? Which is your favourite, and which needs work?</li>
+    <li>Is the farmer right? Bigger hat, more smoke, different colours?</li>
+    <li>Is the burglar sneaky and spooky enough, or too spooky?</li>
+    <li>Are the foxes cute enough that blasting them is funny, not mean?</li>
+    <li>Is the growing fun to watch? Too slow, too fast, too wiggly?</li>
+    <li>Should the farm look more like an island, or sit on a big meadow?</li>
+    <li>Anything you'd draw differently? A photo of a drawing works great.</li>
+  </ol>
+  <p class="foot">Style test for Sprinkle Farm v2. Gold here is just for fun and isn't saved.</p>
+</section>
+</main>
+<script type="module" src="js/art-lab.js"></script>
+</body>
+</html>
