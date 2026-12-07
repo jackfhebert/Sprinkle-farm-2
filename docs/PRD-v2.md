@@ -71,7 +71,7 @@ Design principles, in priority order:
 - Standard files: `README.md` (what it is, how to run and test it),
   `CLAUDE.md` (agent rules: never push to `main`, bump `APP_VERSION`, keep
   changes scoped, same as Memory-game), `.gitignore`, `LICENSE` (choice in
-  §10), `docs/` (PRDs, design notes).
+  §11), `docs/` (PRDs, design notes).
 - Suggested layout:
 
   ```
@@ -115,8 +115,14 @@ minor for features. v2 launches as **2.0.0**.
 ### A4. CI & deploy
 
 - GitHub Actions: run `npm test` on every push and PR.
-- Deploy target: **open question (§10)**, either GitHub Pages (simplest for a
-  static site) or Cloud Run like v1 and Memory-game.
+- Deploy target: **GitHub Pages** (decided). A GitHub Actions workflow
+  publishes the static site from `main` on every merge; no server or Docker
+  needed. Because the game is static files with relative paths, it also runs
+  from any static host or `npx serve` locally.
+- Note: the repo is currently **private**. GitHub Pages on a private repo
+  needs a paid GitHub plan (Pro/Team); otherwise the repo has to be made
+  public for Pages to work. Even with Pro, the published site itself is
+  public to anyone with the URL.
 - Remove the AI Studio service-worker and websocket shims.
 - Page `<title>`: "Sprinkle Farm"; add a favicon.
 
@@ -131,7 +137,7 @@ References are to PRD-v1 §11.
 | 1 | No persistence | Autosave to `localStorage` every few seconds and on `visibilitychange`/`beforeunload`. Versioned save format with a migration hook. A "New farm" option in a small settings menu, behind a confirm. |
 | 2 | Level switching fires helpers | Levels removed entirely (§7). Helpers are never removed. |
 | 3 | Undisclosed Revolution | Revolution removed (§6.3). |
-| 4 | Burglars mislabelled | Burglars are honestly described as crop tramplers (renamed in-game, §6.2). |
+| 4 | Burglars mislabelled | Keep the name "Burglar"; the code and any help text describe them honestly as crop tramplers (§6.2). |
 | 5 | Sim tied to the tab | Crop growth uses timestamps, so crops keep growing while the tab is hidden or closed (they'll be ready on return). Helpers and threats **pause** while hidden, so nothing is eaten while the kids are away. |
 | 6 | Late crops lack art | All 26 crops get distinct art in the new renderer (§8.4). |
 | 7 | Uncapped growth / precision | Farm growth has a defined end state (§7.4). Large numbers display as 1.2K / 3.4M / 5.6B / 7.8T. Totals stay within safe integer range (max crop value × max plow level is around 10¹³). |
@@ -147,7 +153,7 @@ References are to PRD-v1 §11.
 
 ### 6.1 Helpers candy-blast foxes
 
-- When a fox or crook is on the farm, each idle helper drops its farm job and
+- When a fox or burglar is on the farm, each idle helper drops its farm job and
   runs toward the **nearest** threat.
 - On reaching it (within about 0.5 tiles) the helper does a **Candy Blast**:
   the same effect as the player's click, the threat is removed, and the
@@ -164,10 +170,11 @@ References are to PRD-v1 §11.
 
 - **Foxes:** unchanged in behaviour (eat crops, leave after 1–2). Spawn rates
   scale with **farm size** instead of level (§7).
-- **Burglars → "Candy Crooks"** (name open, §10): sneak in and trample up to
-  5 crops. No gold theft. Same bounty.
+- **Burglars** (name kept, decided): sneak in and trample up to 5 crops. No
+  gold theft. Same bounty. The internal `goldStolen` counter becomes
+  `cropsTrampled`.
 - Keep the alert badges, with icons.
-- Threat cap: at most one fox group and one crook at a time (as in v1), and
+- Threat cap: at most one fox group and one burglar at a time (as in v1), and
   fox groups capped at 8 so large farms don't become overwhelming.
 
 ### 6.3 Remove the Revolution
@@ -179,7 +186,7 @@ farm size (for example 1 helper per 20 tiles) so the farm isn't a crowd.
 
 ### 6.4 Small new mechanics
 
-Each is a one-sentence rule. **Pick which ones make v2** (§10); the
+Each is a one-sentence rule. **Pick which ones make v2** (§11); the
 recommended set is marked ★.
 
 - ★ **Crop picker:** "Choose which candy you plant." A row of unlocked crop
@@ -202,7 +209,7 @@ recommended set is marked ★.
 ### 6.5 Unchanged from v1
 
 Core loop (§4 of v1), crop values and the prime-number unlock rule, Plow and
-Speed upgrade formulas, fox and crook bounties, 20-second grow time.
+Speed upgrade formulas, fox and burglar bounties, 20-second grow time.
 
 ---
 
@@ -269,7 +276,7 @@ farms, with a "fit farm" button.
 
 ### 7.6 Effects on other systems
 
-- Fox and crook spawn rate and group size scale with **tiles owned** instead
+- Fox and burglar spawn rate and group size scale with **tiles owned** instead
   of level.
 - Helper cap scales with tiles owned (§6.3).
 - v1's "Level" and "Shape" stats are replaced by the shape progress meter and
@@ -286,7 +293,7 @@ foreshortened (squashed vertically, about 0.6×) and tilted, so the farm
 looks seen from above and in front. Objects (crops, characters) stand
 upright on it. This keeps a square grid, so the USA and Globe shapes still
 read correctly, and screen-to-tile picking stays simple. A rotated diamond
-(true isometric) view is the alternative; see §10.
+(true isometric) view is the alternative; see §11.
 
 Implemented in **Canvas 2D**, with no 3D library. Depth is faked with:
 
@@ -296,7 +303,7 @@ Implemented in **Canvas 2D**, with no 3D library. Depth is faked with:
 - **Plowed soil furrows** drawn as ridges, with planted tiles getting a
   mounded centre.
 - **Painter's-order sorting:** all upright objects (crops, farmer, helpers,
-  foxes, crooks) are drawn back-to-front by ground Y, so a fox can walk
+  foxes, burglars) are drawn back-to-front by ground Y, so a fox can walk
   *behind* a tall Pretzel Palm.
 - **Soft drop shadows** under every upright object, growing with height.
 - **Light from one direction** (top-left): highlights and darker faces on
@@ -331,8 +338,11 @@ tick up.
 - **Foxes:** walk cycle, bushy tail, babies smaller and bouncier. Cartoonish
   and cute, not scary. On blast they tumble away in a puff instead of
   vanishing.
-- **Candy Crooks:** comedic sneak (tiptoe), striped shirt and mask. Same
-  tumble on blast.
+- **Burglars:** keep v1's all-black **"shadow man"** silhouette (kept on
+  purpose): a solid black figure with hat and dark mask band, no face
+  details. In 2.5D it gets depth from its shape and a soft shadow, but stays
+  pure silhouette, perhaps with a faint dark wisp trailing behind. Sneaky
+  tiptoe walk; same tumble-away puff on blast.
 
 ### 8.4 Crop art
 
@@ -357,7 +367,7 @@ tick up.
 
 The same information as v1, plus the new controls: Gold, shape progress,
 tile count, Active Crop picker, shop (Plow, Grow Farm, Hire Helper, Speed),
-alerts, collection-book button, settings (mute if sound is added, New Farm).
+alerts, collection-book button, settings (sound on/off, New Farm).
 Chunky, candy-coloured, rounded buttons with icons. Minimum 14 px text.
 
 ### 8.7 Performance
@@ -367,6 +377,37 @@ Target 60 fps on a typical home laptop at the maximum farm size
 geometry to an offscreen canvas, redrawn only when tiles change; cull
 off-screen objects; cap particle counts. Respect `prefers-reduced-motion` by
 reducing sway, shake and particles.
+
+### 8.8 Sound effects
+
+Sound effects are **in v2** (decided). No background music in v2.
+
+- **Synthesised with the Web Audio API** (short oscillator/noise blips), so
+  there are no audio files to license, host or load. Recorded samples can be
+  swapped in later if the synth sounds feel too thin.
+- Sound set:
+
+  | Event | Sound |
+  |---|---|
+  | Plow | soft dirt thunk |
+  | Plant | light "pop" |
+  | Crop ready | tiny twinkle (rate-limited so a big field doesn't chime nonstop) |
+  | Harvest | coin "ching", pitch rising slightly on quick combos |
+  | Golden harvest | bigger sparkly chime |
+  | Buy upgrade / land | cheerful two-note "ka-ching" |
+  | Land tiles pop in | bubbly pops |
+  | Fox arrives | little "yip" |
+  | Burglar arrives | sneaky low "dun-dun" |
+  | Candy Blast (player or helper) | fizzy burst |
+  | Shape complete | short fanfare |
+  | Button click | soft tick |
+
+- **Sound on/off toggle** always visible in the HUD (speaker icon), saved with
+  the game. Default: on, at a moderate volume.
+- Browsers block audio until the first user gesture; the **Start Farming**
+  button unlocks the audio context.
+- Limits: at most a few overlapping voices; repeated sounds (many helpers
+  harvesting) are throttled so it never becomes noise.
 
 ---
 
@@ -381,24 +422,28 @@ Each milestone is shippable and bumps `APP_VERSION`.
 | M2 | **Fixes & saves** | §5 fixes, autosave, timestamp growth, pointer events, revolution removed | Refresh keeps progress; no double-taps; tests for save/load |
 | M3 | **Continuous farm** | §7 land buying, shape sequence, progress meter, camera zoom; levels removed | Farm grows square → globe without resets; expansion-order tests |
 | M4 | **2.5D renderer** | §8 projection, depth sort, shadows, staged crop growth, new characters (hat + pipe!) | Kids approve the look; 60 fps at max farm |
-| M5 | **Helpers & mechanics** | §6.1 helper blasting, chosen §6.4 mechanics, crop art for all 26 | Helpers clear threats; chosen mechanics tested |
+| M5 | **Helpers, mechanics & sound** | §6.1 helper blasting, chosen §6.4 mechanics, crop art for all 26, §8.8 sound effects | Helpers clear threats; chosen mechanics tested; sound toggle persists |
 
 M3 and M4 are independent and can be done in either order.
 
-## 10. Open questions
+## 10. Decisions
 
-1. **Hosting:** GitHub Pages (free, static, simplest) or Cloud Run (like v1
-   and Memory-game)?
+| Topic | Decision |
+|---|---|
+| Hosting | GitHub Pages (§A4) |
+| Burglar | Keep the name and the black "shadow man" look (§6.2, §8.3) |
+| Sound | Sound effects in v2, with an on/off toggle; no music (§8.8) |
+| Land growth | Bought with a **Grow Farm** button (§7.3) |
+
+## 11. Open questions
+
+1. **Repo visibility for Pages:** make the repo public, or use a paid GitHub
+   plan to publish Pages from a private repo (§A4)?
 2. **License:** MIT, all rights reserved, or none for now?
 3. **Which §6.4 mechanics** are in v2? Recommended: crop picker, golden crops,
    collection book.
 4. **Projection:** oblique ¾ top-down (recommended; keeps the grid and shape
    bitmaps readable) or true isometric diamonds?
-5. **Burglar name:** keep "Burglar" or rename (e.g. "Candy Crook")? Ask the
-   kids.
-6. **Land growth:** bought with a button (recommended, keeps a decision), or
-   automatic as gold is earned?
-7. **Sound:** add simple sound effects and a mute toggle in v2, or defer?
-8. **v1 saves:** v1 had no saves, so nothing to migrate. Does anyone want a
+5. **v1 saves:** v1 had no saves, so nothing to migrate. Does anyone want a
    "start with a head start" option to skip the early game?
-9. **After the Globe:** stop, or loop shapes again with bigger crops?
+6. **After the Globe:** stop, or loop shapes again with bigger crops?
