@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sprinkle Farm Style Test</title>
-<meta name="claude:search" content="A style test for a candy-themed farming game, drawn in an angled top-down 2.5D view. Click tiles on a small farm patch to plow, plant and harvest candy crops, scrub through each crop's growth stages, and see the farmer, helper, foxes and a shadow-man burglar up close. Also shows the game's colour palette and art rules. Similar to cozy farm sims and idle clicker games.">
+<meta name="claude:search" content="A style test for a candy-themed farming game, drawn in an angled top-down 2.5D view. Click tiles on a small farm patch to plow, plant and harvest candy crops, browse a gallery of all 26 crops, scrub through each crop's growth stages, and see the farmer, helper, foxes and a shadow-man burglar up close. Also shows the game's colour palette and art rules. Similar to cozy farm sims and idle clicker games.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@400;700&display=swap" rel="stylesheet">
@@ -32,17 +32,17 @@ h3{font-size:18px;font-weight:800;margin-bottom:8px}
 .fig>canvas{display:block;width:100%;touch-action:manipulation}
 #farm{height:clamp(380px,56vw,560px)}
 .controls{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin-top:18px}
-.chips{display:flex;flex-wrap:wrap;gap:8px}
 button{font:700 15px Nunito,system-ui,sans-serif;color:var(--ink);background:var(--card);border:2px solid var(--line);border-radius:999px;min-height:44px;padding:0 16px;cursor:pointer;display:inline-flex;align-items:center;gap:8px}
 button[aria-pressed=true]{border-color:var(--pink);background:light-dark(#ffe3ee,#4a2238);color:var(--pinkInk)}
-button:focus-visible,input:focus-visible{outline:3px solid var(--pink);outline-offset:2px}
-button i{width:14px;height:14px;border-radius:50%;display:inline-block;box-shadow:inset 0 -2px 0 rgba(0,0,0,.15)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--pink);outline-offset:2px}
 label{font-weight:700;display:inline-flex;align-items:center;gap:10px}
 input[type=range]{width:min(220px,50vw);accent-color:var(--pink);height:44px}
 output{font-variant-numeric:tabular-nums;color:var(--soft);min-width:4ch}
 .hint{color:var(--soft);font-size:15px;margin:10px 0 0}
 .panel{background:var(--card);border:2px solid var(--line);border-radius:24px;padding:14px;margin-top:14px}
-#stages{height:clamp(420px,62vw,560px);display:block;width:100%}
+#stages{height:clamp(200px,32vw,300px);display:block;width:100%}
+#gallery{display:block;width:100%;height:600px}
+select{font:700 16px Nunito,system-ui,sans-serif;color:var(--ink);background:var(--card);border:2px solid var(--line);border-radius:14px;min-height:44px;padding:0 12px;max-width:70vw}
 #cast{height:clamp(220px,30vw,300px);display:block;width:100%}
 .palette{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:18px;margin-top:14px}
 .swatches{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}
@@ -70,20 +70,26 @@ output{font-variant-numeric:tabular-nums;color:var(--soft);min-width:4ch}
   </div>
   <div class="fig"><canvas id="farm" aria-label="A small candy farm. Click tiles to plow, plant and harvest."></canvas></div>
   <div class="controls">
-    <div class="chips" id="picker" role="group" aria-label="Crop to plant"></div>
+    <label for="crop">Plant <select id="crop"></select></label>
     <label for="zoom">Tile size <input id="zoom" type="range" min="0" max="120" step="4" value="0"> <output id="zoomval">Fit</output></label>
   </div>
-  <p class="hint">Click grass to plow it, click again to plant the chosen crop, and click a ready crop to harvest. The farmer follows your mouse. Try a small tile size to see how a big farm will look.</p>
+  <p class="hint">Click grass to plow it, click again to plant the chosen crop, and click a ripe crop to harvest. Pick a crop from the list or the gallery below. The farmer follows your mouse. Try a small tile size to see how a big farm will look.</p>
 </section>
 
 <section class="band wrap">
-  <h2>How crops grow</h2>
+  <h2>All 26 crops</h2>
+  <p class="lede">From the humble Sprinkle Tree to the mighty Ganache Grove. Better crops grow taller and fancier. Click one to plant it and watch it grow below.</p>
+  <div class="panel"><canvas id="gallery" aria-label="Gallery of all 26 candy crops, fully grown, with their gold value and the plow level that unlocks them."></canvas></div>
+</section>
+
+<section class="band wrap">
+  <h2 id="stagesTitle">How crops grow</h2>
   <p class="lede">Every crop goes seed → sprout → growing → ready, then pops and sways when it's ripe. The last column plays the whole growth live.</p>
   <div class="controls">
     <button type="button" id="play" aria-pressed="true">Pause</button>
     <label for="growth">Growth <input id="growth" type="range" min="0" max="100" value="0"></label>
   </div>
-  <div class="panel"><canvas id="stages" aria-label="Sprinkle Tree, Donut Bush and Gumdrop Flower at five growth stages, plus a live column."></canvas></div>
+  <div class="panel"><canvas id="stages" aria-label="The chosen crop at five growth stages, plus a live column."></canvas></div>
 </section>
 
 <section class="band wrap">
@@ -109,6 +115,7 @@ output{font-variant-numeric:tabular-nums;color:var(--soft);min-width:4ch}
   <h2>Questions for the family</h2>
   <ol class="ask">
     <li>Do the crops look yummy? Which is your favourite, and which needs work?</li>
+    <li>Does each crop look like its name? Which ones are hard to tell apart?</li>
     <li>Is the farmer right? Bigger hat, more smoke, different colours?</li>
     <li>Is the burglar sneaky and spooky enough, or too spooky?</li>
     <li>Are the foxes cute enough that blasting them is funny, not mean?</li>

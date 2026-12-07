@@ -42,9 +42,14 @@ import { sprinkle } from './art/kit.js';
   const has = (x, y) => tiles.has(`${x},${y}`);
   const plant = (x, y, id, p) => Object.assign(tiles.get(`${x},${y}`), { type: 'planted', crop: id, plantedAt: T0 - p * GROW_MS });
   // A spread of crops at different stages so the first look shows everything.
-  [[1, 1, 0.15], [2, 1, 0.5], [3, 1, 1], [4, 1, 0.8]].forEach(([x, y, p]) => plant(x, y, 'SPRINKLE_TREE', p));
-  [[5, 2, 0.3], [6, 2, 1], [7, 2, 0.7], [2, 3, 1]].forEach(([x, y, p]) => plant(x, y, 'DONUT_BUSH', p));
-  [[3, 3, 0.05], [4, 3, 0.55], [5, 3, 1], [6, 4, 1], [3, 4, 0.85]].forEach(([x, y, p]) => plant(x, y, 'GUMDROP_FLOWER', p));
+  // Tall crops at the back so they don't hide the short ones.
+  [
+    [1, 1, 'GANACHE_GROVE', 1], [2, 1, 'PRALINE_POPLAR', 1], [3, 1, 'LICORICE_LADDER', 1], [4, 1, 'TRUFFLE_TREE', 0.8], [5, 1, 'JELLY_BEAN_STALK', 1],
+    [1, 2, 'PRETZEL_PALM', 1], [2, 2, 'MARZIPAN_MAPLE', 1], [3, 2, 'SPRINKLE_TREE', 1], [4, 2, 'BROWNIE_TREE', 0.6], [5, 2, 'LOLLIPOP_SUNFLOWER', 1], [6, 2, 'DONUT_BUSH', 1], [7, 2, 'CAKE_VINE', 1],
+    [2, 3, 'COTTON_CANDY_CLOUD', 1], [3, 3, 'GUMDROP_FLOWER', 0.05], [4, 3, 'TAFFY_TULIP', 1], [5, 3, 'GUMDROP_FLOWER', 1], [6, 3, 'PEPPERMINT_PILLAR', 1], [7, 3, 'CARAMEL_CANE', 1],
+    [3, 4, 'MACARON_MUSHROOM', 1], [4, 4, 'SORBET_SHRUB', 0.45], [5, 4, 'FUDGE_FERN', 1], [6, 4, 'NOUGAT_NETTLE', 1], [7, 4, 'TOFFEE_THISTLE', 1],
+    [2, 5, 'MARSHMALLOW_MOUND', 1], [3, 5, 'COOKIE_CACTUS', 1], [5, 5, 'SHERBET_SHELF', 1], [6, 5, 'BRITTLE_BUSH', 1],
+  ].forEach(([x, y, id, p]) => plant(x, y, id, p));
   [[1, 3], [1, 4], [2, 4], [6, 1], [7, 1]].forEach(([x, y]) => (tiles.get(`${x},${y}`).type = 'plowed'));
 
   let selected = 'SPRINKLE_TREE';
@@ -55,6 +60,12 @@ import { sprinkle } from './art/kit.js';
   const particles = [];
   const floaters = [];
 
+  /** Short numbers for kids: 1.2K, 3.4M, 5.6B, 7.8T. */
+  const fmt = (n) => {
+    for (const [v, u] of [[1e12, 'T'], [1e9, 'B'], [1e6, 'M'], [1e3, 'K']])
+      if (n >= v) return `${(n / v).toFixed(n >= v * 100 ? 0 : 1).replace(/\.0$/, '')}${u}`;
+    return String(n);
+  };
   const progress = (tile, t = now()) => Math.min(1, (t - tile.plantedAt) / GROW_MS);
 
   const scene = setup(document.getElementById('farm'));
@@ -93,9 +104,9 @@ import { sprinkle } from './art/kit.js';
       const crop = CROP_BY_ID[tile.crop];
       tile.type = 'plowed';
       gold += crop.value;
-      document.getElementById('gold').textContent = gold.toLocaleString();
+      document.getElementById('gold').textContent = fmt(gold);
       burst(c.x, c.y - view.T * 0.5, [crop.color, ...SPRINKLES], 22, view.T * 0.09);
-      floaters.push({ x: c.x, y: c.y - view.T * 0.8, born: now(), text: `+${crop.value.toLocaleString()}` });
+      floaters.push({ x: c.x, y: c.y - view.T * 0.8, born: now(), text: `+${fmt(crop.value)}` });
     }
   }
 
@@ -217,15 +228,82 @@ import { sprinkle } from './art/kit.js';
     }
   }
 
-  // ── Growth stages grid ──────────────────────────────────────────────────
+  // ── Crop gallery: all 26, click to choose ──────────────────────────────
+  const galleryEl = document.getElementById('gallery');
+  const gallery = setup(galleryEl);
+  let galleryCells = [];
+  let galleryHover = -1;
+  const galleryPop = new Map();
+  function galleryLayout() {
+    const w = gallery.size.w;
+    const cols = Math.max(3, Math.min(9, Math.floor(w / 128)));
+    const cw = w / cols, ch = cw * 1.25 + 34;
+    const rows = Math.ceil(CROPS.length / cols);
+    const want = `${Math.round(rows * ch)}px`;
+    if (galleryEl.style.height !== want) galleryEl.style.height = want;
+    galleryCells = CROPS.map((c, i) => ({ x: (i % cols) * cw, y: Math.floor(i / cols) * ch, w: cw, h: ch }));
+  }
+  function drawGallery(t) {
+    galleryLayout();
+    const { ctx, size } = gallery;
+    ctx.clearRect(0, 0, size.w, size.h);
+    const ink = getComputedStyle(document.body).color;
+    CROPS.forEach((crop, i) => {
+      const c = galleryCells[i];
+      if (crop.id === selected || i === galleryHover) {
+        ctx.beginPath();
+        ctx.roundRect(c.x + 4, c.y + 4, c.w - 8, c.h - 8, 18);
+        ctx.fillStyle = crop.id === selected ? 'rgba(255,111,156,0.16)' : 'rgba(255,111,156,0.07)';
+        ctx.fill();
+        if (crop.id === selected) {
+          ctx.strokeStyle = '#ff6f9c';
+          ctx.lineWidth = 2;
+          ctx.stroke();
+        }
+      }
+      const T = c.w * 0.5;
+      const v = makeView(T, c.x + (c.w - T) / 2, c.y + c.h - 40 - T * DEPTH - T * BLOCK);
+      drawTile(ctx, v, { x: 0, y: 0, type: 'planted' }, () => false);
+      const ctr = v.center(0, 0);
+      const popAt = galleryPop.get(i);
+      drawCrop(ctx, crop, ctr.x, ctr.y, v.s, 1, t, { phase: i * 0.9, readyAge: popAt != null ? (now() - popAt) / 1000 : 5, sway: SWAY });
+      ctx.textAlign = 'center';
+      ctx.fillStyle = ink;
+      ctx.font = '800 14px "Baloo 2", system-ui, sans-serif';
+      ctx.fillText(crop.name, c.x + c.w / 2, c.y + c.h - 22, c.w - 8);
+      ctx.font = '700 12px Nunito, system-ui, sans-serif';
+      ctx.globalAlpha = 0.7;
+      ctx.fillText(`${fmt(crop.value)} gold · Plow ${crop.unlockPlow}`, c.x + c.w / 2, c.y + c.h - 7, c.w - 8);
+      ctx.globalAlpha = 1;
+    });
+  }
+  const cellAt = (e) => {
+    const r = galleryEl.getBoundingClientRect();
+    const x = e.clientX - r.left, y = e.clientY - r.top;
+    return galleryCells.findIndex((c) => x >= c.x && x < c.x + c.w && y >= c.y && y < c.y + c.h);
+  };
+  galleryEl.addEventListener('pointermove', (e) => {
+    const i = cellAt(e);
+    if (i !== galleryHover && i >= 0) galleryPop.set(i, now());
+    galleryHover = i;
+    galleryEl.style.cursor = i >= 0 ? 'pointer' : 'default';
+  });
+  galleryEl.addEventListener('pointerleave', () => (galleryHover = -1));
+  galleryEl.addEventListener('pointerdown', (e) => {
+    const i = cellAt(e);
+    if (i >= 0) choose(CROPS[i].id);
+  });
+
+  // ── Growth stages of the chosen crop ───────────────────────────────────
   const stages = setup(document.getElementById('stages'));
   const STAGES = [['Seed', 0.04], ['Sprout', 0.25], ['Growing', 0.55], ['Almost', 0.85], ['Ready', 1]];
   const growth = document.getElementById('growth');
   const playBtn = document.getElementById('play');
   let playing = true;
-  const playStart = now();
+  let playStart = now();
   playBtn.addEventListener('click', () => {
     playing = !playing;
+    if (playing) playStart = now() - (growth.value / 100) * 6500;
     playBtn.textContent = playing ? 'Pause' : 'Play';
     playBtn.setAttribute('aria-pressed', String(playing));
   });
@@ -239,42 +317,29 @@ import { sprinkle } from './art/kit.js';
     const { ctx, size } = stages;
     const { w, h } = size;
     ctx.clearRect(0, 0, w, h);
-    const cols = 6, rows = CROPS.length;
-    const headH = 26, nameH = 22;
-    const cell = Math.min(w / cols, (h - headH) / rows - nameH * 0.2);
-    const T = Math.min(cell * 0.62, 84);
-    const x0 = (w - cell * cols) / 2;
+    const crop = CROP_BY_ID[selected];
+    const cols = 6;
+    const cell = w / cols;
+    const T = Math.min(cell * 0.62, (h - 40) / 2.5, 96);
     let live;
+    const cyc = ((now() - playStart) / 1000) % 8;
     if (playing) {
-      const cyc = ((now() - playStart) / 1000) % 8;
       live = Math.min(1, cyc / 6.5);
       growth.value = Math.round(live * 100);
     } else live = growth.value / 100;
-    const liveReadyAge = playing ? ((now() - playStart) / 1000) % 8 - 6.5 : 5;
-
+    const liveReadyAge = playing ? cyc - 6.5 : 5;
     ctx.textAlign = 'center';
     ctx.font = '700 13px Nunito, system-ui, sans-serif';
     ctx.fillStyle = getComputedStyle(document.body).color;
-    [...STAGES.map((s) => s[0]), `Live ${Math.round(live * 100)}%`].forEach((label, i) => ctx.fillText(label, x0 + cell * (i + 0.5), 16));
-
-    const rowH = (h - headH) / rows;
-    CROPS.forEach((crop, r) => {
-      const cy = headH + rowH * r;
-      ctx.textAlign = 'left';
-      ctx.font = '800 14px "Baloo 2", system-ui, sans-serif';
-      ctx.fillStyle = getComputedStyle(document.body).color;
-      ctx.fillText(crop.name, x0 + 6, cy + 16);
-      for (let i = 0; i < cols; i++) {
-        const p = i < 5 ? STAGES[i][1] : live;
-        const ox = x0 + cell * (i + 0.5) - T / 2;
-        const oy = cy + rowH - T * DEPTH - T * BLOCK - 8;
-        const v = makeView(T, ox, oy);
-        drawTile(ctx, v, { x: 0, y: 0, type: 'planted' }, () => false);
-        const c = v.center(0, 0);
-        const readyAge = i === 5 ? (live >= 1 ? liveReadyAge : null) : 5;
-        drawCrop(ctx, crop, c.x, c.y, v.s, p, t, { phase: i * 1.1 + r, readyAge, sway: SWAY });
-      }
-    });
+    [...STAGES.map((s) => s[0]), `Live ${Math.round(live * 100)}%`].forEach((label, i) => ctx.fillText(label, cell * (i + 0.5), h - 8));
+    for (let i = 0; i < cols; i++) {
+      const p = i < 5 ? STAGES[i][1] : live;
+      const v = makeView(T, cell * (i + 0.5) - T / 2, h - 28 - T * DEPTH - T * BLOCK);
+      drawTile(ctx, v, { x: 0, y: 0, type: 'planted' }, () => false);
+      const c = v.center(0, 0);
+      const readyAge = i === 5 ? (live >= 1 ? liveReadyAge : null) : 5;
+      drawCrop(ctx, crop, c.x, c.y, v.s, p, t, { phase: i * 1.1, readyAge, sway: SWAY });
+    }
   }
 
   // ── Character line-up ──────────────────────────────────────────────────
@@ -313,14 +378,19 @@ import { sprinkle } from './art/kit.js';
       `<div class="sw"><span style="background:${esc(hex)}"></span><b>${esc(name)}</b><code>${esc(hex)}</code></div>`).join('')}</div></div>`).join('');
 
   // ── Controls ────────────────────────────────────────────────────────────
-  const picker = document.getElementById('picker');
-  picker.innerHTML = CROPS.map((c) => `<button type="button" data-id="${esc(c.id)}" aria-pressed="${c.id === selected}"><i style="background:${esc(c.color)}"></i>${esc(c.name)}</button>`).join('');
-  picker.addEventListener('click', (e) => {
-    const b = e.target.closest('button');
-    if (!b) return;
-    selected = b.dataset.id;
-    picker.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
-  });
+  const select = document.getElementById('crop');
+  select.innerHTML = CROPS.map((c) => `<option value="${esc(c.id)}">${esc(c.name)} (${esc(fmt(c.value))} gold)</option>`).join('');
+  function choose(id) {
+    selected = id;
+    select.value = id;
+    document.getElementById('stagesTitle').textContent = `How the ${CROP_BY_ID[id].name} grows`;
+    playStart = now();
+    playing = true;
+    playBtn.textContent = 'Pause';
+    playBtn.setAttribute('aria-pressed', 'true');
+  }
+  select.addEventListener('change', () => choose(select.value));
+  choose(selected);
   const zoom = document.getElementById('zoom');
   const zoomOut = document.getElementById('zoomval');
   zoom.addEventListener('input', () => {
@@ -332,6 +402,7 @@ import { sprinkle } from './art/kit.js';
   function frame(ms) {
     const t = ms / 1000;
     drawScene(t);
+    drawGallery(t);
     drawStages(t);
     drawCast(t);
     requestAnimationFrame(frame);

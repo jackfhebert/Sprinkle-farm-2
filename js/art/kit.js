@@ -173,3 +173,42 @@ export function sprinkle(ctx, x, y, len, a, color) {
   ctx.fill();
   ctx.restore();
 }
+
+/** Fill the current path with the lit style and outline it. */
+export function paint(ctx, color, cx, cy, r, line = 1.4) {
+  ctx.fillStyle = litFill(ctx, cx, cy, r, color);
+  ctx.fill();
+  outline(ctx, color, line);
+}
+
+/** Closed polygon from [x,y] points, painted with the lit style. */
+export function poly(ctx, pts, color, line = 1.4) {
+  ctx.beginPath();
+  pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+  ctx.closePath();
+  let cx = 0, cy = 0, r = 0;
+  pts.forEach(([x, y]) => { cx += x / pts.length; cy += y / pts.length; });
+  pts.forEach(([x, y]) => { r = Math.max(r, Math.hypot(x - cx, y - cy)); });
+  paint(ctx, color, cx, cy, r || 1, line);
+}
+
+/** Stroke a path twice (dark outline, then colour) — for vines, canes, pretzels. */
+export function tube(ctx, buildPath, color, w) {
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  buildPath();
+  ctx.strokeStyle = shade(color, 0.45);
+  ctx.lineWidth = w + 2.4;
+  ctx.stroke();
+  buildPath();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = w;
+  ctx.stroke();
+  buildPath();
+  ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+  ctx.lineWidth = Math.max(0.8, w * 0.25);
+  ctx.save();
+  ctx.translate(-w * 0.18, -w * 0.18);
+  ctx.stroke();
+  ctx.restore();
+}

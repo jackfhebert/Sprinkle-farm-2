@@ -17,6 +17,13 @@ export const CANDY = {
   vanilla: '#ffe6a8',
   caramel: '#e0954a',
   chocolate: '#7a4528',
+  darkChocolate: '#4a2617',
+  cookie: '#e3a967',
+  peanut: '#f2cf94',
+  toffee: '#e08a2a',
+  pistachio: '#a8d672',
+  licorice: '#2e2230',
+  gold: '#f5c542',
 };
 
 export const EARTH = {

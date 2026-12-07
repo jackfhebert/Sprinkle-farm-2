@@ -14,6 +14,10 @@ function fakeCtx() {
     args.forEach((a, i) => {
       if (typeof a === 'number' && !Number.isFinite(a)) bad.push(`${name} arg ${i} = ${a}`);
     });
+    // Browsers throw on negative radii; catch that here too.
+    if (name === 'arc' && args[2] < 0) bad.push(`arc radius ${args[2]}`);
+    if (name === 'ellipse' && (args[2] < 0 || args[3] < 0)) bad.push(`ellipse radii ${args[2]},${args[3]}`);
+    if (name === 'roundRect') [].concat(args[4] ?? 0).forEach((r) => r < 0 && bad.push(`roundRect radius ${r}`));
   };
   const gradient = () => ({ addColorStop(o, c) { check('addColorStop', [o]); if (!/^(#[0-9a-f]{6}|rgba?\()/i.test(c)) bad.push(`bad colour ${c}`); } });
   const ctx = new Proxy({}, {
@@ -37,6 +41,17 @@ test('colour helpers produce valid hex', () => {
   const h = hash(3, 4);
   assert.ok(h >= 0 && h < 1);
   assert.equal(hash(3, 4), h, 'hash is deterministic');
+});
+
+test('crop table matches v1: 26 crops, values and prime unlock levels', () => {
+  assert.equal(CROPS.length, 26);
+  assert.equal(CROPS[0].id, 'SPRINKLE_TREE');
+  assert.equal(CROPS[25].id, 'GANACHE_GROVE');
+  assert.equal(CROPS[25].value, 1e11);
+  assert.deepEqual(CROPS.slice(0, 6).map((c) => c.unlockPlow), [1, 2, 3, 5, 7, 11]);
+  assert.equal(CROPS[25].unlockPlow, 97);
+  for (let i = 1; i < CROPS.length; i++) assert.ok(CROPS[i].value > CROPS[i - 1].value, 'values increase');
+  assert.equal(new Set(CROPS.map((c) => c.id)).size, 26, 'ids unique');
 });
 
 test('every crop draws cleanly at every growth value', () => {
