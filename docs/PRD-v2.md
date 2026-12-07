@@ -119,10 +119,9 @@ minor for features. v2 launches as **2.0.0**.
   publishes the static site from `main` on every merge; no server or Docker
   needed. Because the game is static files with relative paths, it also runs
   from any static host or `npx serve` locally.
-- Note: the repo is currently **private**. GitHub Pages on a private repo
-  needs a paid GitHub plan (Pro/Team); otherwise the repo has to be made
-  public for Pages to work. Even with Pro, the published site itself is
-  public to anyone with the URL.
+- The repo will be made **public** (decided) so Pages works on a free
+  plan. Keep anything personal (names, photos, home details) out of the repo
+  and the game.
 - Remove the AI Studio service-worker and websocket shims.
 - Page `<title>`: "Sprinkle Farm"; add a favicon.
 
@@ -434,16 +433,17 @@ M3 and M4 are independent and can be done in either order.
 | Burglar | Keep the name and the black "shadow man" look (§6.2, §8.3) |
 | Sound | Sound effects in v2, with an on/off toggle; no music (§8.8) |
 | Land growth | Bought with a **Grow Farm** button (§7.3) |
+| Repo visibility | Public, for free GitHub Pages (§A4) |
 
 ## 11. Open questions
 
-1. **Repo visibility for Pages:** make the repo public, or use a paid GitHub
-   plan to publish Pages from a private repo (§A4)?
-2. **License:** MIT, all rights reserved, or none for now?
-3. **Which §6.4 mechanics** are in v2? Recommended: crop picker, golden crops,
+1. **License:** MIT, all rights reserved, or none for now? (More relevant now
+   the repo is public: with no license, others can view but not reuse the
+   code.)
+2. **Which §6.4 mechanics** are in v2? Recommended: crop picker, golden crops,
    collection book.
-4. **Projection:** oblique ¾ top-down (recommended; keeps the grid and shape
+3. **Projection:** oblique ¾ top-down (recommended; keeps the grid and shape
    bitmaps readable) or true isometric diamonds?
-5. **v1 saves:** v1 had no saves, so nothing to migrate. Does anyone want a
+4. **v1 saves:** v1 had no saves, so nothing to migrate. Does anyone want a
    "start with a head start" option to skip the early game?
-6. **After the Globe:** stop, or loop shapes again with bigger crops?
+5. **After the Globe:** stop, or loop shapes again with bigger crops?
