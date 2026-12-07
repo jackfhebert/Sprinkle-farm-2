@@ -24,6 +24,8 @@ export const CANDY = {
   pistachio: '#a8d672',
   licorice: '#2e2230',
   gold: '#f5c542',
+  blackberry: '#3a1d4f',
+  berryRed: '#c8324e',
 };
 
 export const EARTH = {
@@ -37,6 +39,8 @@ export const EARTH = {
   soilDark: '#5e381d',
   bark: '#9b6235',
   stone: '#c9bfae',
+  cane: '#7d3f56',
+  bramble: '#5e9a4a',
 };
 
 export const CHARACTER = {

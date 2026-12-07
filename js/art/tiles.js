@@ -69,6 +69,12 @@ export function drawTile(ctx, view, tile, has) {
     g.addColorStop(0, shade(base, -0.12));
     g.addColorStop(1, base);
     ctx.fillStyle = g;
+  } else if (tile.type === 'bramble') {
+    // Overgrown ground: dark, tangled grass.
+    const g = ctx.createLinearGradient(0, r.y, 0, r.y + r.h);
+    g.addColorStop(0, shade(EARTH.grassDark, 0.1));
+    g.addColorStop(1, shade(EARTH.grassDark, 0.28));
+    ctx.fillStyle = g;
   } else {
     const g = ctx.createLinearGradient(0, r.y, 0, r.y + r.h);
     g.addColorStop(0, EARTH.soilLight);
@@ -87,6 +93,7 @@ export function drawTile(ctx, view, tile, has) {
   }
 
   if (tile.type === 'grass') drawGrassDetail(ctx, view, x, y, r);
+  else if (tile.type === 'bramble') drawBrambleGround(ctx, view, x, y, r);
   else drawSoilDetail(ctx, view, tile, r);
 }
 
@@ -124,6 +131,19 @@ function drawGrassDetail(ctx, view, x, y, r) {
     ctx.fillStyle = CANDY.lemon;
     ctx.beginPath();
     ctx.arc(px, py, 1.2 * s, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+function drawBrambleGround(ctx, view, x, y, r) {
+  // Fallen leaves and a few dropped berries.
+  const s = view.s;
+  for (let i = 0; i < 5; i++) {
+    const px = r.x + r.w * (0.12 + 0.76 * hash(x, y, i, 21));
+    const py = r.y + r.h * (0.2 + 0.65 * hash(x, y, i, 22));
+    ctx.fillStyle = i < 4 ? shade(EARTH.bramble, 0.15 + 0.2 * hash(x, y, i, 23)) : CANDY.blackberry;
+    ctx.beginPath();
+    ctx.ellipse(px, py, (i < 4 ? 3 : 1.6) * s, (i < 4 ? 1.6 : 1.6) * s, hash(x, y, i, 24) * 3, 0, Math.PI * 2);
     ctx.fill();
   }
 }

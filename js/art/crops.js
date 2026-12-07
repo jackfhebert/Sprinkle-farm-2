@@ -10,6 +10,7 @@ import { shadow, range } from './kit.js';
 import * as A from './crops-a.js';
 import * as B from './crops-b.js';
 import * as C from './crops-c.js';
+import { BRAMBLE } from './bramble.js';
 
 // [id, name, base value, accent colour, draw]. Order and values match v1.
 const TABLE = [
@@ -54,12 +55,16 @@ const unlockLevels = (() => {
 })();
 
 export const CROPS = TABLE.map(([id, name, value, color, draw], i) => ({ id, name, value, color, draw, tier: i + 1, unlockPlow: unlockLevels[i] }));
-export const CROP_BY_ID = Object.fromEntries(CROPS.map((c) => [c.id, c]));
+/** Every drawable plant: the 26 crops plus wild plants that aren't planted on purpose. */
+export const PLANTS = [...CROPS, BRAMBLE];
+export const CROP_BY_ID = Object.fromEntries(PLANTS.map((c) => [c.id, c]));
+export { BRAMBLE };
 
 /**
  * Draw a crop standing at screen point (x, y) at art scale s.
  * opts: { phase: per-tile sway offset, readyAge: seconds since it became
- * ready (drives the pop), sway: 0..1 }.
+ * ready (drives the pop), sway: 0..1, links: neighbour directions for
+ * plants that reach toward each other, like the bramble }.
  */
 export function drawCrop(ctx, crop, x, y, s, p, t, opts = {}) {
   const ready = p >= 1;
@@ -76,6 +81,6 @@ export function drawCrop(ctx, crop, x, y, s, p, t, opts = {}) {
     const k = Math.sin(a * 16) * Math.exp(-a * 5) * 0.22;
     ctx.scale(1 - k, 1 + k);
   }
-  crop.draw(ctx, Math.min(1, p), t, { ready, phase });
+  crop.draw(ctx, Math.min(1, p), t, { ready, phase, links: opts.links });
   ctx.restore();
 }

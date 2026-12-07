@@ -2,7 +2,7 @@
 // can click (plow → plant → harvest), every crop at every growth stage, the
 // characters up close, and the palette. Not part of the game itself.
 import { makeView, drawTile, drawHover, DEPTH, BLOCK } from './art/tiles.js';
-import { CROPS, CROP_BY_ID, drawCrop } from './art/crops.js';
+import { CROPS, PLANTS, BRAMBLE, CROP_BY_ID, drawCrop } from './art/crops.js';
 import { drawFarmer, drawBurglar, drawFox, drawHelper } from './art/characters.js';
 import { PALETTE_GROUPS, SPRINKLES, EARTH } from './art/palette.js';
 import { sprinkle } from './art/kit.js';
@@ -50,9 +50,18 @@ import { sprinkle } from './art/kit.js';
     [3, 4, 'MACARON_MUSHROOM', 1], [4, 4, 'SORBET_SHRUB', 0.45], [5, 4, 'FUDGE_FERN', 1], [6, 4, 'NOUGAT_NETTLE', 1], [7, 4, 'TOFFEE_THISTLE', 1],
     [2, 5, 'MARSHMALLOW_MOUND', 1], [3, 5, 'COOKIE_CACTUS', 1], [5, 5, 'SHERBET_SHELF', 1], [6, 5, 'BRITTLE_BUSH', 1],
   ].forEach(([x, y, id, p]) => plant(x, y, id, p));
-  [[1, 3], [1, 4], [2, 4], [6, 1], [7, 1]].forEach(([x, y]) => (tiles.get(`${x},${y}`).type = 'plowed'));
+  [[6, 1], [7, 1], [4, 5]].forEach(([x, y]) => (tiles.get(`${x},${y}`).type = 'plowed'));
+  // A bramble patch creeping in from the left edge.
+  const growBramble = (x, y, p) => Object.assign(tiles.get(`${x},${y}`), { type: 'bramble', crop: BRAMBLE.id, plantedAt: now() - p * GROW_MS });
+  growBramble(1, 3, 1);
+  growBramble(1, 4, 1);
+  growBramble(2, 4, 0.3);
+  const SPREAD_MS = 4500, SPAWN_MS = 12000;
+  let lastSpread = now(), lastSpawn = now();
+  let spreading = true;
 
   let selected = 'SPRINKLE_TREE';
+  let shown = 'SPRINKLE_TREE';
   let gold = 0;
   let hover = null;
   let tileOverride = 0;
@@ -100,6 +109,17 @@ import { sprinkle } from './art/kit.js';
     } else if (tile.type === 'plowed') {
       Object.assign(tile, { type: 'planted', crop: selected, plantedAt: now() });
       burst(c.x, c.y, [EARTH.soilLight, '#e0954a'], 6, view.T * 0.035);
+    } else if (tile.type === 'bramble') {
+      // Ripping out a bramble: always allowed; ripe berries pay a little.
+      const ripe = progress(tile) >= 1;
+      tile.type = 'plowed';
+      burst(c.x, c.y - view.T * 0.2, [EARTH.bramble, EARTH.cane, ...(ripe ? ['#3a1d4f', '#3a1d4f'] : [])], 14, view.T * 0.06);
+      if (ripe) {
+        gold += BRAMBLE.value;
+        document.getElementById('gold').textContent = fmt(gold);
+        floaters.push({ x: c.x, y: c.y - view.T * 0.5, born: now(), text: `+${BRAMBLE.value}` });
+      }
+      countBrambles();
     } else if (tile.type === 'planted' && progress(tile) >= 1) {
       const crop = CROP_BY_ID[tile.crop];
       tile.type = 'plowed';
@@ -134,6 +154,42 @@ import { sprinkle } from './art/kit.js';
     if (hover) act(hover.x, hover.y);
   });
 
+  // Brambles spread onto empty neighbours (grass or plowed), never onto crops.
+  const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+  function countBrambles() {
+    let n = 0;
+    for (const tile of tiles.values()) if (tile.type === 'bramble') n++;
+    document.getElementById('brambles').textContent = String(n);
+  }
+  function spreadBrambles() {
+    const t = now();
+    if (!spreading) { lastSpread = lastSpawn = t; return; }
+    if (t - lastSpread >= SPREAD_MS) {
+      lastSpread = t;
+      const grown = [...tiles.values()].filter((tile) => tile.type === 'bramble' && progress(tile, t) >= 0.6);
+      for (const b of grown) {
+        if (Math.random() > 0.5) continue;
+        const open = DIRS.map(([dx, dy]) => tiles.get(`${b.x + dx},${b.y + dy}`)).filter((n) => n && (n.type === 'grass' || n.type === 'plowed'));
+        if (!open.length) continue;
+        const n = open[Math.floor(Math.random() * open.length)];
+        growBramble(n.x, n.y, 0);
+      }
+      countBrambles();
+    }
+    const any = [...tiles.values()].some((tile) => tile.type === 'bramble');
+    if (any) lastSpawn = t;
+    else if (t - lastSpawn >= SPAWN_MS) {
+      // A new bramble sprouts on an empty tile at the farm's edge.
+      const edge = [...tiles.values()].filter((tile) => tile.type === 'grass' && DIRS.some(([dx, dy]) => !has(tile.x + dx, tile.y + dy)));
+      if (edge.length) {
+        const e = edge[Math.floor(Math.random() * edge.length)];
+        growBramble(e.x, e.y, 0);
+        countBrambles();
+      }
+      lastSpawn = t;
+    }
+  }
+
   // Wandering characters: fox family along the back, burglar along the front.
   function pingPong(t, speed, a, b) {
     const len = b - a, d = (t * speed) % (2 * len);
@@ -142,6 +198,7 @@ import { sprinkle } from './art/kit.js';
 
   function drawScene(t) {
     const { ctx, size } = scene;
+    spreadBrambles();
     layout();
     const { w, h } = size;
     const sky = ctx.createLinearGradient(0, 0, 0, h);
@@ -179,6 +236,13 @@ import { sprinkle } from './art/kit.js';
     const items = [];
     const nowMs = now();
     for (const tile of tiles.values()) {
+      if (tile.type === 'bramble') {
+        const p = progress(tile, nowMs);
+        const c = view.center(tile.x, tile.y);
+        const links = DIRS.filter(([dx, dy]) => tiles.get(`${tile.x + dx},${tile.y + dy}`)?.type === 'bramble');
+        items.push({ gy: tile.y + 0.5, draw: () => drawCrop(ctx, BRAMBLE, c.x, c.y, s, p, t, { phase: tile.x * 1.3 + tile.y * 0.7, readyAge: 5, sway: SWAY * 0.5, links }) });
+        continue;
+      }
       if (tile.type !== 'planted') continue;
       const p = progress(tile, nowMs);
       const c = view.center(tile.x, tile.y);
@@ -238,24 +302,24 @@ import { sprinkle } from './art/kit.js';
     const w = gallery.size.w;
     const cols = Math.max(3, Math.min(9, Math.floor(w / 128)));
     const cw = w / cols, ch = cw * 1.25 + 34;
-    const rows = Math.ceil(CROPS.length / cols);
+    const rows = Math.ceil(PLANTS.length / cols);
     const want = `${Math.round(rows * ch)}px`;
     if (galleryEl.style.height !== want) galleryEl.style.height = want;
-    galleryCells = CROPS.map((c, i) => ({ x: (i % cols) * cw, y: Math.floor(i / cols) * ch, w: cw, h: ch }));
+    galleryCells = PLANTS.map((c, i) => ({ x: (i % cols) * cw, y: Math.floor(i / cols) * ch, w: cw, h: ch }));
   }
   function drawGallery(t) {
     galleryLayout();
     const { ctx, size } = gallery;
     ctx.clearRect(0, 0, size.w, size.h);
     const ink = getComputedStyle(document.body).color;
-    CROPS.forEach((crop, i) => {
+    PLANTS.forEach((crop, i) => {
       const c = galleryCells[i];
-      if (crop.id === selected || i === galleryHover) {
+      if (crop.id === shown || i === galleryHover) {
         ctx.beginPath();
         ctx.roundRect(c.x + 4, c.y + 4, c.w - 8, c.h - 8, 18);
-        ctx.fillStyle = crop.id === selected ? 'rgba(255,111,156,0.16)' : 'rgba(255,111,156,0.07)';
+        ctx.fillStyle = crop.id === shown ? 'rgba(255,111,156,0.16)' : 'rgba(255,111,156,0.07)';
         ctx.fill();
-        if (crop.id === selected) {
+        if (crop.id === shown) {
           ctx.strokeStyle = '#ff6f9c';
           ctx.lineWidth = 2;
           ctx.stroke();
@@ -263,7 +327,7 @@ import { sprinkle } from './art/kit.js';
       }
       const T = c.w * 0.5;
       const v = makeView(T, c.x + (c.w - T) / 2, c.y + c.h - 40 - T * DEPTH - T * BLOCK);
-      drawTile(ctx, v, { x: 0, y: 0, type: 'planted' }, () => false);
+      drawTile(ctx, v, { x: 0, y: 0, type: crop.wild ? 'bramble' : 'planted' }, () => false);
       const ctr = v.center(0, 0);
       const popAt = galleryPop.get(i);
       drawCrop(ctx, crop, ctr.x, ctr.y, v.s, 1, t, { phase: i * 0.9, readyAge: popAt != null ? (now() - popAt) / 1000 : 5, sway: SWAY });
@@ -273,7 +337,7 @@ import { sprinkle } from './art/kit.js';
       ctx.fillText(crop.name, c.x + c.w / 2, c.y + c.h - 22, c.w - 8);
       ctx.font = '700 12px Nunito, system-ui, sans-serif';
       ctx.globalAlpha = 0.7;
-      ctx.fillText(`${fmt(crop.value)} gold · Plow ${crop.unlockPlow}`, c.x + c.w / 2, c.y + c.h - 7, c.w - 8);
+      ctx.fillText(crop.wild ? `${crop.value} gold · wild, spreads` : `${fmt(crop.value)} gold · Plow ${crop.unlockPlow}`, c.x + c.w / 2, c.y + c.h - 7, c.w - 8);
       ctx.globalAlpha = 1;
     });
   }
@@ -291,7 +355,7 @@ import { sprinkle } from './art/kit.js';
   galleryEl.addEventListener('pointerleave', () => (galleryHover = -1));
   galleryEl.addEventListener('pointerdown', (e) => {
     const i = cellAt(e);
-    if (i >= 0) choose(CROPS[i].id);
+    if (i >= 0) choose(PLANTS[i].id);
   });
 
   // ── Growth stages of the chosen crop ───────────────────────────────────
@@ -317,7 +381,7 @@ import { sprinkle } from './art/kit.js';
     const { ctx, size } = stages;
     const { w, h } = size;
     ctx.clearRect(0, 0, w, h);
-    const crop = CROP_BY_ID[selected];
+    const crop = CROP_BY_ID[shown];
     const cols = 6;
     const cell = w / cols;
     const T = Math.min(cell * 0.62, (h - 40) / 2.5, 96);
@@ -335,7 +399,7 @@ import { sprinkle } from './art/kit.js';
     for (let i = 0; i < cols; i++) {
       const p = i < 5 ? STAGES[i][1] : live;
       const v = makeView(T, cell * (i + 0.5) - T / 2, h - 28 - T * DEPTH - T * BLOCK);
-      drawTile(ctx, v, { x: 0, y: 0, type: 'planted' }, () => false);
+      drawTile(ctx, v, { x: 0, y: 0, type: crop.wild ? 'bramble' : 'planted' }, () => false);
       const c = v.center(0, 0);
       const readyAge = i === 5 ? (live >= 1 ? liveReadyAge : null) : 5;
       drawCrop(ctx, crop, c.x, c.y, v.s, p, t, { phase: i * 1.1, readyAge, sway: SWAY });
@@ -381,8 +445,12 @@ import { sprinkle } from './art/kit.js';
   const select = document.getElementById('crop');
   select.innerHTML = CROPS.map((c) => `<option value="${esc(c.id)}">${esc(c.name)} (${esc(fmt(c.value))} gold)</option>`).join('');
   function choose(id) {
-    selected = id;
-    select.value = id;
+    // Wild plants can be viewed but not planted.
+    shown = id;
+    if (!CROP_BY_ID[id].wild) {
+      selected = id;
+      select.value = id;
+    }
     document.getElementById('stagesTitle').textContent = `How the ${CROP_BY_ID[id].name} grows`;
     playStart = now();
     playing = true;
@@ -390,6 +458,9 @@ import { sprinkle } from './art/kit.js';
     playBtn.setAttribute('aria-pressed', 'true');
   }
   select.addEventListener('change', () => choose(select.value));
+  const spreadBox = document.getElementById('spread');
+  spreadBox.addEventListener('change', () => (spreading = spreadBox.checked));
+  countBrambles();
   choose(selected);
   const zoom = document.getElementById('zoom');
   const zoomOut = document.getElementById('zoomval');

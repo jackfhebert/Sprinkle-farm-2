@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sprinkle Farm Style Test</title>
-<meta name="claude:search" content="A style test for a candy-themed farming game, drawn in an angled top-down 2.5D view. Click tiles on a small farm patch to plow, plant and harvest candy crops, browse a gallery of all 26 crops, scrub through each crop's growth stages, and see the farmer, helper, foxes and a shadow-man burglar up close. Also shows the game's colour palette and art rules. Similar to cozy farm sims and idle clicker games.">
+<meta name="claude:search" content="A style test for a candy-themed farming game, drawn in an angled top-down 2.5D view. Click tiles on a small farm patch to plow, plant and harvest candy crops, browse a gallery of all 26 crops, fight off a spreading blackberry bramble, scrub through each crop's growth stages, and see the farmer, helper, foxes and a shadow-man burglar up close. Also shows the game's colour palette and art rules. Similar to cozy farm sims and idle clicker games.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@400;700&display=swap" rel="stylesheet">
@@ -27,6 +27,10 @@ h3{font-size:18px;font-weight:800;margin-bottom:8px}
 .lede{color:var(--soft);max-width:68ch;margin:8px 0 0}
 .top{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:end;justify-content:space-between}
 .gold{font-family:"Baloo 2",sans-serif;font-weight:800;font-size:22px;background:#ffd84a;color:#5a3412;border-radius:999px;padding:6px 18px 4px;box-shadow:0 3px 0 #e0a92a;white-space:nowrap;display:inline-flex;align-items:center;gap:8px}
+.stats{display:flex;flex-wrap:wrap;gap:10px}
+.pill{font-family:"Baloo 2",sans-serif;font-weight:800;font-size:18px;background:var(--card);border:2px solid var(--line);border-radius:999px;padding:6px 16px 4px;display:inline-flex;align-items:center;gap:8px;white-space:nowrap}
+.berry{width:14px;height:14px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#8a5fa8,#3a1d4f 70%)}
+.check{min-height:44px}.check input{width:20px;height:20px;accent-color:var(--pink)}
 .coin{width:18px;height:18px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#fff3b0,#f5b62a 60%,#c98612);box-shadow:0 0 0 2px #c98612}
 .fig{position:relative;border-radius:28px;overflow:hidden;box-shadow:0 10px 0 var(--line),0 18px 40px rgba(90,50,30,.15);margin-top:18px}
 .fig>canvas{display:block;width:100%;touch-action:manipulation}
@@ -66,20 +70,24 @@ select{font:700 16px Nunito,system-ui,sans-serif;color:var(--ink);background:var
       <h1>Sprinkle Farm style test</h1>
       <p class="lede">A first look at the new angled, 2.5D art. Everything here is drawn in code. Click the farm and tell us what you think.</p>
     </div>
-    <div class="gold" aria-live="polite"><i class="coin" aria-hidden="true"></i>Gold <span id="gold">0</span></div>
+    <div class="stats">
+      <div class="gold" aria-live="polite"><i class="coin" aria-hidden="true"></i>Gold <span id="gold">0</span></div>
+      <div class="pill"><i class="berry" aria-hidden="true"></i>Brambles <span id="brambles">0</span></div>
+    </div>
   </div>
   <div class="fig"><canvas id="farm" aria-label="A small candy farm. Click tiles to plow, plant and harvest."></canvas></div>
   <div class="controls">
     <label for="crop">Plant <select id="crop"></select></label>
+    <label class="check" for="spread"><input id="spread" type="checkbox" checked> Brambles spread</label>
     <label for="zoom">Tile size <input id="zoom" type="range" min="0" max="120" step="4" value="0"> <output id="zoomval">Fit</output></label>
   </div>
-  <p class="hint">Click grass to plow it, click again to plant the chosen crop, and click a ripe crop to harvest. Pick a crop from the list or the gallery below. The farmer follows your mouse. Try a small tile size to see how a big farm will look.</p>
+  <p class="hint">Click grass to plow it, click again to plant the chosen crop, and click a ripe crop to harvest. Pick a crop from the list or the gallery below. Watch out for the blackberry brambles creeping in from the left: they spread onto empty tiles until you click to rip them out (ripe berries give a little gold). The farmer follows your mouse. Try a small tile size to see how a big farm will look.</p>
 </section>
 
 <section class="band wrap">
-  <h2>All 26 crops</h2>
-  <p class="lede">From the humble Sprinkle Tree to the mighty Ganache Grove. Better crops grow taller and fancier. Click one to plant it and watch it grow below.</p>
-  <div class="panel"><canvas id="gallery" aria-label="Gallery of all 26 candy crops, fully grown, with their gold value and the plow level that unlocks them."></canvas></div>
+  <h2>All 26 crops (and one weed)</h2>
+  <p class="lede">From the humble Sprinkle Tree to the mighty Ganache Grove. Better crops grow taller and fancier. Click one to plant it and watch it grow below. The Blackberry Bramble at the end is wild: you can't plant it, it just turns up.</p>
+  <div class="panel"><canvas id="gallery" aria-label="Gallery of all 26 candy crops plus the wild blackberry bramble, fully grown, with their gold value and the plow level that unlocks them."></canvas></div>
 </section>
 
 <section class="band wrap">
@@ -118,6 +126,7 @@ select{font:700 16px Nunito,system-ui,sans-serif;color:var(--ink);background:var
     <li>Does each crop look like its name? Which ones are hard to tell apart?</li>
     <li>Is the farmer right? Bigger hat, more smoke, different colours?</li>
     <li>Is the burglar sneaky and spooky enough, or too spooky?</li>
+    <li>Do the brambles spread too fast or too slow? Is ripping them out fun?</li>
     <li>Are the foxes cute enough that blasting them is funny, not mean?</li>
     <li>Is the growing fun to watch? Too slow, too fast, too wiggly?</li>
     <li>Should the farm look more like an island, or sit on a big meadow?</li>

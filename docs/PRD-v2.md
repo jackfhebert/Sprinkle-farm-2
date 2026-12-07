@@ -205,7 +205,39 @@ recommended set is marked ★.
 - **Named helpers (optional):** "Name your helpers." Each new helper gets a
   random fun name shown on hover, and can be renamed. Pure flavour.
 
-### 6.5 Unchanged from v1
+### 6.5 Blackberry Bramble (wild plant)
+
+Requested by the family. The rule: **"Brambles creep onto empty land.
+Click one to rip it out."**
+
+- **Not a crop.** It can't be planted or picked in the crop picker. It's a
+  27th plant with its own art (`js/art/bramble.js`): arching thorny canes,
+  white flowers, then berries going green → red → purple-black.
+- **Arrival:** when no bramble is on the farm, a new one sprouts every
+  **2–3 minutes** on a random empty tile at the farm's edge. Only once the farm
+  has at least 12 tiles, so the tiny starting farm is left alone.
+- **Growth:** grows like a crop (20 seconds to ripe berries).
+- **Spreading:** a bramble that's at least 60% grown has a **50% chance every
+  10 seconds** to spread to one random neighbouring tile (up, down, left,
+  right) that is **empty** (grass or plowed). Left alone, a patch takes over
+  every free tile on the farm.
+- **Crops are safe.** Brambles never spread onto planted crops (the "no
+  losing" principle). The cost of ignoring them is lost space: there's
+  nowhere left to plant, so income stalls until the player clears them.
+- **Ripping out:** clicking a bramble removes it at any stage and leaves the
+  tile **plowed**, ready to plant. If its berries were ripe, it pays
+  **5 × Plow level** gold, deliberately less than even a Sprinkle Tree.
+- **Helpers** pull brambles too. Helper priority: threats (§6.1) → ripe crops
+  → brambles → grass → plowed tiles.
+- **Looks:** neighbouring brambles reach their canes toward each other, so a
+  patch reads as one tangled thicket, and bramble tiles get darker, overgrown
+  ground with fallen leaves. A HUD badge shows the bramble count while any
+  are on the farm.
+- **Sound:** a leafy rustle-and-snip when ripped out (§8.8).
+- Spread and arrival rates are tuning knobs. The art lab runs them faster
+  (spreading every 4.5 s) so the behaviour is visible during review.
+
+### 6.6 Unchanged from v1
 
 Core loop (§4 of v1), crop values and the prime-number unlock rule, Plow and
 Speed upgrade formulas, fox and burglar bounties, 20-second grow time.
@@ -444,6 +476,7 @@ Sound effects are **in v2** (decided). No background music in v2.
   | Fox arrives | little "yip" |
   | Burglar arrives | sneaky low "dun-dun" |
   | Candy Blast (player or helper) | fizzy burst |
+  | Rip out a bramble | leafy rustle and snip |
   | Shape complete | short fanfare |
   | Button click | soft tick |
 
@@ -467,7 +500,7 @@ Each milestone is shippable and bumps `APP_VERSION`.
 | M2 | **Fixes & saves** | §5 fixes, autosave, timestamp growth, pointer events, revolution removed | Refresh keeps progress; no double-taps; tests for save/load |
 | M3 | **Continuous farm** | §7 land buying, shape sequence, progress meter, camera zoom; levels removed | Farm grows square → globe without resets; expansion-order tests |
 | M4 | **2.5D renderer** | §8 projection, depth sort, shadows, staged crop growth, new characters (hat + pipe!) | Kids approve the look; 60 fps at max farm |
-| M5 | **Helpers, mechanics & sound** | §6.1 helper blasting, chosen §6.4 mechanics, crop art for all 26, §8.8 sound effects | Helpers clear threats; chosen mechanics tested; sound toggle persists |
+| M5 | **Helpers, mechanics & sound** | §6.1 helper blasting, §6.5 brambles, chosen §6.4 mechanics, crop art for all 26, §8.8 sound effects | Helpers clear threats; bramble spread and removal tested; chosen mechanics tested; sound toggle persists |
 
 M3 and M4 are independent and can be done in either order.
 
@@ -480,6 +513,7 @@ M3 and M4 are independent and can be done in either order.
 | Sound | Sound effects in v2, with an on/off toggle; no music (§8.8) |
 | Land growth | Bought with a **Grow Farm** button (§7.3) |
 | Repo visibility | Public, for free GitHub Pages (§A4) |
+| Blackberry Bramble | Added: a wild plant that spreads onto empty tiles until ripped out; worth little gold (§6.5) |
 
 ## 11. Open questions
 
@@ -493,3 +527,5 @@ M3 and M4 are independent and can be done in either order.
 4. **v1 saves:** v1 had no saves, so nothing to migrate. Does anyone want a
    "start with a head start" option to skip the early game?
 5. **After the Globe:** stop, or loop shapes again with bigger crops?
+6. **Bramble toughness:** should brambles ever overgrow growing crops (more
+   challenge), or stay on empty tiles only (current, gentler)?
