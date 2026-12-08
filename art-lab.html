@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sprinkle Farm Style Test</title>
-<meta name="claude:search" content="A style test for a candy-themed farming game, drawn in an angled top-down 2.5D view. Click tiles on a small farm patch to plow, plant and harvest candy crops, browse a gallery of all 26 crops, fight off a spreading blackberry bramble, scrub through each crop's growth stages, and see the farmer, helper, foxes and a shadow-man burglar up close. Also shows the game's colour palette and art rules. Similar to cozy farm sims and idle clicker games.">
+<meta name="claude:search" content="A style test for a candy-themed farming game, drawn in an angled top-down 2.5D view. Click tiles on a small farm patch to plow, plant and harvest candy crops, browse a gallery of all 26 crops, fight off a spreading blackberry bramble, scrub through each crop's growth stages, and watch the farm grow into a chain of shaped islands, and see the farmer, helper, foxes and a shadow-man burglar up close. Also shows the game's colour palette and art rules. Similar to cozy farm sims and idle clicker games.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@400;700&display=swap" rel="stylesheet">
@@ -47,6 +47,9 @@ output{font-variant-numeric:tabular-nums;color:var(--soft);min-width:4ch}
 #stages{height:clamp(200px,32vw,300px);display:block;width:100%}
 #gallery{display:block;width:100%;height:600px}
 select{font:700 16px Nunito,system-ui,sans-serif;color:var(--ink);background:var(--card);border:2px solid var(--line);border-radius:14px;min-height:44px;padding:0 12px;max-width:70vw}
+#islands{height:clamp(380px,58vw,620px)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+#islandsLabel{margin:0;font-weight:700}
 #cast{height:clamp(220px,30vw,300px);display:block;width:100%}
 .palette{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:18px;margin-top:14px}
 .swatches{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}
@@ -101,6 +104,18 @@ select{font:700 16px Nunito,system-ui,sans-serif;color:var(--ink);background:var
 </section>
 
 <section class="band wrap">
+  <h2>Farm islands</h2>
+  <p class="lede">The farm grows one island at a time: heart, star, ice cream cone, cupcake, fish, lollipop, butterfly, rocket, dinosaur, USA, and finally a Candy Castle. Each Grow Farm purchase adds a few tiles; when an island is done, a candy-cane bridge reaches out to the next one. The dotted outline shows the shape still to come.</p>
+  <div class="controls">
+    <button type="button" id="islandsPlay">Pause</button>
+    <button type="button" id="islandsView">Show whole map</button>
+    <span class="hint" id="islandsLabel" aria-live="polite"></span>
+  </div>
+  <div class="fig"><canvas id="islands" aria-label="The farm growing tile by tile into a chain of shaped islands joined by candy-cane bridges."></canvas></div>
+  <div class="chips" id="islandChips" role="group" aria-label="Jump to an island"></div>
+</section>
+
+<section class="band wrap">
   <h2>The cast</h2>
   <p class="lede">The farmer keeps the hat and pipe. The burglar stays a shadow man. Helpers get green shirts so they're easy to tell apart.</p>
   <div class="panel"><canvas id="cast" aria-label="Farmer, helper, fox, baby fox and burglar standing in a row."></canvas></div>
@@ -129,12 +144,13 @@ select{font:700 16px Nunito,system-ui,sans-serif;color:var(--ink);background:var
     <li>Do the brambles spread too fast or too slow? Is ripping them out fun?</li>
     <li>Are the foxes cute enough that blasting them is funny, not mean?</li>
     <li>Is the growing fun to watch? Too slow, too fast, too wiggly?</li>
-    <li>Should the farm look more like an island, or sit on a big meadow?</li>
+    <li>Which island shape is your favourite? Any shapes you'd add or swap?</li>
     <li>Anything you'd draw differently? A photo of a drawing works great.</li>
   </ol>
   <p class="foot">Style test for Sprinkle Farm v2. Gold here is just for fun and isn't saved.</p>
 </section>
 </main>
 <script type="module" src="js/art-lab.js"></script>
+<script type="module" src="js/art-lab-islands.js"></script>
 </body>
 </html>

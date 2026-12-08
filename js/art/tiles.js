@@ -190,3 +190,46 @@ export function drawHover(ctx, view, x, y) {
   ctx.stroke();
   ctx.restore();
 }
+
+/**
+ * A candy-cane bridge tile between islands. dir 'h' runs across the screen,
+ * 'v' runs into it. The deck is narrower than a tile and sits at ground level.
+ */
+export function drawBridge(ctx, view, x, y, dir) {
+  const r = view.rect(x, y);
+  const s = view.s;
+  const across = dir === 'h';
+  const dx = across ? r.x - 1 : r.x + r.w * 0.28;
+  const dy = across ? r.y + r.h * 0.25 : r.y - 1;
+  const dw = across ? r.w + 2 : r.w * 0.44;
+  const dh = across ? r.h * 0.5 : r.h + 2;
+  // Shadow on the sky below.
+  ctx.fillStyle = 'rgba(60,90,110,0.14)';
+  ctx.fillRect(dx, dy + dh + view.H * 0.6, dw, view.H * 0.35);
+  // Deck: cream planks with a peppermint-red edge.
+  ctx.fillStyle = CANDY.cream;
+  ctx.fillRect(dx, dy, dw, dh);
+  ctx.fillStyle = shade(CANDY.cream, 0.15);
+  const planks = 4;
+  for (let i = 1; i < planks; i++) {
+    if (across) ctx.fillRect(dx + (dw * i) / planks, dy, Math.max(1, s), dh);
+    else ctx.fillRect(dx, dy + (dh * i) / planks, dw, Math.max(1, s));
+  }
+  ctx.fillStyle = CANDY.cherry;
+  if (across) ctx.fillRect(dx, dy + dh, dw, Math.max(2, view.H * 0.25));
+  else {
+    ctx.fillRect(dx - Math.max(1.5, 2 * s), dy, Math.max(1.5, 2 * s), dh);
+    ctx.fillRect(dx + dw, dy, Math.max(1.5, 2 * s), dh);
+  }
+  // Striped candy-cane posts.
+  if (view.T >= 14) {
+    const postH = 9 * s, postW = Math.max(1.5, 2.6 * s);
+    const posts = across ? [[dx + dw * 0.5, dy], [dx + dw * 0.5, dy + dh]] : [[dx, dy + dh * 0.5], [dx + dw, dy + dh * 0.5]];
+    for (const [px, py] of posts) {
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(px - postW / 2, py - postH, postW, postH);
+      ctx.fillStyle = CANDY.cherry;
+      for (let k = 0; k < 3; k++) ctx.fillRect(px - postW / 2, py - postH + k * postH / 3, postW, postH / 7);
+    }
+  }
+}

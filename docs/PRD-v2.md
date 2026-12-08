@@ -249,74 +249,105 @@ Speed upgrade formulas, fox and burglar bounties, 20-second grow time.
 
 ---
 
-## 7. Workstream D — Continuous farm growth
+## 7. Workstream D — Continuous farm growth: islands
 
-### 7.1 Concept
+Implemented and tested in `js/farmgrowth.js`; previewed in the art lab's
+"Farm islands" section.
 
-There is **one farm** that never resets. Instead of picking levels, the
-player buys **land**, and the farm grows outward a few tiles at a time,
-filling in a **target shape**. When the shape is complete, a new, larger
-target shape appears around it and the farm keeps growing into that.
-Existing tiles, and the crops on them, are never removed.
+### 7.1 Concept (decided: islands)
 
-### 7.2 Shape sequence
+There is **one farm** that never resets, made of a chain of **shaped
+islands** floating in the sky. The player buys **land** and the current
+island grows a few tiles at a time. When an island is complete, a
+**candy-cane bridge** reaches out to the next island, which starts growing.
+Tiles, and the crops on them, are never removed.
 
-The v1 shapes, in order, each sized to contain the one before:
+Why islands: growing one blob that swallows each new shape doesn't work,
+because wide and tall silhouettes (butterfly, rocket, USA) only contain each
+other at enormous sizes (3,600–14,000 tiles in testing), and leaving old bits
+poking out ruins the shapes. Islands keep every shape crisp, keep the size
+in budget, and give kids a collection to show off.
 
-1. Square (3×3 start, like v1)
-2. Circle
-3. Star
-4. Triangle
-5. USA
-6. Globe
+### 7.2 Island sequence
 
-Shapes are defined in a normalised coordinate space (polygon/SDF for the
-geometric ones, scaled bitmaps or polygons for USA and Globe) so any size
-works. Each successive target is scaled up until it **fully contains** all
-tiles owned so far. Where a shape can't contain the previous one at a
-reasonable size (for example a star around a circle), the farm becomes the
-**union**: the old shape stays and the new shape's points grow outward
-from it. That still reads as "the farm is turning into a star".
+| # | Island | Tiles |
+|---|---|---:|
+| 1 | Square (the 3×3 start, like v1) | 9 |
+| 2 | Heart | 38 |
+| 3 | Star | 54 |
+| 4 | Ice Cream Cone | 80 |
+| 5 | Cupcake | 118 |
+| 6 | Fish | 153 |
+| 7 | Lollipop | 154 |
+| 8 | Butterfly | 220 |
+| 9 | Rocket | 138 |
+| 10 | Dinosaur | 219 |
+| 11 | USA (kept from v1) | 275 |
+| 12 | Candy Castle (finale) | 442 |
+| | **Total** | **1,900** (plus 51 bridge tiles) |
+
+v1's circle, triangle and globe are dropped. Star and USA stay.
+
+- **Shapes** are built from simple geometry (circles, ellipses, rectangles,
+  polygons) in a normalised box, then rasterised to tiles. Each shape gets
+  1/DEPTH as many rows as its visual height, so it looks right from the
+  angled camera. Stray bits not connected to the main body are dropped.
+- **Layout** is deterministic: islands go out along a golden-angle spiral
+  around the start, each pushed outward until it's at least 3 tiles of sky
+  from every other island, then joined to the nearest existing island by a
+  straight or L-shaped bridge.
+- Shapes, order and sizes are easy to change. Tests check that each island is
+  connected, islands never touch, the farm is always one connected piece,
+  growth is deterministic, and the total stays in budget.
 
 ### 7.3 Buying land
 
 - HUD button **"Grow Farm (+N tiles)"** with a cost. Each purchase adds the
-  next N tiles, chosen as the un-owned tiles inside the current target shape
-  **closest to the farm's centre** (ties broken by a fixed order so growth is
-  deterministic and testable).
+  next N tiles to the current island, chosen among tiles touching what's
+  already grown, closest to the island's centre (with a little deterministic
+  jitter so edges fill in organically). Growth starts at the bridge landing,
+  so an island fills in from the bridge outward.
+- The first purchase on a new island also lays its whole bridge. Bridge tiles
+  can be walked on by the farmer, helpers and threats, but not farmed.
 - N starts at 3 and grows slowly with farm size, so late purchases feel as
   meaningful as early ones.
 - Cost scales per tile owned (for example `25 × 1.07^tilesOwned` per chunk;
   to be tuned so the pace is roughly like v1's level costs).
 - New tiles **pop in** with a small rise-and-bounce animation and a puff of
   grass.
-- A **shape progress meter** in the HUD: shape icon, name and percent
-  ("★ Star: 60%").
-- **Completing a shape** plays a celebration (confetti, a short banner such as
-  "Your farm is a STAR!") and pays a one-time bonus. Then the next target
-  appears as a faint dotted outline on the ground.
+- An **island progress meter** in the HUD: island icon, name and percent
+  ("Heart island: 60%").
+- **Completing an island** plays a celebration (confetti, a banner such as
+  "You grew a Heart island!") and pays a one-time bonus. The next island's
+  shape appears as a faint dotted outline in the sky as soon as its bridge is
+  laid.
 
 ### 7.4 End state
 
-After the Globe is complete the farm stops growing (the button reads "Farm
-complete!"). Possible future: a second lap of shapes, or new shapes. A final
-globe at the v1 size (45×45 bounding box, about 1,000 tiles) is the upper
-bound, which keeps rendering and the simulation cheap.
+After the Candy Castle the farm stops growing (the button reads "Farm
+complete!"). About 1,900 farmable tiles is the upper bound, which keeps
+rendering and the simulation cheap. Possible future: more islands.
 
 ### 7.5 Camera
 
-The camera **zooms out smoothly** as the farm grows, so the whole farm fits
-on screen with a margin, replacing v1's tile-size jumps. Minimum on-screen
-tile width is about 14 px. Optional: mouse-wheel zoom and drag to pan for big
-farms, with a "fit farm" button.
+- The archipelago is far too big to show at a playable tile size, so **pan
+  and zoom are required** (no longer optional): mouse-wheel or buttons to
+  zoom, drag to pan, and a "Whole farm" button.
+- By default the camera frames the **island being grown** and glides to the
+  next one when it starts. The minimum on-screen tile width for playing is
+  about 14 px; "Whole farm" can go smaller just for looking.
 
 ### 7.6 Effects on other systems
 
-- Fox and burglar spawn rate and group size scale with **tiles owned** instead
-  of level.
-- Helper cap scales with tiles owned (§6.3).
-- v1's "Level" and "Shape" stats are replaced by the shape progress meter and
-  a tile count.
+- **Threats:** foxes and burglars arrive at the sky edge of an island that has
+  crops, and walk across bridges like everyone else. Spawn rate and group size
+  scale with **tiles owned** instead of level.
+- **Brambles** (§6.5) sprout at the edge of any island and spread within
+  islands; they don't spread across bridges.
+- **Helpers** path over land and bridges (shortest walk), and the helper cap
+  scales with tiles owned (§6.3).
+- v1's "Level" and "Shape" stats are replaced by the island progress meter
+  and a tile count.
 
 ---
 
@@ -373,7 +404,7 @@ Why code instead of image files:
 An **angled top-down (¾ / oblique) view**: the ground plane is drawn
 foreshortened (squashed vertically, about 0.6×) and tilted, so the farm
 looks seen from above and in front. Objects (crops, characters) stand
-upright on it. This keeps a square grid, so the USA and Globe shapes still
+upright on it. This keeps a square grid, so the island shapes still
 read correctly, and screen-to-tile picking stays simple. A rotated diamond
 (true isometric) view is the alternative; see §11.
 
@@ -455,7 +486,7 @@ Chunky, candy-coloured, rounded buttons with icons. Minimum 14 px text.
 ### 8.7 Performance
 
 Target 60 fps on a typical home laptop at the maximum farm size
-(about 1,000 tiles plus 30 sprites). Techniques: pre-render static tile
+(about 1,950 tiles including bridges, plus 30 sprites). Techniques: pre-render static tile
 geometry to an offscreen canvas, redrawn only when tiles change; cull
 off-screen objects; cap particle counts. Respect `prefers-reduced-motion` by
 reducing sway, shake and particles.
@@ -503,7 +534,7 @@ Each milestone is shippable and bumps `APP_VERSION`.
 | M0 | **Repo foundation** | README, CLAUDE.md, .gitignore, LICENSE, package.json, CI running `npm test`, deploy pipeline | CI green on an empty test; deploy serves a placeholder |
 | M1 | **Faithful port** | v1 rebuilt in vanilla JS with pure sim modules and the v1 flat renderer; tests lock in v1 rules | Side-by-side play matches v1; rule tests pass |
 | M2 | **Fixes & saves** | §5 fixes, autosave, timestamp growth, pointer events, revolution removed | Refresh keeps progress; no double-taps; tests for save/load |
-| M3 | **Continuous farm** | §7 land buying, shape sequence, progress meter, camera zoom; levels removed | Farm grows square → globe without resets; expansion-order tests |
+| M3 | **Island farm** | §7 land buying, islands and bridges, progress meter, pan/zoom camera; levels removed | Farm grows from the 3×3 square to the Candy Castle without resets; growth tests (done in `js/farmgrowth.js`) |
 | M4 | **2.5D renderer** | §8 projection, depth sort, shadows, staged crop growth, new characters (hat + pipe!) | Kids approve the look; 60 fps at max farm |
 | M5 | **Helpers, mechanics & sound** | §6.1 helper blasting, §6.5 brambles, chosen §6.4 mechanics, crop art for all 26, §8.8 sound effects | Helpers clear threats; bramble spread and removal tested; chosen mechanics tested; sound toggle persists |
 
@@ -517,6 +548,7 @@ M3 and M4 are independent and can be done in either order.
 | Burglar | Keep the name and the black "shadow man" look (§6.2, §8.3) |
 | Sound | Sound effects in v2, with an on/off toggle; no music (§8.8) |
 | Land growth | Bought with a **Grow Farm** button (§7.3) |
+| Farm shapes | A chain of shaped islands joined by candy-cane bridges: heart → … → Candy Castle (§7) |
 | Repo visibility | Public, for free GitHub Pages (§A4) |
 | Blackberry Bramble | Added: a wild plant that spreads until ripped out, including over crops, which pause underneath until freed; worth little gold (§6.5) |
 
@@ -531,4 +563,4 @@ M3 and M4 are independent and can be done in either order.
    bitmaps readable) or true isometric diamonds?
 4. **v1 saves:** v1 had no saves, so nothing to migrate. Does anyone want a
    "start with a head start" option to skip the early game?
-5. **After the Globe:** stop, or loop shapes again with bigger crops?
+5. **After the Candy Castle:** stop (current plan), or add more islands later?
