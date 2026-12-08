@@ -6,6 +6,7 @@ import { CROPS, PLANTS, BRAMBLE, CROP_BY_ID, drawCrop } from './art/crops.js';
 import { drawFarmer, drawBurglar, drawFox, drawHelper } from './art/characters.js';
 import { PALETTE_GROUPS, SPRINKLES, EARTH } from './art/palette.js';
 import { sprinkle } from './art/kit.js';
+import { APP_VERSION } from './version.js';
 
 {
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -485,6 +486,8 @@ import { sprinkle } from './art/kit.js';
     tileOverride = Number(zoom.value) || 0;
     zoomOut.textContent = tileOverride ? `${tileOverride}px` : 'Fit';
   });
+
+  document.getElementById('ver').textContent = APP_VERSION;
 
   // ── Loop ────────────────────────────────────────────────────────────────
   function frame(ms) {
