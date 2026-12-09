@@ -1,21 +1,26 @@
-// Sprinkle Farm v2 rules (docs/PRD-v2.md, milestones M2 + M3).
+// Sprinkle Farm v2 rules (docs/PRD-v2.md).
 //
 // Changes from the v1 port (js/v1/rules.js):
 // - One farm that never resets: an archipelago of shaped islands
-//   (js/farmgrowth.js) grown with "Grow Farm" instead of levels.
+//   (js/farmgrowth.js) grown with "Grow Farm" instead of levels (M3).
 // - Crops grow by wall-clock timestamps, so they keep growing while the tab
-//   is hidden or closed. Helpers and raiders only move while the game runs.
+//   is hidden or closed. Helpers, raiders and bramble spreading only move
+//   while the game runs (M2).
 // - No Helper Revolution. Each helper costs more than the last, with a cap
-//   that grows with the farm.
-// - Helpers walk over land and bridges (shortest path) to the nearest job.
+//   that grows with the farm (M2).
+// - Helpers walk over land and bridges (shortest path) to the nearest job,
+//   and run to candy-blast foxes and burglars (M3, M5 §6.1).
 // - Raiders target one island, arriving from its sky edge. Spawn rates scale
-//   with tiles owned; fox groups are capped at 8.
+//   with tiles owned; fox groups are capped at 8 (M3).
+// - Blackberry brambles creep over the farm, even over crops (M5 §6.5).
+// - Crop picker, golden crops and the Candy Collection book (M5 §6.4).
 //
 // Pure functions: state in, new state out. `now` (ms) and `rng` are passed
-// in so tests can control time and chance.
+// in so tests can control time and chance. Things the UI should react to
+// (sounds, effects) are queued in `state.events`.
 import { ISLANDS, newFarm, grow, currentIsland, progressOf } from '../farmgrowth.js';
 
-export const TILE = Object.freeze({ GRASS: 'GRASS', PLOWED: 'PLOWED', PLANTED: 'PLANTED' });
+export const TILE = Object.freeze({ GRASS: 'GRASS', PLOWED: 'PLOWED', PLANTED: 'PLANTED', BRAMBLE: 'BRAMBLE' });
 
 export const TICK_MS = 100;
 export const GROW_MS = 20000;
@@ -35,6 +40,19 @@ export const MAX_FOX_GROUP = 8;
 export const FOX_BOUNTY = 50;
 export const BABY_FOX_BOUNTY = 20;
 export const BURGLAR_BOUNTY = 100;
+/** A helper candy-blasts a raider within this many tiles. */
+export const BLAST_RANGE = 0.6;
+
+export const GOLDEN_CHANCE = 0.05;
+export const GOLDEN_MULTIPLIER = 5;
+
+// Brambles (§6.5). Times in ticks of TICK_MS.
+export const BRAMBLE_MIN_TILES = 12;
+export const BRAMBLE_ARRIVAL_TICKS = [1200, 1800];   // 2–3 minutes
+export const BRAMBLE_SPREAD_TICKS = 100;             // every 10 s…
+export const BRAMBLE_SPREAD_CHANCE = 0.5;            // …a 50% chance…
+export const BRAMBLE_SPREAD_AT = 0.6;                // …once 60% grown
+export const BRAMBLE_BERRY_VALUE = 5;                // × Plow level, when ripe
 
 export const CROP_VALUES = Object.freeze({
   SPRINKLE_TREE: 10, DONUT_BUSH: 25, CAKE_VINE: 60, LOLLIPOP_SUNFLOWER: 150, BROWNIE_TREE: 400,
@@ -60,12 +78,13 @@ export function unlockedCrops(plowLevel) {
   for (let n = 2; n <= plowLevel; n++) if (isPrime(n) && CROP_ORDER[++tier]) out.push(CROP_ORDER[tier]);
   return out;
 }
-export const activeCrop = (plowLevel) => unlockedCrops(plowLevel).at(-1);
+export const bestCrop = (plowLevel) => unlockedCrops(plowLevel).at(-1);
 /** Plow level at which each crop unlocks: 1, 2, 3, 5, 7, 11 … 97. */
 export const UNLOCK_PLOW = Object.freeze(CROP_ORDER.map((id) => {
-  for (let p = 1; ; p++) if (activeCrop(p) === id) return p;
+  for (let p = 1; ; p++) if (bestCrop(p) === id) return p;
 }));
-export const harvestValue = (cropId, plowLevel) => (CROP_VALUES[cropId] ?? 10) * plowLevel;
+export const harvestValue = (cropId, plowLevel, golden = false) =>
+  (CROP_VALUES[cropId] ?? 10) * plowLevel * (golden ? GOLDEN_MULTIPLIER : 1);
 
 // ---- Map -------------------------------------------------------------------
 
@@ -103,12 +122,17 @@ export function newGame() {
     plowLevel: 1,
     helperSpeedLevel: 1,
     farm,              // { land: Set<key>, bridges: Set<key> } from farmgrowth
-    tiles,             // key -> { x, y, type, cropType?, plantedAt? }
+    tiles,             // key -> tile (see TILE); crops: cropType, plantedAt, golden
     helpers: [],
     foxes: [],
     burglars: [],
     harvested: 0,
-    events: [],        // for the UI: island complete, bridge laid…
+    collection: {},    // cropId -> times harvested (the Candy Collection book)
+    selectedCrop: null, // null: always plant the best unlocked crop
+    sound: true,
+    brambleTimer: BRAMBLE_ARRIVAL_TICKS[0], // ticks until a bramble may sprout
+    clock: 0,          // ticks the game has run (drives spreading)
+    events: [],        // for the UI: sounds and effects
   };
 }
 
@@ -120,9 +144,26 @@ export const shownIsland = (s) => Math.min(islandIndex(s), ISLANDS.length - 1);
 export const islandProgress = (s) => progressOf(s.farm, shownIsland(s));
 
 export const hasCrop = (t) => t.type === TILE.PLANTED;
-export const growth = (t, now) => (hasCrop(t) ? Math.min(1, Math.max(0, (now - t.plantedAt) / GROW_MS)) : 0);
+export const isBramble = (t) => t.type === TILE.BRAMBLE;
+/** Growth 0..1 of a crop or bramble. */
+export const growth = (t, now) =>
+  (hasCrop(t) || isBramble(t) ? Math.min(1, Math.max(0, (now - t.plantedAt) / GROW_MS)) : 0);
 export const isReady = (t, now) => hasCrop(t) && now - t.plantedAt >= GROW_MS;
 export const walkable = (s, x, y) => s.farm.land.has(key(x, y)) || s.farm.bridges.has(key(x, y));
+export const brambleCount = (s) => Object.values(s.tiles).filter(isBramble).length;
+
+/** The crop that clicks and helpers plant: the picked one, or the best. */
+export function activeCrop(s) {
+  const unlocked = unlockedCrops(s.plowLevel);
+  return s.selectedCrop && unlocked.includes(s.selectedCrop) ? s.selectedCrop : unlocked.at(-1);
+}
+
+export function pickCrop(s, id) {
+  if (id !== null && !unlockedCrops(s.plowLevel).includes(id)) return s;
+  return { ...s, selectedCrop: id };
+}
+
+export const toggleSound = (s) => ({ ...s, sound: !s.sound });
 
 // ---- Costs -----------------------------------------------------------------
 
@@ -135,10 +176,11 @@ export const landChunk = (s) => 3 + Math.floor(tileCount(s) / 100);
 
 /**
  * Land is priced against "par": the crop and Plow level a player would
- * usually have at this farm size, with the crop ladder front-loaded (the Plow
- * climbs fast early, as in v1), reaching the last crop near the end. A chunk costs LAND_CYCLES harvests of the whole
- * farm at par. So land stays cheap early, steep later, and it keeps pace
- * with income however fast crops and Plow upgrades compound.
+ * usually have at this farm size, with the crop ladder front-loaded (the
+ * Plow climbs fast early, as in v1) and reaching the last crop near the end.
+ * A chunk costs LAND_CYCLES harvests of the whole farm at par. So land stays
+ * cheap early, steep later, and keeps pace with income however fast crops
+ * and Plow upgrades compound.
  */
 export function parValue(tiles) {
   const start = ISLANDS[0].tiles.length;
@@ -151,58 +193,95 @@ export function parValue(tiles) {
 }
 export const landCost = (s) => Math.floor(LAND_CYCLES * tileCount(s) * parValue(tileCount(s)));
 
-// ---- Player actions ----------------------------------------------------------
+// ---- Working a tile ----------------------------------------------------------
 
-/** What working a tile does (a click, or a helper finishing a job). */
-export function workTile(tile, plowLevel, now) {
-  if (tile.type === TILE.GRASS) return { tile: { ...tile, type: TILE.PLOWED }, gold: 0, harvested: null };
-  if (tile.type === TILE.PLOWED) {
-    return { tile: { ...tile, type: TILE.PLANTED, cropType: activeCrop(plowLevel), plantedAt: now }, gold: 0, harvested: null };
+/**
+ * What working a tile does (a player click, or a helper finishing a job).
+ * Returns { tile, gold, event } where event describes it for the UI, or
+ * tile === input when nothing happens.
+ */
+export function workTile(tile, s, now, rng) {
+  const { x, y } = tile;
+  switch (tile.type) {
+    case TILE.GRASS:
+      return { tile: { x, y, type: TILE.PLOWED }, gold: 0, event: { type: 'plow', x, y } };
+    case TILE.PLOWED: {
+      const golden = rng() < GOLDEN_CHANCE;
+      const t = { x, y, type: TILE.PLANTED, cropType: activeCrop(s), plantedAt: now };
+      if (golden) t.golden = true;
+      return { tile: t, gold: 0, event: { type: 'plant', x, y, golden } };
+    }
+    case TILE.PLANTED: {
+      if (!isReady(tile, now)) return { tile, gold: 0, event: null };
+      const gold = harvestValue(tile.cropType, s.plowLevel, tile.golden);
+      return {
+        tile: { x, y, type: TILE.PLOWED },
+        gold,
+        event: { type: 'harvest', x, y, gold, crop: tile.cropType, golden: Boolean(tile.golden) },
+      };
+    }
+    case TILE.BRAMBLE: {
+      // Ripping out: always allowed. A smothered crop comes back where it
+      // stopped; otherwise the tile is left plowed. Ripe berries pay a little.
+      const ripe = now - tile.plantedAt >= GROW_MS;
+      const gold = ripe ? BRAMBLE_BERRY_VALUE * s.plowLevel : 0;
+      let t = { x, y, type: TILE.PLOWED };
+      if (tile.under) {
+        t = { x, y, type: TILE.PLANTED, cropType: tile.under.cropType, plantedAt: now - tile.under.grown };
+        if (tile.under.golden) t.golden = true;
+      }
+      return { tile: t, gold, event: { type: 'rip', x, y, gold } };
+    }
+    default:
+      return { tile, gold: 0, event: null };
   }
-  if (isReady(tile, now)) {
-    return {
-      tile: { x: tile.x, y: tile.y, type: TILE.PLOWED },
-      gold: harvestValue(tile.cropType, plowLevel),
-      harvested: tile.cropType,
-    };
-  }
-  return { tile, gold: 0, harvested: null }; // still growing
 }
 
-function applyWork(s, k, now) {
+/** Apply working tile k to the state (shared by clicks and helpers). */
+function applyWork(s, k, now, rng, by) {
   const t = s.tiles[k];
   if (!t) return s;
-  const r = workTile(t, s.plowLevel, now);
+  const r = workTile(t, s, now, rng);
   if (r.tile === t) return s;
-  return {
-    ...s,
-    tiles: { ...s.tiles, [k]: r.tile },
-    gold: s.gold + r.gold,
-    harvested: s.harvested + (r.harvested ? 1 : 0),
-  };
+  const next = { ...s, tiles: { ...s.tiles, [k]: r.tile }, gold: s.gold + r.gold, events: [...s.events, { ...r.event, by }] };
+  if (r.event.type === 'harvest') {
+    next.harvested = s.harvested + 1;
+    const first = !s.collection[r.event.crop];
+    next.collection = { ...s.collection, [r.event.crop]: (s.collection[r.event.crop] || 0) + 1 };
+    if (first) next.events.push({ type: 'collected', crop: r.event.crop });
+  }
+  return next;
 }
 
-export const clickTile = (s, x, y, now) => applyWork(s, key(x, y), now);
+export const clickTile = (s, x, y, now, rng = Math.random) => applyWork(s, key(x, y), now, rng, 'player');
+
+// ---- Shop --------------------------------------------------------------------
+
+const bought = (s, what) => ({ ...s, events: [...s.events, { type: 'buy', what }] });
 
 export function buyPlow(s) {
   const c = plowCost(s);
-  return s.gold >= c ? { ...s, gold: s.gold - c, plowLevel: s.plowLevel + 1 } : s;
+  if (s.gold < c) return s;
+  const next = bought({ ...s, gold: s.gold - c, plowLevel: s.plowLevel + 1 }, 'plow');
+  const fresh = bestCrop(next.plowLevel);
+  if (fresh !== bestCrop(s.plowLevel)) next.events.push({ type: 'unlock', crop: fresh });
+  return next;
 }
 
 export function buySpeed(s) {
   const c = speedCost(s);
-  return s.gold >= c ? { ...s, gold: s.gold - c, helperSpeedLevel: s.helperSpeedLevel + 1 } : s;
+  return s.gold >= c ? bought({ ...s, gold: s.gold - c, helperSpeedLevel: s.helperSpeedLevel + 1 }, 'speed') : s;
 }
 
 export const canHire = (s) => s.helpers.length < helperCap(s) && s.gold >= helperCost(s);
 
 export function buyHelper(s) {
   if (!canHire(s)) return s;
-  return { ...s, gold: s.gold - helperCost(s), helpers: [...s.helpers, makeHelper(0, 0)] };
+  return bought({ ...s, gold: s.gold - helperCost(s), helpers: [...s.helpers, makeHelper(0, 0)] }, 'helper');
 }
 
 export function makeHelper(x, y) {
-  return { id: newId(), x, y, path: [], target: null, workTimer: 0 };
+  return { id: newId(), x, y, path: [], target: null, chase: null, workTimer: 0, dir: 1 };
 }
 
 export const canGrow = (s) => !farmComplete(s) && s.gold >= landCost(s);
@@ -210,7 +289,7 @@ export const canGrow = (s) => !farmComplete(s) && s.gold >= landCost(s);
 /**
  * Grow Farm: add the next few tiles to the current island (laying its bridge
  * first if it's new). Finishing an island pays a bonus. Adds events:
- * { type: 'bridge', island }, { type: 'island', island, bonus }.
+ * { type: 'bridge', island }, { type: 'island', island, bonus }, { type: 'land', keys }.
  */
 export function buyLand(s) {
   if (!canGrow(s)) return s;
@@ -219,11 +298,12 @@ export function buyLand(s) {
   const farm = { land: new Set(s.farm.land), bridges: new Set(s.farm.bridges) };
   const added = grow(farm, landChunk(s));
   const tiles = { ...s.tiles };
-  const events = [...s.events];
+  const events = [...s.events, { type: 'buy', what: 'land' }];
   for (const a of added) {
     if (a.kind === 'land') tiles[a.key] = tileFromLand(a.key);
   }
-  if (added.some((a) => a.kind === 'bridge')) events.push({ type: 'bridge', island: added.find((a) => a.kind === 'bridge').island });
+  const bridge = added.find((a) => a.kind === 'bridge');
+  if (bridge) events.push({ type: 'bridge', island: bridge.island });
   let gold = s.gold - cost;
   const next = { ...s, farm, tiles, gold, events };
   const after = islandIndex(next);
@@ -236,16 +316,33 @@ export function buyLand(s) {
   return { ...next, gold, events };
 }
 
-export function scareFox(s, id) {
-  const f = s.foxes.find((x) => x.id === id);
-  if (!f) return s;
-  return { ...s, foxes: s.foxes.filter((x) => x.id !== id), gold: s.gold + (f.isBaby ? BABY_FOX_BOUNTY : FOX_BOUNTY) };
-}
+// ---- Candy Blast -------------------------------------------------------------
 
-export function catchBurglar(s, id) {
-  if (!s.burglars.some((b) => b.id === id)) return s;
-  return { ...s, burglars: s.burglars.filter((b) => b.id !== id), gold: s.gold + BURGLAR_BOUNTY };
+/** Candy-blast a fox or burglar by id (player click or helper). */
+export function blast(s, id, by = 'player') {
+  const f = s.foxes.find((x) => x.id === id);
+  if (f) {
+    const bounty = f.isBaby ? BABY_FOX_BOUNTY : FOX_BOUNTY;
+    return {
+      ...s,
+      foxes: s.foxes.filter((x) => x !== f),
+      gold: s.gold + bounty,
+      events: [...s.events, { type: 'blast', kind: 'fox', baby: Boolean(f.isBaby), x: f.x, y: f.y, gold: bounty, by }],
+    };
+  }
+  const b = s.burglars.find((x) => x.id === id);
+  if (b) {
+    return {
+      ...s,
+      burglars: s.burglars.filter((x) => x !== b),
+      gold: s.gold + BURGLAR_BOUNTY,
+      events: [...s.events, { type: 'blast', kind: 'burglar', x: b.x, y: b.y, gold: BURGLAR_BOUNTY, by }],
+    };
+  }
+  return s;
 }
+export const scareFox = (s, id) => blast(s, id);
+export const catchBurglar = (s, id) => blast(s, id);
 
 export const takeEvents = (s) => [s.events, s.events.length ? { ...s, events: [] } : s];
 
@@ -295,24 +392,41 @@ function nearestWalkable(s, x, y) {
 }
 
 /**
- * A helper's next job: the nearest ready crop; if there are none anywhere,
- * the nearest grass; then the nearest plowed tile to plant (v1's priority,
- * but nearest instead of random). Tiles other helpers are heading for are
- * skipped. Returns { target: key, path } or null.
+ * Job priority (§6.5): ripe crops, then brambles, then grass, then plowed
+ * tiles to plant. The helper goes to the nearest tile of the most important
+ * kind that exists anywhere, skipping tiles other helpers are heading for.
  */
+const JOBS = [
+  (t, now) => isReady(t, now),
+  (t) => isBramble(t),
+  (t) => t.type === TILE.GRASS,
+  (t) => t.type === TILE.PLOWED,
+];
+
+/** A helper's next job: { target: key, path } or null. */
 export function findJob(s, h, now, claimed) {
   const [sx, sy] = nearestWalkable(s, h.x, h.y) ?? [0, 0];
-  const anyReady = Object.values(s.tiles).some((t) => isReady(t, now) && !claimed.has(key(t.x, t.y)));
-  const anyGrass = Object.values(s.tiles).some((t) => t.type === TILE.GRASS && !claimed.has(key(t.x, t.y)));
-  const wanted = (t) => (anyReady ? isReady(t, now) : anyGrass ? t.type === TILE.GRASS : t.type === TILE.PLOWED);
+  const free = Object.values(s.tiles).filter((t) => !claimed.has(key(t.x, t.y)));
+  const job = JOBS.find((want) => free.some((t) => want(t, now)));
+  if (!job) return null;
   const path = search(s, sx, sy, (k) => {
     const t = s.tiles[k];
-    return Boolean(t && !claimed.has(k) && wanted(t));
+    return Boolean(t && !claimed.has(k) && job(t, now));
   });
   if (!path) return null;
   const end = path.length ? path.at(-1) : [sx, sy];
   // Start the walk from where the helper actually stands.
   return { target: key(end[0], end[1]), path: [[sx, sy], ...path] };
+}
+
+/** Path toward the walkable tile nearest a raider (it may be over the sky). */
+function chasePath(s, h, r) {
+  const [sx, sy] = nearestWalkable(s, h.x, h.y) ?? [0, 0];
+  const goal = nearestWalkable(s, r.x, r.y);
+  if (!goal) return [];
+  const gk = key(goal[0], goal[1]);
+  const path = search(s, sx, sy, (k) => k === gk) ?? [];
+  return [[sx, sy], ...path];
 }
 
 // ---- Simulation tick (every 100 ms while the game is visible) ---------------------
@@ -324,6 +438,7 @@ export const workTicks = (speedLevel) => Math.max(5, Math.floor(20 / speedLevel)
 export const helperStep = (s) => 0.1 * s.helperSpeedLevel;
 
 const pick = (list, rng) => list[Math.floor(rng() * list.length)];
+const xy = (t) => [t.x, t.y];
 
 function foxGroupSize(s, family) {
   const tl = threatLevel(s);
@@ -335,7 +450,7 @@ function foxGroupSize(s, family) {
 /** Crop tiles on island i. */
 const cropsOn = (tiles, i) => Object.values(tiles).filter((t) => hasCrop(t) && ISLAND_OF.get(key(t.x, t.y)) === i);
 
-function spawnRaiders(s, tiles, rng) {
+function spawnRaiders(s, tiles, rng, events) {
   const foxes = s.foxes.map((f) => ({ ...f }));
   const burglars = s.burglars.map((b) => ({ ...b }));
   const crops = Object.values(tiles).filter(hasCrop);
@@ -348,41 +463,35 @@ function spawnRaiders(s, tiles, rng) {
       const b = ISLAND_BOUNDS[island];
       for (let i = 0; i < n; i++) {
         foxes.push({
-          id: newId(),
-          island,
+          id: newId(), island,
           x: b.minX - 1 - i * 0.8,
           y: b.minY + Math.floor(rng() * (b.maxY - b.minY + 1)),
           exitX: b.minX - 2,
-          targetX: null,
-          targetY: null,
-          eaten: 0,
-          isLeaving: false,
+          targetX: null, targetY: null,
+          eaten: 0, isLeaving: false,
           speed: 0.15 + rng() * 0.05,
           isBaby: family && i > 0,
         });
       }
+      events.push({ type: 'arrive', kind: 'fox', count: n });
     }
   }
   if (burglars.length === 0 && rng() < burglarChance(s) && crops.length) {
     const island = ISLAND_OF.get(key(...xy(pick(crops, rng))));
     const b = ISLAND_BOUNDS[island];
     burglars.push({
-      id: newId(),
-      island,
+      id: newId(), island,
       x: b.maxX + 1,
       y: b.minY + Math.floor(rng() * (b.maxY - b.minY + 1)),
       exitX: b.maxX + 2,
-      targetX: null,
-      targetY: null,
-      cropsTrampled: 0,
-      isLeaving: false,
+      targetX: null, targetY: null,
+      cropsTrampled: 0, isLeaving: false,
       speed: 0.1,
     });
+    events.push({ type: 'arrive', kind: 'burglar', count: 1 });
   }
   return { foxes, burglars };
 }
-
-const xy = (t) => [t.x, t.y];
 
 /** Move one raider; returns { keep, tiles }. Raiders eat crops on their own island. */
 function moveRaider(r, tiles, limit, countKey, dir, rng) {
@@ -416,17 +525,95 @@ function moveRaider(r, tiles, limit, countKey, dir, rng) {
     } else {
       r.x += (dx / d) * r.speed;
       r.y += (dy / d) * r.speed;
+      r.dir = dx < 0 ? -1 : 1;
     }
   }
   return { keep: true, tiles };
 }
 
+/** Walk along h.path by up to `step` tiles. */
+function walk(h, step) {
+  while (step > 0 && h.path.length) {
+    const [wx, wy] = h.path[0];
+    const dx = wx - h.x, dy = wy - h.y;
+    const d = Math.hypot(dx, dy);
+    if (Math.abs(dx) > 1e-6) h.dir = dx < 0 ? -1 : 1;
+    if (d <= step) {
+      h.x = wx; h.y = wy;
+      step -= d;
+      h.path = h.path.slice(1);
+    } else {
+      h.x += (dx / d) * step;
+      h.y += (dy / d) * step;
+      step = 0;
+    }
+  }
+}
+
+// ---- Brambles ------------------------------------------------------------------
+
+/** Land tiles at an island's edge (a side open to the sky). */
+const isEdge = (s, t) => DIRS.some(([dx, dy]) => !s.farm.land.has(key(t.x + dx, t.y + dy)));
+
+/** Smother whatever is on tile t with a fresh bramble. */
+function overgrow(t, now) {
+  const b = { x: t.x, y: t.y, type: TILE.BRAMBLE, plantedAt: now, under: null };
+  if (hasCrop(t)) {
+    b.under = { cropType: t.cropType, grown: Math.min(GROW_MS, Math.max(0, now - t.plantedAt)), golden: Boolean(t.golden) };
+  }
+  return b;
+}
+
+function brambles(s, tiles, now, rng, events) {
+  let timer = s.brambleTimer;
+  const all = Object.values(tiles);
+  const patch = all.filter(isBramble);
+
+  // Arrival: a new one only when there are none, on a big enough farm.
+  if (patch.length === 0 && tileCount(s) >= BRAMBLE_MIN_TILES) {
+    timer -= 1;
+    if (timer <= 0) {
+      const spots = all.filter((t) => (t.type === TILE.GRASS || t.type === TILE.PLOWED) && isEdge(s, t));
+      if (spots.length) {
+        const t = pick(spots, rng);
+        tiles = { ...tiles, [key(t.x, t.y)]: overgrow(t, now) };
+        events.push({ type: 'sprout', x: t.x, y: t.y });
+      }
+      const [lo, hi] = BRAMBLE_ARRIVAL_TICKS;
+      timer = lo + Math.floor(rng() * (hi - lo + 1));
+    }
+  }
+
+  // Spreading, every BRAMBLE_SPREAD_TICKS.
+  if (patch.length && (s.clock + 1) % BRAMBLE_SPREAD_TICKS === 0) {
+    for (const b of patch) {
+      if (growth(b, now) < BRAMBLE_SPREAD_AT || rng() >= BRAMBLE_SPREAD_CHANCE) continue;
+      const near = DIRS.map(([dx, dy]) => tiles[key(b.x + dx, b.y + dy)]).filter((t) => t && !isBramble(t));
+      if (!near.length) continue;
+      const t = pick(near, rng);
+      tiles = { ...tiles, [key(t.x, t.y)]: overgrow(t, now) };
+    }
+  }
+  return { tiles, timer };
+}
+
+// ---- Tick ------------------------------------------------------------------------
+
 export function tick(s, now, rng = Math.random) {
+  const events = [...s.events];
   let tiles = s.tiles;
   let gold = s.gold;
   let harvested = s.harvested;
+  let collection = s.collection;
 
-  const { foxes, burglars } = spawnRaiders(s, tiles, rng);
+  const br = brambles(s, tiles, now, rng, events);
+  tiles = br.tiles;
+
+  const spawned = spawnRaiders(s, tiles, rng, events);
+  let foxes = spawned.foxes;
+  let burglars = spawned.burglars;
+  const raiders = () => [...foxes, ...burglars];
+  const blasted = new Set();
 
   // Helpers.
   const claimed = new Set(s.helpers.map((h) => h.target).filter(Boolean));
@@ -434,50 +621,63 @@ export function tick(s, now, rng = Math.random) {
   for (const h0 of s.helpers) {
     const h = { ...h0 };
     if (h.workTimer > 0) {
+      // Midway through a job: finish it first.
       h.workTimer -= 1;
       if (h.workTimer === 0) {
-        const t = tiles[h.target];
-        if (t) {
-          const r = workTile(t, s.plowLevel, now);
-          if (r.tile !== t) {
-            tiles = { ...tiles, [h.target]: r.tile };
-            gold += r.gold;
-            if (r.harvested) harvested += 1;
-          }
-        }
+        const cur = { ...s, tiles, gold, harvested, collection, events: [] };
+        const done = applyWork(cur, h.target, now, rng, 'helper');
+        tiles = done.tiles;
+        gold = done.gold;
+        harvested = done.harvested;
+        collection = done.collection;
+        events.push(...done.events);
         claimed.delete(h.target);
         h.target = null;
       }
-    } else {
-      if (!h.target) {
-        const job = findJob({ ...s, tiles }, h, now, claimed);
-        if (job) {
-          h.target = job.target;
-          h.path = job.path;
-          claimed.add(job.target);
-        }
+      helpers.push(h);
+      continue;
+    }
+
+    // Raiders about? Drop the farm job and go candy-blast the nearest.
+    const live = raiders().filter((r) => !blasted.has(r.id));
+    if (live.length) {
+      const r = live.reduce((a, b) => (Math.hypot(a.x - h.x, a.y - h.y) <= Math.hypot(b.x - h.x, b.y - h.y) ? a : b));
+      if (h.target) { claimed.delete(h.target); h.target = null; }
+      if (h.chase !== r.id || s.clock % 10 === 0) {
+        h.chase = r.id;
+        h.path = chasePath({ ...s, tiles }, h, r);
       }
-      if (h.target) {
-        let step = helperStep(s);
-        while (step > 0 && h.path.length) {
-          const [wx, wy] = h.path[0];
-          const dx = wx - h.x, dy = wy - h.y;
-          const d = Math.hypot(dx, dy);
-          if (d <= step) {
-            h.x = wx; h.y = wy;
-            step -= d;
-            h.path = h.path.slice(1);
-          } else {
-            h.x += (dx / d) * step;
-            h.y += (dy / d) * step;
-            step = 0;
-          }
-        }
-        if (!h.path.length) h.workTimer = workTicks(s.helperSpeedLevel);
+      walk(h, helperStep(s));
+      if (Math.hypot(r.x - h.x, r.y - h.y) <= BLAST_RANGE) {
+        blasted.add(r.id);
+        const bounty = r.isBaby ? BABY_FOX_BOUNTY : r.cropsTrampled !== undefined ? BURGLAR_BOUNTY : FOX_BOUNTY;
+        gold += bounty;
+        const kind = r.cropsTrampled !== undefined ? 'burglar' : 'fox';
+        events.push({ type: 'blast', kind, baby: Boolean(r.isBaby), x: r.x, y: r.y, gold: bounty, by: 'helper', hx: h.x, hy: h.y });
+        h.chase = null;
+        h.path = [];
       }
+      helpers.push(h);
+      continue;
+    }
+    h.chase = null;
+
+    if (!h.target) {
+      const job = findJob({ ...s, tiles }, h, now, claimed);
+      if (job) {
+        h.target = job.target;
+        h.path = job.path;
+        claimed.add(job.target);
+      }
+    }
+    if (h.target) {
+      walk(h, helperStep(s));
+      if (!h.path.length) h.workTimer = workTicks(s.helperSpeedLevel);
     }
     helpers.push(h);
   }
+  foxes = foxes.filter((f) => !blasted.has(f.id));
+  burglars = burglars.filter((b) => !blasted.has(b.id));
 
   const foxesOut = [];
   for (const f of foxes) {
@@ -492,5 +692,9 @@ export function tick(s, now, rng = Math.random) {
     if (r.keep) burglarsOut.push(b);
   }
 
-  return { ...s, tiles, gold, harvested, helpers, foxes: foxesOut, burglars: burglarsOut };
+  return {
+    ...s, tiles, gold, harvested, collection, helpers,
+    foxes: foxesOut, burglars: burglarsOut,
+    brambleTimer: br.timer, clock: s.clock + 1, events,
+  };
 }

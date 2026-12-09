@@ -13,11 +13,14 @@ rebuild as a proper project.
 Live at **https://jackfhebert.github.io/Sprinkle-farm-2/**, published from
 `main`.
 
-- **Play** (`play.html`): the game. One farm that grows island by island
-  (Grow Farm), saves by itself, and keeps crops growing while you're away.
-  Drag to look around, scroll or use the buttons to zoom. Keyboard: G grow,
-  P plow, H helper, S speed, F my island, 0 whole farm. The flat graphics
-  are temporary; the 2.5D look arrives in milestone M4.
+- **Play** (`play.html`): the game, in an angled 2.5D view. One farm that
+  grows island by island (Grow Farm), saves by itself, and keeps crops
+  growing while you're away. Helpers candy-blast foxes and burglars,
+  blackberry brambles creep in, some crops grow golden, and the Candy
+  Collection book fills up as you harvest. Pick which candy to plant in the
+  Planting bar. Sound effects, with a mute button. Drag to look around,
+  scroll or use the buttons to zoom. Keyboard: G grow, P plow, H helper,
+  S speed, B book, F my island, 0 whole farm.
 - **Original v1** (`v1.html`): a faithful rebuild of the first version, kept
   for comparison.
 - **Art lab** (`art-lab.html`): the v2 art style, every crop at every growth
@@ -55,7 +58,8 @@ v1.html              the original v1, rebuilt
 art-lab.html         art lab
 js/version.js        APP_VERSION, shown on screen
 js/game/             the game: rules.js (pure rules), save.js (autosave),
-                     camera.js (pan/zoom maths), render.js (drawing),
+                     camera.js (pan/zoom maths), render.js (2.5D drawing
+                     with js/art), sound.js (Web Audio effects),
                      format.js (1.2K, 3.4M…), main.js (loop, input, HUD)
 js/v1/               the v1 port: rules.js (pure rules), view.js (layout and
                      hit-testing), render.js + crop-art.js (v1 drawings),

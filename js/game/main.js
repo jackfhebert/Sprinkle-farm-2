@@ -1,21 +1,34 @@
-// Sprinkle Farm v2 page: game loop, autosave, camera, input and HUD.
+// Sprinkle Farm v2 page: game loop, autosave, camera, input, sound and HUD.
 import * as G from './rules.js';
 import * as Save from './save.js';
 import * as Cam from './camera.js';
-import { drawWorld, burstConfetti } from './render.js';
+import { drawWorld, burstConfetti, spawnEffects } from './render.js';
+import { createSound, soundFor } from './sound.js';
 import { fmt } from './format.js';
 import { ISLANDS } from '../farmgrowth.js';
+import { CROP_BY_ID, drawCrop } from '../art/crops.js';
 import { APP_VERSION } from '../version.js';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('farm');
 const ctx = canvas.getContext('2d');
+const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
 
 const loaded = Save.load();
 let game = loaded ?? G.newGame();
 let W = 800, H = 600;
 
-const ui = { hover: null, blast: null, pops: new Map(), confetti: [] };
+const groundCanvas = document.createElement('canvas');
+const ui = {
+  hover: null, farmer: null, pops: new Map(), effects: [], confetti: [], tumbles: [], shakeUntil: 0, reduced,
+  ground: groundCanvas.getContext ? { canvas: groundCanvas, ctx: groundCanvas.getContext('2d'), dpr: 1 } : null,
+};
+
+const sound = createSound();
+sound.setEnabled(game.sound);
+const unlockAudio = () => sound.unlock();
+window.addEventListener('pointerdown', unlockAudio);
+window.addEventListener('keydown', unlockAudio);
 
 // ---- Camera ----------------------------------------------------------------
 
@@ -30,32 +43,34 @@ function islandBox(i) {
     box.minX = Math.min(box.minX, p.x); box.maxX = Math.max(box.maxX, p.x);
     box.minY = Math.min(box.minY, p.y); box.maxY = Math.max(box.maxY, p.y);
   }
+  box.maxY += 1; // room for the soil cliff and tall crops
   return box;
 }
 
-const hudPad = () => (W < 768 ? 30 : 60);
+const hudPad = () => (W < 900 ? 30 : 70);
 const frameIsland = () => {
   const i = G.shownIsland(game);
   const started = G.islandProgress(game) > 0 || game.farm.bridges.size > 0 || i === 0;
   // Before the next island has started, frame the one just finished.
-  return Cam.frame(islandBox(started ? i : Math.max(0, i - 1)), W, H - 120, { pad: hudPad() });
+  return Cam.frame(islandBox(started ? i : Math.max(0, i - 1)), W, H - 160, { pad: hudPad() });
 };
 const frameWhole = () => {
   const pts = [...game.farm.land, ...game.farm.bridges].map((k) => k.split(',').map(Number));
   if (!G.farmComplete(game)) pts.push(...ISLANDS[G.shownIsland(game)].tiles);
-  return Cam.frame(Cam.boxOf(pts), W, H - 120, { pad: hudPad(), minTile: Cam.MIN_TILE });
+  return Cam.frame(Cam.boxOf(pts), W, H - 160, { pad: hudPad(), minTile: Cam.MIN_TILE });
 };
 
 // ---- Canvas sizing ---------------------------------------------------------
 
 function resize() {
   const r = canvas.getBoundingClientRect();
-  const dpr = window.devicePixelRatio || 1;
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
   W = r.width || 800;
   H = r.height || 600;
   canvas.width = Math.round(W * dpr);
   canvas.height = Math.round(H * dpr);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  if (ui.ground) ui.ground.dpr = dpr;
 }
 new ResizeObserver(resize).observe(canvas);
 resize();
@@ -77,11 +92,20 @@ function frame(t) {
 }
 requestAnimationFrame(frame);
 
-// Helpers and raiders only move while the game is on screen; crops grow by
-// the clock either way.
+// Helpers, raiders and brambles only move while the game is on screen;
+// crops grow by the clock either way.
+let readyCount = 0;
+let tickN = 0;
 setInterval(() => {
   if (document.hidden) return;
   set(G.tick(game, Date.now()));
+  // A tiny twinkle when crops become ready (rate-limited in the sound module).
+  if (++tickN % 5 === 0) {
+    const now = Date.now();
+    const n = Object.values(game.tiles).reduce((c, t) => c + (G.isReady(t, now) ? 1 : 0), 0);
+    if (n > readyCount) sound.play('ready');
+    readyCount = n;
+  }
 }, G.TICK_MS);
 
 const persist = () => Save.save(game, Date.now());
@@ -102,15 +126,31 @@ function set(next) {
 let bannerTimer = 0;
 function handleEvent(e) {
   const now = Date.now();
-  if (e.type === 'land') {
-    e.keys.forEach((k, i) => ui.pops.set(k, now + i * 60));
-  } else if (e.type === 'bridge') {
-    camTarget = Cam.frame(islandBox(e.island), W, H - 120, { pad: hudPad() });
-  } else if (e.type === 'island') {
-    const name = ISLANDS[e.island].shape.name;
-    showBanner(`You grew a ${name} island!`, `Bonus +${fmt(e.bonus)} gold`);
-    burstConfetti(ui.confetti, W, H, now);
-    persist();
+  if (e.gold !== undefined) e.goldText = fmt(e.gold);
+  const name = soundFor(e);
+  if (name) sound.play(name);
+  spawnEffects(ui, e, now, reduced);
+  switch (e.type) {
+    case 'land':
+      e.keys.forEach((k, i) => ui.pops.set(k, now + i * 60));
+      e.keys.slice(0, 6).forEach((_, i) => setTimeout(() => sound.play('pop'), i * 60));
+      break;
+    case 'bridge':
+      camTarget = Cam.frame(islandBox(e.island), W, H - 160, { pad: hudPad() });
+      break;
+    case 'island':
+      showBanner(`You grew a ${ISLANDS[e.island].shape.name} island!`, `Bonus +${fmt(e.bonus)} gold`);
+      burstConfetti(ui.confetti, W, H, now, reduced ? 40 : 120);
+      persist();
+      break;
+    case 'unlock':
+      showBanner(`New candy: ${CROP_BY_ID[e.crop].name}!`, 'Pick it in the Planting bar');
+      break;
+    case 'collected':
+      $('bookNew').hidden = false;
+      break;
+    default:
+      break;
   }
 }
 
@@ -134,6 +174,15 @@ const local = (e) => {
   return { x: e.clientX - r.left, y: e.clientY - r.top };
 };
 
+/** Move the farmer to a tile, with a little hop. */
+function farmerTo(x, y) {
+  const f = ui.farmer;
+  if (f && f.x === x && f.y === y) return;
+  const now = Date.now();
+  const fromX = f ? f.x : x, fromY = f ? f.y : y;
+  ui.farmer = { x, y, fromX, fromY, moveAt: now, actAt: f?.actAt ?? -1e9, dir: x < fromX ? -1 : x > fromX ? 1 : f?.dir ?? 1 };
+}
+
 canvas.addEventListener('pointerdown', (e) => {
   canvas.setPointerCapture?.(e.pointerId);
   const p = local(e);
@@ -148,7 +197,11 @@ canvas.addEventListener('pointerdown', (e) => {
 
 canvas.addEventListener('pointermove', (e) => {
   const p = local(e);
-  if (e.pointerType === 'mouse') ui.hover = Cam.cellAt(cam, W, H, p.x, p.y);
+  if (e.pointerType === 'mouse') {
+    const c = Cam.cellAt(cam, W, H, p.x, p.y);
+    ui.hover = game.tiles[G.key(c.x, c.y)] ? c : null;
+    if (ui.hover) farmerTo(c.x, c.y);
+  }
   if (!pointers.has(e.pointerId)) return;
   pointers.set(e.pointerId, p);
   if (pinch && pointers.size === 2) {
@@ -184,24 +237,22 @@ canvas.addEventListener('pointercancel', (e) => endPointer(e, false));
 canvas.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') ui.hover = null; });
 
 function tap(px, py) {
-  const k = cam.b / 48;
-  const hitR = (r) => Math.max(14, r * k);
-  const centre = (x, y) => Cam.toScreen(cam, W, H, x + 0.5, y + 0.5);
-  for (const f of game.foxes) {
-    const { sx, sy } = centre(f.x, f.y);
-    if (Math.hypot(px - sx, py - sy) < hitR(f.isBaby ? 20 : 30)) {
-      ui.blast = { x: sx, y: sy, time: Date.now() };
-      return set(G.scareFox(game, f.id));
-    }
-  }
-  for (const r of game.burglars) {
+  const k = cam.b / 64;
+  const hitR = (r) => Math.max(16, r * k);
+  // Raiders are drawn standing on their spot; aim a little above the feet.
+  const centre = (x, y) => {
+    const s = Cam.toScreen(cam, W, H, x + 0.5, y + 0.5);
+    return { sx: s.sx, sy: s.sy - 14 * k };
+  };
+  const raiders = [...game.foxes.map((r) => [r, r.isBaby ? 26 : 38]), ...game.burglars.map((r) => [r, 38])];
+  for (const [r, radius] of raiders) {
     const { sx, sy } = centre(r.x, r.y);
-    if (Math.hypot(px - sx, py - sy) < hitR(30)) {
-      ui.blast = { x: sx, y: sy, time: Date.now() };
-      return set(G.catchBurglar(game, r.id));
-    }
+    if (Math.hypot(px - sx, py - sy) < hitR(radius)) return set(G.blast(game, r.id));
   }
   const c = Cam.cellAt(cam, W, H, px, py);
+  if (!game.tiles[G.key(c.x, c.y)]) return;
+  farmerTo(c.x, c.y);
+  ui.farmer.actAt = Date.now();
   set(G.clickTile(game, c.x, c.y, Date.now()));
 }
 
@@ -230,28 +281,118 @@ $('zoomIn').onclick = () => zoomCentre(1.25);
 $('zoomOut').onclick = () => zoomCentre(0.8);
 $('whole').onclick = () => { camTarget = frameWhole(); };
 $('mine').onclick = () => { camTarget = frameIsland(); };
+$('soundBtn').onclick = () => {
+  set(G.toggleSound(game));
+  sound.setEnabled(game.sound);
+  sound.play('tick');
+  persist();
+};
 $('newFarm').onclick = () => {
-  if (!window.confirm('Start a brand new farm? Your gold, land and helpers will be gone.')) return;
+  if (!window.confirm('Start a brand new farm? Your gold, land, helpers and Candy Collection will be gone.')) return;
   Save.clear();
-  game = G.newGame();
+  const keepSound = game.sound;
+  game = { ...G.newGame(), sound: keepSound };
   ui.pops.clear();
+  ui.effects.length = 0;
   camTarget = frameIsland();
   $('menu').open = false;
   renderHud();
   persist();
 };
-$('start').onclick = () => { $('intro').hidden = true; persist(); };
+$('start').onclick = () => { sound.unlock(); $('intro').hidden = true; persist(); };
 if (loaded) $('intro').hidden = true;
 $('ver').textContent = APP_VERSION;
 
+// Crop picker.
+$('picker').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-crop]');
+  if (!b) return;
+  set(G.pickCrop(game, b.dataset.crop === 'best' ? null : b.dataset.crop));
+  sound.play('tick');
+  persist();
+});
+
+// Candy Collection book.
+$('bookBtn').onclick = () => { renderBook(); $('book').hidden = false; $('bookNew').hidden = true; $('bookClose').focus(); };
+$('bookClose').onclick = () => { $('book').hidden = true; $('bookBtn').focus(); };
+$('book').addEventListener('click', (e) => { if (e.target === $('book')) $('book').hidden = true; });
+
 window.addEventListener('keydown', (e) => {
-  if (e.ctrlKey || e.metaKey || e.altKey || e.target.closest?.('input, textarea')) return;
+  if (e.ctrlKey || e.metaKey || e.altKey || e.target.closest?.('input, textarea, select')) return;
+  if (e.key === 'Escape') { $('book').hidden = true; return; }
   const map = { p: actions.plow, g: actions.land, h: actions.helper, s: actions.speed,
     '+': () => zoomCentre(1.25), '=': () => zoomCentre(1.25), '-': () => zoomCentre(0.8),
-    '0': () => { camTarget = frameWhole(); }, f: () => { camTarget = frameIsland(); } };
+    '0': () => { camTarget = frameWhole(); }, f: () => { camTarget = frameIsland(); }, b: () => $('bookBtn').click() };
   const fn = map[e.key.toLowerCase()];
   if (fn) { fn(); e.preventDefault(); }
 });
+
+// ---- Crop icons ------------------------------------------------------------------
+
+/** Draw a crop, fully grown, into a small canvas. Silhouette for the unknown. */
+function cropIcon(id, size, silhouette = false) {
+  const c = document.createElement('canvas');
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  c.width = c.height = Math.round(size * dpr);
+  c.style.width = c.style.height = `${size}px`;
+  const g = c.getContext?.('2d');
+  if (!g) return c;
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  drawCrop(g, CROP_BY_ID[id], size / 2, size * 0.86, size / 110, 1, 0, { sway: 0, readyAge: 9 });
+  if (silhouette) {
+    g.globalCompositeOperation = 'source-in';
+    g.fillStyle = '#6b5a7a';
+    g.fillRect(0, 0, size, size);
+  }
+  c.setAttribute('aria-hidden', 'true');
+  return c;
+}
+
+let pickerKey = '';
+function renderPicker() {
+  const unlocked = G.unlockedCrops(game.plowLevel);
+  const keyNow = `${unlocked.length}:${game.selectedCrop}`;
+  if (keyNow === pickerKey) return;
+  pickerKey = keyNow;
+  const active = G.activeCrop(game);
+  const best = document.createElement('button');
+  best.type = 'button';
+  best.dataset.crop = 'best';
+  best.className = `pick best${game.selectedCrop === null ? ' on' : ''}`;
+  best.setAttribute('aria-pressed', String(game.selectedCrop === null));
+  best.title = 'Always plant the newest candy';
+  best.textContent = 'Newest';
+  const buttons = unlocked.slice().reverse().map((id) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.dataset.crop = id;
+    const on = game.selectedCrop === id;
+    b.className = `pick${on ? ' on' : ''}${!game.selectedCrop && id === active ? ' auto' : ''}`;
+    b.setAttribute('aria-pressed', String(on));
+    b.title = CROP_BY_ID[id].name;
+    b.setAttribute('aria-label', `Plant ${CROP_BY_ID[id].name}`);
+    b.append(cropIcon(id, 40));
+    return b;
+  });
+  $('picker').replaceChildren(best, ...buttons);
+}
+
+function renderBook() {
+  const found = G.CROP_ORDER.filter((id) => game.collection[id]).length;
+  $('bookCount').textContent = `${found} of ${G.CROP_ORDER.length} candies found`;
+  $('bookGrid').replaceChildren(...G.CROP_ORDER.map((id) => {
+    const n = game.collection[id] || 0;
+    const cell = document.createElement('li');
+    cell.className = n ? 'got' : 'missing';
+    cell.append(cropIcon(id, 72, !n));
+    const name = document.createElement('b');
+    name.textContent = n ? CROP_BY_ID[id].name : '???';
+    const count = document.createElement('span');
+    count.textContent = n ? `Harvested ${n.toLocaleString()}` : `Unlocks at Plow ${G.UNLOCK_PLOW[G.CROP_ORDER.indexOf(id)]}`;
+    cell.append(name, count);
+    return cell;
+  }));
+}
 
 // ---- HUD rendering -------------------------------------------------------------
 
@@ -272,7 +413,6 @@ function renderHud() {
   text('gold', fmt(s.gold));
   $('gold').title = Math.floor(s.gold).toLocaleString();
   text('tiles', G.tileCount(s).toLocaleString());
-  text('crop', G.cropName(G.activeCrop(s.plowLevel)));
 
   const i = G.shownIsland(s);
   const pct = Math.floor(G.islandProgress(s) * 100);
@@ -285,16 +425,24 @@ function renderHud() {
   else shop('buyLand', `Grow Farm (+${G.landChunk(s)} tiles)`, `Cost: ${fmt(G.landCost(s))}`, G.canGrow(s));
   const full = s.helpers.length >= G.helperCap(s);
   shop('buyHelper', `Helper (${s.helpers.length}/${G.helperCap(s)})`,
-    full ? `Grow the farm for more` : `Cost: ${fmt(G.helperCost(s))}`, G.canHire(s));
+    full ? 'Grow the farm for more' : `Cost: ${fmt(G.helperCost(s))}`, G.canHire(s));
   shop('buySpeed', `Speed (Lv.${s.helperSpeedLevel})`, `Cost: ${fmt(G.speedCost(s))}`, s.gold >= G.speedCost(s));
 
-  const key = `${s.foxes.length}:${s.burglars.length}`;
+  const brambles = G.brambleCount(s);
+  const key = `${s.foxes.length}:${s.burglars.length}:${brambles}`;
   if (key !== alertKey) {
     alertKey = key;
     $('foxAlert').hidden = s.foxes.length === 0;
     text('foxCount', s.foxes.length === 1 ? '1 Fox!' : `${s.foxes.length} Foxes!`);
     $('burglarAlert').hidden = s.burglars.length === 0;
+    $('brambleAlert').hidden = brambles === 0;
+    text('brambleCount', brambles === 1 ? '1 bramble' : `${brambles} brambles`);
   }
+
+  $('soundBtn').setAttribute('aria-pressed', String(s.sound));
+  $('soundBtn').classList.toggle('off', !s.sound);
+  $('soundBtn').title = s.sound ? 'Sound on (click to mute)' : 'Sound off (click to unmute)';
+  renderPicker();
 }
 
 renderHud();
