@@ -1,189 +1,402 @@
-// Flat renderer for the v2 island farm (M3). It keeps the v1 drawings for
-// crops and characters but lays the ground out foreshortened (tiles DEPTH
-// times as deep as wide), floating in the sky, with candy-cane bridges and
-// a dotted outline of the island being grown. M4 replaces it with 2.5D art.
-import { ISLANDS, DEPTH } from '../farmgrowth.js';
-import { TILE, growth, isReady, key, shownIsland, farmComplete } from './rules.js';
-import { toScreen } from './camera.js';
-import { drawV1Crop } from '../v1/crop-art.js';
-import { drawFox, drawBurglar, drawHelper, drawHoverFarmer, drawBlast } from '../v1/render.js';
+// The 2.5D renderer (PRD v2 §8, milestone M4). Draws the island farm in the
+// angled ¾ top-down view using the art in js/art/: raised tiles with soil
+// cliffs at island edges, candy-cane bridges, every crop at every growth
+// stage, brambles, the farmer (hat and pipe!), helpers, foxes and the
+// shadow-man burglar, all depth-sorted so a fox can walk behind a palm.
+//
+// Static ground is cached in an offscreen canvas (ui.ground) and redrawn
+// only when the tiles or the camera change (§8.7).
+import { ISLANDS } from '../farmgrowth.js';
+import { TILE, GROW_MS, growth, isReady, isBramble, key, shownIsland, farmComplete } from './rules.js';
+import { makeView, drawTile, drawHover, drawBridge, DEPTH } from '../art/tiles.js';
+import { CROP_BY_ID, BRAMBLE, drawCrop } from '../art/crops.js';
+import { drawFarmer, drawHelper, drawFox, drawBurglar } from '../art/characters.js';
+import { sparkle } from '../art/kit.js';
+import { CANDY, EARTH, SPRINKLES } from '../art/palette.js';
 
-const SOIL = { GRASS: '#86efac', PLOWED: '#78350f', PLANTED: '#451a03' };
-const ART_TILE = 48; // the v1 drawings were made for 48 px tiles
-const POP_MS = 450;
-const BLAST_MS = 500;
+const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+const ART_TYPE = { GRASS: 'grass', PLOWED: 'plowed', PLANTED: 'planted', BRAMBLE: 'bramble' };
+const POP_MS = 520;
+const TUMBLE_MS = 650;
+/** Below this tile width crops are drawn as simple dots (the whole-farm view). */
+const DETAIL_T = 16;
 
-const backOut = (t) => {
-  const c = 1.70158;
-  return 1 + (c + 1) * (t - 1) ** 3 + c * (t - 1) ** 2;
-};
+const backOut = (t) => 1 + 2.70158 * (t - 1) ** 3 + 1.70158 * (t - 1) ** 2;
 
-/**
- * @param ui { hover: {x,y}|null, blast: {x,y,time}|null, pops: Map<key, bornAt>, confetti: [] }
- */
-export function drawWorld(ctx, game, cam, w, h, now, ui) {
-  const b = cam.b;
-  const d = b * DEPTH;
-  const k = b / ART_TILE;
-  const at = (x, y) => toScreen(cam, w, h, x, y);
-  const visible = (sx, sy) => sx > -b * 2 && sx < w + b && sy > -b * 3 && sy < h + b * 2;
-
-  // Sky.
-  const sky = ctx.createLinearGradient(0, 0, 0, h);
-  sky.addColorStop(0, '#bfe6ff');
-  sky.addColorStop(1, '#fde7f3');
-  ctx.fillStyle = sky;
-  ctx.fillRect(0, 0, w, h);
-
-  // Dotted outline of the island still to grow.
-  if (!farmComplete(game)) {
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.75)';
-    for (const [x, y] of ISLANDS[shownIsland(game)].tiles) {
-      if (game.farm.land.has(key(x, y))) continue;
-      const { sx, sy } = at(x + 0.5, y + 0.5);
-      if (!visible(sx, sy)) continue;
-      ctx.beginPath();
-      ctx.arc(sx, sy, Math.max(1, b * 0.08), 0, Math.PI * 2);
-      ctx.fill();
-    }
-  }
-
-  // Bridges.
-  for (const bk of game.farm.bridges) {
-    const [x, y] = bk.split(',').map(Number);
-    const { sx, sy } = at(x, y);
-    if (!visible(sx, sy)) continue;
-    drawBridgeTile(ctx, sx, sy, b, d, x + y);
-  }
-
-  // Ground, back to front so a tile's cliff edge overlaps the one behind.
-  const tiles = Object.values(game.tiles).sort((p, q) => p.y - q.y || p.x - q.x);
-  const drawn = [];
-  for (const t of tiles) {
-    let { sx, sy } = at(t.x, t.y);
-    if (!visible(sx, sy)) continue;
-    const born = ui.pops?.get(key(t.x, t.y));
-    let s = 1;
-    if (born !== undefined) {
-      const p = (now - born) / POP_MS;
-      if (p >= 1) ui.pops.delete(key(t.x, t.y));
-      else s = Math.max(0.01, backOut(Math.max(0, p)));
-    }
-    const cx = sx + b / 2, cy = sy + d / 2;
-    const tw = b * s, th = d * s;
-    // A thin earth edge under each tile gives the islands some thickness.
-    ctx.fillStyle = '#a16207';
-    roundRect(ctx, cx - tw / 2 + 0.5, cy - th / 2 + th * 0.35, tw - 1, th * 0.75, Math.min(6, b * 0.15));
-    ctx.fillStyle = SOIL[t.type];
-    roundRect(ctx, cx - tw / 2 + 0.5, cy - th / 2 + 0.5, tw - 1, th - 1, Math.min(8, b * 0.18));
-    drawn.push([t, sx, sy]);
-  }
-
-  // Crops on top, in the same back-to-front order.
-  for (const [t, sx, sy] of drawn) {
-    if (t.type !== TILE.PLANTED) continue;
-    const ready = isReady(t, now);
-    if (k < 0.3) {
-      // Too small for the drawings: a dot.
-      ctx.fillStyle = ready ? '#fbbf24' : '#22c55e';
-      ctx.beginPath();
-      ctx.arc(sx + b / 2, sy + d / 2, Math.max(1, b * 0.25 * (0.4 + growth(t, now) * 0.6)), 0, Math.PI * 2);
-      ctx.fill();
-      continue;
-    }
-    ctx.save();
-    ctx.translate(sx + b / 2, sy + d * 0.8);
-    ctx.scale(k, k);
-    drawV1Crop(ctx, t.cropType, growth(t, now), ready, now);
-    ctx.restore();
-  }
-
-  // The farmer on the hovered tile.
-  if (ui.hover && game.tiles[key(ui.hover.x, ui.hover.y)]) {
-    const { sx, sy } = at(ui.hover.x, ui.hover.y);
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
-    ctx.lineWidth = 2;
-    ctx.strokeRect(sx + 2, sy + 2, b - 4, d - 4);
-    ctx.save();
-    ctx.translate(sx + b / 2, sy + d / 2);
-    ctx.scale(k, k);
-    drawHoverFarmer(ctx, 0, 0);
-    ctx.restore();
-  }
-
-  const scaled = (x, y, fn) => {
-    const { sx, sy } = at(x + 0.5, y + 0.5);
-    if (!visible(sx, sy)) return;
-    ctx.save();
-    ctx.translate(sx, sy);
-    ctx.scale(k, k);
-    fn();
-    ctx.restore();
-  };
-  for (const hp of game.helpers) scaled(hp.x, hp.y, () => drawHelper(ctx, 0, 0, hp.workTimer > 0, now));
-  for (const f of game.foxes) scaled(f.x, f.y, () => drawFox(ctx, 0, 0, f.isBaby));
-  for (const r of game.burglars) scaled(r.x, r.y, () => drawBurglar(ctx, 0, 0));
-
-  if (ui.blast && now - ui.blast.time < BLAST_MS) drawBlast(ctx, ui.blast, now - ui.blast.time);
-  drawConfetti(ctx, ui.confetti, now);
+/** The art view for a camera: tile (x, y) → screen, matching camera.js. */
+export function viewFor(cam, w, h) {
+  return makeView(cam.b, w / 2 - cam.cx * cam.b, h / 2 - cam.cy * cam.b * DEPTH);
 }
 
-function roundRect(ctx, x, y, w, h, r) {
+/**
+ * Draw one frame.
+ * ui: {
+ *   hover: {x,y}|null, farmer: {x,y,fromX,fromY,moveAt,actAt,dir}|null,
+ *   pops: Map<key, bornAt>, effects: [], confetti: [], tumbles: [],
+ *   shakeUntil: ms, ground: {canvas, ctx, dpr}|null, reduced: bool
+ * }
+ */
+export function drawWorld(ctx, game, cam, w, h, now, ui) {
+  const t = now / 1000;
+  const view = viewFor(cam, w, h);
+  const sway = ui.reduced ? 0.25 : 1;
+
+  ctx.save();
+  if (!ui.reduced && ui.shakeUntil > now) {
+    const k = (ui.shakeUntil - now) / 250;
+    ctx.translate(Math.sin(now * 0.09) * 3 * k, Math.cos(now * 0.11) * 2 * k);
+  }
+
+  drawSky(ctx, cam, w, h);
+
+  // Ground: cached unless tiles are popping in.
+  const popping = ui.pops?.size > 0;
+  if (ui.ground && !popping) {
+    const g = ui.ground;
+    const sig = [cam.cx, cam.cy, cam.b, w, h, g.dpr].join() + game.farm.bridges.size;
+    if (g.tiles !== game.tiles || g.sig !== sig) {
+      g.canvas.width = Math.round(w * g.dpr);
+      g.canvas.height = Math.round(h * g.dpr);
+      g.ctx.setTransform(g.dpr, 0, 0, g.dpr, 0, 0);
+      g.ctx.clearRect(0, 0, w, h);
+      drawGround(g.ctx, game, view, w, h, now, null);
+      g.tiles = game.tiles;
+      g.sig = sig;
+    }
+    ctx.drawImage(g.canvas, 0, 0, w, h);
+  } else {
+    drawGround(ctx, game, view, w, h, now, ui.pops);
+  }
+
+  if (ui.hover && game.tiles[key(ui.hover.x, ui.hover.y)]) drawHover(ctx, view, ui.hover.x, ui.hover.y);
+
+  // Everything upright, back to front by ground y.
+  const items = [];
+  const on = (x, y) => {
+    const r = view.rect(x, y);
+    return r.x > -view.T * 2 && r.x < w + view.T && r.y > -view.T * 3 && r.y < h + view.T;
+  };
+  for (const tile of Object.values(game.tiles)) {
+    if (tile.type !== TILE.PLANTED && tile.type !== TILE.BRAMBLE) continue;
+    if (!on(tile.x, tile.y)) continue;
+    items.push({ gy: tile.y + 0.5, draw: () => drawPlant(ctx, game, view, tile, now, t, sway) });
+  }
+  const at = (x, y) => view.center(x, y);
+  for (const hp of game.helpers) {
+    if (!on(hp.x, hp.y)) continue;
+    const c = at(hp.x, hp.y);
+    items.push({ gy: hp.y + 0.55, draw: () => drawHelper(ctx, c.x, c.y, view.s, t + hashId(hp.id), { dir: hp.dir || 1 }) });
+  }
+  for (const f of game.foxes) {
+    if (!on(f.x, f.y)) continue;
+    const c = at(f.x, f.y);
+    const dir = f.isLeaving ? -1 : f.dir || 1;
+    items.push({ gy: f.y + 0.6, draw: () => drawFox(ctx, c.x, c.y, view.s, t, { dir, baby: f.isBaby }) });
+  }
+  for (const b of game.burglars) {
+    if (!on(b.x, b.y)) continue;
+    const c = at(b.x, b.y);
+    const dir = b.isLeaving ? 1 : b.dir || -1;
+    items.push({ gy: b.y + 0.6, draw: () => drawBurglar(ctx, c.x, c.y, view.s, t, { dir }) });
+  }
+  if (ui.farmer) {
+    const f = ui.farmer;
+    const k = Math.min(1, (now - f.moveAt) / 180);
+    const x = f.fromX + (f.x - f.fromX) * k;
+    const y = f.fromY + (f.y - f.fromY) * k;
+    const c = at(x, y);
+    const act = (now - f.actAt) / 350;
+    items.push({
+      gy: y + 0.62,
+      draw: () => drawFarmer(ctx, c.x, c.y + view.D * 0.12, view.s, t, {
+        hop: Math.sin(k * Math.PI) * (k < 1 ? 1 : 0), dir: f.dir || 1, action: act >= 0 && act < 1 ? act : 0,
+      }),
+    });
+  }
+  for (const tb of ui.tumbles ?? []) items.push({ gy: tb.y + 0.6, draw: () => drawTumble(ctx, view, tb, now, t) });
+  items.sort((a, b) => a.gy - b.gy);
+  for (const it of items) it.draw();
+  if (ui.tumbles) ui.tumbles.splice(0, ui.tumbles.length, ...ui.tumbles.filter((tb) => now - tb.born < TUMBLE_MS));
+
+  drawEffects(ctx, view, ui.effects, now);
+  ctx.restore();
+
+  drawConfetti(ctx, ui.confetti, now);
+  drawVignette(ctx, w, h);
+}
+
+const hashId = (id) => {
+  let n = 0;
+  for (const ch of String(id)) n = (n * 31 + ch.charCodeAt(0)) % 997;
+  return n / 97;
+};
+
+// ---- Sky and ground ------------------------------------------------------------
+
+function drawSky(ctx, cam, w, h) {
+  const g = ctx.createLinearGradient(0, 0, 0, h);
+  g.addColorStop(0, '#9fd8ff');
+  g.addColorStop(0.6, '#d7efff');
+  g.addColorStop(1, '#ffe4f1');
+  ctx.fillStyle = g;
+  ctx.fillRect(-10, -10, w + 20, h + 20);
+  // A few soft clouds drifting with a little parallax.
+  ctx.fillStyle = 'rgba(255,255,255,0.55)';
+  for (let i = 0; i < 7; i++) {
+    const px = ((i * 397 - cam.cx * cam.b * 0.25) % (w + 300) + w + 300) % (w + 300) - 150;
+    const py = ((i * 211 - cam.cy * cam.b * 0.15) % (h + 200) + h + 200) % (h + 200) - 100;
+    const r = 30 + (i % 3) * 14;
+    ctx.beginPath();
+    ctx.ellipse(px, py, r * 1.8, r * 0.6, 0, 0, Math.PI * 2);
+    ctx.ellipse(px + r * 0.8, py - r * 0.3, r, r * 0.55, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+/** Tiles, bridges and the dotted outline of the island still to grow. */
+export function drawGround(ctx, game, view, w, h, now, pops) {
+  const visible = (x, y) => {
+    const r = view.rect(x, y);
+    return r.x > -view.T && r.x < w + view.T && r.y > -view.T && r.y < h + view.T;
+  };
+  const land = game.farm.land;
+  const has = (x, y) => land.has(key(x, y));
+
+  if (!farmComplete(game)) {
+    ctx.fillStyle = 'rgba(255,255,255,0.8)';
+    const r = Math.max(1, view.T * 0.07);
+    for (const [x, y] of ISLANDS[shownIsland(game)].tiles) {
+      if (land.has(key(x, y)) || !visible(x, y)) continue;
+      const c = view.center(x, y);
+      ctx.beginPath();
+      ctx.arc(c.x, c.y, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  for (const isl of ISLANDS) {
+    for (const b of isl.bridge) {
+      if (game.farm.bridges.has(key(b.x, b.y)) && visible(b.x, b.y)) drawBridge(ctx, view, b.x, b.y, b.dir);
+    }
+  }
+
+  const tiles = Object.values(game.tiles).filter((tl) => visible(tl.x, tl.y)).sort((a, b) => a.y - b.y || a.x - b.x);
+  for (const tl of tiles) {
+    const art = { x: tl.x, y: tl.y, type: ART_TYPE[tl.type] };
+    const born = pops?.get(key(tl.x, tl.y));
+    if (born === undefined) {
+      drawTile(ctx, view, art, has);
+      continue;
+    }
+    // Pop-in: rise from below with a bounce.
+    const p = (now - born) / POP_MS;
+    if (p < 0) continue;
+    if (p >= 1) {
+      pops.delete(key(tl.x, tl.y));
+      drawTile(ctx, view, art, has);
+      continue;
+    }
+    const c = view.center(tl.x, tl.y);
+    const s = Math.max(0.05, backOut(p));
+    ctx.save();
+    ctx.globalAlpha = Math.min(1, p * 3);
+    ctx.translate(c.x, c.y + (1 - Math.min(1, p * 1.4)) * view.T * 0.6);
+    ctx.scale(s, s);
+    ctx.translate(-c.x, -c.y);
+    drawTile(ctx, view, art, has);
+    ctx.restore();
+  }
+}
+
+// ---- Plants ----------------------------------------------------------------------
+
+function drawPlant(ctx, game, view, tile, now, t, sway) {
+  const c = view.center(tile.x, tile.y);
+  const small = view.T < DETAIL_T;
+  if (isBramble(tile)) {
+    const p = growth(tile, now);
+    if (small) return dot(ctx, c, view, CANDY.blackberry, 0.35 + p * 0.4);
+    if (tile.under) {
+      // The smothered crop, dimmed and still, peeking out of the thicket.
+      ctx.save();
+      ctx.globalAlpha = 0.5;
+      drawCrop(ctx, CROP_BY_ID[tile.under.cropType], c.x, c.y, view.s, tile.under.grown / GROW_MS, 0, { sway: 0, readyAge: 9 });
+      ctx.restore();
+    }
+    const links = DIRS.filter(([dx, dy]) => {
+      const n = game.tiles[key(tile.x + dx, tile.y + dy)];
+      return n && isBramble(n);
+    });
+    drawCrop(ctx, BRAMBLE, c.x, c.y, view.s, p, t, { phase: tile.x * 1.3 + tile.y * 0.7, readyAge: 9, sway: sway * 0.5, links });
+    return;
+  }
+  const crop = CROP_BY_ID[tile.cropType];
+  if (!crop) return;
+  const p = growth(tile, now);
+  const ready = isReady(tile, now);
+  if (small) return dot(ctx, c, view, tile.golden ? CANDY.gold : ready ? crop.color : EARTH.grassDark, 0.3 + p * 0.45);
+  if (tile.golden) {
+    // A warm glow under golden crops.
+    ctx.save();
+    ctx.globalAlpha = 0.35 + 0.15 * Math.sin(t * 3 + tile.x);
+    ctx.fillStyle = CANDY.gold;
+    ctx.beginPath();
+    ctx.ellipse(c.x, c.y, view.T * 0.4, view.D * 0.36, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+  const readyAge = ready ? (now - tile.plantedAt - GROW_MS) / 1000 : null;
+  drawCrop(ctx, crop, c.x, c.y, view.s, p, t, { phase: tile.x * 1.3 + tile.y * 0.7, readyAge, sway });
+  if (tile.golden) {
+    for (let i = 0; i < 3; i++) {
+      const a = t * 1.3 + i * 2.1;
+      sparkle(ctx, c.x + Math.cos(a) * view.T * 0.32, c.y - view.T * (0.3 + 0.25 * p) + Math.sin(a * 1.3) * view.T * 0.15, view.T * 0.08, t * 4 + i * 2, '#fff7c2');
+    }
+  }
+}
+
+function dot(ctx, c, view, color, k) {
+  ctx.fillStyle = color;
   ctx.beginPath();
-  ctx.roundRect(x, y, Math.max(0, w), Math.max(0, h), Math.max(0, Math.min(r, w / 2, h / 2)));
+  ctx.arc(c.x, c.y - view.D * 0.15, Math.max(1, view.T * 0.3 * k), 0, Math.PI * 2);
   ctx.fill();
 }
 
-/** A candy-cane deck: white planks with red stripes, on a darker rail. */
-function drawBridgeTile(ctx, sx, sy, b, d, parity) {
-  ctx.fillStyle = '#9f1239';
-  ctx.fillRect(sx + b * 0.08, sy + d * 0.3, b * 0.84, d * 0.8);
-  ctx.fillStyle = '#fff7fb';
-  ctx.fillRect(sx + b * 0.08, sy + d * 0.15, b * 0.84, d * 0.7);
-  ctx.fillStyle = '#f43f5e';
-  const n = 3;
-  for (let i = 0; i < n; i++) {
-    if ((i + parity) % 2) continue;
-    ctx.fillRect(sx + b * 0.08 + (b * 0.84 * i) / n, sy + d * 0.15, (b * 0.84) / n, d * 0.7);
+/** A blasted raider tumbling away in a puff. */
+function drawTumble(ctx, view, tb, now, t) {
+  const p = (now - tb.born) / TUMBLE_MS;
+  if (p < 0 || p >= 1) return;
+  const c = view.center(tb.x, tb.y);
+  ctx.save();
+  ctx.globalAlpha = 1 - p;
+  ctx.translate(c.x + tb.dir * p * view.T * 1.2, c.y - Math.sin(p * Math.PI) * view.T * 0.9);
+  ctx.rotate(tb.dir * p * Math.PI * 2.2);
+  if (tb.kind === 'fox') drawFox(ctx, 0, 0, view.s, t, { baby: tb.baby, dir: tb.dir });
+  else drawBurglar(ctx, 0, 0, view.s, t, { dir: tb.dir });
+  ctx.restore();
+  // Puff.
+  ctx.save();
+  ctx.globalAlpha = 0.6 * (1 - p);
+  ctx.fillStyle = '#ffffff';
+  for (let i = 0; i < 5; i++) {
+    const a = (i / 5) * Math.PI * 2;
+    ctx.beginPath();
+    ctx.arc(c.x + Math.cos(a) * view.T * 0.35 * (0.5 + p), c.y - view.T * 0.2 + Math.sin(a) * view.D * 0.35 * (0.5 + p), view.T * 0.12 * (1 - p * 0.5), 0, Math.PI * 2);
+    ctx.fill();
   }
+  ctx.restore();
+}
+
+// ---- Effects ---------------------------------------------------------------------
+
+/**
+ * Particles live in world tile coordinates (wx, wy) plus a pixel offset that
+ * moves with velocity, so they stay put while the camera pans.
+ * { wx, wy, ox, oy, vx, vy, g, born, life, color, size, text? }
+ */
+export function spawnEffects(ui, e, now, reduced = false) {
+  const fx = ui.effects;
+  const n = (k) => Math.max(1, Math.round(reduced ? k / 3 : k));
+  const burst = (x, y, colors, count, power, size = 3, g = 900) => {
+    for (let i = 0; i < n(count); i++) {
+      const a = -Math.PI / 2 + (Math.random() - 0.5) * 2.4;
+      const v = power * (0.5 + Math.random() * 0.7);
+      fx.push({ wx: x, wy: y, ox: 0, oy: -6, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g, born: now, life: 650 + Math.random() * 350, color: colors[i % colors.length], size });
+    }
+  };
+  const text = (x, y, s, color, big = false) =>
+    fx.push({ wx: x, wy: y, ox: 0, oy: -26, vx: 0, vy: -42, g: 0, born: now, life: big ? 1500 : 1000, color, text: s, size: big ? 22 : 16 });
+
+  switch (e.type) {
+    case 'plow': burst(e.x, e.y, [EARTH.soilLight, EARTH.soil, EARTH.grassDark], 10, 160); break;
+    case 'plant': burst(e.x, e.y, [EARTH.soilLight, '#e0954a'], 6, 110, 2.5); if (e.golden) burst(e.x, e.y, [CANDY.gold, '#fff7c2'], 10, 180); break;
+    case 'harvest':
+      burst(e.x, e.y, e.golden ? [CANDY.gold, '#fff7c2', CANDY.lemon] : SPRINKLES, e.golden ? 22 : 10, e.golden ? 260 : 190);
+      text(e.x, e.y, `+${e.goldText ?? e.gold}`, e.golden ? '#b45309' : '#7c4a03', e.golden);
+      break;
+    case 'rip': burst(e.x, e.y, [EARTH.bramble, CANDY.blackberry, EARTH.grassDark], 12, 180, 3.5); if (e.gold) text(e.x, e.y, `+${e.goldText ?? e.gold}`, '#4c1d95'); break;
+    case 'blast':
+      burst(e.x, e.y, SPRINKLES, 18, 280);
+      text(e.x, e.y - 0.4, 'CANDY BLAST!', '#e11d48', true);
+      ui.tumbles.push({ kind: e.kind, baby: e.baby, x: e.x, y: e.y, born: now, dir: Math.random() < 0.5 ? -1 : 1 });
+      if (e.by === 'helper' && e.hx !== undefined) {
+        // A stream of sprinkles thrown from the helper to the target.
+        for (let i = 0; i < n(8); i++) {
+          const k = i / 8;
+          fx.push({ wx: e.hx + (e.x - e.hx) * k, wy: e.hy + (e.y - e.hy) * k, ox: 0, oy: -18 - Math.sin(k * Math.PI) * 20, vx: 0, vy: -10, g: 0, born: now + i * 25, life: 400, color: SPRINKLES[i % SPRINKLES.length], size: 3 });
+        }
+      }
+      ui.shakeUntil = now + 250;
+      break;
+    case 'sprout': burst(e.x, e.y, [EARTH.bramble, EARTH.grassDark], 6, 90); break;
+    default: break;
+  }
+  if (fx.length > 400) fx.splice(0, fx.length - 400); // cap particle counts
+}
+
+function drawEffects(ctx, view, fx, now) {
+  if (!fx?.length) return;
+  for (let i = fx.length - 1; i >= 0; i--) {
+    const p = fx[i];
+    const age = (now - p.born) / 1000;
+    if (age * 1000 > p.life) { fx.splice(i, 1); continue; }
+    if (age < 0) continue;
+    const c = view.center(p.wx, p.wy);
+    const x = c.x + p.ox + p.vx * age;
+    const y = c.y + p.oy + p.vy * age + 0.5 * p.g * age * age;
+    ctx.globalAlpha = Math.max(0, 1 - (age * 1000) / p.life);
+    if (p.text) {
+      ctx.font = `800 ${p.size}px "Baloo 2", system-ui, sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = 'rgba(255,255,255,0.9)';
+      ctx.strokeText(p.text, x, y);
+      ctx.fillStyle = p.color;
+      ctx.fillText(p.text, x, y);
+    } else {
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(x, y, p.size, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  ctx.globalAlpha = 1;
 }
 
 const CONFETTI = ['#f472b6', '#60a5fa', '#34d399', '#fbbf24', '#a78bfa'];
+const CONFETTI_MS = 2600;
 
-/** Confetti pieces: { x, y, vx, vy, born, color, spin } in screen px. */
+/** Confetti pieces in screen px, for completing an island. */
 export function burstConfetti(list, w, h, now, n = 120) {
   for (let i = 0; i < n; i++) {
     list.push({
-      x: w / 2 + (Math.random() - 0.5) * w * 0.3,
-      y: h * 0.35,
-      vx: (Math.random() - 0.5) * 700,
-      vy: -Math.random() * 600 - 200,
-      born: now,
-      color: CONFETTI[i % CONFETTI.length],
-      spin: Math.random() * 6,
+      x: w / 2 + (Math.random() - 0.5) * w * 0.3, y: h * 0.35,
+      vx: (Math.random() - 0.5) * 700, vy: -Math.random() * 600 - 200,
+      born: now, color: CONFETTI[i % CONFETTI.length], spin: Math.random() * 6,
     });
   }
 }
-
-const CONFETTI_MS = 2600;
 
 function drawConfetti(ctx, list, now) {
   if (!list?.length) return;
   for (let i = list.length - 1; i >= 0; i--) {
     const p = list[i];
     const t = (now - p.born) / 1000;
-    if (t * 1000 > CONFETTI_MS) {
-      list.splice(i, 1);
-      continue;
-    }
-    const x = p.x + p.vx * t;
-    const y = p.y + p.vy * t + 500 * t * t;
+    if (t * 1000 > CONFETTI_MS) { list.splice(i, 1); continue; }
     ctx.save();
     ctx.globalAlpha = Math.max(0, 1 - (t * 1000) / CONFETTI_MS);
-    ctx.translate(x, y);
+    ctx.translate(p.x + p.vx * t, p.y + p.vy * t + 500 * t * t);
     ctx.rotate(p.spin * t * 3);
     ctx.fillStyle = p.color;
     ctx.fillRect(-4, -2, 8, 4);
     ctx.restore();
   }
+}
+
+function drawVignette(ctx, w, h) {
+  const g = ctx.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.45, w / 2, h / 2, Math.max(w, h) * 0.75);
+  g.addColorStop(0, 'rgba(40,20,60,0)');
+  g.addColorStop(1, 'rgba(40,20,60,0.12)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, w, h);
 }

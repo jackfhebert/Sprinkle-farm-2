@@ -65,8 +65,27 @@ button:focus-visible,summary:focus-visible{outline:3px solid #d97706;outline-off
 .menu .panel p{margin:0;font-size:14px;color:var(--stone500)}
 .menu .panel a{color:#1d4ed8;font-weight:700}
 
-.hint{position:absolute;left:50%;bottom:24px;transform:translateX(-50%);padding:8px 22px;border-radius:999px;font-size:15px;color:var(--stone600);white-space:nowrap}
-.hint b{color:var(--stone900)}.hint .fx{color:#c2410c}
+.statbtn{border:0;background:none;padding:0;cursor:pointer;text-align:left;border-radius:12px}
+.statbtn:hover .icon{filter:brightness(.96)}
+.value.small{font-size:20px;position:relative}
+.dot{position:absolute;top:-2px;right:-12px;width:10px;height:10px;border-radius:50%;background:#e11d48;box-shadow:0 0 0 2px #fff}
+#soundBtn .mute{display:none}#soundBtn.off .mute{display:inline}#soundBtn.off .wave{display:none}
+.alert.bramble{background:#4c1d95}
+.pickbar{position:absolute;left:50%;bottom:20px;transform:translateX(-50%);display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:18px;max-width:min(760px,calc(100vw - 360px))}
+.pickbar .label{flex:none}
+.picker{display:flex;gap:6px;overflow-x:auto;scrollbar-width:thin;padding:2px}
+.pick{flex:none;width:52px;height:52px;border-radius:12px;border:2px solid var(--stone200);background:#fff;display:grid;place-items:center;cursor:pointer;padding:0}
+.pick.best{width:auto;padding:0 12px;font-weight:800;font-size:15px;color:var(--stone600)}
+.pick.on{border-color:#ec4899;box-shadow:0 0 0 3px #fbcfe8}
+.pick.auto{border-color:#f9a8d4;border-style:dashed}
+.pick:hover{background:#fff7fb}
+.bookbox{max-width:760px;max-height:calc(100vh - 32px);display:flex;flex-direction:column}
+.bookbox p{margin-bottom:16px}
+.bookgrid{list-style:none;margin:0 0 20px;padding:4px;display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:10px;overflow:auto}
+.bookgrid li{border-radius:16px;padding:8px 6px 10px;background:#fdf2f8;display:flex;flex-direction:column;align-items:center;gap:2px}
+.bookgrid li.missing{background:var(--stone100)}
+.bookgrid b{font-size:15px;line-height:1.2;text-align:center}
+.bookgrid span{font-size:14px;color:var(--stone500);text-align:center}
 
 .banner{position:absolute;left:50%;top:30%;transform:translate(-50%,-50%);padding:20px 36px;border-radius:24px;text-align:center;pointer-events:none;animation:pop .5s cubic-bezier(.34,1.56,.64,1)}
 .banner b{display:block;font:800 34px/1.1 "Baloo 2",system-ui,sans-serif;color:#be185d}
@@ -92,7 +111,7 @@ button:focus-visible,summary:focus-visible{outline:3px solid #d97706;outline-off
   .shop{flex-direction:row;overflow-x:auto;width:100%;padding-bottom:4px}
   .buy{min-width:auto;flex:none;padding:8px 10px;gap:8px}
   .buy kbd{display:none}
-  .hint{display:none}
+  .pickbar{left:8px;right:8px;transform:none;bottom:66px;max-width:none}
   .camera{right:8px;bottom:8px}.menu{left:8px;bottom:8px}
   .banner b{font-size:26px}
 }
@@ -112,10 +131,13 @@ button:focus-visible,summary:focus-visible{outline:3px solid #d97706;outline-off
         <div class="icon emerald"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></div>
         <div><p class="label">Tiles</p><p class="value" id="tiles">9</p></div>
       </div>
-      <div class="stat">
-        <div class="icon pink"><svg viewBox="0 0 24 24"><path d="M7 20h10"/><path d="M12 20V10"/><path d="M12 10c0-3 2-6 6-6 0 4-3 6-6 6z"/><path d="M12 13c0-3-2-5-6-5 0 3 3 5 6 5z"/></svg></div>
-        <div><p class="label">Planting</p><p class="value" id="crop">sprinkle tree</p></div>
-      </div>
+      <button class="stat statbtn" id="bookBtn" type="button" aria-keyshortcuts="B" title="Candy Collection book (B)">
+        <div class="icon pink"><svg viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/><path d="M12 7l1.2 2.4 2.6.4-1.9 1.8.5 2.6L12 13l-2.4 1.2.5-2.6-1.9-1.8 2.6-.4z"/></svg></div>
+        <div><p class="label">Collection</p><p class="value small">Book<span class="dot" id="bookNew" hidden></span></p></div>
+      </button>
+      <button class="stat statbtn" id="soundBtn" type="button" aria-pressed="true" aria-label="Sound">
+        <div class="icon purple"><svg viewBox="0 0 24 24"><path d="M11 5 6 9H2v6h4l5 4z"/><path class="wave" d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/><path class="mute" d="m22 9-6 6M16 9l6 6"/></svg></div>
+      </button>
     </div>
     <div class="card island">
       <div class="row"><b id="islandName">Heart island</b><span id="islandPct">0%</span></div>
@@ -129,6 +151,10 @@ button:focus-visible,summary:focus-visible{outline:3px solid #d97706;outline-off
       <div class="alert burglar" id="burglarAlert" hidden>
         <svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M12 8v4M12 16h.01"/></svg>
         <span>Burglar Alert!</span>
+      </div>
+      <div class="alert bramble" id="brambleAlert" hidden>
+        <svg viewBox="0 0 24 24"><circle cx="9" cy="14" r="3"/><circle cx="15" cy="14" r="3"/><circle cx="12" cy="9" r="3"/><path d="M12 6V2"/></svg>
+        <span>Brambles! <span id="brambleCount">1 bramble</span></span>
       </div>
     </div>
   </div>
@@ -153,7 +179,10 @@ button:focus-visible,summary:focus-visible{outline:3px solid #d97706;outline-off
   </div>
 </div>
 
-<p class="card hint">Click tiles to <b>Plow</b> → <b>Plant</b> → <b>Harvest</b> · Click a <b class="fx">Fox</b> to scare it · Drag to look around</p>
+<div class="card pickbar" role="group" aria-label="Choose which candy to plant">
+  <span class="label">Planting</span>
+  <div class="picker" id="picker"></div>
+</div>
 
 <div class="camera">
   <button class="card" id="mine" type="button" aria-keyshortcuts="F" title="Back to the island you're growing (F)">My island</button>
@@ -174,11 +203,20 @@ button:focus-visible,summary:focus-visible{outline:3px solid #d97706;outline-off
 
 <div class="card banner" id="banner" role="status" aria-live="polite" hidden><b id="bannerTitle"></b><span id="bannerSub"></span></div>
 
+<div class="modal" id="book" hidden>
+  <div class="box bookbox" role="dialog" aria-labelledby="bookTitle">
+    <h1 id="bookTitle">Candy Collection</h1>
+    <p id="bookCount"></p>
+    <ul class="bookgrid" id="bookGrid"></ul>
+    <button id="bookClose" type="button">Back to the farm</button>
+  </div>
+</div>
+
 <div class="modal" id="intro">
   <div class="box" role="dialog" aria-labelledby="introTitle">
     <div class="icon amber big"><svg viewBox="0 0 24 24"><path d="M7 20h10"/><path d="M12 20V10"/><path d="M12 10c0-3 2-6 6-6 0 4-3 6-6 6z"/><path d="M12 13c0-3-2-5-6-5 0 3 3 5 6 5z"/></svg></div>
     <h1 id="introTitle">Sprinkle Farm</h1>
-    <p>Welcome to the sweetest farm ever! <span class="g">Plow</span> the grass, <span class="bl">Plant</span> candy, and <span class="am">Harvest</span> it for gold. Then <span class="pk">Grow your farm</span>, island by island!</p>
+    <p>Welcome to the sweetest farm ever! <span class="g">Plow</span> the grass, <span class="bl">Plant</span> candy, and <span class="am">Harvest</span> it for gold. Then <span class="pk">Grow your farm</span>, island by island! Click foxes and burglars to <b>Candy Blast</b> them, and rip out brambles before they take over.</p>
     <button id="start" type="button">Start Farming</button>
   </div>
 </div>

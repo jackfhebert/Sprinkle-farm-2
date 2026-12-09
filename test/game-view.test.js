@@ -86,3 +86,101 @@ test('a brand-new farm draws the dotted outline of the next island', () => {
   drawWorld(ctx, G.newGame(), { cx: -3, cy: 4, b: 20 }, 800, 600, 0, { pops: new Map(), confetti: [] });
   assert.ok(calls.filter((c) => c === 'arc').length >= 30, 'heart outline dots drawn');
 });
+
+test('2.5D world: brambles, smothered and golden crops, every effect, ground cache', async () => {
+  const { spawnEffects, viewFor } = await import('../js/game/render.js');
+  const now = 50_000_000;
+  let s = { ...G.newGame(), gold: 1e300, plowLevel: 40 };
+  for (let i = 0; i < 20; i++) s = G.buyLand(s);
+  const tiles = { ...s.tiles };
+  const ks = Object.keys(tiles);
+  ks.forEach((k, i) => {
+    const t = tiles[k];
+    if (i % 5 === 0) tiles[k] = { x: t.x, y: t.y, type: G.TILE.BRAMBLE, plantedAt: now - i * 900, under: i % 10 === 0 ? { cropType: 'DONUT_BUSH', grown: 9000, golden: false } : null };
+    else if (i % 5 === 1) tiles[k] = { x: t.x, y: t.y, type: G.TILE.PLANTED, cropType: G.CROP_ORDER[i % 26], plantedAt: now - 30000, golden: true };
+    else if (i % 5 === 2) tiles[k] = { x: t.x, y: t.y, type: G.TILE.PLANTED, cropType: G.CROP_ORDER[i % 26], plantedAt: now - (i * 700) % 25000 };
+    else if (i % 5 === 3) tiles[k] = { x: t.x, y: t.y, type: G.TILE.PLOWED };
+  });
+  s = { ...s, tiles,
+    helpers: [{ ...G.makeHelper(0, 0), dir: -1 }],
+    foxes: [{ id: 'f', x: 0.4, y: 0.2, dir: 1 }, { id: 'g', x: -2, y: 1, isBaby: true, isLeaving: true }],
+    burglars: [{ id: 'b', x: 1.6, y: -0.5, dir: -1 }] };
+  const ui = { hover: { x: 0, y: 0 }, farmer: { x: 0, y: 0, fromX: 1, fromY: 0, moveAt: now - 90, actAt: now - 100, dir: -1 },
+    pops: new Map([[ks[3], now - 100]]), effects: [], confetti: [], tumbles: [], shakeUntil: now + 100, reduced: false, ground: null };
+  const events = [
+    { type: 'plow', x: 0, y: 0 }, { type: 'plant', x: 1, y: 0, golden: true },
+    { type: 'harvest', x: 0, y: 1, gold: 1234, goldText: '1.2K', golden: true }, { type: 'harvest', x: 0, y: 1, gold: 5 },
+    { type: 'rip', x: 1, y: 1, gold: 20 }, { type: 'sprout', x: -1, y: -1 },
+    { type: 'blast', kind: 'fox', baby: true, x: 0, y: 0, gold: 20, by: 'helper', hx: 1, hy: 1 },
+    { type: 'blast', kind: 'burglar', x: 1, y: 0, gold: 100, by: 'player' }, { type: 'buy', what: 'land' },
+  ];
+  for (const e of events) spawnEffects(ui, e, now - 50);
+  assert.ok(ui.effects.length > 50);
+  assert.equal(ui.tumbles.length, 2);
+  for (const b of [10, 20, 48, 90]) {
+    const ctx = fakeCtx();
+    drawWorld(ctx, s, { cx: 0, cy: 0, b }, 1280, 720, now, ui);
+    assert.deepEqual(ctx.__bad, [], `tile ${b}px`);
+  }
+  // Ground cache: drawn once, reused until tiles or camera change.
+  const gctx = fakeCtx();
+  const ground = { canvas: { width: 0, height: 0 }, ctx: gctx, dpr: 2 };
+  const ui2 = { ...ui, pops: new Map(), ground };
+  const calls = [];
+  const main = new Proxy(fakeCtx(), { get(t, p) { const v = t[p]; return typeof v === 'function' ? (...a) => { calls.push(p); return v(...a); } : v; } });
+  drawWorld(main, s, { cx: 0, cy: 0, b: 40 }, 800, 600, now, ui2);
+  const sig = ground.sig;
+  assert.equal(ground.canvas.width, 1600);
+  drawWorld(main, s, { cx: 0, cy: 0, b: 40 }, 800, 600, now + 16, ui2);
+  assert.equal(ground.sig, sig, 'reused');
+  assert.ok(calls.includes('drawImage'));
+  drawWorld(main, s, { cx: 1, cy: 0, b: 40 }, 800, 600, now + 32, ui2);
+  assert.notEqual(ground.sig, sig, 'redrawn when the camera moves');
+  assert.deepEqual(gctx.__bad, []);
+  // The art view and the camera agree on where tiles are.
+  const cam = { cx: 3.2, cy: -1.5, b: 37 };
+  const v = viewFor(cam, 800, 600);
+  const r = v.rect(5, 7);
+  const sc = Cam.toScreen(cam, 800, 600, 5, 7);
+  near(r.x, sc.sx); near(r.y, sc.sy);
+});
+
+test('sound: safe no-ops without Web Audio; every event maps to a known sound', async () => {
+  const { createSound, soundFor } = await import('../js/game/sound.js');
+  const snd = createSound();
+  snd.unlock();
+  assert.equal(snd.play('harvest'), false, 'no audio context: nothing plays, nothing throws');
+  snd.setEnabled(false);
+  assert.equal(snd.enabled, false);
+  const evs = [{ type: 'plow' }, { type: 'plant' }, { type: 'harvest' }, { type: 'harvest', golden: true }, { type: 'rip' },
+    { type: 'blast' }, { type: 'buy' }, { type: 'unlock' }, { type: 'island' }, { type: 'arrive', kind: 'fox' }, { type: 'arrive', kind: 'burglar' }];
+  for (const e of evs) assert.ok(snd.names.includes(soundFor(e)), JSON.stringify(e));
+  assert.equal(soundFor({ type: 'land' }), null);
+});
+
+test('sound plays through a Web Audio context once unlocked', async () => {
+  const { createSound } = await import('../js/game/sound.js');
+  const node = () => ({ connect: (n) => n ?? node(), gain: { value: 0, setValueAtTime() {}, exponentialRampToValueAtTime() {} },
+    frequency: { value: 0, setValueAtTime() {}, exponentialRampToValueAtTime() {} }, Q: { value: 0 }, start() {}, stop() {}, set onended(f) { f(); } }); // notes end at once
+  let made = 0;
+  globalThis.AudioContext = class {
+    constructor() { this.state = 'running'; this.currentTime = 0; this.sampleRate = 8000; this.destination = node(); }
+    createGain() { made++; return node(); }
+    createOscillator() { made++; return node(); }
+    createBiquadFilter() { made++; return node(); }
+    createBufferSource() { made++; return node(); }
+    createBuffer(c, len) { return { getChannelData: () => new Float32Array(len) }; }
+    resume() {}
+  };
+  try {
+    const snd = createSound();
+    snd.unlock();
+    for (const n of snd.names) assert.equal(snd.play(n), true, n);
+    assert.ok(made > 20);
+    assert.equal(snd.play('harvest'), false, 'throttled right after');
+    snd.setEnabled(false);
+    assert.equal(snd.play('golden'), false, 'muted');
+  } finally {
+    delete globalThis.AudioContext;
+  }
+});

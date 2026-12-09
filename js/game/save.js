@@ -1,14 +1,25 @@
 // Saving and loading (PRD v2 §5 #1). The save is versioned JSON in
 // localStorage. Foxes and burglars aren't saved (they'd only be mid-raid);
 // helpers keep their spot but start fresh. Crops keep their planting time,
-// so they carry on growing while the game is closed.
-import { newGame, TILE, ISLAND_OF, key } from './rules.js';
+// so they carry on growing while the game is closed. Version 1 saves from
+// before M5 load fine: the newer fields (collection, crop pick, sound,
+// brambles, golden crops) just take their defaults.
+import { newGame, makeHelper, TILE, ISLAND_OF, CROP_ORDER, GROW_MS, key } from './rules.js';
 import { ISLANDS } from '../farmgrowth.js';
 
 export const SAVE_KEY = 'sprinkle-farm-v2';
 export const SAVE_VERSION = 1;
 
 const BRIDGE_KEYS = new Set(ISLANDS.flatMap((isl) => isl.bridge.map((b) => key(b.x, b.y))));
+
+/** Compact tile rows: [x, y, type, …details]. */
+function tileRow(t) {
+  if (t.type === TILE.PLANTED) return [t.x, t.y, t.type, t.cropType, t.plantedAt, t.golden ? 1 : 0];
+  if (t.type === TILE.BRAMBLE) {
+    return [t.x, t.y, t.type, t.plantedAt, t.under ? [t.under.cropType, t.under.grown, t.under.golden ? 1 : 0] : 0];
+  }
+  return [t.x, t.y, t.type];
+}
 
 export function serialize(s, now) {
   return JSON.stringify({
@@ -18,8 +29,11 @@ export function serialize(s, now) {
     plowLevel: s.plowLevel,
     helperSpeedLevel: s.helperSpeedLevel,
     harvested: s.harvested,
-    tiles: Object.values(s.tiles).map((t) =>
-      t.type === TILE.PLANTED ? [t.x, t.y, t.type, t.cropType, t.plantedAt] : [t.x, t.y, t.type]),
+    collection: s.collection,
+    selectedCrop: s.selectedCrop,
+    sound: s.sound,
+    brambleTimer: s.brambleTimer,
+    tiles: Object.values(s.tiles).map(tileRow),
     bridges: [...s.farm.bridges],
     helpers: s.helpers.map((h) => [Math.round(h.x), Math.round(h.y)]),
   });
@@ -52,15 +66,32 @@ export function deserialize(text) {
   s.plowLevel = Math.floor(num(data.plowLevel, 1, 1));
   s.helperSpeedLevel = Math.floor(num(data.helperSpeedLevel, 1, 1));
   s.harvested = Math.floor(num(data.harvested, 0, 0));
+  s.sound = data.sound !== false;
+  s.selectedCrop = CROP_ORDER.includes(data.selectedCrop) ? data.selectedCrop : null;
+  s.brambleTimer = Math.floor(num(data.brambleTimer, 1, s.brambleTimer));
+  s.collection = {};
+  if (data.collection && typeof data.collection === 'object') {
+    for (const id of CROP_ORDER) {
+      const n = data.collection[id];
+      if (Number.isFinite(n) && n > 0) s.collection[id] = Math.floor(n);
+    }
+  }
 
   const tiles = {};
   for (const row of data.tiles) {
     if (!Array.isArray(row)) continue;
-    const [x, y, type, cropType, plantedAt] = row;
+    const [x, y, type] = row;
     const k = key(x, y);
     if (!ISLAND_OF.has(k)) continue; // not part of any island: ignore
-    if (type === TILE.PLANTED && typeof cropType === 'string' && Number.isFinite(plantedAt)) {
-      tiles[k] = { x, y, type, cropType, plantedAt };
+    if (type === TILE.PLANTED && CROP_ORDER.includes(row[3]) && Number.isFinite(row[4])) {
+      tiles[k] = { x, y, type, cropType: row[3], plantedAt: row[4] };
+      if (row[5]) tiles[k].golden = true;
+    } else if (type === TILE.BRAMBLE && Number.isFinite(row[3])) {
+      const u = row[4];
+      const under = Array.isArray(u) && CROP_ORDER.includes(u[0]) && Number.isFinite(u[1])
+        ? { cropType: u[0], grown: Math.min(GROW_MS, Math.max(0, u[1])), golden: Boolean(u[2]) }
+        : null;
+      tiles[k] = { x, y, type, plantedAt: row[3], under };
     } else if (type === TILE.PLOWED) {
       tiles[k] = { x, y, type };
     } else {
@@ -75,7 +106,7 @@ export function deserialize(text) {
     bridges: new Set((data.bridges ?? []).filter((k) => BRIDGE_KEYS.has(k))),
   };
   s.helpers = (data.helpers ?? []).filter(Array.isArray).map(([x, y]) => ({
-    id: `h${Math.random().toString(36).slice(2, 9)}`, x: num(x, -1e3, 0), y: num(y, -1e3, 0), path: [], target: null, workTimer: 0,
+    ...makeHelper(num(x, -1e3, 0), num(y, -1e3, 0)),
   }));
   return s;
 }
