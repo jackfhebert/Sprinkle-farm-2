@@ -53,7 +53,7 @@ export function drawFarm(ctx, state, v, hover, blast, now) {
 }
 
 /** The little farmer (blue shirt, yellow hat, pipe) on the hovered tile. */
-function drawHoverFarmer(m, cx, cy) {
+export function drawHoverFarmer(m, cx, cy) {
   m.save();
   m.translate(cx, cy);
   m.fillStyle = '#1e40af';
@@ -82,7 +82,7 @@ function leg(m, x) {
   m.stroke();
 }
 
-function drawFox(m, cx, cy, baby) {
+export function drawFox(m, cx, cy, baby) {
   m.save();
   m.translate(cx, cy);
   const s = baby ? 0.6 : 1;
@@ -115,7 +115,7 @@ function drawFox(m, cx, cy, baby) {
   m.restore();
 }
 
-function drawBurglar(m, cx, cy) {
+export function drawBurglar(m, cx, cy) {
   m.save();
   m.translate(cx, cy);
   m.fillStyle = '#000000';
@@ -130,7 +130,7 @@ function drawBurglar(m, cx, cy) {
   m.restore();
 }
 
-function drawHelper(m, cx, cy, working, now) {
+export function drawHelper(m, cx, cy, working, now) {
   m.save();
   m.translate(cx, cy);
   m.fillStyle = '#1d4ed8';
@@ -152,7 +152,7 @@ function drawHelper(m, cx, cy, working, now) {
   m.restore();
 }
 
-function drawBlast(m, blast, age) {
+export function drawBlast(m, blast, age) {
   m.save();
   m.translate(blast.x, blast.y);
   m.scale(1 + age / BLAST_MS, 1 + age / BLAST_MS);
