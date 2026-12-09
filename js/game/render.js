@@ -6,6 +6,7 @@
 //
 // Static ground is cached in an offscreen canvas (ui.ground) and redrawn
 // only when the tiles or the camera change (§8.7).
+import { farmerPos } from './farmer.js';
 import { ISLANDS } from '../farmgrowth.js';
 import { TILE, GROW_MS, growth, isReady, isBramble, key, shownIsland, farmComplete } from './rules.js';
 import { makeView, drawTile, drawHover, drawBridge, DEPTH } from '../art/tiles.js';
@@ -31,7 +32,7 @@ export function viewFor(cam, w, h) {
 /**
  * Draw one frame.
  * ui: {
- *   hover: {x,y}|null, farmer: {x,y,fromX,fromY,moveAt,actAt,dir}|null,
+ *   hover: {x,y}|null, farmer: see farmer.js walkTo()|null,
  *   pops: Map<key, bornAt>, effects: [], confetti: [], tumbles: [],
  *   shakeUntil: ms, ground: {canvas, ctx, dpr}|null, reduced: bool
  * }
@@ -101,15 +102,13 @@ export function drawWorld(ctx, game, cam, w, h, now, ui) {
   }
   if (ui.farmer) {
     const f = ui.farmer;
-    const k = Math.min(1, (now - f.moveAt) / 180);
-    const x = f.fromX + (f.x - f.fromX) * k;
-    const y = f.fromY + (f.y - f.fromY) * k;
-    const c = at(x, y);
+    const pos = farmerPos(f, now);
+    const c = at(pos.x, pos.y);
     const act = (now - f.actAt) / 350;
     items.push({
-      gy: y + 0.62,
+      gy: pos.y + 0.62,
       draw: () => drawFarmer(ctx, c.x, c.y + view.D * 0.12, view.s, t, {
-        hop: Math.sin(k * Math.PI) * (k < 1 ? 1 : 0), dir: f.dir || 1, action: act >= 0 && act < 1 ? act : 0,
+        hop: pos.hop, dir: pos.dir, action: act >= 0 && act < 1 ? act : 0,
       }),
     });
   }

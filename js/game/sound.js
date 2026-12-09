@@ -19,14 +19,31 @@ export function createSound() {
   function unlock() {
     const AC = globalThis.AudioContext || globalThis.webkitAudioContext;
     if (!AC) return;
-    if (!ctx) {
-      ctx = new AC();
-      master = ctx.createGain();
-      master.gain.value = 0.35; // moderate default volume
-      master.connect(ctx.destination);
-    }
-    if (ctx.state === 'suspended') ctx.resume();
+    try {
+      if (!ctx) {
+        // iPhone/iPad: Web Audio is silenced by the ring/silent switch
+        // unless the page asks for "playback" audio (Safari 17+).
+        try { if (globalThis.navigator?.audioSession) navigator.audioSession.type = 'playback'; } catch { /* older Safari */ }
+        ctx = new AC();
+        master = ctx.createGain();
+        master.gain.value = 0.5;
+        master.connect(ctx.destination);
+      }
+      if (ctx.state !== 'running') {
+        // 'suspended' before the first gesture, 'interrupted' on iOS after
+        // a call or app switch. resume() only works inside a gesture, and
+        // older Safari also needs a sound started in that same gesture.
+        ctx.resume?.();
+        const blip = ctx.createBufferSource();
+        blip.buffer = ctx.createBuffer(1, 1, ctx.sampleRate || 22050);
+        blip.connect(ctx.destination);
+        blip.start(0);
+      }
+    } catch { /* audio stays off */ }
   }
+
+  /** True once the browser lets the page make sound. */
+  const ready = () => Boolean(ctx && ctx.state === 'running');
 
   /** One enveloped oscillator note. */
   function tone(freq, { at = 0, dur = 0.12, type = 'sine', vol = 0.5, slide = 0 } = {}) {
@@ -92,7 +109,7 @@ export function createSound() {
   };
 
   function play(name) {
-    if (!enabled || !ctx || ctx.state !== 'running' || !SOUNDS[name]) return false;
+    if (!enabled || !ready() || !SOUNDS[name]) return false;
     const now = performance.now();
     if (now - (last[name] ?? -1e9) < (THROTTLE[name] ?? 0)) return false;
     if (voices >= MAX_VOICES) return false;
@@ -106,6 +123,7 @@ export function createSound() {
     play,
     setEnabled(on) { enabled = Boolean(on); },
     get enabled() { return enabled; },
+    get ready() { return ready(); },
     names: Object.keys(SOUNDS),
   };
 }

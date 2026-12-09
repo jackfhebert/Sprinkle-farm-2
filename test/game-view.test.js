@@ -184,3 +184,35 @@ test('sound plays through a Web Audio context once unlocked', async () => {
     delete globalThis.AudioContext;
   }
 });
+
+test('sound unlock resumes a suspended context and asks iOS for playback audio', async () => {
+  const { createSound } = await import('../js/game/sound.js');
+  const node = () => ({ connect: (n) => n ?? node(), gain: { value: 0 }, start() { blips++; } });
+  let blips = 0, resumes = 0;
+  const session = { type: 'auto' };
+  const hadNav = 'navigator' in globalThis;
+  const oldNav = globalThis.navigator;
+  Object.defineProperty(globalThis, 'navigator', { value: { audioSession: session }, configurable: true });
+  globalThis.AudioContext = class {
+    constructor() { this.state = 'suspended'; this.sampleRate = 8000; this.destination = node(); }
+    createGain() { return node(); }
+    createBufferSource() { return node(); }
+    createBuffer() { return {}; }
+    resume() { resumes++; }
+  };
+  try {
+    const snd = createSound();
+    snd.unlock();
+    assert.equal(session.type, 'playback');
+    assert.equal(resumes, 1);
+    assert.equal(blips, 1, 'a silent blip inside the gesture (older Safari)');
+    assert.equal(snd.ready, false);
+    assert.equal(snd.play('buy'), false, 'nothing plays until the browser allows it');
+    snd.unlock();
+    assert.equal(resumes, 2, 'keeps trying on later gestures');
+  } finally {
+    delete globalThis.AudioContext;
+    if (hadNav) Object.defineProperty(globalThis, 'navigator', { value: oldNav, configurable: true });
+    else delete globalThis.navigator;
+  }
+});
