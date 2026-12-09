@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sprinkle Farm (original v1)</title>
+<meta name="description" content="Sprinkle Farm: plow the grass, plant candy crops and harvest them for gold.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* The v1 look: stone background, white glassy cards, amber accents. */
+:root{--stone50:#fafaf9;--stone100:#f5f5f4;--stone200:#e7e5e4;--stone500:#78716c;--stone600:#57534e;--stone900:#1c1917}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--stone100);color:var(--stone900);font:15px/1.4 Nunito,system-ui,sans-serif}
+button{font:inherit;color:inherit}
+#farm{position:fixed;inset:0;width:100%;height:100%;cursor:pointer;touch-action:none;display:block}
+
+.hud{position:absolute;inset:0 0 auto 0;padding:24px;display:flex;justify-content:space-between;align-items:flex-start;gap:16px;pointer-events:none}
+.left{display:flex;flex-direction:column;gap:16px;align-items:flex-start}
+.card{background:rgba(255,255,255,.9);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border:1px solid var(--stone200);box-shadow:0 10px 25px rgba(0,0,0,.1);pointer-events:auto}
+.stats{display:flex;align-items:center;gap:24px;padding:16px;border-radius:16px}
+.stat{display:flex;align-items:center;gap:8px}
+.stat+.stat{border-left:1px solid var(--stone200);padding-left:24px}
+.icon{width:40px;height:40px;border-radius:8px;display:grid;place-items:center;flex:none}
+.icon svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.amber{background:#fef3c7;color:#d97706}.indigo{background:#e0e7ff;color:#4f46e5}.emerald{background:#d1fae5;color:#059669}.pink{background:#fce7f3;color:#db2777}
+.blue{background:#dbeafe;color:#2563eb}.purple{background:#f3e8ff;color:#9333ea}.cyan{background:#cffafe;color:#0891b2}
+.label{margin:0;font-size:12px;font-weight:700;color:var(--stone500);text-transform:uppercase;letter-spacing:.05em}
+.value{margin:0;font:800 24px/1.1 "Baloo 2",system-ui,sans-serif;text-transform:capitalize}
+
+.alert{display:flex;align-items:center;gap:8px;padding:8px 16px;border-radius:12px;color:#fff;font-weight:700;font-size:14px;text-transform:uppercase;box-shadow:0 4px 12px rgba(0,0,0,.15);pointer-events:auto}
+.alert svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.alert.fox{background:#f97316}.alert.burglar{background:#000}
+.alert.burglar svg{color:#ef4444}
+[hidden]{display:none!important}
+
+.shop{display:flex;flex-direction:column;gap:8px;align-items:stretch;pointer-events:auto}
+.buy{display:flex;align-items:center;gap:16px;padding:12px;border-radius:12px;text-align:left;cursor:pointer;min-width:190px}
+.buy .icon{width:36px;height:36px}.buy .icon svg{width:20px;height:20px}
+.buy b{display:block;font-size:15px}.buy small{display:block;font-size:13px;color:var(--stone500)}
+.buy:hover:not(:disabled){background:#fff}
+.buy:disabled{opacity:.5;cursor:not-allowed}
+.buy:focus-visible,.levels button:focus-visible,.modal button:focus-visible{outline:3px solid #f59e0b;outline-offset:2px}
+.levelbox{padding:12px;border-radius:12px}
+.levelbox .label{margin-bottom:8px}
+.levels{display:grid;grid-template-columns:repeat(3,40px);gap:8px;max-height:40vh;overflow:auto}
+.levels button{width:40px;height:40px;border:0;border-radius:8px;background:var(--stone100);color:var(--stone600);font-weight:700;cursor:pointer}
+.levels button:hover{background:var(--stone200)}
+.levels button.current{background:#4f46e5;color:#fff;box-shadow:inset 0 2px 4px rgba(0,0,0,.2)}
+
+.hint{position:absolute;left:50%;bottom:24px;transform:translateX(-50%);padding:8px 24px;border-radius:999px;font-size:14px;color:var(--stone500);white-space:nowrap}
+.hint b{color:var(--stone900)}.hint .fx{color:#ea580c}
+.hint .ver{margin-left:12px;font-size:12px;opacity:.7}
+
+.modal{position:fixed;inset:0;display:grid;place-items:center;padding:16px;background:rgba(28,25,23,.4);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);z-index:10}
+.modal .box{background:#fff;border-radius:24px;padding:32px;max-width:420px;width:100%;text-align:center;box-shadow:0 25px 50px rgba(0,0,0,.25)}
+.modal h1{font:800 36px/1.1 "Baloo 2",system-ui,sans-serif;margin:0 0 16px}
+.modal p{color:var(--stone600);margin:0 0 32px;line-height:1.6}
+.modal .big{width:80px;height:80px;border-radius:50%;margin:0 auto 24px}.modal .big svg{width:48px;height:48px}
+.modal button{width:100%;min-height:56px;border:0;border-radius:16px;font:800 20px "Baloo 2",system-ui,sans-serif;color:#fff;cursor:pointer}
+#start{background:#f59e0b;box-shadow:0 4px 0 #b45309}
+#revolt .box{background:#dc2626;color:#fff}
+#revolt h1{color:#fff;text-transform:uppercase}
+#revolt p{color:#fff;font-weight:700;font-size:18px}
+#hubris{background:#fff;color:#dc2626}
+.g{color:#059669;font-weight:700}.bl{color:#2563eb;font-weight:700}.am{color:#d97706;font-weight:700}
+
+@media (max-width:767px){
+  .hud{flex-direction:column;padding:8px;gap:8px}
+  .left{width:100%;gap:8px}
+  .stats{flex-wrap:wrap;gap:12px;padding:8px;border-radius:12px;width:100%}
+  .stat+.stat{border-left:0;padding-left:0}
+  .icon{width:28px;height:28px}.icon svg{width:16px;height:16px}
+  .value{font-size:15px}.label{font-size:10px}
+  .shop{flex-direction:row;overflow-x:auto;width:100%;padding-bottom:4px}
+  .buy{min-width:auto;flex:none;padding:8px;gap:8px}
+  .levels{grid-template-columns:none;grid-auto-flow:column;max-height:none}
+  .hint{font-size:11px;bottom:12px;padding:6px 14px}
+}
+</style>
+</head>
+<body>
+<canvas id="farm" aria-label="The farm. Click a tile to plow, plant or harvest it."></canvas>
+
+<div class="hud">
+  <div class="left">
+    <div class="card stats" aria-live="polite">
+      <div class="stat">
+        <div class="icon amber"><svg viewBox="0 0 24 24"><circle cx="9" cy="9" r="6"/><path d="M18.1 10.4A6 6 0 1 1 10.4 18"/><path d="M8 7h1v4"/></svg></div>
+        <div><p class="label">Gold</p><p class="value" id="gold">0</p></div>
+      </div>
+      <div class="stat">
+        <div class="icon indigo"><svg viewBox="0 0 24 24"><path d="M12 2 2 7l10 5 10-5z"/><path d="m2 17 10 5 10-5"/><path d="m2 12 10 5 10-5"/></svg></div>
+        <div><p class="label">Level</p><p class="value" id="level">1</p></div>
+      </div>
+      <div class="stat">
+        <div class="icon emerald"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 18 0 9 9 0 1 0-18 0"/><path d="M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18M3 12h18"/></svg></div>
+        <div><p class="label">Shape</p><p class="value" id="shape">square</p></div>
+      </div>
+      <div class="stat">
+        <div class="icon pink"><svg viewBox="0 0 24 24"><path d="M7 20h10"/><path d="M12 20V10"/><path d="M12 10c0-3 2-6 6-6 0 4-3 6-6 6z"/><path d="M12 13c0-3-2-5-6-5 0 3 3 5 6 5z"/></svg></div>
+        <div><p class="label">Active Crop</p><p class="value" id="crop">sprinkle tree</p></div>
+      </div>
+    </div>
+    <div class="alert fox" id="foxAlert" role="status" hidden>
+      <svg viewBox="0 0 24 24"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>
+      <span>Fox Alert! <span id="foxCount">0</span> Foxes!</span>
+    </div>
+    <div class="alert burglar" id="burglarAlert" role="status" hidden>
+      <svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M12 8v4M12 16h.01"/></svg>
+      <span>Burglar Alert!</span>
+    </div>
+  </div>
+
+  <div class="shop">
+    <button class="card buy" id="buyPlow" type="button">
+      <span class="icon blue"><svg viewBox="0 0 24 24"><path d="M2 22 12 12"/><path d="m14 4 6 6-4 4-6-6z"/></svg></span>
+      <span><b id="buyPlowLabel">Plow (Lv.1)</b><small id="buyPlowCost">Cost: 10</small></span>
+    </button>
+    <button class="card buy" id="buyLevel" type="button">
+      <span class="icon purple"><svg viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/></svg></span>
+      <span><b id="buyLevelLabel">Level 2</b><small id="buyLevelCost">Cost: 50</small></span>
+    </button>
+    <button class="card buy" id="buyHelper" type="button">
+      <span class="icon amber"><svg viewBox="0 0 24 24"><circle cx="9" cy="7" r="4"/><path d="M3 21v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2"/><path d="M19 8v6M22 11h-6"/></svg></span>
+      <span><b id="buyHelperLabel">Helper (0)</b><small id="buyHelperCost">Cost: 500</small></span>
+    </button>
+    <button class="card buy" id="buySpeed" type="button">
+      <span class="icon cyan"><svg viewBox="0 0 24 24"><path d="M13 2 3 14h9l-1 8 10-12h-9z"/></svg></span>
+      <span><b id="buySpeedLabel">Speed (Lv.1)</b><small id="buySpeedCost">Cost: 200</small></span>
+    </button>
+    <div class="card levelbox">
+      <p class="label">Levels</p>
+      <div class="levels" id="levels"></div>
+    </div>
+  </div>
+</div>
+
+<p class="card hint">Click tiles to <b>Plow</b> → <b>Plant</b> → <b>Harvest</b> | Click <b class="fx">Fox</b> to scare it!<span class="ver">v<span id="ver"></span></span></p>
+
+<div class="modal" id="intro">
+  <div class="box" role="dialog" aria-labelledby="introTitle">
+    <div class="icon amber big"><svg viewBox="0 0 24 24"><path d="M7 20h10"/><path d="M12 20V10"/><path d="M12 10c0-3 2-6 6-6 0 4-3 6-6 6z"/><path d="M12 13c0-3-2-5-6-5 0 3 3 5 6 5z"/></svg></div>
+    <h1 id="introTitle">Sprinkle Farm</h1>
+    <p>Welcome to the sweetest farm ever! <span class="g">Plow</span> the grass, <span class="bl">Plant</span> sprinkle trees, and <span class="am">Harvest</span> them for gold!</p>
+    <button id="start" type="button">Start Farming</button>
+  </div>
+</div>
+
+<div class="modal" id="revolt" hidden>
+  <div class="box" role="alertdialog" aria-labelledby="revoltTitle">
+    <h1 id="revoltTitle">Revolution!</h1>
+    <p id="revoltText"></p>
+    <button id="hubris" type="button">I understand my hubris</button>
+  </div>
+</div>
+
+<script type="module" src="js/v1/main.js"></script>
+</body>
+</html>

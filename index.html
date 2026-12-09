@@ -17,6 +17,7 @@ h1{font:800 clamp(40px,8vw,64px)/1.05 "Baloo 2",system-ui,sans-serif;margin:0 0 
 p{color:var(--soft);margin:0 auto 28px;max-width:52ch}
 .sky{width:min(320px,80vw);height:auto;margin-bottom:12px}
 a.btn{display:inline-flex;align-items:center;min-height:52px;padding:0 28px;border-radius:999px;background:var(--pink);color:#fff;font:800 20px "Baloo 2",system-ui,sans-serif;text-decoration:none;box-shadow:0 4px 0 #c2185b}
+a.btn.alt{background:transparent;color:var(--pink);box-shadow:inset 0 0 0 3px var(--pink);margin-left:12px}
 a.btn:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
 small{display:block;margin-top:32px;color:var(--soft)}
 </style>
@@ -36,8 +37,9 @@ small{display:block;margin-top:32px;color:var(--soft)}
     <rect x="152" y="32" width="7" height="3" rx="1.5" fill="#ff5a5f" transform="rotate(10 155 33)"/>
   </svg>
   <h1>Sprinkle Farm</h1>
-  <p>A candy farming game. Plow the grass, plant sweets, harvest them for gold, and grow your farm into a chain of islands, from a heart to a Candy Castle. The new version is being built; for now you can explore the art.</p>
-  <a class="btn" href="art-lab.html">Open the art lab</a>
+  <p>A candy farming game. Plow the grass, plant sweets, harvest them for gold, and grow your farm into a chain of islands, from a heart to a Candy Castle. The new version is being built: play it as it grows, and explore the new art.</p>
+  <a class="btn" href="play.html">Play</a>
+  <a class="btn alt" href="art-lab.html">Open the art lab</a>
   <small>Version <span id="ver"></span></small>
 </main>
 <script type="module">
