@@ -10,11 +10,14 @@ rebuild as a proper project.
 
 ## Try it
 
+Live at **https://jackfhebert.github.io/Sprinkle-farm-2/**, published from
+`main`.
+
+- **Play** (`play.html`): the game. For now it's a faithful rebuild of v1
+  (milestone M1), so it plays like the original, Revolution and all. The v2
+  changes arrive in later milestones (see the PRD).
 - **Art lab** (`art-lab.html`): the v2 art style, every crop at every growth
   stage, the characters, and the farm growing island by island.
-- The playable v2 game is coming in later milestones (see the PRD).
-
-Once GitHub Pages is on, both are published from `main`.
 
 ## Run locally
 
@@ -25,7 +28,7 @@ with any static server, for example:
 npx serve .
 ```
 
-then open the address it prints and go to `/art-lab.html`.
+then open the address it prints and go to `/play.html` or `/art-lab.html`.
 
 ## Test
 
@@ -34,7 +37,8 @@ npm test
 ```
 
 Runs the unit tests with Node's built-in test runner (Node 20 or newer).
-They cover the farm-growth rules and check that every drawing runs cleanly
+They lock in the game rules (v1's formulas, unlocks, raiders, helpers),
+cover the farm-growth rules, and check that every drawing runs cleanly
 against a fake canvas. Tests also run automatically on every push and pull
 request.
 
@@ -42,8 +46,12 @@ request.
 
 ```
 index.html           landing page
+play.html            the game
 art-lab.html         art lab
 js/version.js        APP_VERSION, shown on screen
+js/v1/               the v1 port: rules.js (pure rules), view.js (layout and
+                     hit-testing), render.js + crop-art.js (v1 drawings),
+                     main.js (loop, input, HUD)
 js/farmgrowth.js     island farm layout and growth (pure)
 js/art/              all art, drawn in code
 test/                unit tests

@@ -32,7 +32,7 @@ jobs:
       - name: Collect site files
         run: |
           mkdir _site
-          cp index.html art-lab.html _site/
+          cp index.html play.html art-lab.html _site/
           cp -r js _site/
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
