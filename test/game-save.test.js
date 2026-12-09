@@ -16,7 +16,8 @@ function playedGame() {
   let s = { ...G.newGame(), gold: 1e6 };
   for (let i = 0; i < 12; i++) s = G.buyLand(s);
   s = { ...G.buyHelper(s), events: [] };
-  s = G.clickTile(G.clickTile(s, 0, 0, T0), 0, 0, T0);   // planted
+  const plain = () => 0.99; // never a golden crop, so values are exact
+  s = G.clickTile(G.clickTile(s, 0, 0, T0, plain), 0, 0, T0, plain); // planted
   s = G.clickTile(s, 1, 0, T0);                          // plowed
   return { ...s, plowLevel: 7, helperSpeedLevel: 3, harvested: 42 };
 }

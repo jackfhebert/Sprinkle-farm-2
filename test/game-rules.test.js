@@ -27,7 +27,7 @@ test('a new farm is the 3×3 square island, all grass, no levels', () => {
 test('crops grow by the clock: ready 20 s after planting, even with no ticks', () => {
   let s = G.newGame();
   s = G.clickTile(s, 0, 0, T0);
-  s = G.clickTile(s, 0, 0, T0);
+  s = G.clickTile(s, 0, 0, T0, () => 0.99); // never golden, so values are exact
   const t = s.tiles['0,0'];
   assert.equal(t.type, G.TILE.PLANTED);
   assert.equal(t.plantedAt, T0);
@@ -44,7 +44,7 @@ test('crops grow by the clock: ready 20 s after planting, even with no ticks', (
 
 test('harvest pays value × Plow level and plants the newest crop', () => {
   let s = { ...G.newGame(), plowLevel: 5 };
-  s = G.clickTile(G.clickTile(s, 1, 1, T0), 1, 1, T0);
+  s = G.clickTile(G.clickTile(s, 1, 1, T0), 1, 1, T0, () => 0.99); // not golden
   assert.equal(s.tiles['1,1'].cropType, 'LOLLIPOP_SUNFLOWER');
   s = G.clickTile(s, 1, 1, T0 + G.GROW_MS);
   assert.equal(s.gold, 150 * 5);

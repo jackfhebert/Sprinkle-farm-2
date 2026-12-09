@@ -4,6 +4,7 @@ import * as Save from './save.js';
 import * as Cam from './camera.js';
 import { drawWorld, burstConfetti, spawnEffects } from './render.js';
 import { createSound, soundFor } from './sound.js';
+import { walkTo } from './farmer.js';
 import { fmt } from './format.js';
 import { ISLANDS } from '../farmgrowth.js';
 import { CROP_BY_ID, drawCrop } from '../art/crops.js';
@@ -27,8 +28,13 @@ const ui = {
 const sound = createSound();
 sound.setEnabled(game.sound);
 const unlockAudio = () => sound.unlock();
-window.addEventListener('pointerdown', unlockAudio);
-window.addEventListener('keydown', unlockAudio);
+// Browsers only allow sound to start inside certain gestures, and which
+// ones differ (iOS Safari ignores pointerdown, for example), so try on all
+// of them, every time: cheap once audio is running, and it brings sound
+// back after iOS interrupts it.
+for (const ev of ['pointerdown', 'pointerup', 'touchend', 'mousedown', 'click', 'keydown']) {
+  window.addEventListener(ev, unlockAudio, { capture: true, passive: true });
+}
 
 // ---- Camera ----------------------------------------------------------------
 
@@ -174,13 +180,9 @@ const local = (e) => {
   return { x: e.clientX - r.left, y: e.clientY - r.top };
 };
 
-/** Move the farmer to a tile, with a little hop. */
+/** Walk the farmer to a tile, over land and bridges. */
 function farmerTo(x, y) {
-  const f = ui.farmer;
-  if (f && f.x === x && f.y === y) return;
-  const now = Date.now();
-  const fromX = f ? f.x : x, fromY = f ? f.y : y;
-  ui.farmer = { x, y, fromX, fromY, moveAt: now, actAt: f?.actAt ?? -1e9, dir: x < fromX ? -1 : x > fromX ? 1 : f?.dir ?? 1 };
+  ui.farmer = walkTo(game, ui.farmer, x, y, Date.now());
 }
 
 canvas.addEventListener('pointerdown', (e) => {
@@ -284,7 +286,9 @@ $('mine').onclick = () => { camTarget = frameIsland(); };
 $('soundBtn').onclick = () => {
   set(G.toggleSound(game));
   sound.setEnabled(game.sound);
-  sound.play('tick');
+  sound.unlock();
+  // A clear chime so you know it's on (audio may take a moment to start).
+  setTimeout(() => sound.play('buy'), 80);
   persist();
 };
 $('newFarm').onclick = () => {
