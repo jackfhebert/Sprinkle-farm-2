@@ -115,6 +115,16 @@ canvas.addEventListener('pointerdown', (e) => {
   hint(false);
 });
 
+// Desktop: show what a click would pick (glow under it, hand cursor).
+canvas.addEventListener('pointermove', (e) => {
+  if (e.pointerType !== 'mouse') return;
+  const r = canvas.getBoundingClientRect();
+  const hit = playing && round.phase === 'play' ? scene.hitTest(round, W, H, e.clientX - r.left, e.clientY - r.top) : null;
+  scene.hover = hit && hit.kind !== 'ground' ? hit : null;
+  canvas.style.cursor = hit ? 'pointer' : 'default';
+});
+canvas.addEventListener('pointerleave', () => { scene.hover = null; });
+
 // ---- Loop ------------------------------------------------------------------------------------
 
 let last = performance.now();

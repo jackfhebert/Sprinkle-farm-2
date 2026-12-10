@@ -207,3 +207,20 @@ test('the scene draws every phase cleanly and maps taps to foxes, clumps and gro
   for (const m of made) assert.deepEqual(m.ctx.__bad, [], 'sprites');
   assert.ok(scene.particleCount <= 500);
 });
+
+test('desktop hover glow draws cleanly for clumps and foxes', () => {
+  const scene = createScene((w, h) => ({ width: w, height: h, getContext: () => fakeCtx() }));
+  const ctx = fakeCtx();
+  const { s } = playing();
+  const f = s.foxes.find((g) => g.state === 'hide');
+  scene.camX = f.x;
+  scene.update(s, 1 / 30, 1920, 1080);
+  scene.hover = { kind: 'clump', i: f.clump };
+  scene.draw(ctx, s, 1920, 1080, 1000);
+  f.tell = { kind: 'peek', t: 0.5, dur: 1.6, side: 1 };
+  scene.hover = { kind: 'fox', id: f.id };
+  scene.draw(ctx, s, 1920, 1080, 1100);
+  f.tell = null; // fox hid again: hover on it draws nothing, no crash
+  scene.draw(ctx, s, 1920, 1080, 1200);
+  assert.deepEqual(ctx.__bad, []);
+});

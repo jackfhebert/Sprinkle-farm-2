@@ -60,6 +60,7 @@ export function createScene(makeCanvas) {
   let farmerAct = -1e9;
   let walkPhase = 0;
   let lastNow = 0;
+  let hover = null;      // what the mouse is over (desktop): { kind, id | i }
 
   // ---- Sprites -------------------------------------------------------------------
 
@@ -548,6 +549,7 @@ export function createScene(makeCanvas) {
     }
     ctx.fill();
     ctx.restore();
+    drawHover(ctx, s, t, false);
     items.sort((a, b) => a.z - b.z);
     for (const it of items) it.draw();
     // Never lose the farmer (or a frozen fox) behind tall crops: a faint
@@ -555,6 +557,59 @@ export function createScene(makeCanvas) {
     ctx.save();
     ctx.globalAlpha = 0.38;
     for (const it of items) if (it.xray) it.draw();
+    ctx.restore();
+    drawHover(ctx, s, t, true);
+  }
+
+  /** Mouse hover (desktop): a soft golden glow on the ground under what a click would pick. */
+  function drawHover(ctx, s, t, onTop) {
+    if (!hover || s.phase !== 'play') return;
+    let x, z, rx;
+    if (hover.kind === 'clump') { const c = s.clumps[hover.i]; x = c.x; z = c.z; rx = 95; }
+    else if (hover.kind === 'fox') {
+      const f = s.foxes.find((g) => g.id === hover.id);
+      const v = f && foxVisible(f) ? foxView(f, t) : null;
+      if (!v) return;
+      x = v.x; z = v.z; rx = 55;
+    } else return;
+    const k = sc(z), px = sxOf(x, z), py = syOf(z);
+    const pulse = 0.85 + 0.15 * Math.sin(t * 5);
+    ctx.save();
+    if (onTop) {
+      // A soft golden halo over the clump or fox (light, so it never hides anything).
+      const hy = py - (hover.kind === 'clump' ? 60 : 22) * k;
+      const R = (hover.kind === 'clump' ? 110 : 60) * k * pulse;
+      const h = ctx.createRadialGradient(px, hy, 0, px, hy, R);
+      h.addColorStop(0, rgba(SUN, 0.32));
+      h.addColorStop(0.6, rgba(CANDY.lemon, 0.14));
+      h.addColorStop(1, rgba(CANDY.lemon, 0));
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.fillStyle = h;
+      ctx.beginPath();
+      ctx.arc(px, hy, R, 0, TAU);
+      ctx.fill();
+      ctx.globalCompositeOperation = 'source-over';
+    } else {
+      const g = ctx.createRadialGradient(px, py, 0, px, py, rx * k * pulse);
+      g.addColorStop(0, rgba(SUN, 0.85));
+      g.addColorStop(0.7, rgba(CANDY.lemon, 0.5));
+      g.addColorStop(1, rgba(CANDY.lemon, 0));
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.ellipse(px, py, rx * k * pulse, rx * k * 0.3 * pulse, 0, 0, TAU);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,0.9)';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.ellipse(px, py, rx * k * 0.85 * pulse, rx * k * 0.24 * pulse, 0, 0, TAU);
+      ctx.stroke();
+    }
+    if (onTop && hover.kind === 'fox') {
+      // A little music note: clicking will whistle.
+      ctx.translate(px + 26 * k, py - (78 + Math.sin(t * 6) * 4) * k);
+      ctx.fillStyle = CANDY.blueberry;
+      note(ctx, 10 * k);
+    }
     ctx.restore();
   }
 
@@ -902,6 +957,7 @@ export function createScene(makeCanvas) {
 
   return {
     update, draw, onEvent, hitTest,
+    set hover(h) { hover = h; },
     get camX() { return camX; },
     set camX(v) { camX = v; },
     get particleCount() { return parts.length; },
