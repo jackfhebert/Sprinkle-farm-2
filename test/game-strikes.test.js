@@ -154,3 +154,21 @@ test('strikes and deals survive a save (helper ids are new after loading)', () =
   assert.equal(b3.strikes.on, false);
   assert.ok(b3.helpers.every((h) => !h.striking && !h.wage));
 });
+
+test('a rainy-week deal: breaks cost less work, as the Big Table says (but never more than usual)', () => {
+  const [s] = untilStrike(farm(5));
+  const crew = s.strikes.crew;
+  const deal = (breakLoss) => G.settleStrike(s, { kind: 'deal', breakLoss, offer: { raise: 0, breaks: 2, hats: false, foreman: null, bonus: 0 }, crew: Array(4).fill({ speed: 1, stays: true, mood: 'okay' }) });
+  const paceOf = (next) => next.helpers.find((h) => h.id === crew[0]).pace;
+  assert.ok(Math.abs(paceOf(deal(T.BREAK_LOSS / 2)) - (1 - T.BREAK_LOSS)) < 1e-9);
+  assert.ok(Math.abs(paceOf(deal(undefined)) - (1 - 2 * T.BREAK_LOSS)) < 1e-9, 'an old page: the usual loss');
+  assert.ok(Math.abs(paceOf(deal(5)) - (1 - 2 * T.BREAK_LOSS)) < 1e-9, 'never worse than usual');
+});
+
+test('a bigger farm means a tougher crew at the Big Table', () => {
+  const withTiles = (n) => ({ tiles: Object.fromEntries(Array.from({ length: n }, (_, i) => [`${i},0`, {}])) });
+  assert.equal(G.strikeLevel(G.newGame()), 2);
+  assert.equal(G.strikeLevel(withTiles(G.STRIKE_LEVEL_TILES[0])), 3);
+  assert.equal(G.strikeLevel(withTiles(G.STRIKE_LEVEL_TILES[1])), 4);
+  assert.equal(G.strikeLevel(withTiles(5000)), 5);
+});

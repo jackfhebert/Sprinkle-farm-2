@@ -799,6 +799,13 @@ const clampNum = (v, lo, hi, d) => (typeof v === 'number' && Number.isFinite(v) 
  * offer: { raise, breaks, hats, foreman (seat or null), bonus } }.
  * Adds { type: 'strikeOver', kind, quit, cost, moods }.
  */
+/** How tough the Big Table is: a bigger farm (more land) means a tougher crew (2 to 5). */
+export const STRIKE_LEVEL_TILES = [80, 250, 600];
+export function strikeLevel(s) {
+  const owned = Object.keys(s.tiles ?? {}).length;
+  return 2 + STRIKE_LEVEL_TILES.filter((n) => owned >= n).length;
+}
+
 export function settleStrike(s, result, rng = Math.random) {
   const st = s.strikes;
   if (!st?.crew || !result) return s;
@@ -810,6 +817,8 @@ export function settleStrike(s, result, rng = Math.random) {
     bonus: clampNum(o.bonus, 0, 100, 0),
   };
   const seats = Array.isArray(result.crew) ? result.crew : [];
+  // Breaks cost less work in some weeks (a rainy week): the Big Table says how much.
+  const breakLoss = clampNum(result.breakLoss, 0, BREAK_LOSS, BREAK_LOSS);
   const unit = wageUnit(s);
   let quit = 0;
   const moods = [];
@@ -825,7 +834,7 @@ export function settleStrike(s, result, rng = Math.random) {
     helpers.push({
       ...h,
       striking: false,
-      pace: kind === 'deal' ? speed * (1 - BREAK_LOSS * offer.breaks) : speed,
+      pace: kind === 'deal' ? speed * (1 - breakLoss * offer.breaks) : speed,
       wage: kind === 'deal' ? offer.raise + (offer.foreman === seat ? FOREMAN_PAY : 0) : 0,
       hat: h.hat || (kind === 'deal' && offer.hats),
       boss: kind === 'deal' && offer.foreman === seat,

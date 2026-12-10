@@ -290,7 +290,7 @@ function openTable() {
   persist();
   strikeOpen = true;
   rFrame.title = 'The Big Table';
-  rFrame.src = 'strike-lab.html?embed=1';
+  rFrame.src = `strike-lab.html?embed=1&level=${G.strikeLevel(game)}&crew=${G.STRIKE_CREW}`;
   rFrame.hidden = false;
   rFrame.focus();
 }
