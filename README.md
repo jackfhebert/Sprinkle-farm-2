@@ -70,6 +70,17 @@ Live at **https://jackfhebert.github.io/Sprinkle-farm-2/**, published from
   4. A bigger farm brings a tougher crew. The deal sets each helper's pace and wage (paid every minute,
   shown under Gold, growing with the farm), and gives top hats and a
   Foreman's star. Helpers who quit leave the farm.
+- **Disasters** (in the farm's menu, for every farmer): silly candy
+  disasters to set off on purpose, one at a time, on the island with the
+  most crops. A **Gumdrop UFO** beams up crops (tap it 10 times and it
+  gives them all back, ripe and golden). A **Sugarquake** cracks 5 tiles
+  (tap each crack 3 times to mend it, or let the helpers rush over; one
+  hides a treasure chest). A **Gummy Monster** stomps along a row
+  squishing crops (feed it 12 gummies by tapping and it curls up into a
+  gummy statue that stays, up to 3). Each lasts under a minute and only
+  costs some crops: never land, helpers or gold. Beating one pays a bonus
+  and counts on the menu. "Surprise disasters" (off by default) brings one
+  every 6–12 minutes.
 
 ## Run locally
 

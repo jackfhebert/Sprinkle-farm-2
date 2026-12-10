@@ -4,6 +4,7 @@ import * as Save from './save.js';
 import * as Cam from './camera.js';
 import { drawWorld, burstConfetti, spawnEffects } from './render.js';
 import { createSound, soundFor } from './sound.js';
+import { UFO_TAP, MONSTER_TAP } from '../art/disasters.js';
 import { walkTo } from './farmer.js';
 import { fmt } from './format.js';
 import { ISLANDS } from '../farmgrowth.js';
@@ -202,6 +203,38 @@ function handleEvent(e) {
       } else {
         showBanner('They walked out!', `${e.quit} helpers left the farm`);
       }
+      persist();
+      break;
+    }
+    case 'disaster': {
+      const say = {
+        ufo: ['Gumdrop UFO!', 'It\'s beaming up your candy! Tap it to bonk it away'],
+        quake: ['Sugarquake!', 'Tap the cracks to mend them. One hides a treasure!'],
+        monster: ['Gummy Monster!', 'It\'s hungry! Tap it to feed it gummies'],
+      }[e.kind];
+      showBanner(...say);
+      camTarget = Cam.frame(islandBox(e.island), W, H - 160, { pad: hudPad() });
+      break;
+    }
+    case 'disasterOver': {
+      const name = G.DISASTER_NAMES[e.kind];
+      if (e.beaten) {
+        const sub = {
+          ufo: e.back ? `It gave back ${e.back} golden ${e.back === 1 ? 'candy' : 'candies'} · +${fmt(e.gold)} gold` : `It zoomed off empty-handed · +${fmt(e.gold)} gold`,
+          quake: 'All the cracks are mended!',
+          monster: `It curled up for a nap${e.statue ? ' (and left a statue!)' : ''} · +${fmt(e.gold)} gold`,
+        }[e.kind];
+        showBanner(`You beat the ${name}!`, sub);
+        burstConfetti(ui.confetti, W, H, now, reduced ? 40 : 120);
+      } else {
+        const sub = {
+          ufo: e.lost ? `It flew off with ${e.lost} ${e.lost === 1 ? 'candy' : 'candies'}. Bonk it faster next time!` : 'It flew off home',
+          quake: 'The cracks closed up by themselves',
+          monster: e.lost ? `It stomped off after squishing ${e.lost}. Feed it next time!` : 'It wandered off',
+        }[e.kind];
+        showBanner(`The ${name} left`, sub);
+      }
+      renderDisasters();
       persist();
       break;
     }
@@ -417,6 +450,14 @@ function tap(px, py) {
     const s = Cam.toScreen(cam, W, H, x + 0.5, y + 0.5);
     return { sx: s.sx, sy: s.sy - 14 * k };
   };
+  // Disasters first: the UFO floats high up, the Gummy Monster is big.
+  const d = game.disaster;
+  if (d?.kind === 'ufo' || d?.kind === 'monster') {
+    const ufo = d.kind === 'ufo';
+    const s = Cam.toScreen(cam, W, H, d.x + 0.5, d.y + 0.5);
+    const spot = ufo ? UFO_TAP : MONSTER_TAP;
+    if (Math.hypot(px - s.sx, py - (s.sy - spot.up * k)) < hitR(spot.r)) return set(ufo ? G.bonkUfo(game, Date.now()) : G.feedMonster(game));
+  }
   const raiders = [...game.foxes.map((r) => [r, r.isBaby ? 26 : 38]), ...game.burglars.map((r) => [r, 38])];
   for (const [r, radius] of raiders) {
     const { sx, sy } = centre(r.x, r.y);
@@ -474,6 +515,32 @@ $('newFarm').onclick = () => {
   renderHud();
   persist();
 };
+// Disasters: anyone can set one off, and random ones can be switched on.
+function renderDisasters() {
+  const ds = game.disasters;
+  $('disasterRandom').checked = ds.random;
+  for (const b of document.querySelectorAll('#disasterBtns button[data-kind]')) {
+    b.disabled = Boolean(game.disaster);
+    const n = ds.beaten[b.dataset.kind] || 0;
+    b.querySelector('.beaten').textContent = n ? `beaten ×${n}` : '';
+  }
+}
+$('disasterBtns').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-kind]');
+  if (!b || game.disaster) return;
+  $('menu').open = false;
+  sound.unlock();
+  set(G.startDisaster(game, b.dataset.kind, Date.now()));
+  renderDisasters();
+});
+$('disasterRandom').onchange = () => {
+  set(G.toggleRandomDisasters(game));
+  renderDisasters();
+  persist();
+};
+$('menu').addEventListener('toggle', renderDisasters);
+renderDisasters();
+
 // Whose farm this is: on the menu button, with a way to switch.
 $('menuName').textContent = player.name;
 $('menuIcon').replaceWith(Object.assign(candyIcon(player.candy, 30), { id: 'menuIcon' }));
