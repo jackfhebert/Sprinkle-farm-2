@@ -38,6 +38,17 @@ Live at **https://jackfhebert.github.io/Sprinkle-farm-2/**, published from
   over the farm, which waits. A farm's first Round-Up has 6 foxes instead of 9. Coming back pays gold for the foxes found and
   the candy saved. The offer stays until someone answers it, wiggling (with
   a fox yip) every 15 seconds so it isn't missed.
+- **The Big Table prototype** (`strike-lab.html`): a try-out of helper
+  strikes. The crew is on strike, and it's a negotiation, Monkey Island
+  style: pick what to say from a list of lines. The spokes-helper shouts
+  for a big raise, but each helper secretly wants something different
+  (gold, breaks, fancy hats or being Foreman, or just fairness). Ask
+  questions to find out (it all goes in your notebook), build trust with
+  kind words and jokes, and watch the patience candle: every line burns it,
+  and if it burns out they all go home. Then build a deal while their faces
+  show what they think; 3 of 4 must say yes. Pay well and they work extra
+  hard; a stingy deal makes them slow; no deal and some quit. It isn't
+  connected to the farm yet.
 
 ## Run locally
 
@@ -70,6 +81,7 @@ play.html            the game
 v1.html              the original v1, rebuilt
 art-lab.html         art lab
 fox-lab.html         Fox Round-Up prototype
+strike-lab.html      The Big Table prototype (helper strike negotiation)
 js/version.js        APP_VERSION, shown on screen
 js/game/             the game: rules.js (pure rules), save.js (autosave),
                      camera.js (pan/zoom maths), render.js (2.5D drawing
@@ -84,6 +96,8 @@ js/farmgrowth.js     island farm layout and growth (pure)
 js/foxlab/           the Fox Round-Up prototype: round.js (pure rules),
                      scene.js (golden-hour diorama drawing), howto.js
                      (How to play pages and demos), main.js
+js/strikelab/        the Big Table prototype: talk.js (pure rules: dialog
+                     tree, deals, votes), scene.js (the barn), main.js
 js/art/              all art, drawn in code
 test/                unit tests
 docs/PRD-v1.md       what v1 was (retrospective)
