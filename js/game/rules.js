@@ -19,6 +19,7 @@
 // in so tests can control time and chance. Things the UI should react to
 // (sounds, effects) are queued in `state.events`.
 import { ISLANDS, newFarm, grow, currentIsland, progressOf } from '../farmgrowth.js';
+import { HAT_COST, FOREMAN_PAY, BREAK_LOSS } from '../strikelab/talk.js';
 
 export const TILE = Object.freeze({ GRASS: 'GRASS', PLOWED: 'PLOWED', PLANTED: 'PLANTED', BRAMBLE: 'BRAMBLE' });
 
@@ -132,6 +133,7 @@ export function newGame() {
     sound: true,
     brambleTimer: BRAMBLE_ARRIVAL_TICKS[0], // ticks until a bramble may sprout
     roundup: newRoundup(), // Fox Round-Up offers (see "Fox Round-Up" below)
+    strikes: newStrikes(), // helper strikes, for some farmers (see "Helper strikes" below)
     clock: 0,          // ticks the game has run (drives spreading)
     events: [],        // for the UI: sounds and effects
   };
@@ -641,6 +643,13 @@ export function tick(s, now, rng = Math.random) {
   const helpers = [];
   for (const h0 of s.helpers) {
     const h = { ...h0 };
+    if (h.striking) {
+      // On strike: tools down, picket sign up, standing still.
+      if (h.target) { claimed.delete(h.target); h.target = null; }
+      h.workTimer = 0; h.path = []; h.chase = null;
+      helpers.push(h);
+      continue;
+    }
     if (h.workTimer > 0) {
       // Midway through a job: finish it first.
       h.workTimer -= 1;
@@ -668,7 +677,7 @@ export function tick(s, now, rng = Math.random) {
         h.chase = r.id;
         h.path = chasePath({ ...s, tiles }, h, r);
       }
-      walk(h, helperStep(s));
+      walk(h, helperStep(s) * paceOf(h));
       if (Math.hypot(r.x - h.x, r.y - h.y) <= BLAST_RANGE) {
         blasted.add(r.id);
         const bounty = r.isBaby ? BABY_FOX_BOUNTY : r.cropsTrampled !== undefined ? BURGLAR_BOUNTY : FOX_BOUNTY;
@@ -692,8 +701,8 @@ export function tick(s, now, rng = Math.random) {
       }
     }
     if (h.target) {
-      walk(h, helperStep(s));
-      if (!h.path.length) h.workTimer = workTicks(s.helperSpeedLevel);
+      walk(h, helperStep(s) * paceOf(h));
+      if (!h.path.length) h.workTimer = Math.max(1, Math.round(workTicks(s.helperSpeedLevel) / paceOf(h)));
     }
     helpers.push(h);
   }
@@ -713,10 +722,134 @@ export function tick(s, now, rng = Math.random) {
     if (r.keep) burglarsOut.push(b);
   }
 
+  const st = strikeTick(s, helpers, gold, rng, events);
+
   return {
-    ...s, tiles, gold, harvested, collection, helpers,
+    ...s, tiles, gold: st.gold, harvested, collection, helpers: st.helpers,
     foxes: foxesOut, burglars: burglarsOut,
-    brambleTimer: br.timer, clock: s.clock + 1, events, roundup,
+    brambleTimer: br.timer, clock: s.clock + 1, events, roundup, strikes: st.strikes,
+  };
+}
+
+// ---- Helper strikes (the Big Table) ----------------------------------------------
+// Only on farms where strikes are switched on (the page decides, by name).
+// With STRIKE_CREW or more helpers, every so often a crew of them goes on
+// strike: they stop working until the player sits down at the Big Table
+// (strike-lab) with them. The deal sets each one's pace (how hard they work),
+// wage (paid every payday), and maybe a fancy hat or a Foreman's star. With
+// no deal some quit; if the candle burns out, the whole crew leaves.
+//
+// The Big Table counts in its own gold (INCOME 100 for a crew of 4). On the
+// farm one Big Table gold is WAGE_UNIT harvests of your current crop, so
+// wages grow with the farm.
+
+export const STRIKE_CREW = 4;
+const MIN = 600; // ticks in a minute of play
+export const FIRST_STRIKE_TICKS = 5 * MIN;
+export const STRIKE_EVERY_TICKS = [6 * MIN, 10 * MIN];
+export const PAYDAY_TICKS = MIN;
+export const WAGE_UNIT = 0.2;
+
+export function newStrikes(on = false) {
+  return { on, wait: FIRST_STRIKE_TICKS, payIn: PAYDAY_TICKS, crew: null };
+}
+
+const paceOf = (h) => (h.pace > 0 ? h.pace : 1);
+/** Gold for one Big Table gold, on this farm now. */
+export const wageUnit = (s) => harvestValue(activeCrop(s), s.plowLevel) * WAGE_UNIT;
+/** Wages the farm pays each payday (Big Table gold, before wageUnit). */
+export const wageBill = (helpers) => helpers.reduce((a, h) => a + (h.striking ? 0 : h.wage || 0), 0);
+export const striking = (s) => s.helpers.filter((h) => h.striking);
+
+function strikeTick(s, helpers0, gold, rng, events) {
+  const st = s.strikes ?? newStrikes();
+  if (!st.on) return { strikes: st, helpers: helpers0, gold };
+  let helpers = helpers0;
+  const strikes = { ...st, payIn: st.payIn - 1 };
+  // Payday.
+  if (strikes.payIn <= 0) {
+    strikes.payIn = PAYDAY_TICKS;
+    const bill = wageBill(helpers) * wageUnit(s);
+    if (bill > 0) {
+      const paid = Math.min(gold, Math.round(bill));
+      gold -= paid;
+      events.push({ type: 'payday', gold: paid });
+    }
+  }
+  // The next strike (one crew at a time).
+  if (!strikes.crew && helpers.length >= STRIKE_CREW) {
+    strikes.wait -= 1;
+    if (strikes.wait <= 0) {
+      // Helpers without a deal yet (or with the oldest one) go first.
+      const order = helpers.map((h, i) => [i, (h.dealAt ?? -1) + rng() * 0.5]).sort((a, b) => a[1] - b[1]);
+      const pick = new Set(order.slice(0, STRIKE_CREW).map(([i]) => i));
+      helpers = helpers.map((h, i) => (pick.has(i) ? { ...h, striking: true, target: null, path: [], workTimer: 0, chase: null } : h));
+      strikes.crew = helpers.filter((_, i) => pick.has(i)).map((h) => h.id);
+      events.push({ type: 'strike', ids: strikes.crew });
+    }
+  }
+  return { strikes, helpers, gold };
+}
+
+const clampNum = (v, lo, hi, d) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : d);
+
+/**
+ * Back from the Big Table. result: { kind: 'deal'|'noDeal'|'walkout',
+ * crew: [{ speed, stays, mood }] (one per seat, in strikes.crew order),
+ * offer: { raise, breaks, hats, foreman (seat or null), bonus } }.
+ * Adds { type: 'strikeOver', kind, quit, cost, moods }.
+ */
+/** How tough the Big Table is: a bigger farm (more land) means a tougher crew (2 to 5). */
+export const STRIKE_LEVEL_TILES = [80, 250, 600];
+export function strikeLevel(s) {
+  const owned = Object.keys(s.tiles ?? {}).length;
+  return 2 + STRIKE_LEVEL_TILES.filter((n) => owned >= n).length;
+}
+
+export function settleStrike(s, result, rng = Math.random) {
+  const st = s.strikes;
+  if (!st?.crew || !result) return s;
+  const kind = ['deal', 'noDeal', 'walkout'].includes(result.kind) ? result.kind : 'noDeal';
+  const o = result.offer ?? {};
+  const offer = {
+    raise: clampNum(o.raise, 0, 10, 0), breaks: clampNum(o.breaks, 0, 2, 0), hats: Boolean(o.hats),
+    foreman: Number.isInteger(o.foreman) && o.foreman >= 0 && o.foreman < st.crew.length ? o.foreman : null,
+    bonus: clampNum(o.bonus, 0, 100, 0),
+  };
+  const seats = Array.isArray(result.crew) ? result.crew : [];
+  // Breaks cost less work in some weeks (a rainy week): the Big Table says how much.
+  const breakLoss = clampNum(result.breakLoss, 0, BREAK_LOSS, BREAK_LOSS);
+  const unit = wageUnit(s);
+  let quit = 0;
+  const moods = [];
+  const helpers = [];
+  for (const h of s.helpers) {
+    const seat = st.crew.indexOf(h.id);
+    if (seat < 0) { helpers.push(h); continue; }
+    const c = seats[seat] ?? {};
+    const stays = kind !== 'walkout' && c.stays !== false;
+    if (!stays) { quit++; continue; }
+    const speed = clampNum(c.speed, 0.4, 1.6, 1);
+    moods.push(String(c.mood ?? 'okay'));
+    helpers.push({
+      ...h,
+      striking: false,
+      pace: kind === 'deal' ? speed * (1 - breakLoss * offer.breaks) : speed,
+      wage: kind === 'deal' ? offer.raise + (offer.foreman === seat ? FOREMAN_PAY : 0) : 0,
+      hat: h.hat || (kind === 'deal' && offer.hats),
+      boss: kind === 'deal' && offer.foreman === seat,
+      mood: String(c.mood ?? 'okay'),
+      dealAt: s.clock,
+    });
+  }
+  const cost = kind === 'deal' ? Math.round(((offer.hats ? HAT_COST : 0) + offer.bonus * st.crew.length) * unit) : 0;
+  const [lo, hi] = STRIKE_EVERY_TICKS;
+  return {
+    ...s,
+    helpers,
+    gold: Math.max(0, s.gold - cost),
+    strikes: { ...st, crew: null, wait: Math.round(lo + (hi - lo) * rng()) },
+    events: [...s.events, { type: 'strikeOver', kind, quit, cost, moods }],
   };
 }
 

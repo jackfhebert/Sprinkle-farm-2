@@ -40,15 +40,32 @@ Live at **https://jackfhebert.github.io/Sprinkle-farm-2/**, published from
   a fox yip) every 15 seconds so it isn't missed.
 - **The Big Table prototype** (`strike-lab.html`): a try-out of helper
   strikes. The crew is on strike, and it's a negotiation, Monkey Island
-  style: pick what to say from a list of lines. The spokes-helper shouts
-  for a big raise, but each helper secretly wants something different
-  (gold, breaks, fancy hats or being Foreman, or just fairness). Ask
-  questions to find out (it all goes in your notebook), build trust with
-  kind words and jokes, and watch the patience candle: every line burns it,
-  and if it burns out they all go home. Then build a deal while their faces
-  show what they think; 3 of 4 must say yes. Pay well and they work extra
-  hard; a stingy deal makes them slow; no deal and some quit. It isn't
-  connected to the farm yet.
+  style: pick what to say from a short list of lines (never more than 4;
+  some open a smaller list, and new lines appear as the talk goes on, and
+  you can tap a helper to talk to them). The spokes-helper shouts a big
+  demand, but each helper secretly wants something different (gold, breaks,
+  fancy hats or being Foreman, or just fairness). Ask questions to find out
+  (it all goes in your notebook), build trust with kind words and jokes,
+  and watch the patience candle: every line burns it, and if it burns out
+  they all go home. Then build a deal while their faces show what they
+  think; most of them must say yes (if they say no, they make their own
+  offer, which you can use). Pay well and they work extra hard; a stingy
+  deal makes them slow; no deal and some quit.
+  Every game is different: a crew of 3 to 5 from a big cast (any of them
+  can be the spokes-helper), each with their own tastes, maybe a quirk
+  (hates hats, loves bad jokes, a chatterbox, holds a grudge...) or
+  something they can't stand, a week that changes things (a heatwave, a
+  rainy week, a tight budget, a rival farm hiring...), three of nine jokes,
+  and a surprise partway through. Five levels, from Easy Crew to The
+  Toughest Crew in Candy Land: 3 stars opens the next one.
+  On the farm it's a special feature for one farmer, matched by farm name
+  (`js/game/strikefarm.js` keeps names as hashes, not written out). With 4
+  or more helpers, a crew of 4 goes on strike after about 5 minutes, then
+  about every 8: they put down their tools and hold up signs. A card offers
+  the Big Table over the farm (which waits); "Later" leaves an "On strike!"
+  badge to tap. A bigger farm brings a tougher crew. The deal sets each helper's pace and wage (paid every minute,
+  shown under Gold, growing with the farm), and gives top hats and a
+  Foreman's star. Helpers who quit leave the farm.
 
 ## Run locally
 

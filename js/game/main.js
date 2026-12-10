@@ -8,10 +8,11 @@ import { walkTo } from './farmer.js';
 import { fmt } from './format.js';
 import { ISLANDS } from '../farmgrowth.js';
 import { CROP_BY_ID, drawCrop } from '../art/crops.js';
-import { drawFox } from '../art/characters.js';
+import { drawFox, drawHelper } from '../art/characters.js';
 import { APP_VERSION } from '../version.js';
 import { saveKeyFor } from './players.js';
 import { choosePlayer, candyIcon } from './picker.js';
+import { hasStrikes } from './strikefarm.js';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('farm');
@@ -31,6 +32,13 @@ const player = await choosePlayer();
 const saveKey = saveKeyFor(player.id);
 const loaded = Save.load(localStorage, saveKey);
 let game = loaded ?? G.newGame();
+// Helper strikes are a special feature for one farmer (see strikefarm.js).
+{
+  const on = hasStrikes(player.name);
+  const st = { ...(game.strikes ?? G.newStrikes()), on };
+  game = on ? { ...game, strikes: st }
+    : { ...game, strikes: { ...st, crew: null }, helpers: game.helpers.map((h) => (h.striking ? { ...h, striking: false } : h)) };
+}
 let W = 800, H = 600;
 
 const groundCanvas = document.createElement('canvas');
@@ -117,7 +125,7 @@ requestAnimationFrame(frame);
 let readyCount = 0;
 let tickN = 0;
 setInterval(() => {
-  if (document.hidden || roundupOpen) return; // the farm waits during a Round-Up
+  if (document.hidden || roundupOpen || strikeOpen) return; // the farm waits during a Round-Up or a Big Table
   set(G.tick(game, Date.now()));
   // A tiny twinkle when crops become ready (rate-limited in the sound module).
   if (++tickN % 5 === 0) {
@@ -172,6 +180,25 @@ function handleEvent(e) {
     case 'roundup':
       showOffer(e.island);
       break;
+    case 'strike':
+      sound.play('sneak');
+      showStrike();
+      persist();
+      break;
+    case 'strikeOver': {
+      const fired = e.moods.filter((m) => m === 'delighted').length;
+      if (e.kind === 'deal') {
+        showBanner(fired >= 2 ? 'Deal! The crew is fired up!' : 'Deal! Back to work', e.cost ? `Hats and bonuses: −${fmt(e.cost)} gold` : 'The crew is back at work');
+        if (fired) burstConfetti(ui.confetti, W, H, now, reduced ? 40 : 100);
+        sound.play('fanfare');
+      } else if (e.kind === 'noDeal') {
+        showBanner('No deal...', `${e.quit} ${e.quit === 1 ? 'helper quit' : 'helpers quit'}. The rest work slowly.`);
+      } else {
+        showBanner('They walked out!', `${e.quit} helpers left the farm`);
+      }
+      persist();
+      break;
+    }
     case 'roundupReward':
       showBanner('Fox Round-Up!', e.caught
         ? `${e.caught} ${e.caught === 1 ? 'fox' : 'foxes'} found · +${fmt(e.gold)} gold`
@@ -237,8 +264,53 @@ function answerOffer(yes) {
 $('offerYes').onclick = () => answerOffer(true);
 $('offerNo').onclick = () => answerOffer(false);
 
+// ---- Helper strikes (the Big Table) ---------------------------------------------------
+// On a strike farm, a crew of helpers sometimes stops work. A card offers the
+// Big Table (strike-lab) over the farm; "Later" leaves a badge to come back.
+
+let strikeOpen = false;
+
+function showStrike() {
+  const n = G.striking(game).length;
+  if (!$('roundupOffer').hidden || strikeOpen || roundupOpen) return; // the badge will do
+  $('strikeSub').textContent = `${n} helpers put down their tools. They want to talk!`;
+  $('strikeOffer').hidden = false;
+  const art = $('strikeArt').getContext('2d');
+  if (art) {
+    art.clearRect(0, 0, 168, 120);
+    drawHelper(art, 56, 110, 1.4, 0.3, { dir: 1, sign: true });
+    drawHelper(art, 118, 112, 1.4, 1.1, { dir: -1, sign: true });
+  }
+}
+
+function openTable() {
+  $('strikeOffer').hidden = true;
+  renderHud();
+  if (!G.striking(game).length || roundupOpen || strikeOpen) return;
+  persist();
+  strikeOpen = true;
+  rFrame.title = 'The Big Table';
+  rFrame.src = `strike-lab.html?embed=1&level=${G.strikeLevel(game)}&crew=${G.STRIKE_CREW}`;
+  rFrame.hidden = false;
+  rFrame.focus();
+}
+function closeFrame() {
+  rFrame.hidden = true;
+  rFrame.src = 'about:blank';
+}
+$('strikeYes').onclick = openTable;
+$('strikeNo').onclick = () => { $('strikeOffer').hidden = true; renderHud(); };
+$('strikeAlert').onclick = openTable;
+
 window.addEventListener('message', (e) => {
   if (e.origin !== location.origin || e.source !== rFrame.contentWindow) return;
+  if (strikeOpen && (e.data?.type === 'strike-done' || e.data?.type === 'strike-later')) {
+    strikeOpen = false;
+    closeFrame();
+    if (e.data.type === 'strike-done') set(G.settleStrike(game, e.data));
+    else renderHud(game);
+    return;
+  }
   if (e.data?.type !== 'roundup-done' || !roundupOpen) return;
   roundupOpen = false;
   rFrame.hidden = true;
@@ -512,6 +584,12 @@ let alertKey = '';
 function renderHud() {
   const s = game;
   text('gold', fmt(s.gold));
+  const bill = s.strikes?.on ? G.wageBill(s.helpers) * G.wageUnit(s) : 0;
+  $('wages').hidden = bill <= 0;
+  if (bill > 0) text('wages', `Wages: −${fmt(Math.round(bill))} a minute`);
+  const strikers = s.strikes?.on ? G.striking(s).length : 0;
+  $('strikeAlert').hidden = strikers === 0 || !$('strikeOffer').hidden || strikeOpen;
+  if (strikers) text('strikeCount', `${strikers} helpers`);
   $('gold').title = Math.floor(s.gold).toLocaleString();
   text('tiles', G.tileCount(s).toLocaleString());
 

@@ -95,6 +95,13 @@ button:focus-visible,summary:focus-visible{outline:3px solid #d97706;outline-off
 .dot{position:absolute;top:-2px;right:-12px;width:10px;height:10px;border-radius:50%;background:#e11d48;box-shadow:0 0 0 2px #fff}
 #soundBtn .mute{display:none}#soundBtn.off .mute{display:inline}#soundBtn.off .wave{display:none}
 .alert.bramble{background:#4c1d95}
+.alert.strike{background:#c8324e;border:0;font:inherit;font-weight:700;cursor:pointer;animation:offerIn .5s}
+.alert.strike:hover{filter:brightness(1.1)}
+.wages{margin:0;font-size:12px;font-weight:700;color:#c8324e}
+#strikeYes{min-height:48px;padding:0 20px;border:0;border-radius:14px;background:#c8324e;color:#fff;font:800 20px "Baloo 2",system-ui,sans-serif;box-shadow:0 4px 0 #7d1d30;cursor:pointer}
+#strikeNo{min-height:34px;border:0;border-radius:10px;background:none;color:var(--stone500);font-weight:700;cursor:pointer}
+#strikeNo:hover{background:var(--stone100)}
+#strikeTitle{color:#c8324e!important}
 .pickbar{position:absolute;left:50%;bottom:20px;transform:translateX(-50%);display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:18px;max-width:min(760px,calc(100vw - 360px))}
 .pickbar .label{flex:none}
 .picker{display:flex;gap:6px;overflow-x:auto;scrollbar-width:thin;padding:2px}
@@ -162,7 +169,7 @@ canvas{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
     <div class="card stats">
       <div class="stat">
         <div class="icon amber"><svg viewBox="0 0 24 24"><circle cx="9" cy="9" r="6"/><path d="M18.1 10.4A6 6 0 1 1 10.4 18"/><path d="M8 7h1v4"/></svg></div>
-        <div><p class="label">Gold</p><p class="value" id="gold">0</p></div>
+        <div><p class="label">Gold</p><p class="value" id="gold">0</p><p class="wages" id="wages" hidden></p></div>
       </div>
       <div class="stat">
         <div class="icon emerald"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></div>
@@ -189,6 +196,10 @@ canvas{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
         <svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M12 8v4M12 16h.01"/></svg>
         <span>Burglar Alert!</span>
       </div>
+      <button class="alert strike" id="strikeAlert" type="button" hidden title="Talk to them at the Big Table">
+        <svg viewBox="0 0 24 24"><path d="M5 3h14v9H5z"/><path d="M12 12v9"/></svg>
+        <span>On strike! <span id="strikeCount">4 helpers</span></span>
+      </button>
       <div class="alert bramble" id="brambleAlert" hidden>
         <svg viewBox="0 0 24 24"><circle cx="9" cy="14" r="3"/><circle cx="15" cy="14" r="3"/><circle cx="12" cy="9" r="3"/><path d="M12 6V2"/></svg>
         <span>Brambles! <span id="brambleCount">1 bramble</span></span>
@@ -245,6 +256,14 @@ canvas{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
   <div class="offerBtns">
     <button id="offerYes" type="button">Round them up!</button>
     <button id="offerNo" type="button">Not now</button>
+  </div>
+</div>
+<div class="card offer" id="strikeOffer" role="alertdialog" aria-labelledby="strikeTitle" hidden>
+  <canvas id="strikeArt" width="168" height="120" aria-hidden="true"></canvas>
+  <div class="offerText"><b id="strikeTitle">Strike!</b><span id="strikeSub">Four helpers put down their tools. They want to talk.</span></div>
+  <div class="offerBtns">
+    <button id="strikeYes" type="button">Go to the Big Table</button>
+    <button id="strikeNo" type="button">Later</button>
   </div>
 </div>
 <iframe id="roundupFrame" title="Fox Round-Up" hidden></iframe>

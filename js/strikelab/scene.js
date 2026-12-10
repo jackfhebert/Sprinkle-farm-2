@@ -20,8 +20,17 @@ const FARMER_Y = TABLE_Y + 62;  // the farmer's feet (hidden by the table)
 const CREW_Y = TABLE_Y + 16;    // a crew member's waist
 const FARMER_X = 240;
 const CANDLE_X = 470;
-const CREW_X = [650, 810, 970, 1130];
+const CREW_LEFT = 640;
+const CREW_RIGHT = 1150;
 const CREW_SCALE = 3.4;
+
+/** Where helper i of n stands, and how big they are drawn. */
+export function crewX(i, n) {
+  if (n <= 1) return (CREW_LEFT + CREW_RIGHT) / 2;
+  const pad = n <= 3 ? 50 : 0;
+  return CREW_LEFT + pad + ((CREW_RIGHT - CREW_LEFT - 2 * pad) * i) / (n - 1);
+}
+const crewScale = (n) => (n >= 5 ? CREW_SCALE * 0.88 : CREW_SCALE);
 const FARMER_SCALE = 3.7;
 
 /** Each helper's shirt and cap, from the palette. */
@@ -30,8 +39,14 @@ export const LOOKS = [
   { shirt: CANDY.blueberry, cap: CANDY.darkChocolate },
   { shirt: CANDY.tangerine, cap: CANDY.berryRed },
   { shirt: CANDY.grape, cap: CANDY.blackberry },
+  { shirt: CANDY.mint, cap: CANDY.chocolate },
+  { shirt: CANDY.lemon, cap: CANDY.cherry },
+  { shirt: CANDY.bubblegum, cap: CANDY.blueberry },
+  { shirt: CANDY.lime, cap: CANDY.toffee },
 ];
-const SIGNS = ['NO SUGAR, NO WORK!', 'MORE GOLD!', 'STRIKE!', 'FAIR PAY!'];
+/** A helper's look (helpers from talk.js carry a look number). */
+export const lookOf = (h, i = 0) => LOOKS[(h?.look ?? i) % LOOKS.length];
+const SIGNS = ['NO SUGAR, NO WORK!', 'STRIKE!', 'FAIR DEAL!', 'ON STRIKE!', 'CANDY CREW UNITE!', 'NO DEAL, NO WORK!'];
 const FONT = '"Baloo 2", system-ui, sans-serif';
 
 export function createScene() {
@@ -45,6 +60,8 @@ export function createScene() {
   let doneAt = null;
   let outcome = null;
   const moodOverride = [];      // [{ mood, until }]
+  let crewN = 4;                // how many helpers are at the table
+  const xOf = (i) => crewX(i, crewN);
 
   function layout(w, h, stageH) {
     const u = Math.min(w / STAGE_W, stageH / STAGE_H);
@@ -55,7 +72,7 @@ export function createScene() {
   /** Where a speaker's head is, in stage units ('farmer' or a crew id). */
   function headOf(who) {
     if (who === 'farmer') return { x: FARMER_X, y: FARMER_Y - 62 * FARMER_SCALE };
-    return { x: CREW_X[who], y: CREW_Y - 62 * CREW_SCALE };
+    return { x: xOf(who), y: CREW_Y - 62 * crewScale(crewN) };
   }
 
   // ---- Background: barn wall, sunset window, lanterns, hay ----------------------------
@@ -376,8 +393,8 @@ export function createScene() {
     if (o.hat) {
       oval(ctx, 0, -10, 15, 3.6, CANDY.licorice, { line: 1.2 });
       rrect(ctx, -9, -30, 18, 20, 2); ctx.fillStyle = litFill(ctx, 0, -20, 12, CANDY.licorice); ctx.fill(); outline(ctx, CANDY.licorice, 1.2);
-      ctx.fillStyle = [CANDY.strawberry, CANDY.mint, CANDY.lemon, CANDY.sky][i]; ctx.fillRect(-9, -16, 18, 4);
-      ball(ctx, 6, -14, 2.4, [CANDY.lemon, CANDY.bubblegum, CANDY.grape, CANDY.cherry][i], { line: 0.8 });
+      ctx.fillStyle = [CANDY.strawberry, CANDY.mint, CANDY.lemon, CANDY.sky][i % 4]; ctx.fillRect(-9, -16, 18, 4);
+      ball(ctx, 6, -14, 2.4, [CANDY.lemon, CANDY.bubblegum, CANDY.grape, CANDY.cherry][i % 4], { line: 0.8 });
       gloss(ctx, -4, -26, 3, 0.6);
     } else {
       ctx.beginPath(); ctx.moveTo(-11.5, -4); ctx.bezierCurveTo(-11.5, -17, 11.5, -17, 11.5, -4); ctx.closePath();
@@ -461,7 +478,7 @@ export function createScene() {
       const age = (now - votes.at) / 1000 - i * 0.55;
       if (age < 0) return;
       const pop = ease.back(age / 0.3);
-      const x = CREW_X[i], y = CREW_Y - 300;
+      const x = xOf(i), y = CREW_Y - 300;
       ctx.save();
       ctx.translate(x, y);
       ctx.scale(pop, pop);
@@ -531,6 +548,7 @@ export function createScene() {
     lastNow = now;
     const t = now / 1000;
     layout(w, h, stageH);
+    crewN = s.crew.length;
     ctx.save();
     ctx.fillStyle = shade(EARTH.bark, 0.4);
     ctx.fillRect(0, 0, w, h);
@@ -548,7 +566,7 @@ export function createScene() {
     const chant = now - chantAt < 2600;
     const laugh = now - laughAt < 1400;
     s.crew.forEach((hh, i) => {
-      let x = CREW_X[i];
+      let x = xOf(i);
       let mood = moodOverride[i] && moodOverride[i].until > now ? moodOverride[i].mood : ui.moods?.[i] ?? (out ? out.crew[i].mood : 'grumbly');
       if (leaving(i)) {
         // Off they go, out of the barn door on the right.
@@ -558,11 +576,11 @@ export function createScene() {
         mood = 'angry';
       }
       const deal = out?.kind === 'deal' ? out.offer : null;
-      drawCrew(ctx, x, CREW_Y, CREW_SCALE, t, i, {
+      drawCrew(ctx, x, CREW_Y, crewScale(crewN), t, i, {
         mood,
-        look: LOOKS[i],
+        look: lookOf(hh, i),
         prop: deal ? null : i === s.rep ? 'megaphone' : 'sign',
-        sign: SIGNS[(i + (i > s.rep ? 0 : 1)) % SIGNS.length],
+        sign: SIGNS[((s.crew[0].look ?? 0) + i) % SIGNS.length],
         hat: Boolean(deal?.hats),
         foreman: deal ? deal.foreman === hh.id : false,
         arms: deal && (mood === 'delighted' || mood === 'happy') ? 'up' : null,
@@ -582,6 +600,7 @@ export function createScene() {
 
   /** React to a rules event (call before showing its bubble). */
   function onEvent(e, s, now) {
+    crewN = s.crew.length;
     if (e.type === 'say') {
       bubble = { who: e.who, text: e.text, at: now };
       if (e.who !== 'farmer' && e.mood) moodOverride[e.who] = { mood: e.mood, until: now + 3500 };
@@ -589,9 +608,9 @@ export function createScene() {
       chantAt = now;
     } else if (e.type === 'laugh') {
       laughAt = now;
-      s.crew.forEach((_, i) => { moodOverride[i] = { mood: 'delighted', until: now + 2200 }; float('HA HA!', CREW_X[i], CREW_Y - 250, CANDY.strawberry, now + i * 120); });
+      s.crew.forEach((_, i) => { moodOverride[i] = { mood: 'delighted', until: now + 2200 }; float('HA HA!', xOf(i), CREW_Y - 250, CANDY.strawberry, now + i * 120); });
     } else if (e.type === 'groan') {
-      s.crew.forEach((_, i) => { moodOverride[i] = { mood: 'grumbly', until: now + 1800 }; float('Booo', CREW_X[i], CREW_Y - 250, CANDY.blackberry, now + i * 100); });
+      s.crew.forEach((_, i) => { moodOverride[i] = { mood: 'grumbly', until: now + 1800 }; float('Booo', xOf(i), CREW_Y - 250, CANDY.blackberry, now + i * 100); });
     } else if (e.type === 'votes') {
       votes = { votes: e.votes, at: now };
       e.moods.forEach((m, i) => { moodOverride[i] = { mood: m, until: now + 4000 }; });
@@ -613,9 +632,9 @@ export function createScene() {
     get bubble() { return bubble; },
     /** Where a crew member stands on screen (for tapping them). */
     crewAt(sx, sy) {
-      for (let i = 0; i < CREW_X.length; i++) {
-        const x = view.ox + CREW_X[i] * view.u, top = view.oy + (CREW_Y - 200) * view.u, bot = view.oy + TABLE_Y * view.u;
-        if (Math.abs(sx - x) < 60 * view.u && sy > top && sy < bot) return i;
+      for (let i = 0; i < crewN; i++) {
+        const x = view.ox + xOf(i) * view.u, top = view.oy + (CREW_Y - 200) * view.u, bot = view.oy + TABLE_Y * view.u;
+        if (Math.abs(sx - x) < (crewN >= 5 ? 52 : 60) * view.u && sy > top && sy < bot) return i;
       }
       return null;
     },

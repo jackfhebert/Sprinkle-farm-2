@@ -38,6 +38,10 @@ canvas{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .lines button:hover,.lines button:focus-visible{background:rgba(255,216,74,.14);color:#fff;outline:none}
 .lines button.big{color:#6fe0b4}
 .lines button.away{color:#ff9fd2}
+.lines button.more{color:#ffe6a8}
+.left{display:flex;flex-direction:column;gap:6px;align-items:flex-start}
+.sit{font-size:14px;padding:5px 12px;cursor:help}
+.sit small{font-weight:700;color:#a5664a}
 .cont{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:52px}
 .narr{font-style:italic;font-weight:700;color:#ffe6a8}
 .next{border:0;border-radius:999px;padding:10px 20px;background:#ffd84a;color:#4a2617;font:800 18px "Baloo 2",system-ui,sans-serif;cursor:pointer;white-space:nowrap}
@@ -72,6 +76,16 @@ canvas{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .note b{font:800 20px "Baloo 2",system-ui,sans-serif;color:#4a2617}
 .note p{margin:2px 0;font-size:14px;font-weight:700;color:#7a4528}
 .note p.q{color:#c9a99a}
+.note p.quirk{color:#9b3fb0;font-style:italic}
+.notesSit{font-weight:700;color:#7a4528;margin:0 0 6px}
+.levels{display:grid;gap:6px;margin:10px 0;text-align:left}
+.levels button{display:grid;grid-template-columns:32px 1fr auto;align-items:center;gap:8px;border:2px solid #f0d5b8;background:#fff;border-radius:14px;padding:6px 12px;cursor:pointer;font-weight:800;color:#5a2e30}
+.levels button b{font:800 22px "Baloo 2",system-ui,sans-serif;color:#e0752a}
+.levels button i{font-style:normal;color:#f5c542;letter-spacing:1px}
+.levels button i s{color:#e6d3c0;text-decoration:none}
+.levels button[aria-pressed="true"]{border-color:#ff6f9c;background:#fff0f5}
+.levels button:disabled{opacity:.55;cursor:not-allowed}
+.unlock{font:800 20px "Baloo 2",system-ui,sans-serif;color:#3f9a45;margin:4px 0}
 .crew{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:12px 0}
 .crew div{background:#fff;border-radius:14px;padding:8px 4px;border-top:6px solid var(--c)}
 .crew b{display:block;font-weight:800;color:#4a2617}
@@ -84,7 +98,8 @@ canvas{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .stars{color:#f5c542;letter-spacing:2px;font-size:24px}
 .stars s{color:#e6d3c0;text-decoration:none}
 .dealLine{font-weight:700;color:#7a4528;margin:6px 0}
-.lab{position:absolute;left:14px;top:72px;font-size:12px;font-weight:700;color:rgba(255,243,214,.7);pointer-events:none}
+.lab{position:absolute;left:14px;top:118px;font-size:12px;font-weight:700;color:rgba(255,243,214,.7);pointer-events:none}
+body.embedded .lab,body.embedded .levels{display:none}
 @keyframes pop{from{transform:scale(.85);opacity:0}to{transform:none;opacity:1}}
 @media (max-width:640px){.row{grid-template-columns:1fr}.lines button{font-size:17px}.notes,.crew{grid-template-columns:repeat(2,1fr)}}
 @media (prefers-reduced-motion:reduce){.card{animation:none}.round.wiggle{animation:none}}
@@ -94,7 +109,10 @@ canvas{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 <canvas id="barn" aria-label="The barn. The farmer sits across the table from the striking helpers."></canvas>
 
 <div class="hud">
-  <div class="pill" title="How much the crew trusts you">Trust <span class="hearts" id="hearts"></span></div>
+  <div class="left">
+    <div class="pill" title="How much the crew trusts you">Trust <span class="hearts" id="hearts"></span></div>
+    <div class="pill sit"><span id="sit"></span><small id="lvl"></small></div>
+  </div>
   <div class="right">
     <button class="round" id="notesBtn" aria-label="Your notebook" title="Your notebook">
       <svg viewBox="0 0 24 24"><path d="M5 3h12a2 2 0 0 1 2 2v16H7a2 2 0 0 1-2-2z"/><path d="M9 8h6M9 12h6M9 16h3"/></svg>
@@ -130,6 +148,7 @@ canvas{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
       <span class="money">Farm earns per payday: <b id="earn">100</b> <span id="earnWas">(now 100)</span></span>
       <span class="btns">
         <button class="ghost" id="offerBack" type="button">Not yet</button>
+        <button class="ghost" id="offerTheirs" type="button" hidden>Use their offer</button>
         <button class="next" id="offerGo" type="button">Put it on the table!</button>
       </span>
     </div>
@@ -141,11 +160,13 @@ canvas{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
     <h1 id="introTitle">The Big Table</h1>
     <h2>Your helpers are on strike!</h2>
     <ul>
-      <li><i>🗣️</i><span><b>Talk to the crew.</b> Their loudmouth wants a big raise, but everyone secretly wants something different. Ask questions, then check your notebook.</span></li>
+      <li><i>🗣️</i><span><b>Talk to the crew.</b> Their loudmouth makes a big demand, but everyone secretly wants something different. Ask questions (or tap a helper), then check your notebook.</span></li>
       <li><i>🕯️</i><span><b>Watch the candle.</b> Every line you say burns it. If it burns out, they all go home!</span></li>
       <li><i>💛</i><span><b>Build trust.</b> Be kind, crack a joke. Friends ask for less, and only tell their price to a boss they trust.</span></li>
-      <li><i>🤝</i><span><b>Make a deal.</b> Their faces show what they think. 3 of 4 must say yes. Pay them well and they work extra hard!</span></li>
+      <li><i>🤝</i><span><b>Make a deal.</b> Their faces show what they think. Most of them must say yes. Pay them well and they work extra hard!</span></li>
+      <li><i>🎲</i><span><b>Every crew is different.</b> New helpers, quirks, a different week, and surprises. Get 3 stars to open a tougher crew!</span></li>
     </ul>
+    <div class="levels" id="introLevels"></div>
     <button class="go" id="start" type="button">Sit down at the table</button>
   </div>
 </div>
@@ -153,6 +174,7 @@ canvas{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 <div class="overlay" id="notes" hidden>
   <div class="card" role="dialog" aria-labelledby="notesTitle">
     <h1 id="notesTitle">Your notebook</h1>
+    <p class="notesSit" id="notesSit"></p>
     <div class="notes" id="noteList"></div>
     <button class="go" id="notesClose" type="button">Back to the table</button>
   </div>
@@ -169,6 +191,8 @@ canvas{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
       <div><span>Boss reputation</span><div class="stars" id="endRep"></div></div>
     </div>
     <p class="dealLine" id="endTip"></p>
+    <p class="unlock" id="endUnlock" hidden></p>
+    <div class="levels" id="endLevels"></div>
     <button class="go" id="again" type="button">New crew, new strike!</button>
   </div>
 </div>
