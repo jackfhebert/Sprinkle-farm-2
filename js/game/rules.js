@@ -750,8 +750,25 @@ export const STRIKE_EVERY_TICKS = [6 * MIN, 10 * MIN];
 export const PAYDAY_TICKS = MIN;
 export const WAGE_UNIT = 0.2;
 
-export function newStrikes(on = false) {
-  return { on, wait: FIRST_STRIKE_TICKS, payIn: PAYDAY_TICKS, crew: null };
+/**
+ * on: strikes happen on this farm. byDefault: they're part of the farm from
+ * the start (farms begun from 0.13.0 on); older farms only have them for
+ * the named farmer (see strikefarm.js).
+ */
+export function newStrikes(on = false, byDefault = false) {
+  return { on, byDefault, wait: FIRST_STRIKE_TICKS, payIn: PAYDAY_TICKS, crew: null };
+}
+
+/** Skipping the Big Table: everyone back to work at normal speed, with this raise. */
+export const SKIP_RAISE = 4;
+export function skipStrike(s, rng = Math.random) {
+  const n = s.strikes?.crew?.length ?? 0;
+  if (!n) return s;
+  return settleStrike(s, {
+    kind: 'deal', skipped: true,
+    offer: { raise: SKIP_RAISE, breaks: 0, hats: false, foreman: null, bonus: 0 },
+    crew: Array.from({ length: n }, () => ({ speed: 1, stays: true, mood: 'okay' })),
+  }, rng);
 }
 
 const paceOf = (h) => (h.pace > 0 ? h.pace : 1);
@@ -797,7 +814,7 @@ const clampNum = (v, lo, hi, d) => (typeof v === 'number' && Number.isFinite(v) 
  * Back from the Big Table. result: { kind: 'deal'|'noDeal'|'walkout',
  * crew: [{ speed, stays, mood }] (one per seat, in strikes.crew order),
  * offer: { raise, breaks, hats, foreman (seat or null), bonus } }.
- * Adds { type: 'strikeOver', kind, quit, cost, moods }.
+ * Adds { type: 'strikeOver', kind, quit, cost, moods, skipped, raise }.
  */
 /** How tough the Big Table is: a bigger farm (more land) means a tougher crew (2 to 5). */
 export const STRIKE_LEVEL_TILES = [80, 250, 600];
@@ -849,7 +866,7 @@ export function settleStrike(s, result, rng = Math.random) {
     helpers,
     gold: Math.max(0, s.gold - cost),
     strikes: { ...st, crew: null, wait: Math.round(lo + (hi - lo) * rng()) },
-    events: [...s.events, { type: 'strikeOver', kind, quit, cost, moods }],
+    events: [...s.events, { type: 'strikeOver', kind, quit, cost, moods, skipped: result.skipped === true, raise: offer.raise }],
   };
 }
 

@@ -31,10 +31,13 @@ const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches 
 const player = await choosePlayer();
 const saveKey = saveKeyFor(player.id);
 const loaded = Save.load(localStorage, saveKey);
-let game = loaded ?? G.newGame();
-// Helper strikes are a special feature for one farmer (see strikefarm.js).
+/** A brand-new farm: helper strikes (the Big Table) are part of it from the start. */
+const freshGame = () => ({ ...G.newGame(), strikes: G.newStrikes(true, true) });
+let game = loaded ?? freshGame();
+// Helper strikes: on for farms begun from 0.13.0 on, and for one farmer's
+// older farm (see strikefarm.js). Other farms already in progress stay as they were.
 {
-  const on = hasStrikes(player.name);
+  const on = game.strikes?.byDefault === true || hasStrikes(player.name);
   const st = { ...(game.strikes ?? G.newStrikes()), on };
   game = on ? { ...game, strikes: st }
     : { ...game, strikes: { ...st, crew: null }, helpers: game.helpers.map((h) => (h.striking ? { ...h, striking: false } : h)) };
@@ -187,7 +190,10 @@ function handleEvent(e) {
       break;
     case 'strikeOver': {
       const fired = e.moods.filter((m) => m === 'delighted').length;
-      if (e.kind === 'deal') {
+      if (e.kind === 'deal' && e.skipped) {
+        showBanner('Back to work!', `Everyone got a raise of ${e.raise}. Try the Big Table next time for a better deal!`);
+        sound.play('buy');
+      } else if (e.kind === 'deal') {
         showBanner(fired >= 2 ? 'Deal! The crew is fired up!' : 'Deal! Back to work', e.cost ? `Hats and bonuses: −${fmt(e.cost)} gold` : 'The crew is back at work');
         if (fired) burstConfetti(ui.confetti, W, H, now, reduced ? 40 : 100);
         sound.play('fanfare');
@@ -300,7 +306,14 @@ function closeFrame() {
 }
 $('strikeYes').onclick = openTable;
 $('strikeNo').onclick = () => { $('strikeOffer').hidden = true; renderHud(); };
-$('strikeAlert').onclick = openTable;
+// The badge brings the card back: talk now, skip, or later again.
+$('strikeAlert').onclick = () => { showStrike(); renderHud(); };
+// Skip the talking: a fair raise, and everyone back to work at normal speed.
+$('strikeSkip').onclick = () => {
+  $('strikeOffer').hidden = true;
+  if (G.striking(game).length) set(G.skipStrike(game));
+  renderHud();
+};
 
 window.addEventListener('message', (e) => {
   if (e.origin !== location.origin || e.source !== rFrame.contentWindow) return;
@@ -453,7 +466,7 @@ $('newFarm').onclick = () => {
   if (!window.confirm(`Start ${player.name}'s farm over? ${player.name}'s gold, land, helpers and Candy Collection will be gone. Other farmers' farms stay as they are.`)) return;
   Save.clear(localStorage, saveKey);
   const keepSound = game.sound;
-  game = { ...G.newGame(), sound: keepSound };
+  game = { ...freshGame(), sound: keepSound };
   ui.pops.clear();
   ui.effects.length = 0;
   camTarget = frameIsland();

@@ -172,3 +172,37 @@ test('a bigger farm means a tougher crew at the Big Table', () => {
   assert.equal(G.strikeLevel(withTiles(G.STRIKE_LEVEL_TILES[1])), 4);
   assert.equal(G.strikeLevel(withTiles(5000)), 5);
 });
+
+test('skipping the Big Table: everyone back to work at normal speed, with a fair raise', () => {
+  let [s] = untilStrike(farm(5));
+  const crew = s.strikes.crew;
+  const gold0 = s.gold;
+  s = G.skipStrike(s);
+  const [ev] = G.takeEvents(s);
+  const over = ev.find((e) => e.type === 'strikeOver');
+  assert.equal(over.kind, 'deal');
+  assert.equal(over.skipped, true);
+  assert.equal(over.raise, G.SKIP_RAISE);
+  assert.equal(over.quit, 0);
+  assert.equal(G.striking(s).length, 0);
+  const hs = crew.map((id) => s.helpers.find((h) => h.id === id));
+  assert.ok(hs.every((h) => h.pace === 1 && h.wage === G.SKIP_RAISE && !h.hat && !h.boss));
+  assert.equal(s.gold, gold0, 'nothing to pay up front');
+  assert.equal(s.helpers.length, 5);
+  const calm = { ...s, strikes: { ...s.strikes, crew: null } };
+  assert.equal(G.skipStrike(calm), calm, 'no strike, nothing to skip');
+});
+
+test('a farm begun with strikes keeps them after a save; older saves do not get them', () => {
+  const fresh = { ...G.newGame(), strikes: G.newStrikes(true, true) };
+  const back = deserialize(serialize(fresh, T0));
+  assert.equal(back.strikes.on, true);
+  assert.equal(back.strikes.byDefault, true);
+  // A save from before (no byDefault): stays as it was.
+  const data = JSON.parse(serialize({ ...G.newGame(), strikes: G.newStrikes(false) }, T0));
+  delete data.strikes.byDefault;
+  const old = deserialize(JSON.stringify(data));
+  assert.equal(old.strikes.byDefault, false);
+  assert.equal(old.strikes.on, false);
+  assert.equal(G.newGame().strikes.byDefault, false, 'the rules alone start with none (the page turns them on)');
+});
