@@ -36,7 +36,23 @@ export function serialize(s, now) {
     roundup: s.roundup ? { groups: s.roundup.groups, every: s.roundup.every, restUntil: s.roundup.restUntil, played: s.roundup.played } : undefined,
     tiles: Object.values(s.tiles).map(tileRow),
     bridges: [...s.farm.bridges],
-    helpers: s.helpers.map((h) => [Math.round(h.x), Math.round(h.y)]),
+    helpers: s.helpers.map((h) => {
+      const row = [Math.round(h.x), Math.round(h.y)];
+      // A Big Table deal (or a strike) goes along with the helper.
+      const deal = {};
+      if (h.striking) deal.striking = true;
+      if (h.pace && h.pace !== 1) deal.pace = h.pace;
+      if (h.wage) deal.wage = h.wage;
+      if (h.hat) deal.hat = true;
+      if (h.boss) deal.boss = true;
+      if (h.mood) deal.mood = h.mood;
+      return Object.keys(deal).length ? [...row, deal] : row;
+    }),
+    // Helper ids are made fresh on load, so the striking crew is saved by place in the list.
+    strikes: s.strikes ? {
+      on: s.strikes.on, wait: s.strikes.wait, payIn: s.strikes.payIn,
+      crew: s.strikes.crew ? s.strikes.crew.map((id) => s.helpers.findIndex((h) => h.id === id)).filter((i) => i >= 0) : null,
+    } : undefined,
   });
 }
 
@@ -115,9 +131,32 @@ export function deserialize(text) {
     land: new Set(Object.keys(tiles)),
     bridges: new Set((data.bridges ?? []).filter((k) => BRIDGE_KEYS.has(k))),
   };
-  s.helpers = (data.helpers ?? []).filter(Array.isArray).map(([x, y]) => ({
-    ...makeHelper(num(x, -1e3, 0), num(y, -1e3, 0)),
-  }));
+  const MOODS = ['delighted', 'happy', 'okay', 'grumbly', 'angry'];
+  s.helpers = (data.helpers ?? []).filter(Array.isArray).map(([x, y, deal]) => {
+    const h = makeHelper(num(x, -1e3, 0), num(y, -1e3, 0));
+    if (deal && typeof deal === 'object') {
+      if (deal.striking === true) h.striking = true;
+      if (Number.isFinite(deal.pace)) h.pace = Math.max(0.3, Math.min(2, deal.pace));
+      if (Number.isFinite(deal.wage)) h.wage = Math.max(0, Math.min(20, deal.wage));
+      if (deal.hat === true) h.hat = true;
+      if (deal.boss === true) h.boss = true;
+      if (MOODS.includes(deal.mood)) h.mood = deal.mood;
+    }
+    return h;
+  });
+  const st = data.strikes;
+  if (st && typeof st === 'object') {
+    const crew = Array.isArray(st.crew) ? st.crew.filter((i) => Number.isInteger(i) && s.helpers[i]?.striking).map((i) => s.helpers[i].id) : null;
+    s.strikes = {
+      ...s.strikes,
+      on: st.on === true,
+      wait: Math.floor(num(st.wait, 1, s.strikes.wait)),
+      payIn: Math.floor(num(st.payIn, 1, s.strikes.payIn)),
+      crew: crew?.length ? crew : null,
+    };
+  }
+  // A strike with nobody left on it is over.
+  if (!s.strikes.crew) s.helpers.forEach((h) => { delete h.striking; });
   return s;
 }
 

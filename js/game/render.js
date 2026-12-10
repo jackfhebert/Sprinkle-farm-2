@@ -88,7 +88,7 @@ export function drawWorld(ctx, game, cam, w, h, now, ui) {
   for (const hp of game.helpers) {
     if (!on(hp.x, hp.y)) continue;
     const c = at(hp.x, hp.y);
-    items.push({ gy: hp.y + 0.55, draw: () => drawHelper(ctx, c.x, c.y, view.s, t + hashId(hp.id), { dir: hp.dir || 1 }) });
+    items.push({ gy: hp.y + 0.55, draw: () => drawHelper(ctx, c.x, c.y, view.s, t + hashId(hp.id), { dir: hp.dir || 1, sign: hp.striking, hat: hp.hat, boss: hp.boss }) });
   }
   for (const f of game.foxes) {
     if (!on(f.x, f.y)) continue;

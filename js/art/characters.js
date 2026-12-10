@@ -1,7 +1,7 @@
 // Characters. Art units: 64 = one tile width, origin at the feet, up is -y.
 // Each draw function takes (ctx, x, y, s, t, opts) where (x, y) is the
 // screen point the character stands on and s is the art scale.
-import { CHARACTER as C, EARTH } from './palette.js';
+import { CHARACTER as C, EARTH, CANDY } from './palette.js';
 import { ball, oval, shadow, outline, litFill, shade, rrect, gloss } from './kit.js';
 
 function begin(ctx, x, y, s, dir = 1) {
@@ -293,9 +293,13 @@ export function drawFox(ctx, x, y, s, t, opts = {}) {
   ctx.restore();
 }
 
-/** A helper: same build as the farmer, green shirt, cap instead of straw hat. */
+/**
+ * A helper: same build as the farmer, green shirt, cap instead of straw hat.
+ * opts: { dir, sign: on strike (holds up a picket sign), hat: a fancy top
+ * hat from a Big Table deal, boss: the Foreman's gold star }
+ */
 export function drawHelper(ctx, x, y, s, t, opts = {}) {
-  const bob = Math.sin(t * 3 + 1) * 0.8;
+  const bob = opts.sign ? Math.abs(Math.sin(t * 4 + 1)) * -1.6 : Math.sin(t * 3 + 1) * 0.8;
   shadow(ctx, x, y, 15 * s, 5 * s);
   begin(ctx, x, y, s * 0.9, opts.dir || 1);
   ctx.translate(0, bob);
@@ -308,13 +312,55 @@ export function drawHelper(ctx, x, y, s, t, opts = {}) {
   ball(ctx, 13, -23, 4.5, C.helperShirt, { glossy: false });
   ball(ctx, -14, -16.5, 3.2, C.skin, { glossy: false, line: 1.1 });
   ball(ctx, 14, -16.5, 3.2, C.skin, { glossy: false, line: 1.1 });
+  if (opts.boss) {
+    // The Foreman's gold star.
+    ctx.beginPath();
+    for (let k = 0; k < 10; k++) { const a = -Math.PI / 2 + (k * Math.PI) / 5, r = k % 2 ? 1.6 : 3.8; ctx.lineTo(-4 + Math.cos(a) * r, -25 + Math.sin(a) * r); }
+    ctx.closePath();
+    ctx.fillStyle = CANDY.gold;
+    ctx.fill();
+    outline(ctx, CANDY.gold, 0.7);
+  }
   ball(ctx, 0, -41, 10.5, C.skin);
   face(ctx, t, 0, -41, 1.7);
   ctx.beginPath();
-  ctx.arc(0, -36.5, 3, 0.2, Math.PI - 0.2);
+  if (opts.sign) ctx.arc(0, -33.5, 2.6, Math.PI + 0.4, -0.4); // a grumpy frown
+  else ctx.arc(0, -36.5, 3, 0.2, Math.PI - 0.2);
   ctx.strokeStyle = '#3b2418';
   ctx.lineWidth = 1;
   ctx.stroke();
+  if (opts.hat) {
+    // A fancy top hat with a candy band.
+    oval(ctx, 0, -48, 13, 3.2, CANDY.licorice, { line: 1.1 });
+    rrect(ctx, -8, -66, 16, 18, 2);
+    ctx.fillStyle = litFill(ctx, 0, -57, 11, CANDY.licorice);
+    ctx.fill();
+    outline(ctx, CANDY.licorice, 1.1);
+    ctx.fillStyle = CANDY.strawberry;
+    ctx.fillRect(-8, -53, 16, 3.5);
+    gloss(ctx, -3.5, -62, 2.6, 0.6);
+  }
+  if (opts.sign) {
+    // On strike: a picket sign held up high.
+    const sw = Math.sin(t * 4 + 1) * 0.08;
+    ctx.save();
+    ctx.translate(14, -18);
+    ctx.rotate(sw);
+    ctx.fillStyle = CANDY.cookie;
+    ctx.fillRect(-1.2, -50, 2.4, 50);
+    rrect(ctx, -15, -68, 30, 18, 2.5);
+    ctx.fillStyle = CANDY.cream;
+    ctx.fill();
+    outline(ctx, CANDY.cream, 1);
+    ctx.fillStyle = CANDY.cherry;
+    ctx.font = '800 6.4px "Baloo 2", system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.scale(opts.dir || 1, 1); // keep the words readable when facing left
+    ctx.fillText('STRIKE!', 0, -59);
+    ctx.restore();
+  }
+  if (opts.hat) { ctx.restore(); return; }
   // Cap with a brim pointing forward.
   ctx.beginPath();
   ctx.moveTo(-10.5, -45);

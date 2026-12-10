@@ -17,6 +17,25 @@ const SOUND_KEY = 'sprinkle-big-table-sound';
 sound.setEnabled(localStorage.getItem(SOUND_KEY) !== 'off');
 $('ver').textContent = `v${APP_VERSION}`;
 
+// Opened from the farm (strike-lab.html?embed=1 in a frame): the result goes
+// back to the farm instead of starting a new game. The intro shows once.
+const params = new URLSearchParams(location.search);
+const embedded = params.has('embed') && window.parent !== window;
+const SEEN_KEY = 'sprinkle-big-table-seen';
+function toFarm(msg) {
+  window.parent.postMessage(msg, location.origin);
+}
+if (embedded) {
+  document.body.classList.add('embedded');
+  $('homeBtn').removeAttribute('href');
+  $('homeBtn').title = 'Back to the farm (talk later)';
+  $('homeBtn').setAttribute('aria-label', 'Back to the farm, talk later');
+  // Leaving before a deal: the crew stays on strike, to talk another time.
+  $('homeBtn').onclick = (e) => { e.preventDefault(); toFarm({ type: 'strike-later' }); };
+  $('again').textContent = 'Back to the farm';
+  if (localStorage.getItem(SEEN_KEY)) $('intro').hidden = true;
+}
+
 let W = 0, H = 0, dpr = 1;
 function resize() {
   dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -213,6 +232,11 @@ function showEnd() {
 }
 
 $('again').onclick = () => {
+  if (embedded) {
+    const o = s.outcome;
+    toFarm({ type: 'strike-done', kind: o.kind, offer: o.offer, crew: o.crew.map((c) => ({ speed: c.speed, stays: c.stays, mood: c.mood })) });
+    return;
+  }
   s = T.newTalk();
   queue = []; showing = null; offer = T.emptyOffer();
   scene.reset();
@@ -225,6 +249,7 @@ $('start').onclick = () => {
   sound.unlock();
   $('intro').hidden = true;
   started = true;
+  try { localStorage.setItem(SEEN_KEY, '1'); } catch { /* private mode */ }
   render();
 };
 $('helpBtn').onclick = () => { $('intro').hidden = false; $('start').textContent = 'Back to the table'; };
