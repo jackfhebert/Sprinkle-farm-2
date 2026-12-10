@@ -216,3 +216,21 @@ test('sound unlock resumes a suspended context and asks iOS for playback audio',
     else delete globalThis.navigator;
   }
 });
+
+test('zoomed out, brambles get a marker that stays a readable size; up close they do not', () => {
+  const now = 5e6;
+  const base = G.newGame();
+  const [k0] = Object.keys(base.tiles);
+  const t0 = base.tiles[k0];
+  const s = { ...base, tiles: { ...base.tiles, [k0]: { x: t0.x, y: t0.y, type: G.TILE.BRAMBLE, plantedAt: now - G.GROW_MS, under: null } } };
+  const radii = (b) => {
+    const arcs = [];
+    const inner = fakeCtx();
+    const ctx = new Proxy(inner, { get(t, p) { const v = t[p]; return p === 'arc' ? (...a) => { arcs.push(a[2]); return v(...a); } : v; } });
+    drawWorld(ctx, s, { cx: t0.x, cy: t0.y, b }, 1024, 768, now, { pops: new Map(), confetti: [], effects: [], tumbles: [], reduced: true });
+    assert.deepEqual(inner.__bad, []);
+    return arcs;
+  };
+  for (const b of [4, 8, 14]) assert.ok(radii(b).some((r) => r >= 9), `marker at tile ${b}`);
+  assert.ok(!radii(60).some((r) => r >= 9 && r < 12), 'no marker up close');
+});

@@ -21,6 +21,8 @@ const POP_MS = 520;
 const TUMBLE_MS = 650;
 /** Below this tile width crops are drawn as simple dots (the whole-farm view). */
 const DETAIL_T = 16;
+/** Zoomed out past this tile width, brambles get a marker that stays big. */
+const BRAMBLE_MARK_T = 40;
 
 const backOut = (t) => 1 + 2.70158 * (t - 1) ** 3 + 1.70158 * (t - 1) ** 2;
 
@@ -117,6 +119,7 @@ export function drawWorld(ctx, game, cam, w, h, now, ui) {
   for (const it of items) it.draw();
   if (ui.tumbles) ui.tumbles.splice(0, ui.tumbles.length, ...ui.tumbles.filter((tb) => now - tb.born < TUMBLE_MS));
 
+  if (view.T < BRAMBLE_MARK_T) drawBrambleMarks(ctx, game, view, w, h, t, ui.reduced);
   drawEffects(ctx, view, ui.effects, now);
   ctx.restore();
 
@@ -252,6 +255,50 @@ function drawPlant(ctx, game, view, tile, now, t, sway) {
       sparkle(ctx, c.x + Math.cos(a) * view.T * 0.32, c.y - view.T * (0.3 + 0.25 * p) + Math.sin(a * 1.3) * view.T * 0.15, view.T * 0.08, t * 4 + i * 2, '#fff7c2');
     }
   }
+}
+
+/**
+ * Zoomed out, a bramble is only a few pixels, easy to miss among the crops.
+ * Mark each one with a pulsing purple ring that keeps a readable size on
+ * screen however far out you are, drawn over the crops. It fades in as you
+ * zoom out, so up close the bramble art speaks for itself.
+ */
+function drawBrambleMarks(ctx, game, view, w, h, t, reduced) {
+  const fade = Math.min(1, (BRAMBLE_MARK_T - view.T) / 12);
+  const pulse = reduced ? 0.5 : 0.5 + 0.5 * Math.sin(t * 4);
+  const r = Math.max(9, view.T * 0.55);
+  ctx.save();
+  for (const tile of Object.values(game.tiles)) {
+    if (!isBramble(tile)) continue;
+    const c = view.center(tile.x, tile.y);
+    const y = c.y - view.D * 0.15;
+    if (c.x < -r * 3 || c.x > w + r * 3 || y < -r * 3 || y > h + r * 3) continue;
+    // Soft glow, white edge for contrast on any ground, purple ring, dark berry.
+    ctx.globalAlpha = fade * (0.25 + 0.25 * pulse);
+    ctx.fillStyle = CANDY.grape;
+    ctx.beginPath(); ctx.arc(c.x, y, r * (1.5 + 0.35 * pulse), 0, Math.PI * 2); ctx.fill();
+    ctx.globalAlpha = fade;
+    ctx.lineWidth = Math.max(2, r * 0.28);
+    ctx.strokeStyle = '#ffffff';
+    ctx.beginPath(); ctx.arc(c.x, y, r, 0, Math.PI * 2); ctx.stroke();
+    ctx.lineWidth = Math.max(1.5, r * 0.16);
+    ctx.strokeStyle = CANDY.blackberry;
+    ctx.stroke();
+    ctx.fillStyle = CANDY.blackberry;
+    ctx.beginPath(); ctx.arc(c.x, y, r * 0.5, 0, Math.PI * 2); ctx.fill();
+    // Three little thorns.
+    ctx.strokeStyle = CANDY.blackberry;
+    ctx.lineWidth = Math.max(1, r * 0.14);
+    ctx.lineCap = 'round';
+    for (let i = 0; i < 3; i++) {
+      const a = -Math.PI / 2 + (i * Math.PI * 2) / 3;
+      ctx.beginPath();
+      ctx.moveTo(c.x + Math.cos(a) * r * 0.45, y + Math.sin(a) * r * 0.45);
+      ctx.lineTo(c.x + Math.cos(a) * r * 0.8, y + Math.sin(a) * r * 0.8);
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
 }
 
 function dot(ctx, c, view, color, k) {
