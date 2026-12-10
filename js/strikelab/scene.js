@@ -48,6 +48,12 @@ export const LOOKS = [
 export const lookOf = (h, i = 0) => LOOKS[(h?.look ?? i) % LOOKS.length];
 const SIGNS = ['NO SUGAR, NO WORK!', 'STRIKE!', 'FAIR DEAL!', 'ON STRIKE!', 'CANDY CREW UNITE!', 'NO DEAL, NO WORK!'];
 const FONT = '"Baloo 2", system-ui, sans-serif';
+/** Speech text is never smaller than this on screen (CSS px), however small the barn is drawn. */
+export const MIN_BUBBLE_FONT = 17;
+/** How far the barn wall reaches above the stage (stage units), for tall phone screens. */
+const WALL_UP = 2400;
+/** About where the tops of the picket signs are (stage units). */
+const SIGN_TOP = 160;
 
 export function createScene() {
   let view = { u: 1, ox: 0, oy: 0, w: 0, h: 0 };
@@ -65,7 +71,9 @@ export function createScene() {
 
   function layout(w, h, stageH) {
     const u = Math.min(w / STAGE_W, stageH / STAGE_H);
-    view = { u, ox: (w - STAGE_W * u) / 2, oy: Math.max(0, (stageH - STAGE_H * u) / 2), w, h, stageH };
+    // Sit the barn on the dialog panel: on a tall phone, the space left above
+    // it is where the speech bubbles go.
+    view = { u, ox: (w - STAGE_W * u) / 2, oy: Math.max(0, stageH - STAGE_H * u), w, h, stageH };
     return view;
   }
 
@@ -83,13 +91,13 @@ export function createScene() {
     wall.addColorStop(0, shade(EARTH.bark, 0.35));
     wall.addColorStop(1, shade(EARTH.bark, 0.1));
     ctx.fillStyle = wall;
-    ctx.fillRect(-400, -200, STAGE_W + 800, STAGE_H + 400);
+    ctx.fillRect(-400, -WALL_UP, STAGE_W + 800, STAGE_H + WALL_UP + 200);
     for (let i = -6; i < 26; i++) {
       const x = i * 64;
       ctx.fillStyle = hash(i, 3) < 0.5 ? 'rgba(255,220,170,0.06)' : 'rgba(40,10,10,0.07)';
-      ctx.fillRect(x, -200, 64, STAGE_H + 400);
+      ctx.fillRect(x, -WALL_UP, 64, STAGE_H + WALL_UP + 200);
       ctx.fillStyle = 'rgba(40,15,10,0.35)';
-      ctx.fillRect(x, -200, 2, STAGE_H + 400);
+      ctx.fillRect(x, -WALL_UP, 2, STAGE_H + WALL_UP + 200);
       for (const ny of [60, 300]) { ctx.fillStyle = 'rgba(40,15,10,0.45)'; ctx.beginPath(); ctx.arc(x + 32, ny + hash(i, 7) * 40, 2, 0, Math.PI * 2); ctx.fill(); }
     }
     // Rafter beam.
@@ -437,38 +445,49 @@ export function createScene() {
     return lines;
   }
 
+  /**
+   * The speech bubble, drawn in screen pixels (not stage units) so the words
+   * stay readable on a phone, where the barn itself is drawn small.
+   */
   function drawBubble(ctx, now) {
     if (!bubble) return;
+    const { u, ox, oy, w: vw } = view;
     const age = (now - bubble.at) / 1000;
     const pop = ease.back(age / 0.25);
     const head = headOf(bubble.who);
+    const hx = ox + head.x * u, hy = oy + head.y * u;
+    const fs = Math.max(24 * u, MIN_BUBBLE_FONT);
+    const k = fs / 24;                 // everything else scales with the text
+    const pad = 20 * k, lh = 30 * k;
     ctx.save();
-    ctx.font = `700 24px ${FONT}`;
-    const lines = wrap(ctx, bubble.text, 330);
-    const w = Math.max(...lines.map((l) => ctx.measureText(l).width)) + 40;
-    const h = lines.length * 30 + 26;
-    const bx = Math.max(10, Math.min(STAGE_W - w - 10, head.x - w / 2 + (bubble.who === 'farmer' ? 60 : 0)));
-    const by = Math.max(8, head.y - h - 46);
-    ctx.translate(head.x, head.y - 30);
-    ctx.scale(pop, pop);
-    ctx.translate(-head.x, -(head.y - 30));
-    ctx.shadowColor = 'rgba(60,20,30,0.3)';
-    ctx.shadowBlur = 14;
-    ctx.shadowOffsetY = 5;
+    ctx.font = `700 ${fs}px ${FONT}`;
+    const lines = wrap(ctx, bubble.text, Math.min(330 * k, vw - 20 - 2 * pad));
+    const w = Math.min(vw - 20, Math.max(...lines.map((l) => ctx.measureText(l).width)) + 2 * pad);
+    const h = lines.length * lh + 26 * k;
     const farmer = bubble.who === 'farmer';
+    const bx = Math.max(10, Math.min(vw - w - 10, hx - w / 2 + (farmer ? 60 * u : 0)));
+    // Above the picket signs when there's room (a tall phone), else just over the head.
+    const aboveSigns = oy + SIGN_TOP * u - 10 - h;
+    const by = Math.max(8, aboveSigns >= 110 ? Math.min(aboveSigns, hy - h - 12 * k) : hy - h - Math.max(46 * u, 12 * k));
+    const tipX = hx + (farmer ? 10 : -4) * u, tipY = hy - 32 * u;
+    ctx.translate(tipX, tipY);
+    ctx.scale(pop, pop);
+    ctx.translate(-tipX, -tipY);
+    ctx.shadowColor = 'rgba(60,20,30,0.3)';
+    ctx.shadowBlur = 14 * k;
+    ctx.shadowOffsetY = 5 * k;
     ctx.fillStyle = farmer ? CANDY.cream : '#ffffff';
-    rrect(ctx, bx, by, w, h, 20);
+    rrect(ctx, bx, by, w, h, 20 * k);
     ctx.fill();
     // Tail towards the speaker.
-    const tx = Math.max(bx + 24, Math.min(bx + w - 24, head.x));
-    ctx.beginPath(); ctx.moveTo(tx - 12, by + h - 2); ctx.lineTo(head.x + (farmer ? 10 : -4), head.y - 32); ctx.lineTo(tx + 12, by + h - 2); ctx.fill();
+    const tx = Math.max(bx + 24 * k, Math.min(bx + w - 24 * k, hx));
+    if (tipY > by + h) { ctx.beginPath(); ctx.moveTo(tx - 12 * k, by + h - 2); ctx.lineTo(tipX, tipY); ctx.lineTo(tx + 12 * k, by + h - 2); ctx.fill(); }
     ctx.shadowColor = 'transparent';
     ctx.fillStyle = farmer ? CANDY.darkChocolate : CANDY.licorice;
     ctx.textAlign = 'left'; ctx.textBaseline = 'top';
     // Type the words out quickly.
-    const shown = Math.floor(age * 60);
-    let left = shown;
-    lines.forEach((l, k) => { const part = l.slice(0, Math.max(0, left)); left -= l.length + 1; ctx.fillText(part, bx + 20, by + 14 + k * 30); });
+    let left = Math.floor(age * 60);
+    lines.forEach((l, i) => { const part = l.slice(0, Math.max(0, left)); left -= l.length + 1; ctx.fillText(part, bx + pad, by + 14 * k + i * lh); });
     ctx.restore();
   }
 
@@ -592,10 +611,11 @@ export function createScene() {
     drawTable(ctx, t);
     drawCandle(ctx, t, s.patience);
     drawVotes(ctx, now);
-    drawBubble(ctx, now);
     drawTexts(ctx, now);
     drawParts(ctx, now, dt);
     ctx.restore();
+    // In screen pixels, on top of everything.
+    drawBubble(ctx, now);
   }
 
   /** React to a rules event (call before showing its bubble). */
