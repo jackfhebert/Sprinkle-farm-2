@@ -15,6 +15,14 @@ import { choosePlayer, candyIcon } from './picker.js';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('farm');
+
+// A two-finger click on a trackpad (or Ctrl-click, or a long press) would
+// open the browser's "Save image as" menu over the game. The click itself
+// still counts as a normal tap; only the menu (and dragging the picture
+// away) is stopped.
+for (const ev of ['contextmenu', 'dragstart']) {
+  document.addEventListener(ev, (e) => { if (e.target?.tagName === 'CANVAS') e.preventDefault(); });
+}
 const ctx = canvas.getContext('2d');
 const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
 
@@ -180,9 +188,11 @@ function handleEvent(e) {
 // ---- Fox Round-Up ------------------------------------------------------------------
 // Every 2nd or 3rd fox group (after the second island, with a rest between)
 // comes with an offer. Yes opens the Round-Up over the farm (the farm waits);
-// no, or no answer, leaves the foxes to the helpers.
+// "Not now" leaves the foxes to the helpers. The offer waits until someone
+// answers it (the farm keeps going meanwhile), and calls again every so often.
 
-const OFFER_MS = 20000;
+const NUDGE_MS = 15000; // wiggle (and yip) this often while the offer waits
+const NUDGE_YIPS = 4;   // after this many yips, just wiggle
 let roundupOpen = false;
 let offerTimer = 0;
 const rFrame = $('roundupFrame');
@@ -198,20 +208,20 @@ function showOffer(island) {
     drawFox(fox, 70, 96, 2.2, 0.6, { dir: 1 });
     drawFox(fox, 132, 104, 1.6, 1.4, { dir: -1, baby: true });
   }
-  // A shrinking bar shows the offer won't wait forever.
-  const bar = $('offerBar');
-  bar.style.transition = 'none';
-  bar.style.transform = 'scaleX(1)';
-  requestAnimationFrame(() => {
-    bar.style.transition = `transform ${OFFER_MS}ms linear`;
-    bar.style.transform = 'scaleX(0)';
-  });
-  clearTimeout(offerTimer);
-  offerTimer = setTimeout(() => answerOffer(false), OFFER_MS);
+  let nudges = 0;
+  clearInterval(offerTimer);
+  offerTimer = setInterval(() => {
+    const card = $('roundupOffer');
+    if (card.hidden) return clearInterval(offerTimer);
+    card.classList.remove('nudge');
+    void card.offsetWidth; // restart the wiggle
+    card.classList.add('nudge');
+    if (nudges++ < NUDGE_YIPS) sound.play('yip');
+  }, NUDGE_MS);
 }
 
 function answerOffer(yes) {
-  clearTimeout(offerTimer);
+  clearInterval(offerTimer);
   const offer = $('roundupOffer');
   if (offer.hidden) return;
   offer.hidden = true;
@@ -219,7 +229,8 @@ function answerOffer(yes) {
   set(G.acceptRoundup(game, Date.now()));
   persist();
   roundupOpen = true;
-  rFrame.src = `fox-lab.html?embed=1&island=${encodeURIComponent(offer.dataset.island)}`;
+  const foxes = G.roundupFoxes(game);
+  rFrame.src = `fox-lab.html?embed=1&island=${encodeURIComponent(offer.dataset.island)}${foxes ? `&foxes=${foxes}` : ''}`;
   rFrame.hidden = false;
   rFrame.focus();
 }

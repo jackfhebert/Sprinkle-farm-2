@@ -945,11 +945,19 @@ export function createScene(makeCanvas) {
       if (d < Math.max(36, 40 * k * FOX_K) && d < bd) { bd = d; best = { kind: 'fox', id: f.id }; }
     }
     if (best) return best;
-    const order = s.clumps.slice().sort((a, b) => b.z - a.z);
-    for (const c of order) {
+    // Clumps overlap (a front one's tall crops stand in front of the bushes
+    // behind it), so of the clumps under the tap, pick the one whose bushes
+    // are nearest, measured in its own size: small far-away clumps are as easy
+    // to hit as big close ones.
+    let clump = null, cd = Infinity;
+    for (const c of s.clumps) {
       const k = sc(c.z), cx = sxOf(c.x, c.z), cy = syOf(c.z);
-      if (Math.abs(sx - cx) < 80 * k && sy < cy + 12 * k && sy > cy - 120 * k) return { kind: 'clump', i: c.i };
+      const half = Math.max(80 * k, 70);
+      if (Math.abs(sx - cx) > half || sy > cy + 16 * k || sy < cy - 120 * k) continue;
+      const d = Math.hypot(sx - cx, (sy - (cy - 30 * k)) * 1.3) / k;
+      if (d < cd) { cd = d; clump = c; }
     }
+    if (clump) return { kind: 'clump', i: clump.i };
     if (sy < geo.hy - 12 || sy > geo.h) return null;
     const z = clamp((sy - geo.hy) / geo.gh, 0, 1);
     return { kind: 'ground', x: camX + (sx - w / 2) / sc(z), z };

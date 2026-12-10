@@ -66,8 +66,10 @@ function makeClumps(rng) {
 }
 
 /** A new round, starting with the camera dive (phase 'intro'). */
-export function newRound(rng = Math.random) {
+export function newRound(rng = Math.random, { foxes = MAX_FOXES } = {}) {
+  const maxFoxes = Math.max(3, Math.min(MAX_FOXES, Math.floor(foxes) || MAX_FOXES));
   const s = {
+    maxFoxes,           // foxes in the whole round (a first Round-Up has fewer)
     phase: 'intro',
     t: 0,               // seconds of play (the sun sets as it runs)
     introT: 0,
@@ -80,7 +82,9 @@ export function newRound(rng = Math.random) {
     events: [],
   };
   // Start foxes in spots away from the farmer.
-  for (const type of START_FOXES) {
+  // Fewer foxes: fewer at the start too (leave out a sneaky one first).
+  const startWith = maxFoxes < MAX_FOXES ? START_FOXES.filter((t) => t !== 'sneaky') : START_FOXES;
+  for (const type of startWith) {
     const c = freeClump(s, rng, (cl) => Math.abs(cl.x - s.farmer.x) > 350);
     if (c) addFox(s, type, { clump: c.i, x: c.x, z: c.z, state: 'hide' }, rng);
   }
@@ -178,7 +182,7 @@ export function step(s, dt, rng = Math.random) {
     for (const f of s.foxes) stepFox(s, f, dt, rng);
     catchCheck(s);
     s.spawnIn -= dt;
-    if (s.spawnIn <= 0 && s.foxes.length < MAX_FOXES) {
+    if (s.spawnIn <= 0 && s.foxes.length < s.maxFoxes) {
       s.spawnIn = SPAWN_EVERY;
       spawnRunner(s, rng);
     }

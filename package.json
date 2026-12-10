@@ -1,6 +1,6 @@
 {
   "name": "sprinkle-farm",
-  "version": "0.9.0",
+  "version": "0.9.4",
   "description": "A candy-themed farming game for kids: plow, plant and harvest sweets, fend off foxes and burglars.",
   "private": true,
   "type": "module",

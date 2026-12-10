@@ -33,7 +33,7 @@ export function serialize(s, now) {
     selectedCrop: s.selectedCrop,
     sound: s.sound,
     brambleTimer: s.brambleTimer,
-    roundup: s.roundup ? { groups: s.roundup.groups, every: s.roundup.every, restUntil: s.roundup.restUntil } : undefined,
+    roundup: s.roundup ? { groups: s.roundup.groups, every: s.roundup.every, restUntil: s.roundup.restUntil, played: s.roundup.played } : undefined,
     tiles: Object.values(s.tiles).map(tileRow),
     bridges: [...s.farm.bridges],
     helpers: s.helpers.map((h) => [Math.round(h.x), Math.round(h.y)]),
@@ -76,6 +76,7 @@ export function deserialize(text) {
       groups: Math.floor(num(data.roundup.groups, 0, 0)),
       every: [2, 3].includes(data.roundup.every) ? data.roundup.every : s.roundup.every,
       restUntil: num(data.roundup.restUntil, 0, 0),
+      played: Math.floor(num(data.roundup.played, 0, 0)),
     };
   }
   s.collection = {};

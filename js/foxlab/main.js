@@ -8,6 +8,14 @@ import { PAGES, drawDemo } from './howto.js';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('field');
+
+// A two-finger click on a trackpad (or Ctrl-click, or a long press) would
+// open the browser's "Save image as" menu over the game. The click itself
+// still counts as a normal tap; only the menu (and dragging the picture
+// away) is stopped.
+for (const ev of ['contextmenu', 'dragstart']) {
+  document.addEventListener(ev, (e) => { if (e.target?.tagName === 'CANVAS') e.preventDefault(); });
+}
 const ctx = canvas.getContext('2d');
 const scene = createScene((w, h) => {
   const c = document.createElement('canvas');
@@ -81,7 +89,9 @@ resize();
 
 // ---- The round ------------------------------------------------------------------------
 
-let round = R.newRound();
+// A farm's first Round-Up asks for fewer foxes (?foxes=6).
+const roundOpts = embedded && params.has('foxes') ? { foxes: Number(params.get('foxes')) } : {};
+let round = R.newRound(Math.random, roundOpts);
 let playing = false;   // false until the first round starts
 let paused = false;    // true while How to play is open mid-round
 let endShownAt = 0;
@@ -89,7 +99,7 @@ let endShownAt = 0;
 function start() {
   helpMode = false;
   paused = false;
-  round = R.newRound();
+  round = R.newRound(Math.random, roundOpts);
   scene.reset();
   playing = true;
   endShownAt = 0;
