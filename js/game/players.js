@@ -4,7 +4,8 @@
 // the injected storage, so it's unit-tested.
 //
 // A save from before players existed becomes the first player's farm,
-// named "My farm" until someone renames it.
+// named "My farm" until someone renames it. Its save stays exactly where it
+// was (the first player's farm simply uses the old key).
 
 import { SAVE_KEY } from './save.js';
 
@@ -14,8 +15,11 @@ export const DEFAULT_NAME = 'My farm';
 /** Candies to choose a picture from (the first few crops, all bright and easy to tell apart). */
 export const CANDY_CHOICES = ['LOLLIPOP_SUNFLOWER', 'DONUT_BUSH', 'GUMDROP_FLOWER', 'COTTON_CANDY_CLOUD', 'SPRINKLE_TREE', 'MACARON_MUSHROOM', 'JELLY_BEAN_STALK', 'CAKE_VINE'];
 
-/** Where a player's farm is saved. */
-export const saveKeyFor = (id) => `${SAVE_KEY}:${id}`;
+/** The player adopted from a save made before players existed. */
+export const LEGACY_ID = 'first';
+
+/** Where a player's farm is saved (the adopted first farm keeps the old key). */
+export const saveKeyFor = (id) => (id === LEGACY_ID ? SAVE_KEY : `${SAVE_KEY}:${id}`);
 
 export const cleanName = (name) => String(name ?? '').replace(/\s+/g, ' ').trim().slice(0, NAME_MAX);
 
@@ -44,14 +48,10 @@ export function listPlayers(storage = globalThis.localStorage, now = Date.now())
   let legacy = null;
   try { legacy = storage?.getItem(SAVE_KEY); } catch { /* blocked */ }
   if (!legacy) return [];
-  const p = { id: newId(now), name: DEFAULT_NAME, candy: CANDY_CHOICES[0], created: now };
-  try {
-    storage.setItem(saveKeyFor(p.id), legacy);
-    write(storage, [p]);
-    storage.removeItem(SAVE_KEY);
-  } catch {
-    return [p]; // storage blocked: play on, nothing to tidy
-  }
+  // Adopt it in place: this player's farm *is* the old save, under the same
+  // key, so nothing is copied or deleted and nothing can be lost on the way.
+  const p = { id: LEGACY_ID, name: DEFAULT_NAME, candy: CANDY_CHOICES[0], created: now };
+  write(storage, [p]);
   return [p];
 }
 

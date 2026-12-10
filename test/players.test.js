@@ -13,15 +13,33 @@ test('no players yet: an empty list (the picker asks for a name)', () => {
   assert.deepEqual(P.listPlayers(memory()), []);
 });
 
-test('a farm from before players becomes "My farm", moved to its own save', () => {
-  let g = { ...G.newGame(), gold: 1234 };
+test('a farm from before players becomes "My farm" without moving a byte', () => {
+  const g = { ...G.newGame(), gold: 1234 };
   const st = memory();
   Save.save(g, 1000, st);
+  const before = st.getItem(Save.SAVE_KEY);
   const [p] = P.listPlayers(st, 5000);
   assert.equal(p.name, P.DEFAULT_NAME);
-  assert.equal(st.getItem(Save.SAVE_KEY), null, 'old save tidied away');
+  assert.equal(P.saveKeyFor(p.id), Save.SAVE_KEY, 'same save slot as before');
+  assert.equal(st.getItem(Save.SAVE_KEY), before, 'untouched');
   assert.equal(Save.load(st, P.saveKeyFor(p.id)).gold, 1234);
   assert.deepEqual(P.listPlayers(st), [p], 'adopted once, then stable');
+  // Renamed and joined by a sibling, it still reads and writes the same save.
+  P.updatePlayer(st, p.id, { name: 'Kid one' });
+  const b = P.addPlayer(st, 'Kid two', null, 6000);
+  assert.notEqual(P.saveKeyFor(b.id), Save.SAVE_KEY);
+  Save.save({ ...g, gold: 2000 }, 7000, st, P.saveKeyFor(p.id));
+  assert.equal(Save.load(st).gold, 2000, 'an old open tab would see the same farm');
+  assert.equal(Save.load(st, P.saveKeyFor(b.id)), null, "the sibling's farm is separate");
+});
+
+test('if the player list itself is ever lost, the first farm is found again', () => {
+  const st = memory();
+  Save.save({ ...G.newGame(), gold: 77 }, 1, st);
+  P.listPlayers(st);
+  st.removeItem(P.PLAYERS_KEY);
+  const [p] = P.listPlayers(st);
+  assert.equal(Save.load(st, P.saveKeyFor(p.id)).gold, 77);
 });
 
 test('each farmer has their own farm; starting one over leaves the others', () => {
