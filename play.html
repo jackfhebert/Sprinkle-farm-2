@@ -123,11 +123,11 @@ button:focus-visible,summary:focus-visible{outline:3px solid #d97706;outline-off
 #offerYes{min-height:48px;padding:0 20px;border:0;border-radius:14px;background:#f97316;color:#fff;font:800 20px "Baloo 2",system-ui,sans-serif;box-shadow:0 4px 0 #c2410c;cursor:pointer}
 #offerNo{min-height:34px;border:0;border-radius:10px;background:none;color:var(--stone500);font-weight:700;cursor:pointer}
 #offerNo:hover{background:var(--stone100)}
-.offerTime{position:absolute;left:0;right:0;bottom:0;height:5px;background:var(--stone200)}
-.offerTime i{display:block;height:100%;width:100%;background:#fb923c;transform-origin:left;transition:transform linear}
 #roundupFrame{position:fixed;inset:0;width:100%;height:100%;border:0;z-index:30;background:#f6a26b}
+@keyframes offerNudge{0%,100%{transform:translateX(-50%)}20%{transform:translateX(-50%) rotate(-3deg) scale(1.04)}40%{transform:translateX(-50%) rotate(3deg) scale(1.04)}60%{transform:translateX(-50%) rotate(-2deg)}80%{transform:translateX(-50%) rotate(1deg)}}
+.offer.nudge{animation:offerNudge .7s ease-in-out}
 @keyframes offerIn{from{transform:translate(-50%,-20px) scale(.9);opacity:0}to{transform:translateX(-50%);opacity:1}}
-@media (prefers-reduced-motion:reduce){.offer{animation:none}.banner{animation:none}.bar i{transition:none}}
+@media (prefers-reduced-motion:reduce){.offer,.offer.nudge{animation:none}.banner{animation:none}.bar i{transition:none}}
 
 .modal{position:fixed;inset:0;display:grid;place-items:center;padding:16px;background:rgba(28,25,23,.4);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);z-index:10}
 .modal .box{background:#fff;border-radius:24px;padding:32px;max-width:440px;width:100%;text-align:center;box-shadow:0 25px 50px rgba(0,0,0,.25)}
@@ -245,7 +245,6 @@ button:focus-visible,summary:focus-visible{outline:3px solid #d97706;outline-off
     <button id="offerYes" type="button">Round them up!</button>
     <button id="offerNo" type="button">Not now</button>
   </div>
-  <i class="offerTime"><i id="offerBar"></i></i>
 </div>
 <iframe id="roundupFrame" title="Fox Round-Up" hidden></iframe>
 
