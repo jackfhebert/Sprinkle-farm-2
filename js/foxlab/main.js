@@ -17,6 +17,29 @@ const scene = createScene((w, h) => {
 });
 $('ver').textContent = `v${APP_VERSION}`;
 
+// Embedded in the farm game (play.html opens us in a frame for a fox swarm):
+// one round, then "Back to the farm" hands the result to the farm, which
+// pays the reward. Standalone, it's the free-play prototype page.
+const params = new URLSearchParams(location.search);
+const embedded = params.has('embed') && window.parent !== window;
+function backToFarm(result) {
+  window.parent.postMessage({ type: 'roundup-done', ...result }, location.origin);
+}
+if (embedded) {
+  document.body.classList.add('embedded');
+  $('restartBtn').hidden = true;
+  $('again').hidden = true;
+  $('toFarm').hidden = false;
+  $('homeBtn').removeAttribute('href');
+  $('homeBtn').onclick = (e) => {
+    e.preventDefault();
+    // Leaving early still counts what you found so far.
+    backToFarm(playing ? R.summary(round) : { caught: 0, total: 0, saved: 0 });
+  };
+  const island = params.get('island');
+  if (island) document.title = `Fox swarm on ${island} island!`;
+}
+
 // ---- Sound -------------------------------------------------------------------------
 
 const sound = createSound();
@@ -83,6 +106,7 @@ $('start').onclick = () => {
 };
 hud();
 $('again').onclick = start;
+$('toFarm').onclick = () => backToFarm(R.summary(round));
 $('restartBtn').onclick = () => { start(); $('restartBtn').blur(); };
 
 // ---- How to play ---------------------------------------------------------------------
@@ -190,7 +214,7 @@ function handle(e) {
     $('endFound').textContent = `${e.caught} of ${e.total}`;
     $('endSaved').textContent = `${e.saved}%`;
     $('endLine').textContent = e.caught === e.total ? 'You found every single fox!'
-      : e.caught >= e.total / 2 ? 'What a round-up!' : 'Those foxes are sneaky! Try again?';
+      : e.caught >= e.total / 2 ? 'What a round-up!' : embedded ? 'Those foxes are sneaky!' : 'Those foxes are sneaky! Try again?';
   }
 }
 

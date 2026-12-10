@@ -27,13 +27,16 @@ Live at **https://jackfhebert.github.io/Sprinkle-farm-2/**, published from
   for comparison.
 - **Art lab** (`art-lab.html`): the v2 art style, every crop at every growth
   stage, the characters, and the farm growing island by island.
-- **Fox Round-Up prototype** (`fox-lab.html`): a try-out of a possible later
-  feature. Cheeky foxes hide in a candy field at golden hour. Spot them by
+- **Fox Round-Up** (`fox-lab.html`): a bonus game for bigger farms. Cheeky foxes hide in a candy field at golden hour. Spot them by
   rustles, peeks, tails and snores, tap a clump to look inside, and tap a fox
   you can see to whistle. It freezes, so you can walk over and catch it. Caught
   foxes float home in candy bubbles. An illustrated How to play (with
-  little animated examples) opens first, and again from the ? button. It
-  isn't connected to the farm yet.
+  little animated examples) opens first, and again from the ? button.
+  In the farm game it comes as an offer: once a farm has reached its second
+  island, every 2nd or 3rd fox group asks "Round them up?" (with at least
+  3 minutes' rest after each Round-Up or "Not now"). Yes opens the Round-Up
+  over the farm, which waits. Coming back pays gold for the foxes found and
+  the candy saved. The offer goes away by itself after 20 seconds.
 
 ## Run locally
 

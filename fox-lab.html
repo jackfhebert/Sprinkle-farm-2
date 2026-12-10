@@ -58,6 +58,7 @@ button,a{font:inherit;color:inherit}
 .link:hover{background:rgba(255,111,156,.1)}
 .link:disabled{visibility:hidden}
 @media (max-height:780px) and (min-width:900px){.howto{max-width:960px}.tiles.four{grid-template-columns:repeat(4,1fr)}}
+body.embedded .lab{display:none}
 @keyframes pop{from{transform:scale(.85);opacity:0}to{transform:none;opacity:1}}
 @media (max-height:480px){.panel{padding:16px 20px 14px}.panel h1{font-size:30px}.go{margin-top:10px}.tiles.four{grid-template-columns:repeat(4,1fr)}.tile span{font-size:13px}}
 @media (prefers-reduced-motion:reduce){.panel{animation:none}}
@@ -82,7 +83,7 @@ button,a{font:inherit;color:inherit}
       <svg class="on" viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>
       <svg class="mute" viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="m22 9-6 6M16 9l6 6"/></svg>
     </button>
-    <a class="round" href="play.html" aria-label="Back to the farm" title="Back to the farm">
+    <a class="round" id="homeBtn" href="play.html" aria-label="Back to the farm" title="Back to the farm">
       <svg viewBox="0 0 24 24"><path d="M3 11 12 4l9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></svg>
     </a>
   </div>
@@ -114,6 +115,7 @@ button,a{font:inherit;color:inherit}
       <div><b id="endSaved">0%</b><span>crops saved</span></div>
     </div>
     <button class="go" id="again">Play again</button>
+    <button class="go" id="toFarm" hidden>Back to the farm</button>
   </div>
 </div>
 

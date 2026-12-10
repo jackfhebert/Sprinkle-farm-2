@@ -144,6 +144,7 @@ export function soundFor(e) {
     case 'buy': return 'buy';
     case 'unlock': return 'unlock';
     case 'island': return 'fanfare';
+    case 'roundup': return 'yip';
     case 'arrive': return e.kind === 'fox' ? 'yip' : 'sneak';
     case 'collected': return null; // the harvest sound covers it
     default: return null;
