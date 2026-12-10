@@ -9,13 +9,18 @@ import { fmt } from './format.js';
 import { ISLANDS } from '../farmgrowth.js';
 import { CROP_BY_ID, drawCrop } from '../art/crops.js';
 import { APP_VERSION } from '../version.js';
+import { saveKeyFor } from './players.js';
+import { choosePlayer, candyIcon } from './picker.js';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('farm');
 const ctx = canvas.getContext('2d');
 const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
 
-const loaded = Save.load();
+// Whose farm? Every visit starts on the "Who's farming?" screen.
+const player = await choosePlayer();
+const saveKey = saveKeyFor(player.id);
+const loaded = Save.load(localStorage, saveKey);
 let game = loaded ?? G.newGame();
 let W = 800, H = 600;
 
@@ -114,7 +119,7 @@ setInterval(() => {
   }
 }, G.TICK_MS);
 
-const persist = () => Save.save(game, Date.now());
+const persist = () => Save.save(game, Date.now(), localStorage, saveKey);
 setInterval(persist, AUTOSAVE_MS);
 document.addEventListener('visibilitychange', () => { if (document.hidden) persist(); });
 window.addEventListener('pagehide', persist);
@@ -292,8 +297,8 @@ $('soundBtn').onclick = () => {
   persist();
 };
 $('newFarm').onclick = () => {
-  if (!window.confirm('Start a brand new farm? Your gold, land, helpers and Candy Collection will be gone.')) return;
-  Save.clear();
+  if (!window.confirm(`Start ${player.name}'s farm over? ${player.name}'s gold, land, helpers and Candy Collection will be gone. Other farmers' farms stay as they are.`)) return;
+  Save.clear(localStorage, saveKey);
   const keepSound = game.sound;
   game = { ...G.newGame(), sound: keepSound };
   ui.pops.clear();
@@ -303,6 +308,17 @@ $('newFarm').onclick = () => {
   renderHud();
   persist();
 };
+// Whose farm this is: on the menu button, with a way to switch.
+$('menuName').textContent = player.name;
+$('menuIcon').replaceWith(Object.assign(candyIcon(player.candy, 30), { id: 'menuIcon' }));
+$('farmerNow').textContent = player.name;
+$('newFarm').textContent = `Start ${player.name}'s farm over…`;
+$('switchFarmer').onclick = () => {
+  persist();
+  location.reload(); // back to "Who's farming?"
+};
+if (!loaded) $('introTitle').textContent = `Hi, ${player.name}!`;
+
 $('start').onclick = () => { sound.unlock(); $('intro').hidden = true; persist(); };
 if (loaded) $('intro').hidden = true;
 $('ver').textContent = APP_VERSION;
