@@ -8,6 +8,14 @@ import { PAGES, drawDemo } from './howto.js';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('field');
+
+// A two-finger click on a trackpad (or Ctrl-click, or a long press) would
+// open the browser's "Save image as" menu over the game. The click itself
+// still counts as a normal tap; only the menu (and dragging the picture
+// away) is stopped.
+for (const ev of ['contextmenu', 'dragstart']) {
+  document.addEventListener(ev, (e) => { if (e.target?.tagName === 'CANVAS') e.preventDefault(); });
+}
 const ctx = canvas.getContext('2d');
 const scene = createScene((w, h) => {
   const c = document.createElement('canvas');

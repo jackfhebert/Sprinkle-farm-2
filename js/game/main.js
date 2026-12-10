@@ -15,6 +15,14 @@ import { choosePlayer, candyIcon } from './picker.js';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('farm');
+
+// A two-finger click on a trackpad (or Ctrl-click, or a long press) would
+// open the browser's "Save image as" menu over the game. The click itself
+// still counts as a normal tap; only the menu (and dragging the picture
+// away) is stopped.
+for (const ev of ['contextmenu', 'dragstart']) {
+  document.addEventListener(ev, (e) => { if (e.target?.tagName === 'CANVAS') e.preventDefault(); });
+}
 const ctx = canvas.getContext('2d');
 const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
 
