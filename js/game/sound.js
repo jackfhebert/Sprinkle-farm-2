@@ -147,6 +147,17 @@ export function soundFor(e) {
     case 'roundup': return 'yip';
     case 'arrive': return e.kind === 'fox' ? 'yip' : 'sneak';
     case 'collected': return null; // the harvest sound covers it
+    // Disasters.
+    case 'disaster': return e.kind === 'quake' ? null : 'whistle';
+    case 'quake': return 'crunch';
+    case 'beam': return 'rustle';
+    case 'beamed': return 'pop';
+    case 'bonk': return 'blast';
+    case 'squish': return 'crunch';
+    case 'munch': return 'giggle';
+    case 'mend': return e.chest ? 'golden' : 'plow';
+    case 'boing': return 'pop';
+    case 'disasterOver': return e.beaten ? 'fanfare' : null;
     default: return null;
   }
 }

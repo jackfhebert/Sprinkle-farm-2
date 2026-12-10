@@ -4,7 +4,7 @@
 // so they carry on growing while the game is closed. Version 1 saves from
 // before M5 load fine: the newer fields (collection, crop pick, sound,
 // brambles, golden crops) just take their defaults.
-import { newGame, makeHelper, TILE, ISLAND_OF, CROP_ORDER, GROW_MS, key } from './rules.js';
+import { newGame, makeHelper, TILE, ISLAND_OF, CROP_ORDER, GROW_MS, DISASTERS, key } from './rules.js';
 import { ISLANDS } from '../farmgrowth.js';
 
 export const SAVE_KEY = 'sprinkle-farm-v2';
@@ -18,6 +18,9 @@ function tileRow(t) {
   if (t.type === TILE.BRAMBLE) {
     return [t.x, t.y, t.type, t.plantedAt, t.under ? [t.under.cropType, t.under.grown, t.under.golden ? 1 : 0] : 0];
   }
+  // A gummy statue (left by a Gummy Monster) stays. Quake cracks don't: they'd
+  // have closed up by themselves anyway.
+  if (t.statue) return [t.x, t.y, t.type, 'statue'];
   return [t.x, t.y, t.type];
 }
 
@@ -34,6 +37,7 @@ export function serialize(s, now) {
     sound: s.sound,
     brambleTimer: s.brambleTimer,
     roundup: s.roundup ? { groups: s.roundup.groups, every: s.roundup.every, restUntil: s.roundup.restUntil, played: s.roundup.played } : undefined,
+    disasters: s.disasters ? { random: s.disasters.random === true, wait: s.disasters.wait, beaten: s.disasters.beaten } : undefined,
     tiles: Object.values(s.tiles).map(tileRow),
     bridges: [...s.farm.bridges],
     helpers: s.helpers.map((h) => {
@@ -120,6 +124,8 @@ export function deserialize(text) {
       tiles[k] = { x, y, type, plantedAt: row[3], under };
     } else if (type === TILE.PLOWED) {
       tiles[k] = { x, y, type };
+    } else if (row[3] === 'statue') {
+      tiles[k] = { x, y, type: TILE.GRASS, statue: true };
     } else {
       tiles[k] = { x, y, type: TILE.GRASS };
     }
@@ -144,6 +150,12 @@ export function deserialize(text) {
     }
     return h;
   });
+  const dz = data.disasters;
+  if (dz && typeof dz === 'object') {
+    const beaten = {};
+    for (const kind of DISASTERS) beaten[kind] = Math.floor(num(dz.beaten?.[kind], 0, 0));
+    s.disasters = { random: dz.random === true, wait: Math.floor(num(dz.wait, 1, s.disasters.wait)), beaten };
+  }
   const st = data.strikes;
   if (st && typeof st === 'object') {
     const crew = Array.isArray(st.crew) ? st.crew.filter((i) => Number.isInteger(i) && s.helpers[i]?.striking).map((i) => s.helpers[i].id) : null;

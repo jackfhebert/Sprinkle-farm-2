@@ -88,6 +88,15 @@ button:focus-visible,summary:focus-visible{outline:3px solid #d97706;outline-off
 .menu .panel button.danger{color:#b91c1c;border-color:#fecaca}
 .menu .panel p{margin:0;font-size:14px;color:var(--stone500)}
 .menu .panel a{color:#1d4ed8;font-weight:700}
+.menu .panel{max-height:calc(100dvh - 80px);overflow-y:auto}
+.menu .disasters{display:flex;flex-direction:column;gap:6px;padding:10px;border-radius:12px;background:#fef3c7}
+.menu .disasters b{font:800 17px "Baloo 2",system-ui,sans-serif;color:#b45309}
+.menu #disasterBtns{display:flex;flex-direction:column;gap:6px}
+.menu #disasterBtns button{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:0 12px;text-align:left}
+.menu #disasterBtns button:disabled{opacity:.5;cursor:default}
+.menu .disasters .beaten{font-size:12px;color:#15803d;font-weight:800}
+.menu .disasters label{display:flex;gap:8px;align-items:center;font-size:14px;color:#78350f;min-height:36px;cursor:pointer}
+.menu .disasters input{width:20px;height:20px}
 
 .statbtn{border:0;background:none;padding:0;cursor:pointer;text-align:left;border-radius:12px}
 .statbtn:hover .icon{filter:brightness(.96)}
@@ -245,6 +254,15 @@ canvas{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
   <div class="card panel">
     <p>This is <b id="farmerNow"></b>'s farm. It saves by itself.</p>
     <button class="switch" id="switchFarmer" type="button">Switch farmer</button>
+    <div class="disasters">
+      <b>Disasters!</b>
+      <div id="disasterBtns">
+        <button type="button" data-kind="ufo">🛸 Gumdrop UFO<span class="beaten"></span></button>
+        <button type="button" data-kind="quake">💥 Sugarquake<span class="beaten"></span></button>
+        <button type="button" data-kind="monster">🐻 Gummy Monster<span class="beaten"></span></button>
+      </div>
+      <label><input type="checkbox" id="disasterRandom"> Surprise disasters now and then</label>
+    </div>
     <button class="danger" id="newFarm" type="button">Start a new farm…</button>
     <p><a href="v1.html">Play the original v1</a></p>
     <p>Version <span id="ver"></span></p>

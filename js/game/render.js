@@ -8,7 +8,8 @@
 // only when the tiles or the camera change (§8.7).
 import { farmerPos } from './farmer.js';
 import { ISLANDS } from '../farmgrowth.js';
-import { TILE, GROW_MS, growth, isReady, isBramble, key, shownIsland, farmComplete } from './rules.js';
+import { TILE, GROW_MS, growth, isReady, isBramble, key, shownIsland, farmComplete, UFO_HITS, UFO_BEAM, MONSTER_FEED, CRACK_WORK } from './rules.js';
+import { drawUfo, drawCrack, drawMonster, drawStatue } from '../art/disasters.js';
 import { makeView, drawTile, drawHover, drawBridge, DEPTH } from '../art/tiles.js';
 import { CROP_BY_ID, BRAMBLE, drawCrop } from '../art/crops.js';
 import { drawFarmer, drawHelper, drawFox, drawBurglar } from '../art/characters.js';
@@ -71,6 +72,11 @@ export function drawWorld(ctx, game, cam, w, h, now, ui) {
     drawGround(ctx, game, view, w, h, now, ui.pops);
   }
 
+  // Sugarquake cracks sit on the ground, over the cached tiles.
+  for (const tile of Object.values(game.tiles)) {
+    if (tile.crack > 0) drawCrack(ctx, view.rect(tile.x, tile.y), tile.crack, CRACK_WORK, t, tile.chest);
+  }
+
   if (ui.hover && game.tiles[key(ui.hover.x, ui.hover.y)]) drawHover(ctx, view, ui.hover.x, ui.hover.y);
 
   // Everything upright, back to front by ground y.
@@ -113,6 +119,25 @@ export function drawWorld(ctx, game, cam, w, h, now, ui) {
         hop: pos.hop, dir: pos.dir, action: act >= 0 && act < 1 ? act : 0,
       }),
     });
+  }
+  for (const tile of Object.values(game.tiles)) {
+    if (!tile.statue || !on(tile.x, tile.y)) continue;
+    const c = at(tile.x, tile.y);
+    const b = ui.boing?.get(key(tile.x, tile.y));
+    const wob = b ? Math.max(0, 1 - (now - b) / 700) : 0;
+    items.push({ gy: tile.y + 0.55, draw: () => drawStatue(ctx, c.x, c.y, view.s, t, wob) });
+  }
+  const d = game.disaster;
+  if (d?.kind === 'monster') {
+    const c = at(d.x, d.y);
+    items.push({ gy: d.y + 0.6, draw: () => drawMonster(ctx, c.x, c.y, view.s, t, { fed: d.fed, need: MONSTER_FEED, dir: 1 }) });
+  }
+  if (d?.kind === 'ufo') {
+    const c = at(d.x, d.y);
+    const hit = ui.bonkAt ? Math.max(0, 1 - (now - ui.bonkAt) / 400) : 0;
+    const beam = d.phase === 'beam' ? 1 - d.beamT / UFO_BEAM : 0;
+    // Flying, it's above everything on the ground.
+    items.push({ gy: d.y + 50, draw: () => drawUfo(ctx, c.x, c.y, view.s, t, { beam, hit, hits: d.hits, need: UFO_HITS }) });
   }
   for (const tb of ui.tumbles ?? []) items.push({ gy: tb.y + 0.6, draw: () => drawTumble(ctx, view, tb, now, t) });
   items.sort((a, b) => a.gy - b.gy);
@@ -375,6 +400,25 @@ export function spawnEffects(ui, e, now, reduced = false) {
       ui.shakeUntil = now + 250;
       break;
     case 'sprout': burst(e.x, e.y, [EARTH.bramble, EARTH.grassDark], 6, 90); break;
+    // Disasters.
+    case 'beamed': burst(e.x, e.y, [CANDY.lemon, '#ffffff', CANDY.cream], 12, 200); break;
+    case 'bonk':
+      ui.bonkAt = now;
+      burst(e.x, e.y - 1.2, SPRINKLES, 8, 200);
+      text(e.x, e.y - 1.4, e.left > 0 ? 'BONK!' : 'BONK! BONK!', '#e11d48', e.left <= 0);
+      break;
+    case 'squish': burst(e.x, e.y, [CANDY.lime, CANDY.mint, EARTH.soilLight], 12, 200); text(e.x, e.y, 'squish!', '#3f9a45'); break;
+    case 'munch': burst(e.x, e.y - 0.8, [CANDY.strawberry, CANDY.lemon, CANDY.lime, CANDY.grape], 8, 160); text(e.x, e.y - 1, e.left > 0 ? 'nom!' : 'NOM NOM… zzz', '#c8324e', e.left <= 0); break;
+    case 'tumble': burst(e.x, e.y, [EARTH.soil, EARTH.soilLight, CANDY.cream], 10, 220); break;
+    case 'quake': ui.shakeUntil = now + 1600; break;
+    case 'mend':
+      burst(e.x, e.y, [CANDY.cream, CANDY.caramel], 6, 130, 2.5);
+      if (e.chest) { burst(e.x, e.y, [CANDY.gold, '#fff7c2', CANDY.lemon], 24, 280); text(e.x, e.y, `Treasure! +${e.goldText ?? e.gold}`, '#b45309', true); }
+      break;
+    case 'boing': (ui.boing ??= new Map()).set(key(e.x, e.y), now); text(e.x, e.y - 0.6, 'boing!', '#6b8cff'); break;
+    case 'disasterOver':
+      if (e.beaten && e.gold && e.x !== undefined) { burst(e.x, e.y, [CANDY.gold, '#fff7c2', ...SPRINKLES], 30, 300); text(e.x, e.y - 0.6, `+${e.goldText ?? e.gold}`, '#b45309', true); }
+      break;
     default: break;
   }
   if (fx.length > 400) fx.splice(0, fx.length - 400); // cap particle counts
