@@ -1,0 +1,209 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import * as R from '../js/foxlab/round.js';
+import { createScene, SPRITE_IDS } from '../js/foxlab/scene.js';
+import { CROP_BY_ID } from '../js/art/crops.js';
+import { fakeCtx } from './fake-ctx.js';
+
+const seeded = (seed = 1) => () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+
+/** A round already past the intro. */
+function playing(seed = 3) {
+  const rng = seeded(seed);
+  const s = R.newRound(rng);
+  R.step(s, R.INTRO_SECS + 0.01, rng);
+  R.takeEvents(s);
+  return { s, rng };
+}
+
+/** Run n seconds in small steps; returns all events. */
+function run(s, secs, rng, dt = 1 / 30) {
+  const out = [];
+  for (let t = 0; t < secs; t += dt) { R.step(s, dt, rng); out.push(...R.takeEvents(s)); }
+  return out;
+}
+
+const foxOf = (s, type) => s.foxes.find((f) => f.type === type && f.state === 'hide');
+function walkTo(s, x, z, rng) {
+  s.farmer.tx = x; s.farmer.tz = z;
+  return run(s, 6, rng);
+}
+
+test('a round starts with a field of crop clumps and five hidden foxes away from the farmer', () => {
+  const s = R.newRound(seeded(1));
+  assert.equal(s.phase, 'intro');
+  assert.ok(s.clumps.length >= 20);
+  assert.equal(s.foxes.length, 5);
+  for (const f of s.foxes) {
+    assert.equal(f.state, 'hide');
+    assert.ok(Math.abs(f.x - s.farmer.x) > 350);
+  }
+  assert.equal(new Set(s.foxes.map((f) => f.clump)).size, 5, 'one fox per clump');
+  for (const id of SPRITE_IDS) assert.ok(CROP_BY_ID[id], id);
+});
+
+test('the intro plays first; taps do nothing until the round starts', () => {
+  const rng = seeded(2);
+  const s = R.newRound(rng);
+  R.tapGround(s, 100, 0.5);
+  assert.equal(s.farmer.tx, R.FIELD_W / 2);
+  R.step(s, R.INTRO_SECS + 0.01, rng);
+  assert.equal(s.phase, 'play');
+  assert.deepEqual(R.takeEvents(s).map((e) => e.type), ['start']);
+});
+
+test('walking into a greedy fox\'s clump finds it, and it floats home in a bubble', () => {
+  const { s, rng } = playing();
+  const f = foxOf(s, 'greedy');
+  R.tapClump(s, f.clump);
+  const ev = run(s, 8, rng);
+  const caught = ev.find((e) => e.type === 'catch' && e.id === f.id);
+  assert.ok(caught, 'caught');
+  assert.equal(R.summary(s).caught >= 1, true);
+  run(s, 3.5, rng);
+  assert.equal(f.state, 'home');
+});
+
+test('looking in an empty clump just rustles the leaves', () => {
+  const { s, rng } = playing();
+  const empty = s.clumps.find((c) => !s.foxes.some((f) => f.clump === c.i) && Math.abs(c.x - s.farmer.x) < 300);
+  for (const f of s.foxes) f.state = 'home'; // nobody about
+  R.tapClump(s, empty.i);
+  const ev = run(s, 4, rng);
+  assert.ok(ev.some((e) => e.type === 'empty' && e.clump === empty.i));
+});
+
+test('you can only whistle at a fox you can see; it freezes, then you catch it', () => {
+  const { s, rng } = playing();
+  const f = foxOf(s, 'sneaky');
+  f.tell = null;
+  assert.equal(R.tapFox(s, f.id), false, 'hidden: no whistle');
+  f.tell = { kind: 'peek', t: 0.2, dur: 1.6, side: 1 };
+  assert.equal(R.tapFox(s, f.id), true);
+  assert.equal(f.state, 'stunned');
+  assert.ok(R.takeEvents(s).some((e) => e.type === 'whistle'));
+  // He walks over while it's frozen (stun lasts long enough for a short walk).
+  s.farmer.x = f.x - 200;
+  s.farmer.z = f.z;
+  const ev = run(s, R.STUN_SECS, rng);
+  assert.ok(ev.some((e) => e.type === 'catch' && e.id === f.id));
+});
+
+test('a frozen fox you don\'t reach in time escapes with a giggle', () => {
+  const { s, rng } = playing();
+  const f = foxOf(s, 'greedy');
+  f.tell = { kind: 'peek', t: 0.2, dur: 1.6, side: 1 };
+  R.tapFox(s, f.id);
+  s.farmer.tx = s.farmer.x; s.farmer.tz = s.farmer.z; // stay put
+  const ev = run(s, R.STUN_SECS + 0.2, rng);
+  assert.ok(ev.some((e) => e.type === 'escape' && e.id === f.id));
+  assert.equal(f.state, 'dash');
+});
+
+test('sneaky foxes bolt when you get close; running foxes can\'t be grabbed', () => {
+  const { s } = playing();
+  const always = () => 0; // flee roll always succeeds
+  const f = foxOf(s, 'sneaky');
+  s.farmer.x = f.x - 120; s.farmer.z = f.z; s.farmer.tx = s.farmer.x; s.farmer.tz = s.farmer.z;
+  R.step(s, 0.05, always);
+  assert.equal(f.state, 'dash');
+  assert.ok(R.takeEvents(s).some((e) => e.type === 'bolt'));
+  // Stand right on it while it runs: no catch.
+  s.farmer.x = f.x; s.farmer.z = f.z; s.farmer.tx = f.x; s.farmer.tz = f.z;
+  R.step(s, 0.01, always);
+  assert.notEqual(f.state, 'caught');
+});
+
+test('babies sleep (snoring Zs) and never run; greedy foxes nibble crops', () => {
+  const { s, rng } = playing();
+  const baby = foxOf(s, 'baby');
+  const greedy = foxOf(s, 'greedy');
+  const at = baby.clump;
+  s.farmer.x = baby.x - 100; s.farmer.z = baby.z; s.farmer.tx = s.farmer.x; s.farmer.tz = s.farmer.z;
+  const ev = run(s, 5, rng);
+  assert.equal(baby.clump, at);
+  assert.ok(ev.some((e) => e.type === 'zzz'));
+  assert.ok(ev.some((e) => e.type === 'munch'));
+  assert.ok(s.clumps[greedy.clump].full < 1);
+  assert.ok(s.clumps[greedy.clump].full >= 0.3);
+});
+
+test('show-offs pop out to dance in the open', () => {
+  const { s, rng } = playing();
+  const f = foxOf(s, 'showoff');
+  s.farmer.x = 40; s.farmer.tx = 40;
+  const ev = run(s, 8, rng);
+  assert.ok(ev.some((e) => e.type === 'show' && e.id === f.id));
+});
+
+test('more foxes scamper in over time, up to the limit', () => {
+  const { s, rng } = playing();
+  const ev = run(s, R.SPAWN_EVERY * 6, rng, 0.1);
+  assert.ok(ev.filter((e) => e.type === 'arrive').length >= 3);
+  assert.ok(s.foxes.length <= R.MAX_FOXES);
+});
+
+test('at sunset the round ends: foxes still out run off with a candy', () => {
+  const { s, rng } = playing();
+  const ev = run(s, R.ROUND_SECS + 1, rng, 0.1);
+  const end = ev.find((e) => e.type === 'end');
+  assert.ok(end);
+  assert.equal(s.phase, 'end');
+  const sum = R.summary(s);
+  assert.deepEqual([end.caught, end.total], [sum.caught, sum.total]);
+  assert.ok(sum.saved > 0 && sum.saved <= 100);
+  const out = s.foxes.filter((f) => f.carrying);
+  assert.ok(out.length > 0);
+  run(s, 10, rng, 0.1);
+  for (const f of out) assert.equal(f.state, 'gone');
+  R.tapGround(s, 10, 0.5);
+  assert.notEqual(s.farmer.tx, 10, 'no walking after sunset');
+});
+
+test('the scene draws every phase cleanly and maps taps to foxes, clumps and ground', () => {
+  const made = [];
+  const scene = createScene((w, h) => { const c = { width: w, height: h, ctx: fakeCtx(), getContext() { return this.ctx; } }; made.push(c); return c; });
+  const ctx = fakeCtx();
+  const { s, rng } = (() => { const rng = seeded(5); return { s: R.newRound(rng), rng }; })();
+  const W = 1024, H = 640;
+  let now = 0;
+  const frames = (secs) => {
+    for (let t = 0; t < secs; t += 1 / 30) {
+      now += 1000 / 30;
+      R.step(s, 1 / 30, rng);
+      for (const e of R.takeEvents(s)) scene.onEvent(e, s, now);
+      scene.update(s, 1 / 30, W, H);
+      scene.draw(ctx, s, W, H, now);
+    }
+  };
+  frames(R.INTRO_SECS + 0.2);
+  // A peeking fox can be tapped.
+  const f = s.foxes.find((g) => g.state === 'hide');
+  scene.camX = f.x;
+  f.tell = { kind: 'peek', t: 0.5, dur: 1.6, side: 1 };
+  scene.draw(ctx, s, W, H, now);
+  const k = 1; // tap a little right of the clump centre, where the fox peeks out
+  const hit = (() => {
+    for (let dx = 0; dx < 140; dx += 4) for (let dy = 10; dy < 80; dy += 4) {
+      const h = scene.hitTest(s, W, H, W / 2 + dx * k, H * 0.5 + H * 0.42 * f.z - dy);
+      if (h?.kind === 'fox') return h;
+    }
+    return null;
+  })();
+  assert.deepEqual(hit, { kind: 'fox', id: f.id });
+  f.tell = null;
+  const c = s.clumps[f.clump];
+  assert.equal(scene.hitTest(s, W, H, W / 2, H * 0.5 + H * 0.42 * c.z - 30).kind, 'clump');
+  assert.equal(scene.hitTest(s, W, H, 10, H * 0.98).kind, 'ground');
+  assert.equal(scene.hitTest(s, W, H, W / 2, 20), null, 'the sky');
+  // Catch, whistle, end and parade all draw.
+  R.tapClump(s, f.clump);
+  frames(4);
+  R.takeEvents(s);
+  frames(R.ROUND_SECS);
+  assert.equal(s.phase, 'end');
+  frames(4);
+  assert.deepEqual(ctx.__bad, []);
+  for (const m of made) assert.deepEqual(m.ctx.__bad, [], 'sprites');
+  assert.ok(scene.particleCount <= 500);
+});

@@ -6,7 +6,7 @@
 
 const MAX_VOICES = 8;
 /** Minimum ms between two plays of the same sound, so crowds don't drone. */
-const THROTTLE = { harvest: 60, plow: 60, plant: 60, ready: 400, pop: 40, tick: 30, rip: 80, blast: 80 };
+const THROTTLE = { harvest: 60, plow: 60, plant: 60, ready: 400, pop: 40, tick: 30, rip: 80, blast: 80, rustle: 120, crunch: 160, whistle: 200, giggle: 300 };
 
 export function createSound() {
   let ctx = null;
@@ -106,6 +106,11 @@ export function createSound() {
     fanfare: () => [[523, 0], [659, 0.12], [784, 0.24], [1046, 0.36], [784, 0.52], [1046, 0.62]].forEach(([f, at]) => tone(f, { at, dur: 0.22, type: 'triangle', vol: 0.3 })),
     unlock: () => [784, 988, 1175].forEach((f, i) => tone(f, { at: i * 0.08, dur: 0.18, type: 'triangle', vol: 0.25 })),
     tick: () => tone(1800, { dur: 0.03, vol: 0.08 }),
+    // Fox Round-Up (fox lab).
+    whistle: () => { tone(1400, { dur: 0.12, vol: 0.22, slide: 1.35 }); tone(1900, { at: 0.15, dur: 0.2, vol: 0.22, slide: 0.75 }); },
+    giggle: () => [0, 1, 2, 3, 4].forEach((i) => tone(880 + i * 90 + (i % 2) * 220, { at: i * 0.075, dur: 0.06, type: 'triangle', vol: 0.16 })),
+    rustle: () => noise({ dur: 0.28, freq: 3800, q: 0.7, vol: 0.16 }),
+    crunch: () => { noise({ dur: 0.05, freq: 1400, q: 1.5, vol: 0.22 }); noise({ at: 0.09, dur: 0.05, freq: 1100, q: 1.5, vol: 0.18 }); },
   };
 
   function play(name) {
