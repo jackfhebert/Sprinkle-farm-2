@@ -4,6 +4,7 @@ import { createScene } from './scene.js';
 import { createSound } from '../game/sound.js';
 import { drawFox } from '../art/characters.js';
 import { APP_VERSION } from '../version.js';
+import { PAGES, drawDemo } from './howto.js';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('field');
@@ -58,10 +59,13 @@ resize();
 // ---- The round ------------------------------------------------------------------------
 
 let round = R.newRound();
-let playing = false;   // false while the intro card is up
+let playing = false;   // false until the first round starts
+let paused = false;    // true while How to play is open mid-round
 let endShownAt = 0;
 
 function start() {
+  helpMode = false;
+  paused = false;
   round = R.newRound();
   scene.reset();
   playing = true;
@@ -72,10 +76,96 @@ function start() {
   setTimeout(() => hint(false), 7000);
   hud();
 }
-$('start').onclick = start;
+$('start').onclick = () => {
+  try { localStorage.setItem(SEEN_KEY, '1'); } catch { /* private mode */ }
+  if (helpMode) closeHelp();
+  else start();
+};
 hud();
 $('again').onclick = start;
 $('restartBtn').onclick = () => { start(); $('restartBtn').blur(); };
+
+// ---- How to play ---------------------------------------------------------------------
+// Illustrated pages with little looping demos. The first visit walks through
+// them all; later visits open on the last page with "Let's go!". The ? button
+// reopens them mid-round (the round pauses).
+
+const SEEN_KEY = 'sprinkle-fox-lab-howto-seen';
+let page = 0;
+let helpMode = false;  // opened from the ? button during a round
+let demoTiles = [];    // { canvas, ctx, demo }
+
+function seen() {
+  try { return localStorage.getItem(SEEN_KEY) === '1'; } catch { return false; }
+}
+
+function showPage(i) {
+  page = Math.max(0, Math.min(PAGES.length - 1, i));
+  const P = PAGES[page];
+  $('howTitle').textContent = P.title;
+  $('howText').textContent = P.text;
+  const box = $('howTiles');
+  box.className = `tiles ${P.tiles.length === 1 ? 'one' : P.tiles.length === 4 ? 'four' : 'two'}`;
+  box.replaceChildren();
+  demoTiles = P.tiles.map((tile) => {
+    const el = document.createElement('div');
+    el.className = 'tile';
+    const c = document.createElement('canvas');
+    c.setAttribute('aria-hidden', 'true');
+    el.append(c);
+    if (tile.label) {
+      const span = document.createElement('span');
+      span.textContent = tile.label;
+      el.append(span);
+    }
+    box.append(el);
+    return { canvas: c, ctx: c.getContext('2d'), demo: tile.demo };
+  });
+  $('howDots').replaceChildren(...PAGES.map((_, j) => Object.assign(document.createElement('i'), { className: j === page ? 'on' : '' })));
+  const last = page === PAGES.length - 1;
+  $('howBack').disabled = page === 0;
+  $('howNext').hidden = last;
+  $('start').hidden = !last;
+  $('start').textContent = helpMode ? 'Back to the round' : "Let's go!";
+}
+$('howBack').onclick = () => showPage(page - 1);
+$('howNext').onclick = () => showPage(page + 1);
+
+function openHelp() {
+  if (!$('end').hidden) return;
+  helpMode = playing;
+  paused = playing;
+  $('intro').hidden = false;
+  showPage(0);
+}
+function closeHelp() {
+  helpMode = false;
+  paused = false;
+  $('intro').hidden = true;
+}
+$('helpBtn').onclick = () => { openHelp(); $('helpBtn').blur(); };
+
+window.addEventListener('keydown', (e) => {
+  if ($('intro').hidden) return;
+  if (e.key === 'ArrowRight' && page < PAGES.length - 1) showPage(page + 1);
+  else if (e.key === 'ArrowLeft') showPage(page - 1);
+  else if (e.key === 'Escape' && helpMode) closeHelp();
+  else return;
+  e.preventDefault();
+});
+
+function drawHowTo(now) {
+  for (const d of demoTiles) {
+    const w = d.canvas.clientWidth || 200, h = d.canvas.clientHeight || 150;
+    const pw = Math.round(w * dpr), ph = Math.round(h * dpr);
+    if (d.canvas.width !== pw || d.canvas.height !== ph) { d.canvas.width = pw; d.canvas.height = ph; }
+    if (!d.ctx) continue;
+    d.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    drawDemo(d.ctx, d.demo, w, h, now / 1000);
+  }
+}
+
+showPage(seen() ? PAGES.length - 1 : 0);
 
 function hint(on) { $('hint').classList.toggle('fade', !on); }
 
@@ -107,7 +197,7 @@ function handle(e) {
 // ---- Input -------------------------------------------------------------------------------
 
 canvas.addEventListener('pointerdown', (e) => {
-  if (!playing || round.phase !== 'play') return;
+  if (!playing || paused || round.phase !== 'play') return;
   const r = canvas.getBoundingClientRect();
   const hit = scene.hitTest(round, W, H, e.clientX - r.left, e.clientY - r.top);
   if (!hit) return;
@@ -121,7 +211,7 @@ canvas.addEventListener('pointerdown', (e) => {
 canvas.addEventListener('pointermove', (e) => {
   if (e.pointerType !== 'mouse') return;
   const r = canvas.getBoundingClientRect();
-  const hit = playing && round.phase === 'play' ? scene.hitTest(round, W, H, e.clientX - r.left, e.clientY - r.top) : null;
+  const hit = playing && !paused && round.phase === 'play' ? scene.hitTest(round, W, H, e.clientX - r.left, e.clientY - r.top) : null;
   scene.hover = hit && hit.kind !== 'ground' ? hit : null;
   canvas.style.cursor = hit ? 'pointer' : 'default';
 });
@@ -133,7 +223,8 @@ let last = performance.now();
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
-  if (playing) {
+  if (!$('intro').hidden) drawHowTo(now);
+  if (playing && !paused) {
     R.step(round, dt);
     for (const e of R.takeEvents(round)) handle(e);
   }

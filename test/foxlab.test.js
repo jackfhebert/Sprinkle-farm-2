@@ -244,3 +244,21 @@ test('a new round after a restart still pops its catch bubbles', () => {
   assert.equal(sparks(), 0);
   assert.ok(catchOne() > 0, 'the same fox number pops again in the new round');
 });
+
+test('how-to pages: every tile has a demo, and every demo draws cleanly all through its loop', async () => {
+  const { PAGES, DEMO_NAMES, drawDemo } = await import('../js/foxlab/howto.js');
+  assert.equal(PAGES.length, 4);
+  for (const p of PAGES) {
+    assert.ok(p.title && p.text);
+    for (const t of p.tiles) assert.ok(DEMO_NAMES.includes(t.demo), t.demo);
+  }
+  const used = new Set(PAGES.flatMap((p) => p.tiles.map((t) => t.demo)));
+  assert.deepEqual([...used].sort(), [...DEMO_NAMES].sort(), 'no unused demos');
+  const ctx = fakeCtx();
+  for (const name of DEMO_NAMES) {
+    for (let t = 0; t < 9; t += 0.07) drawDemo(ctx, name, 240, 180, t);
+    drawDemo(ctx, name, 1, 1, 0); // tiny canvas before layout
+  }
+  drawDemo(ctx, 'nope', 100, 100, 0);
+  assert.deepEqual(ctx.__bad, []);
+});
