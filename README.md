@@ -58,12 +58,16 @@ Live at **https://jackfhebert.github.io/Sprinkle-farm-2/**, published from
   rainy week, a tight budget, a rival farm hiring...), three of nine jokes,
   and a surprise partway through. Five levels, from Easy Crew to The
   Toughest Crew in Candy Land: 3 stars opens the next one.
-  On the farm it's a special feature for one farmer, matched by farm name
+  On the farm, strikes are part of every farm started from 0.13.0 on
+  (including "Start over"). Farms already in progress stay as they were:
+  only one farmer's older farm has them, matched by farm name
   (`js/game/strikefarm.js` keeps names as hashes, not written out). With 4
   or more helpers, a crew of 4 goes on strike after about 5 minutes, then
   about every 8: they put down their tools and hold up signs. A card offers
   the Big Table over the farm (which waits); "Later" leaves an "On strike!"
-  badge to tap. A bigger farm brings a tougher crew. The deal sets each helper's pace and wage (paid every minute,
+  badge that brings the card back. Or skip the talking: "Skip: give them a
+  fair raise" sends everyone back to work at normal speed with a raise of
+  4. A bigger farm brings a tougher crew. The deal sets each helper's pace and wage (paid every minute,
   shown under Gold, growing with the farm), and gives top hats and a
   Foreman's star. Helpers who quit leave the farm.
 

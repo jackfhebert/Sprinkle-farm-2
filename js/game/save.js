@@ -50,7 +50,7 @@ export function serialize(s, now) {
     }),
     // Helper ids are made fresh on load, so the striking crew is saved by place in the list.
     strikes: s.strikes ? {
-      on: s.strikes.on, wait: s.strikes.wait, payIn: s.strikes.payIn,
+      on: s.strikes.on, byDefault: s.strikes.byDefault === true, wait: s.strikes.wait, payIn: s.strikes.payIn,
       crew: s.strikes.crew ? s.strikes.crew.map((id) => s.helpers.findIndex((h) => h.id === id)).filter((i) => i >= 0) : null,
     } : undefined,
   });
@@ -150,6 +150,7 @@ export function deserialize(text) {
     s.strikes = {
       ...s.strikes,
       on: st.on === true,
+      byDefault: st.byDefault === true,
       wait: Math.floor(num(st.wait, 1, s.strikes.wait)),
       payIn: Math.floor(num(st.payIn, 1, s.strikes.payIn)),
       crew: crew?.length ? crew : null,

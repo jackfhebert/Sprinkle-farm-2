@@ -100,7 +100,8 @@ button:focus-visible,summary:focus-visible{outline:3px solid #d97706;outline-off
 .wages{margin:0;font-size:12px;font-weight:700;color:#c8324e}
 #strikeYes{min-height:48px;padding:0 20px;border:0;border-radius:14px;background:#c8324e;color:#fff;font:800 20px "Baloo 2",system-ui,sans-serif;box-shadow:0 4px 0 #7d1d30;cursor:pointer}
 #strikeNo{min-height:34px;border:0;border-radius:10px;background:none;color:var(--stone500);font-weight:700;cursor:pointer}
-#strikeNo:hover{background:var(--stone100)}
+#strikeNo:hover,#strikeSkip:hover{background:var(--stone100)}
+#strikeSkip{min-height:34px;border:2px solid var(--stone100);border-radius:10px;background:none;color:var(--stone500);font-weight:800;cursor:pointer}
 #strikeTitle{color:#c8324e!important}
 .pickbar{position:absolute;left:50%;bottom:20px;transform:translateX(-50%);display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:18px;max-width:min(760px,calc(100vw - 360px))}
 .pickbar .label{flex:none}
@@ -263,6 +264,7 @@ canvas{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
   <div class="offerText"><b id="strikeTitle">Strike!</b><span id="strikeSub">Four helpers put down their tools. They want to talk.</span></div>
   <div class="offerBtns">
     <button id="strikeYes" type="button">Go to the Big Table</button>
+    <button id="strikeSkip" type="button">Skip: give them a fair raise</button>
     <button id="strikeNo" type="button">Later</button>
   </div>
 </div>
