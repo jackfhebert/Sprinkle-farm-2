@@ -262,3 +262,42 @@ test('how-to pages: every tile has a demo, and every demo draws cleanly all thro
   drawDemo(ctx, 'nope', 100, 100, 0);
   assert.deepEqual(ctx.__bad, []);
 });
+
+test('a round can have fewer foxes (a first Round-Up): never more than asked', () => {
+  for (const seed of [1, 2, 3]) {
+    const rng = seeded(seed);
+    const s = R.newRound(rng, { foxes: 6 });
+    assert.equal(s.maxFoxes, 6);
+    assert.ok(s.foxes.length <= 4, 'a gentler start');
+    for (let i = 0; i < R.ROUND_SECS * 60 + 600; i++) { R.step(s, 1 / 60, rng); R.takeEvents(s); }
+    assert.ok(s.foxes.length <= 6 && s.foxes.length >= 5, `foxes ${s.foxes.length}`);
+  }
+  assert.equal(R.newRound(seeded(1)).maxFoxes, R.MAX_FOXES);
+  assert.equal(R.newRound(seeded(1), { foxes: 99 }).maxFoxes, R.MAX_FOXES);
+  assert.equal(R.newRound(seeded(1), { foxes: 'x' }).maxFoxes, R.MAX_FOXES);
+});
+
+test('tapping a clump\'s own bushes picks that clump, even in the back row', () => {
+  const scene = createScene((w, h) => ({ width: w, height: h, ctx: fakeCtx(), getContext() { return this.ctx; } }));
+  for (const [W, H] of [[1600, 900], [1024, 640], [390, 760]]) {
+    const rng = seeded(7);
+    const s = R.newRound(rng);
+    s.phase = 'play';
+    s.foxes.length = 0; // nothing peeking out to take the tap instead
+    scene.update(s, 1 / 30, W, H);
+    scene.draw(fakeCtx(), s, W, H, 0);
+    const u = Math.min(H / 560, W / 520);
+    let checked = 0;
+    for (const c of s.clumps) {
+      const k = u * (0.95 + 0.85 * c.z);
+      const x = W / 2 + (c.x - scene.camX) * k, y = H * 0.5 + H * 0.42 * c.z - 25 * k;
+      if (x < 40 || x > W - 40) continue;
+      for (const dx of [-30, 0, 30]) {
+        const hit = scene.hitTest(s, W, H, x + dx * k, y);
+        assert.deepEqual(hit, { kind: 'clump', i: c.i }, `${W}x${H} clump ${c.i} (z ${c.z.toFixed(2)}) dx ${dx}`);
+        checked++;
+      }
+    }
+    assert.ok(checked >= 6);
+  }
+});

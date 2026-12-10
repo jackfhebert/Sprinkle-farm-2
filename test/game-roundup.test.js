@@ -102,10 +102,24 @@ test('accept/decline with no offer change nothing', () => {
 });
 
 test('Round-Up counting survives a save; old saves start fresh', () => {
-  const s = { ...farm(), roundup: { groups: 1, every: 3, restUntil: T0 + 5, offer: { at: 1, island: 1, foxIds: ['x'] } } };
+  const s = { ...farm(), roundup: { groups: 1, every: 3, restUntil: T0 + 5, played: 2, offer: { at: 1, island: 1, foxIds: ['x'] } } };
   const back = deserialize(serialize(s, T0));
-  assert.deepEqual(back.roundup, { groups: 1, every: 3, restUntil: T0 + 5, offer: null });
+  assert.deepEqual(back.roundup, { groups: 1, every: 3, restUntil: T0 + 5, played: 2, offer: null });
   const old = JSON.parse(serialize(s, T0));
   delete old.roundup;
   assert.deepEqual(deserialize(JSON.stringify(old)).roundup, G.newRoundup());
+});
+
+test("a farm's first Round-Up has fewer foxes; later ones have the usual number", () => {
+  let s = farm();
+  assert.equal(G.roundupFoxes(s), G.FIRST_ROUNDUP_FOXES);
+  assert.ok(G.FIRST_ROUNDUP_FOXES < 9);
+  s = G.finishRoundup(s, { caught: 3, total: 6, saved: 80 }, T0);
+  assert.equal(s.roundup.played, 1);
+  assert.equal(G.roundupFoxes(s), null);
+  // The count survives a save; saves from before it count as "not played yet".
+  assert.equal(deserialize(serialize(s, T0)).roundup.played, 1);
+  const old = JSON.parse(serialize(s, T0));
+  delete old.roundup.played;
+  assert.equal(G.roundupFoxes(deserialize(JSON.stringify(old))), G.FIRST_ROUNDUP_FOXES);
 });

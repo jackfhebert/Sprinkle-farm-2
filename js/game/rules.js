@@ -732,9 +732,11 @@ export const ROUNDUP_REST_MS = 3 * 60 * 1000;
 export const ROUNDUP_PER_FOX = 12;
 /** ...plus this many per % of crops saved. */
 export const ROUNDUP_PER_SAVED = 0.3;
+/** Foxes in a farm's first Round-Up (later ones have the full 9). */
+export const FIRST_ROUNDUP_FOXES = 6;
 
 export function newRoundup() {
-  return { groups: 0, every: ROUNDUP_EVERY[0], restUntil: 0, offer: null };
+  return { groups: 0, every: ROUNDUP_EVERY[0], restUntil: 0, played: 0, offer: null };
 }
 
 /** Round-Ups start once the farm has reached its second island. */
@@ -749,6 +751,7 @@ function countSwarm(s, spawned, now, rng, events) {
   const island = arrived[0].island;
   events.push({ type: 'roundup', island, count: arrived.length });
   return {
+    ...r,
     groups: 0,
     every: ROUNDUP_EVERY[rng() < 0.5 ? 0 : 1],
     restUntil: r.restUntil,
@@ -774,6 +777,9 @@ export function declineRoundup(s, now) {
   return { ...s, roundup: { ...s.roundup, offer: null, restUntil: now + ROUNDUP_REST_MS } };
 }
 
+/** How many foxes this farm's next Round-Up has (null: the usual number). */
+export const roundupFoxes = (s) => ((s.roundup?.played ?? 0) === 0 ? FIRST_ROUNDUP_FOXES : null);
+
 /** Gold for a Round-Up: scales with the farm (your current crop and Plow). */
 export function roundupReward(s, { caught = 0, saved = 0 } = {}) {
   const per = harvestValue(activeCrop(s), s.plowLevel);
@@ -787,7 +793,7 @@ export function finishRoundup(s, result, now) {
   return {
     ...s,
     gold: s.gold + gold,
-    roundup: { ...s.roundup, offer: null, playing: null, restUntil: now + ROUNDUP_REST_MS },
+    roundup: { ...s.roundup, offer: null, playing: null, played: (s.roundup?.played ?? 0) + 1, restUntil: now + ROUNDUP_REST_MS },
     events: [...s.events, { type: 'roundupReward', gold, caught: result?.caught ?? 0, total: result?.total ?? 0, saved: result?.saved ?? 0 }],
   };
 }

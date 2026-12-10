@@ -35,7 +35,7 @@ Live at **https://jackfhebert.github.io/Sprinkle-farm-2/**, published from
   In the farm game it comes as an offer: once a farm has reached its second
   island, every 2nd or 3rd fox group asks "Round them up?" (with at least
   3 minutes' rest after each Round-Up or "Not now"). Yes opens the Round-Up
-  over the farm, which waits. Coming back pays gold for the foxes found and
+  over the farm, which waits. A farm's first Round-Up has 6 foxes instead of 9. Coming back pays gold for the foxes found and
   the candy saved. The offer stays until someone answers it, wiggling (with
   a fox yip) every 15 seconds so it isn't missed.
 

@@ -221,7 +221,8 @@ function answerOffer(yes) {
   set(G.acceptRoundup(game, Date.now()));
   persist();
   roundupOpen = true;
-  rFrame.src = `fox-lab.html?embed=1&island=${encodeURIComponent(offer.dataset.island)}`;
+  const foxes = G.roundupFoxes(game);
+  rFrame.src = `fox-lab.html?embed=1&island=${encodeURIComponent(offer.dataset.island)}${foxes ? `&foxes=${foxes}` : ''}`;
   rFrame.hidden = false;
   rFrame.focus();
 }

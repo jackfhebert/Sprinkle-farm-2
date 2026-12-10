@@ -81,7 +81,9 @@ resize();
 
 // ---- The round ------------------------------------------------------------------------
 
-let round = R.newRound();
+// A farm's first Round-Up asks for fewer foxes (?foxes=6).
+const roundOpts = embedded && params.has('foxes') ? { foxes: Number(params.get('foxes')) } : {};
+let round = R.newRound(Math.random, roundOpts);
 let playing = false;   // false until the first round starts
 let paused = false;    // true while How to play is open mid-round
 let endShownAt = 0;
@@ -89,7 +91,7 @@ let endShownAt = 0;
 function start() {
   helpMode = false;
   paused = false;
-  round = R.newRound();
+  round = R.newRound(Math.random, roundOpts);
   scene.reset();
   playing = true;
   endShownAt = 0;
