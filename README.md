@@ -25,6 +25,11 @@ Live at **https://jackfhebert.github.io/Sprinkle-farm-2/**, published from
   for comparison.
 - **Art lab** (`art-lab.html`): the v2 art style, every crop at every growth
   stage, the characters, and the farm growing island by island.
+- **Fox Round-Up prototype** (`fox-lab.html`): a try-out of a possible later
+  feature. Cheeky foxes hide in a candy field at golden hour. Spot them by
+  rustles, peeks, tails and snores, tap a clump to look inside, and tap a fox
+  you can see to whistle. It freezes, so you can walk over and catch it. Caught
+  foxes float home in candy bubbles. It isn't connected to the farm yet.
 
 ## Run locally
 
@@ -56,6 +61,7 @@ index.html           landing page
 play.html            the game
 v1.html              the original v1, rebuilt
 art-lab.html         art lab
+fox-lab.html         Fox Round-Up prototype
 js/version.js        APP_VERSION, shown on screen
 js/game/             the game: rules.js (pure rules), save.js (autosave),
                      camera.js (pan/zoom maths), render.js (2.5D drawing
@@ -65,6 +71,8 @@ js/v1/               the v1 port: rules.js (pure rules), view.js (layout and
                      hit-testing), render.js + crop-art.js (v1 drawings),
                      main.js (loop, input, HUD)
 js/farmgrowth.js     island farm layout and growth (pure)
+js/foxlab/           the Fox Round-Up prototype: round.js (pure rules),
+                     scene.js (golden-hour diorama drawing), main.js
 js/art/              all art, drawn in code
 test/                unit tests
 docs/PRD-v1.md       what v1 was (retrospective)

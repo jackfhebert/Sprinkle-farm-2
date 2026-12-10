@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Fox Round-Up (prototype)</title>
+<meta name="description" content="A prototype of the Sprinkle Farm fox round-up: find the cheeky foxes hiding in the candy field before sunset.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@400;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:#f6a26b;color:#3a1d2e;font:16px/1.4 Nunito,system-ui,sans-serif}
+button,a{font:inherit;color:inherit}
+#field{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:pointer}
+[hidden]{display:none!important}
+
+.hud{position:absolute;inset:0 0 auto 0;padding:14px 16px;display:flex;justify-content:space-between;align-items:flex-start;gap:12px;pointer-events:none}
+.pill{display:flex;align-items:center;gap:10px;padding:8px 16px 8px 8px;border-radius:999px;background:rgba(255,248,236,.88);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:0 6px 18px rgba(90,30,40,.18);pointer-events:auto}
+.pill canvas{width:40px;height:40px;border-radius:50%;background:#ffe6a8}
+.pill b{font:800 24px/1 "Baloo 2",system-ui,sans-serif}
+.pill span{font-weight:700;color:#8a5a6a;font-size:14px}
+.right{display:flex;gap:10px;align-items:center}
+.round{width:48px;height:48px;border-radius:50%;border:0;background:rgba(255,248,236,.88);box-shadow:0 6px 18px rgba(90,30,40,.18);display:grid;place-items:center;cursor:pointer;pointer-events:auto;text-decoration:none}
+.round svg{width:24px;height:24px;fill:none;stroke:#7a3b55;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+#soundBtn.off .on,#soundBtn:not(.off) .mute{display:none}
+
+.hint{position:absolute;left:50%;bottom:max(18px,env(safe-area-inset-bottom));transform:translateX(-50%);padding:10px 18px;border-radius:999px;background:rgba(58,29,46,.72);color:#fff3d6;font-weight:700;white-space:nowrap;pointer-events:none;transition:opacity .6s}
+.hint.fade{opacity:0}
+
+.overlay{position:absolute;inset:0;display:grid;place-items:center;padding:16px;pointer-events:none}
+.panel{pointer-events:auto;max-width:460px;width:100%;text-align:center;padding:26px 26px 22px;border-radius:28px;background:rgba(255,248,236,.93);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);box-shadow:0 20px 50px rgba(90,30,40,.28);animation:pop .45s cubic-bezier(.2,1.6,.4,1)}
+.panel h1{margin:0 0 6px;font:800 38px/1.05 "Baloo 2",system-ui,sans-serif;color:#d9466f}
+.panel p{margin:6px 0;color:#6b3a4c;font-weight:700}
+.panel ul{list-style:none;margin:12px 0 4px;padding:0;text-align:left;display:grid;gap:6px}
+.panel li{background:#fff;border-radius:14px;padding:8px 12px;font-weight:700;color:#5a2e40}
+.go{margin-top:16px;border:0;border-radius:999px;padding:14px 34px;font:800 22px/1 "Baloo 2",system-ui,sans-serif;color:#fff;background:linear-gradient(180deg,#ff8fb5,#ff6f9c);box-shadow:0 6px 0 #c8467a,0 12px 24px rgba(200,70,122,.35);cursor:pointer}
+.go:active{transform:translateY(3px);box-shadow:0 3px 0 #c8467a}
+.stats{display:flex;justify-content:center;gap:14px;margin:12px 0 4px}
+.stats div{background:#fff;border-radius:16px;padding:10px 16px;min-width:120px}
+.stats b{display:block;font:800 32px/1 "Baloo 2",system-ui,sans-serif;color:#e0752a}
+.stats span{font-weight:700;color:#8a5a6a;font-size:14px}
+#end{place-items:start center;padding-top:max(16px,6vh)}
+.lab{position:absolute;left:16px;bottom:max(14px,env(safe-area-inset-bottom));font-size:12px;font-weight:700;color:rgba(255,243,214,.85);pointer-events:none}
+@keyframes pop{from{transform:scale(.85);opacity:0}to{transform:none;opacity:1}}
+@media (max-height:480px){.panel{padding:16px 20px 14px}.panel h1{font-size:30px}.panel ul{display:none}.go{margin-top:10px}}
+@media (prefers-reduced-motion:reduce){.panel{animation:none}}
+</style>
+</head>
+<body>
+<canvas id="field" aria-label="The candy field at sunset. Tap to walk, look in crops and whistle at foxes."></canvas>
+
+<div class="hud">
+  <div class="pill" title="Foxes found">
+    <canvas id="foxIcon" width="80" height="80" aria-hidden="true"></canvas>
+    <div><b id="found">0</b> <span>of <b id="total" style="font-size:16px">0</b> foxes found</span></div>
+  </div>
+  <div class="right">
+    <button class="round" id="soundBtn" aria-label="Sound on or off" aria-pressed="true">
+      <svg class="on" viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>
+      <svg class="mute" viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="m22 9-6 6M16 9l6 6"/></svg>
+    </button>
+    <a class="round" href="play.html" aria-label="Back to the farm" title="Back to the farm">
+      <svg viewBox="0 0 24 24"><path d="M3 11 12 4l9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></svg>
+    </a>
+  </div>
+</div>
+
+<div class="hint fade" id="hint">Tap a rustle to look · Tap a fox you can see to whistle!</div>
+<div class="lab">Prototype · <span id="ver"></span></div>
+
+<div class="overlay" id="intro">
+  <div class="panel">
+    <h1>Fox Round-Up!</h1>
+    <p>Cheeky foxes are hiding in the candy field. Find them before the sun sets!</p>
+    <ul>
+      <li>👀 Watch for rustling crops, peeking noses and fluffy tails.</li>
+      <li>👆 Tap a clump of crops to look inside.</li>
+      <li>🎵 Tap a fox you can see to whistle. It freezes, so go get it!</li>
+    </ul>
+    <button class="go" id="start">Let's go!</button>
+  </div>
+</div>
+
+<div class="overlay" id="end" hidden>
+  <div class="panel">
+    <h1>Sunset!</h1>
+    <p id="endLine">What a round-up!</p>
+    <div class="stats">
+      <div><b id="endFound">0</b><span>foxes found</span></div>
+      <div><b id="endSaved">0%</b><span>crops saved</span></div>
+    </div>
+    <button class="go" id="again">Play again</button>
+  </div>
+</div>
+
+<script type="module" src="js/foxlab/main.js"></script>
+</body>
+</html>
