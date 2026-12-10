@@ -474,3 +474,31 @@ test('a helper who dislikes something says so when you ask what they want', () =
   assert.match(s.notes[h.id].want, /Hates breaks/);
   assert.ok(T.satisfaction(s, h, { ...T.emptyOffer(), breaks: 2 }) < T.satisfaction(s, h, T.emptyOffer()));
 });
+
+test('speech bubbles stay readable on a phone: the words are never tiny', async () => {
+  const { createScene, MIN_BUBBLE_FONT } = await import('../js/strikelab/scene.js');
+  const { fakeCtx } = await import('./fake-ctx.js');
+  for (const [w, h, stage] of [[390, 760, 500], [844, 390, 190], [1280, 760, 500]]) {
+    const s = T.newTalk(seeded(50), { level: 3, crewSize: 4 });
+    const scene = createScene();
+    const ctx = fakeCtx();
+    ctx.measureText = (text) => ({ width: String(text).length * 9 });
+    const sizes = [];
+    let font = '';
+    Object.defineProperty(ctx, 'font', { get: () => font, set: (v) => { font = v; } });
+    // Track how much the drawing is scaled, so we know the real size on screen.
+    let k = 1; const stack = [];
+    for (const [name, fn] of [['save', () => stack.push(k)], ['restore', () => { k = stack.pop() ?? 1; }], ['scale', (x) => { k *= Math.abs(x); }],
+      ['setTransform', (a) => { k = Math.abs(a); }], ['resetTransform', () => { k = 1; }]]) {
+      const orig = ctx[name]?.bind(ctx);
+      ctx[name] = (...args) => { fn(...args); return orig?.(...args); };
+    }
+    const fill = ctx.fillText?.bind(ctx);
+    ctx.fillText = (text, ...rest) => { if (/everyone/i.test(String(text))) sizes.push(parseFloat(font.split(' ')[1]) * k); fill?.(text, ...rest); };
+    scene.onEvent({ type: 'say', who: 'farmer', text: 'Is that really what EVERYONE wants?' }, s, 0);
+    scene.draw(ctx, s, w, h, stage, 3000, {});
+    assert.ok(sizes.length, `${w}x${h}: the words were drawn`);
+    assert.ok(Math.min(...sizes) >= MIN_BUBBLE_FONT, `${w}x${h}: ${sizes}`);
+    assert.deepEqual(ctx.__bad, []);
+  }
+});
