@@ -63,6 +63,7 @@ let endShownAt = 0;
 
 function start() {
   round = R.newRound();
+  scene.reset();
   playing = true;
   endShownAt = 0;
   $('intro').hidden = true;
@@ -74,6 +75,7 @@ function start() {
 $('start').onclick = start;
 hud();
 $('again').onclick = start;
+$('restartBtn').onclick = () => { start(); $('restartBtn').blur(); };
 
 function hint(on) { $('hint').classList.toggle('fade', !on); }
 
