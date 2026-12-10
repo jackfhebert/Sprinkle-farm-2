@@ -90,7 +90,7 @@ test('buying a Plow level that unlocks a crop says so', () => {
 test('a helper drops farm work, runs to the nearest fox and candy-blasts it', () => {
   let s = { ...plantAll(G.newGame()), helpers: [G.makeHelper(0, 0)] };
   s = { ...s, foxes: [{ id: 'f', island: 0, x: 1, y: 1, exitX: -4, targetX: null, targetY: null, eaten: 0, isLeaving: false, speed: 0, isBaby: false }] };
-  s = run(s, 30);
+  s = run(s, 45); // two tiles at 70% speed
   assert.equal(s.foxes.length, 0, 'blasted');
   assert.equal(s.gold, G.FOX_BOUNTY);
 });
@@ -270,4 +270,29 @@ test('saves from before M5 still load, with defaults for the new fields', () => 
   assert.equal(s.selectedCrop, null);
   assert.deepEqual(s.collection, {});
   assert.equal(s.tiles['0,0'].golden, undefined);
+});
+
+test('helpers go at 70% of v1 speed: walking, chasing and working', async () => {
+  const V1 = await import('../js/v1/rules.js');
+  for (const level of [1, 2, 3, 5]) {
+    const s = { ...G.newGame(), helperSpeedLevel: level };
+    assert.ok(Math.abs(G.helperStep(s) - 0.1 * level * 0.7) < 1e-12);
+    // A job takes about 1/0.7 as long as in v1.
+    assert.ok(G.workTicks(level) >= V1.workTicks(level) / 0.7 - 0.5, `level ${level}`);
+  }
+  assert.equal(G.workTicks(1), 29);
+  assert.equal(G.workTicks(10), 7, 'fastest helpers still take a moment');
+});
+
+test('re-routing mid-step never sends a helper back the way it came', () => {
+  // Helper part way from (1,0) to (1,1), fox beyond: it must keep going.
+  let s = { ...G.newGame(), helpers: [{ ...G.makeHelper(1, 0.3) }] };
+  s = { ...s, foxes: [{ id: 'f', island: 0, x: 1, y: 2.2, exitX: -4, targetX: null, targetY: null, eaten: 0, isLeaving: false, speed: 0, isBaby: false }] };
+  let lastY = 0.3, now = 1e6;
+  for (let i = 0; i < 40 && s.foxes.length; i++) {
+    s = G.tick(s, (now += 100), () => 0.99);
+    if (!s.foxes.length) break;
+    assert.ok(s.helpers[0].y >= lastY - 1e-9, `moved back at tick ${i}: ${lastY} → ${s.helpers[0].y}`);
+    lastY = s.helpers[0].y;
+  }
 });

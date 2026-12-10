@@ -416,7 +416,7 @@ export function findJob(s, h, now, claimed) {
   if (!path) return null;
   const end = path.length ? path.at(-1) : [sx, sy];
   // Start the walk from where the helper actually stands.
-  return { target: key(end[0], end[1]), path: [[sx, sy], ...path] };
+  return { target: key(end[0], end[1]), path: fromHere(h, [[sx, sy], ...path]) };
 }
 
 /** Path toward the walkable tile nearest a raider (it may be over the sky). */
@@ -426,7 +426,20 @@ function chasePath(s, h, r) {
   if (!goal) return [];
   const gk = key(goal[0], goal[1]);
   const path = search(s, sx, sy, (k) => k === gk) ?? [];
-  return [[sx, sy], ...path];
+  return fromHere(h, [[sx, sy], ...path]);
+}
+
+/**
+ * A new route starts at the tile the helper is nearest. If it's already part
+ * way to the route's next tile, skip that first tile rather than turning
+ * back to it (otherwise re-routing every second makes a helper between two
+ * tiles bounce back and forth instead of arriving).
+ */
+function fromHere(h, path) {
+  if (path.length < 2) return path;
+  const [[ax, ay], [bx, by]] = path;
+  const along = Math.hypot(bx - h.x, by - h.y) < Math.hypot(bx - ax, by - ay);
+  return along ? path.slice(1) : path;
 }
 
 // ---- Simulation tick (every 100 ms while the game is visible) ---------------------
@@ -434,8 +447,14 @@ function chasePath(s, h, r) {
 export const threatLevel = (s) => 1 + Math.floor(tileCount(s) / 40);
 export const foxChance = (s) => 0.005 + threatLevel(s) * 5e-4;
 export const burglarChance = (s) => 0.0016 + threatLevel(s) * 2e-4;
-export const workTicks = (speedLevel) => Math.max(5, Math.floor(20 / speedLevel));
-export const helperStep = (s) => 0.1 * s.helperSpeedLevel;
+/**
+ * How fast helpers go compared with v1 (1 = v1). Slowed by 30% so they don't
+ * outpace the player: they walk, chase and work at 70% of v1's speed. The
+ * Speed upgrade still multiplies on top.
+ */
+export const HELPER_PACE = 0.7;
+export const workTicks = (speedLevel) => Math.max(7, Math.round(20 / speedLevel / HELPER_PACE));
+export const helperStep = (s) => 0.1 * s.helperSpeedLevel * HELPER_PACE;
 
 const pick = (list, rng) => list[Math.floor(rng() * list.length)];
 const xy = (t) => [t.x, t.y];
