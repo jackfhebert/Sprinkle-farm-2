@@ -131,6 +131,7 @@ export function newGame() {
     selectedCrop: null, // null: always plant the best unlocked crop
     sound: true,
     brambleTimer: BRAMBLE_ARRIVAL_TICKS[0], // ticks until a bramble may sprout
+    roundup: newRoundup(), // Fox Round-Up offers (see "Fox Round-Up" below)
     clock: 0,          // ticks the game has run (drives spreading)
     events: [],        // for the UI: sounds and effects
   };
@@ -416,7 +417,7 @@ export function findJob(s, h, now, claimed) {
   if (!path) return null;
   const end = path.length ? path.at(-1) : [sx, sy];
   // Start the walk from where the helper actually stands.
-  return { target: key(end[0], end[1]), path: [[sx, sy], ...path] };
+  return { target: key(end[0], end[1]), path: fromHere(h, [[sx, sy], ...path]) };
 }
 
 /** Path toward the walkable tile nearest a raider (it may be over the sky). */
@@ -426,7 +427,20 @@ function chasePath(s, h, r) {
   if (!goal) return [];
   const gk = key(goal[0], goal[1]);
   const path = search(s, sx, sy, (k) => k === gk) ?? [];
-  return [[sx, sy], ...path];
+  return fromHere(h, [[sx, sy], ...path]);
+}
+
+/**
+ * A new route starts at the tile the helper is nearest. If it's already part
+ * way to the route's next tile, skip that first tile rather than turning
+ * back to it (otherwise re-routing every second makes a helper between two
+ * tiles bounce back and forth instead of arriving).
+ */
+function fromHere(h, path) {
+  if (path.length < 2) return path;
+  const [[ax, ay], [bx, by]] = path;
+  const along = Math.hypot(bx - h.x, by - h.y) < Math.hypot(bx - ax, by - ay);
+  return along ? path.slice(1) : path;
 }
 
 // ---- Simulation tick (every 100 ms while the game is visible) ---------------------
@@ -434,8 +448,14 @@ function chasePath(s, h, r) {
 export const threatLevel = (s) => 1 + Math.floor(tileCount(s) / 40);
 export const foxChance = (s) => 0.005 + threatLevel(s) * 5e-4;
 export const burglarChance = (s) => 0.0016 + threatLevel(s) * 2e-4;
-export const workTicks = (speedLevel) => Math.max(5, Math.floor(20 / speedLevel));
-export const helperStep = (s) => 0.1 * s.helperSpeedLevel;
+/**
+ * How fast helpers go compared with v1 (1 = v1). Slowed by 30% so they don't
+ * outpace the player: they walk, chase and work at 70% of v1's speed. The
+ * Speed upgrade still multiplies on top.
+ */
+export const HELPER_PACE = 0.7;
+export const workTicks = (speedLevel) => Math.max(7, Math.round(20 / speedLevel / HELPER_PACE));
+export const helperStep = (s) => 0.1 * s.helperSpeedLevel * HELPER_PACE;
 
 const pick = (list, rng) => list[Math.floor(rng() * list.length)];
 const xy = (t) => [t.x, t.y];
@@ -611,6 +631,7 @@ export function tick(s, now, rng = Math.random) {
 
   const spawned = spawnRaiders(s, tiles, rng, events);
   let foxes = spawned.foxes;
+  const roundup = countSwarm(s, spawned, now, rng, events);
   let burglars = spawned.burglars;
   const raiders = () => [...foxes, ...burglars];
   const blasted = new Set();
@@ -695,6 +716,78 @@ export function tick(s, now, rng = Math.random) {
   return {
     ...s, tiles, gold, harvested, collection, helpers,
     foxes: foxesOut, burglars: burglarsOut,
-    brambleTimer: br.timer, clock: s.clock + 1, events,
+    brambleTimer: br.timer, clock: s.clock + 1, events, roundup,
+  };
+}
+
+// ---- Fox Round-Up --------------------------------------------------------------
+// Once a farm has reached its second island, every 2nd or 3rd fox group to
+// arrive comes with an offer to play the Fox Round-Up (fox-lab) for bonus
+// gold, with at least ROUNDUP_REST_MS between Round-Ups. Saying no (or not
+// answering) leaves that group to the helpers as usual.
+
+export const ROUNDUP_EVERY = [2, 3];
+export const ROUNDUP_REST_MS = 3 * 60 * 1000;
+/** Reward: this many harvests of your current crop per fox found... */
+export const ROUNDUP_PER_FOX = 12;
+/** ...plus this many per % of crops saved. */
+export const ROUNDUP_PER_SAVED = 0.3;
+
+export function newRoundup() {
+  return { groups: 0, every: ROUNDUP_EVERY[0], restUntil: 0, offer: null };
+}
+
+/** Round-Ups start once the farm has reached its second island. */
+export const roundupUnlocked = (s) => s.farm.bridges.size > 0;
+
+function countSwarm(s, spawned, now, rng, events) {
+  const r = s.roundup ?? newRoundup();
+  const arrived = spawned.foxes.filter((f) => !s.foxes.some((o) => o.id === f.id));
+  if (!arrived.length || !roundupUnlocked(s)) return r;
+  const groups = r.groups + 1;
+  if (r.offer || groups < r.every || now < r.restUntil) return { ...r, groups };
+  const island = arrived[0].island;
+  events.push({ type: 'roundup', island, count: arrived.length });
+  return {
+    groups: 0,
+    every: ROUNDUP_EVERY[rng() < 0.5 ? 0 : 1],
+    restUntil: r.restUntil,
+    offer: { at: now, island, foxIds: arrived.map((f) => f.id) },
+  };
+}
+
+/** Yes, round them up: that group leaves the farm for the Round-Up. */
+export function acceptRoundup(s, now) {
+  const offer = s.roundup?.offer;
+  if (!offer) return s;
+  const ids = new Set(offer.foxIds);
+  return {
+    ...s,
+    foxes: s.foxes.filter((f) => !ids.has(f.id)),
+    roundup: { ...s.roundup, offer: null, playing: { island: offer.island, at: now }, restUntil: now + ROUNDUP_REST_MS },
+  };
+}
+
+/** Not now: the helpers deal with that group, and the next offer waits. */
+export function declineRoundup(s, now) {
+  if (!s.roundup?.offer) return s;
+  return { ...s, roundup: { ...s.roundup, offer: null, restUntil: now + ROUNDUP_REST_MS } };
+}
+
+/** Gold for a Round-Up: scales with the farm (your current crop and Plow). */
+export function roundupReward(s, { caught = 0, saved = 0 } = {}) {
+  const per = harvestValue(activeCrop(s), s.plowLevel);
+  const n = Math.max(0, caught) * ROUNDUP_PER_FOX + Math.max(0, Math.min(100, saved)) * ROUNDUP_PER_SAVED;
+  return Math.round(per * n);
+}
+
+/** Back from the Round-Up: pay the reward; the rest starts now. */
+export function finishRoundup(s, result, now) {
+  const gold = roundupReward(s, result);
+  return {
+    ...s,
+    gold: s.gold + gold,
+    roundup: { ...s.roundup, offer: null, playing: null, restUntil: now + ROUNDUP_REST_MS },
+    events: [...s.events, { type: 'roundupReward', gold, caught: result?.caught ?? 0, total: result?.total ?? 0, saved: result?.saved ?? 0 }],
   };
 }

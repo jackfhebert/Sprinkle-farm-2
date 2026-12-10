@@ -42,8 +42,25 @@ button,a{font:inherit;color:inherit}
 .stats span{font-weight:700;color:#8a5a6a;font-size:14px}
 #end{place-items:start center;padding-top:max(16px,6vh)}
 .lab{position:absolute;left:16px;bottom:max(14px,env(safe-area-inset-bottom));font-size:12px;font-weight:700;color:rgba(255,243,214,.85);pointer-events:none}
+.howto{max-width:660px;max-height:calc(100vh - 32px);overflow-y:auto}
+.tiles{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin:14px 0 4px}
+.tiles.one{grid-template-columns:1fr}
+.tile{background:#fff;border-radius:18px;padding:6px 6px 10px;text-align:center}
+.tile canvas{width:100%;aspect-ratio:4/3;border-radius:14px;display:block;background:#f6c9a8}
+.tiles.one .tile canvas{aspect-ratio:2.1/1}
+.tile span{display:block;margin-top:8px;font-weight:800;color:#5a2e40;font-size:16px;line-height:1.25;padding:0 4px}
+.dots{display:flex;justify-content:center;gap:8px;margin:12px 0 10px}
+.dots i{width:10px;height:10px;border-radius:50%;background:#f3c6d4}
+.dots i.on{background:#ff6f9c;transform:scale(1.25)}
+.nav{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.nav .go{margin-top:0}
+.link{border:0;background:none;font-weight:800;color:#8a5a6a;cursor:pointer;padding:10px 14px;font-size:17px;border-radius:12px}
+.link:hover{background:rgba(255,111,156,.1)}
+.link:disabled{visibility:hidden}
+@media (max-height:780px) and (min-width:900px){.howto{max-width:960px}.tiles.four{grid-template-columns:repeat(4,1fr)}}
+body.embedded .lab{display:none}
 @keyframes pop{from{transform:scale(.85);opacity:0}to{transform:none;opacity:1}}
-@media (max-height:480px){.panel{padding:16px 20px 14px}.panel h1{font-size:30px}.panel ul{display:none}.go{margin-top:10px}}
+@media (max-height:480px){.panel{padding:16px 20px 14px}.panel h1{font-size:30px}.go{margin-top:10px}.tiles.four{grid-template-columns:repeat(4,1fr)}.tile span{font-size:13px}}
 @media (prefers-reduced-motion:reduce){.panel{animation:none}}
 </style>
 </head>
@@ -56,6 +73,9 @@ button,a{font:inherit;color:inherit}
     <div><b id="found">0</b> <span>of <b id="total" style="font-size:16px">0</b> foxes found</span></div>
   </div>
   <div class="right">
+    <button class="round" id="helpBtn" aria-label="How to play" title="How to play">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M9.3 9.2a2.8 2.8 0 1 1 3.9 2.6c-.7.3-1.2 1-1.2 1.8v.6"/><path d="M12 17.4v.1"/></svg>
+    </button>
     <button class="round" id="restartBtn" aria-label="Start the round again" title="Start again">
       <svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg>
     </button>
@@ -63,25 +83,26 @@ button,a{font:inherit;color:inherit}
       <svg class="on" viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>
       <svg class="mute" viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="m22 9-6 6M16 9l6 6"/></svg>
     </button>
-    <a class="round" href="play.html" aria-label="Back to the farm" title="Back to the farm">
+    <a class="round" id="homeBtn" href="play.html" aria-label="Back to the farm" title="Back to the farm">
       <svg viewBox="0 0 24 24"><path d="M3 11 12 4l9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></svg>
     </a>
   </div>
 </div>
 
-<div class="hint fade" id="hint">Tap a rustle to look · Tap a fox you can see to whistle!</div>
+<div class="hint fade" id="hint">Click a rustle to look · Click a fox you can see to whistle!</div>
 <div class="lab">Prototype · <span id="ver"></span></div>
 
 <div class="overlay" id="intro">
-  <div class="panel">
-    <h1>Fox Round-Up!</h1>
-    <p>Cheeky foxes are hiding in the candy field. Find them before the sun sets!</p>
-    <ul>
-      <li>👀 Watch for rustling crops, peeking noses and fluffy tails.</li>
-      <li>👆 Tap a clump of crops to look inside.</li>
-      <li>🎵 Tap a fox you can see to whistle. It freezes, so go get it!</li>
-    </ul>
-    <button class="go" id="start">Let's go!</button>
+  <div class="panel howto" role="dialog" aria-labelledby="howTitle">
+    <h1 id="howTitle">Fox Round-Up!</h1>
+    <p id="howText"></p>
+    <div class="tiles" id="howTiles"></div>
+    <div class="dots" id="howDots" aria-hidden="true"></div>
+    <div class="nav">
+      <button class="link" id="howBack" type="button">Back</button>
+      <button class="go" id="howNext" type="button">Next</button>
+      <button class="go" id="start" type="button">Let's go!</button>
+    </div>
   </div>
 </div>
 
@@ -94,6 +115,7 @@ button,a{font:inherit;color:inherit}
       <div><b id="endSaved">0%</b><span>crops saved</span></div>
     </div>
     <button class="go" id="again">Play again</button>
+    <button class="go" id="toFarm" hidden>Back to the farm</button>
   </div>
 </div>
 

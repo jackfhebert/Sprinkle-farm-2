@@ -8,6 +8,7 @@ import { walkTo } from './farmer.js';
 import { fmt } from './format.js';
 import { ISLANDS } from '../farmgrowth.js';
 import { CROP_BY_ID, drawCrop } from '../art/crops.js';
+import { drawFox } from '../art/characters.js';
 import { APP_VERSION } from '../version.js';
 import { saveKeyFor } from './players.js';
 import { choosePlayer, candyIcon } from './picker.js';
@@ -108,7 +109,7 @@ requestAnimationFrame(frame);
 let readyCount = 0;
 let tickN = 0;
 setInterval(() => {
-  if (document.hidden) return;
+  if (document.hidden || roundupOpen) return; // the farm waits during a Round-Up
   set(G.tick(game, Date.now()));
   // A tiny twinkle when crops become ready (rate-limited in the sound module).
   if (++tickN % 5 === 0) {
@@ -160,10 +161,79 @@ function handleEvent(e) {
     case 'collected':
       $('bookNew').hidden = false;
       break;
+    case 'roundup':
+      showOffer(e.island);
+      break;
+    case 'roundupReward':
+      showBanner('Fox Round-Up!', e.caught
+        ? `${e.caught} ${e.caught === 1 ? 'fox' : 'foxes'} found · +${fmt(e.gold)} gold`
+        : `Thanks for helping · +${fmt(e.gold)} gold`);
+      if (e.caught) burstConfetti(ui.confetti, W, H, now, reduced ? 40 : 120);
+      sound.play('fanfare');
+      persist();
+      break;
     default:
       break;
   }
 }
+
+// ---- Fox Round-Up ------------------------------------------------------------------
+// Every 2nd or 3rd fox group (after the second island, with a rest between)
+// comes with an offer. Yes opens the Round-Up over the farm (the farm waits);
+// no, or no answer, leaves the foxes to the helpers.
+
+const OFFER_MS = 20000;
+let roundupOpen = false;
+let offerTimer = 0;
+const rFrame = $('roundupFrame');
+
+function showOffer(island) {
+  const name = ISLANDS[island]?.shape.name ?? 'your';
+  $('offerSub').textContent = `Cheeky foxes are sneaking onto ${name} island!`;
+  $('roundupOffer').hidden = false;
+  $('roundupOffer').dataset.island = name;
+  const fox = $('offerFox').getContext('2d');
+  if (fox) {
+    fox.clearRect(0, 0, 168, 120);
+    drawFox(fox, 70, 96, 2.2, 0.6, { dir: 1 });
+    drawFox(fox, 132, 104, 1.6, 1.4, { dir: -1, baby: true });
+  }
+  // A shrinking bar shows the offer won't wait forever.
+  const bar = $('offerBar');
+  bar.style.transition = 'none';
+  bar.style.transform = 'scaleX(1)';
+  requestAnimationFrame(() => {
+    bar.style.transition = `transform ${OFFER_MS}ms linear`;
+    bar.style.transform = 'scaleX(0)';
+  });
+  clearTimeout(offerTimer);
+  offerTimer = setTimeout(() => answerOffer(false), OFFER_MS);
+}
+
+function answerOffer(yes) {
+  clearTimeout(offerTimer);
+  const offer = $('roundupOffer');
+  if (offer.hidden) return;
+  offer.hidden = true;
+  if (!yes) return set(G.declineRoundup(game, Date.now()));
+  set(G.acceptRoundup(game, Date.now()));
+  persist();
+  roundupOpen = true;
+  rFrame.src = `fox-lab.html?embed=1&island=${encodeURIComponent(offer.dataset.island)}`;
+  rFrame.hidden = false;
+  rFrame.focus();
+}
+$('offerYes').onclick = () => answerOffer(true);
+$('offerNo').onclick = () => answerOffer(false);
+
+window.addEventListener('message', (e) => {
+  if (e.origin !== location.origin || e.source !== rFrame.contentWindow) return;
+  if (e.data?.type !== 'roundup-done' || !roundupOpen) return;
+  roundupOpen = false;
+  rFrame.hidden = true;
+  rFrame.src = 'about:blank';
+  set(G.finishRoundup(game, e.data, Date.now()));
+});
 
 function showBanner(title, sub) {
   $('bannerTitle').textContent = title;

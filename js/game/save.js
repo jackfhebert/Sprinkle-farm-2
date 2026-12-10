@@ -33,6 +33,7 @@ export function serialize(s, now) {
     selectedCrop: s.selectedCrop,
     sound: s.sound,
     brambleTimer: s.brambleTimer,
+    roundup: s.roundup ? { groups: s.roundup.groups, every: s.roundup.every, restUntil: s.roundup.restUntil } : undefined,
     tiles: Object.values(s.tiles).map(tileRow),
     bridges: [...s.farm.bridges],
     helpers: s.helpers.map((h) => [Math.round(h.x), Math.round(h.y)]),
@@ -69,6 +70,14 @@ export function deserialize(text) {
   s.sound = data.sound !== false;
   s.selectedCrop = CROP_ORDER.includes(data.selectedCrop) ? data.selectedCrop : null;
   s.brambleTimer = Math.floor(num(data.brambleTimer, 1, s.brambleTimer));
+  if (data.roundup && typeof data.roundup === 'object') {
+    s.roundup = {
+      ...s.roundup,
+      groups: Math.floor(num(data.roundup.groups, 0, 0)),
+      every: [2, 3].includes(data.roundup.every) ? data.roundup.every : s.roundup.every,
+      restUntil: num(data.roundup.restUntil, 0, 0),
+    };
+  }
   s.collection = {};
   if (data.collection && typeof data.collection === 'object') {
     for (const id of CROP_ORDER) {

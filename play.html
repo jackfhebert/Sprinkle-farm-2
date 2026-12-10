@@ -115,7 +115,19 @@ button:focus-visible,summary:focus-visible{outline:3px solid #d97706;outline-off
 .banner b{display:block;font:800 34px/1.1 "Baloo 2",system-ui,sans-serif;color:#be185d}
 .banner span{display:block;margin-top:6px;font-weight:700;font-size:18px;color:#b45309}
 @keyframes pop{from{transform:translate(-50%,-50%) scale(.6);opacity:0}to{transform:translate(-50%,-50%) scale(1);opacity:1}}
-@media (prefers-reduced-motion:reduce){.banner{animation:none}.bar i{transition:none}}
+.offer{position:absolute;left:50%;top:104px;transform:translateX(-50%);display:flex;align-items:center;gap:14px;padding:12px 16px 16px;border-radius:22px;z-index:6;width:max-content;max-width:calc(100vw - 32px);animation:offerIn .5s cubic-bezier(.34,1.56,.64,1);overflow:hidden}
+.offer canvas{width:84px;height:60px;flex:none}
+.offerText b{display:block;font:800 24px/1.1 "Baloo 2",system-ui,sans-serif;color:#c2410c}
+.offerText span{display:block;font-weight:700;color:var(--stone600);max-width:300px}
+.offerBtns{display:flex;flex-direction:column;gap:6px}
+#offerYes{min-height:48px;padding:0 20px;border:0;border-radius:14px;background:#f97316;color:#fff;font:800 20px "Baloo 2",system-ui,sans-serif;box-shadow:0 4px 0 #c2410c;cursor:pointer}
+#offerNo{min-height:34px;border:0;border-radius:10px;background:none;color:var(--stone500);font-weight:700;cursor:pointer}
+#offerNo:hover{background:var(--stone100)}
+.offerTime{position:absolute;left:0;right:0;bottom:0;height:5px;background:var(--stone200)}
+.offerTime i{display:block;height:100%;width:100%;background:#fb923c;transform-origin:left;transition:transform linear}
+#roundupFrame{position:fixed;inset:0;width:100%;height:100%;border:0;z-index:30;background:#f6a26b}
+@keyframes offerIn{from{transform:translate(-50%,-20px) scale(.9);opacity:0}to{transform:translateX(-50%);opacity:1}}
+@media (prefers-reduced-motion:reduce){.offer{animation:none}.banner{animation:none}.bar i{transition:none}}
 
 .modal{position:fixed;inset:0;display:grid;place-items:center;padding:16px;background:rgba(28,25,23,.4);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);z-index:10}
 .modal .box{background:#fff;border-radius:24px;padding:32px;max-width:440px;width:100%;text-align:center;box-shadow:0 25px 50px rgba(0,0,0,.25)}
@@ -225,6 +237,17 @@ button:focus-visible,summary:focus-visible{outline:3px solid #d97706;outline-off
     <p>Version <span id="ver"></span></p>
   </div>
 </details>
+
+<div class="card offer" id="roundupOffer" role="alertdialog" aria-labelledby="offerTitle" hidden>
+  <canvas id="offerFox" width="168" height="120" aria-hidden="true"></canvas>
+  <div class="offerText"><b id="offerTitle">Fox swarm!</b><span id="offerSub"></span></div>
+  <div class="offerBtns">
+    <button id="offerYes" type="button">Round them up!</button>
+    <button id="offerNo" type="button">Not now</button>
+  </div>
+  <i class="offerTime"><i id="offerBar"></i></i>
+</div>
+<iframe id="roundupFrame" title="Fox Round-Up" hidden></iframe>
 
 <div class="card banner" id="banner" role="status" aria-live="polite" hidden><b id="bannerTitle"></b><span id="bannerSub"></span></div>
 

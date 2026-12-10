@@ -27,11 +27,16 @@ Live at **https://jackfhebert.github.io/Sprinkle-farm-2/**, published from
   for comparison.
 - **Art lab** (`art-lab.html`): the v2 art style, every crop at every growth
   stage, the characters, and the farm growing island by island.
-- **Fox Round-Up prototype** (`fox-lab.html`): a try-out of a possible later
-  feature. Cheeky foxes hide in a candy field at golden hour. Spot them by
+- **Fox Round-Up** (`fox-lab.html`): a bonus game for bigger farms. Cheeky foxes hide in a candy field at golden hour. Spot them by
   rustles, peeks, tails and snores, tap a clump to look inside, and tap a fox
   you can see to whistle. It freezes, so you can walk over and catch it. Caught
-  foxes float home in candy bubbles. It isn't connected to the farm yet.
+  foxes float home in candy bubbles. An illustrated How to play (with
+  little animated examples) opens first, and again from the ? button.
+  In the farm game it comes as an offer: once a farm has reached its second
+  island, every 2nd or 3rd fox group asks "Round them up?" (with at least
+  3 minutes' rest after each Round-Up or "Not now"). Yes opens the Round-Up
+  over the farm, which waits. Coming back pays gold for the foxes found and
+  the candy saved. The offer goes away by itself after 20 seconds.
 
 ## Run locally
 
@@ -76,7 +81,8 @@ js/v1/               the v1 port: rules.js (pure rules), view.js (layout and
                      main.js (loop, input, HUD)
 js/farmgrowth.js     island farm layout and growth (pure)
 js/foxlab/           the Fox Round-Up prototype: round.js (pure rules),
-                     scene.js (golden-hour diorama drawing), main.js
+                     scene.js (golden-hour diorama drawing), howto.js
+                     (How to play pages and demos), main.js
 js/art/              all art, drawn in code
 test/                unit tests
 docs/PRD-v1.md       what v1 was (retrospective)
