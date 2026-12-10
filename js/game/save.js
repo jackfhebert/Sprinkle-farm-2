@@ -111,25 +111,28 @@ export function deserialize(text) {
   return s;
 }
 
-/** localStorage wrapper; storage is injectable for tests. */
-export function load(storage = globalThis.localStorage) {
+/**
+ * localStorage wrapper; storage is injectable for tests. key picks whose
+ * farm (players.js saveKeyFor); it defaults to the single pre-players save.
+ */
+export function load(storage = globalThis.localStorage, key = SAVE_KEY) {
   try {
-    const text = storage?.getItem(SAVE_KEY);
+    const text = storage?.getItem(key);
     return text ? deserialize(text) : null;
   } catch {
     return null;
   }
 }
 
-export function save(s, now, storage = globalThis.localStorage) {
+export function save(s, now, storage = globalThis.localStorage, key = SAVE_KEY) {
   try {
-    storage?.setItem(SAVE_KEY, serialize(s, now));
+    storage?.setItem(key, serialize(s, now));
     return true;
   } catch {
     return false; // storage full or blocked: keep playing
   }
 }
 
-export function clear(storage = globalThis.localStorage) {
-  try { storage?.removeItem(SAVE_KEY); } catch { /* ignore */ }
+export function clear(storage = globalThis.localStorage, key = SAVE_KEY) {
+  try { storage?.removeItem(key); } catch { /* ignore */ }
 }

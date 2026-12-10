@@ -13,8 +13,10 @@ rebuild as a proper project.
 Live at **https://jackfhebert.github.io/Sprinkle-farm-2/**, published from
 `main`.
 
-- **Play** (`play.html`): the game, in an angled 2.5D view. One farm that
-  grows island by island (Grow Farm), saves by itself, and keeps crops
+- **Play** (`play.html`): the game, in an angled 2.5D view. It opens on
+  "Who's farming?": each player has their own farm, a name and a
+  favourite-candy picture, and can be renamed, removed or started over
+  without touching anyone else's farm. Each farm grows island by island (Grow Farm), saves by itself, and keeps crops
   growing while you're away. Helpers candy-blast foxes and burglars,
   blackberry brambles creep in, some crops grow golden, and the Candy
   Collection book fills up as you harvest. Pick which candy to plant in the
@@ -66,7 +68,9 @@ js/version.js        APP_VERSION, shown on screen
 js/game/             the game: rules.js (pure rules), save.js (autosave),
                      camera.js (pan/zoom maths), render.js (2.5D drawing
                      with js/art), sound.js (Web Audio effects),
-                     format.js (1.2K, 3.4M…), main.js (loop, input, HUD)
+                     format.js (1.2K, 3.4M…), players.js (one farm
+                     per player), picker.js ("Who's farming?"),
+                     main.js (loop, input, HUD)
 js/v1/               the v1 port: rules.js (pure rules), view.js (layout and
                      hit-testing), render.js + crop-art.js (v1 drawings),
                      main.js (loop, input, HUD)

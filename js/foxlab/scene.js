@@ -957,6 +957,8 @@ export function createScene(makeCanvas) {
 
   return {
     update, draw, onEvent, hitTest,
+    /** Forget the last round's effects (call when a new round starts). */
+    reset() { parts.length = 0; texts.length = 0; popped.clear(); hover = null; farmerAct = -1e9; },
     set hover(h) { hover = h; },
     get camX() { return camX; },
     set camX(v) { camX = v; },

@@ -56,7 +56,31 @@ button:focus-visible,summary:focus-visible{outline:3px solid #d97706;outline-off
 .camera button.round{font-size:24px;line-height:1}
 
 .menu{position:absolute;left:20px;bottom:20px;pointer-events:auto}
-.menu summary{list-style:none;cursor:pointer;width:48px;height:48px;border-radius:14px;display:grid;place-items:center}
+.menu summary{list-style:none;cursor:pointer;min-width:48px;height:48px;border-radius:14px;display:flex;align-items:center;justify-content:center;gap:6px;padding:0 12px 0 10px}
+#menuName{font:800 18px/1 "Baloo 2",system-ui,sans-serif;color:var(--stone600);max-width:9em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#menuName:empty{display:none}
+.menu .panel .switch{width:100%;min-height:44px;margin:0 0 12px;border:0;border-radius:12px;background:#dbeafe;color:#1d4ed8;font:800 17px "Baloo 2",system-ui,sans-serif;cursor:pointer}
+
+.who{max-width:640px}
+.farmers{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px;margin-top:8px}
+.farmer{position:relative}
+.modal .farmer .pick,.modal .farmer.add{width:100%;min-height:170px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:14px 10px;border-radius:20px;background:#fef3c7;box-shadow:0 4px 0 #f59e0b;color:var(--stone900);font:inherit;cursor:pointer}
+.modal .farmer .pick:hover,.modal .farmer.add:hover{background:#fde68a}
+.farmer .pick b,.farmer.add b{font:800 24px/1.1 "Baloo 2",system-ui,sans-serif;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.farmer .pick span{font-size:14px;font-weight:700;color:var(--stone600)}
+.modal .farmer.add{background:#f5f5f4;box-shadow:0 4px 0 #d6d3d1;color:var(--stone600)}
+.farmer.add .plus{font:800 54px/1 "Baloo 2",system-ui,sans-serif;color:#f59e0b}
+.modal .farmer .edit{position:absolute;top:8px;right:8px;width:36px;min-height:36px;height:36px;padding:0;border-radius:50%;background:rgba(255,255,255,.85);box-shadow:none;display:grid;place-items:center}
+.farmer .edit svg{width:18px;height:18px;fill:none;stroke:var(--stone600);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#farmerName{width:100%;min-height:56px;border:3px solid #fcd34d;border-radius:16px;padding:0 16px;font:800 24px "Baloo 2",system-ui,sans-serif;text-align:center;color:var(--stone900);outline:none}
+#farmerName:focus{border-color:#f59e0b}
+.modal .who .label{margin:18px 0 8px}
+.candies{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:20px}
+.modal .candies .candy{min-height:64px;padding:6px;border-radius:16px;background:#f5f5f4;box-shadow:none;display:grid;place-items:center;border:3px solid transparent}
+.modal .candies .candy[aria-pressed=true]{background:#fef3c7;border-color:#f59e0b}
+.formrow{display:flex;justify-content:space-between;margin-top:12px}
+.modal .link{width:auto;min-height:40px;padding:0 8px;background:none;box-shadow:none;color:var(--stone600);font:700 16px Nunito,system-ui,sans-serif}
+.modal .link.danger{color:#b91c1c}
 .menu summary::-webkit-details-marker{display:none}
 .menu summary svg{width:24px;height:24px;fill:none;stroke:var(--stone600);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .menu .panel{position:absolute;bottom:56px;left:0;padding:14px;border-radius:14px;min-width:240px;display:flex;flex-direction:column;gap:8px}
@@ -192,9 +216,10 @@ button:focus-visible,summary:focus-visible{outline:3px solid #d97706;outline-off
 </div>
 
 <details class="menu" id="menu">
-  <summary class="card" aria-label="Menu"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg></summary>
+  <summary class="card" aria-label="Menu"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg><span id="menuIcon"></span><span id="menuName"></span></summary>
   <div class="card panel">
-    <p>Your farm saves by itself.</p>
+    <p>This is <b id="farmerNow"></b>'s farm. It saves by itself.</p>
+    <button class="switch" id="switchFarmer" type="button">Switch farmer</button>
     <button class="danger" id="newFarm" type="button">Start a new farm…</button>
     <p><a href="v1.html">Play the original v1</a></p>
     <p>Version <span id="ver"></span></p>
@@ -218,6 +243,23 @@ button:focus-visible,summary:focus-visible{outline:3px solid #d97706;outline-off
     <h1 id="introTitle">Sprinkle Farm</h1>
     <p>Welcome to the sweetest farm ever! <span class="g">Plow</span> the grass, <span class="bl">Plant</span> candy, and <span class="am">Harvest</span> it for gold. Then <span class="pk">Grow your farm</span>, island by island! Click foxes and burglars to <b>Candy Blast</b> them, and rip out brambles before they take over.</p>
     <button id="start" type="button">Start Farming</button>
+  </div>
+</div>
+
+<div class="modal" id="players" hidden>
+  <div class="box who" role="dialog" aria-labelledby="playersTitle">
+    <h1 id="playersTitle">Who's farming?</h1>
+    <div class="farmers" id="farmerList"></div>
+    <form id="farmerForm" hidden>
+      <input id="farmerName" maxlength="16" autocomplete="off" aria-label="Name">
+      <p class="label">Pick your favourite candy</p>
+      <div class="candies" id="candyPick"></div>
+      <button type="submit" id="formOk">Start farming</button>
+      <div class="formrow">
+        <button type="button" class="link" id="formBack">Back</button>
+        <button type="button" class="link danger" id="removeFarmer" hidden>Remove…</button>
+      </div>
+    </form>
   </div>
 </div>
 

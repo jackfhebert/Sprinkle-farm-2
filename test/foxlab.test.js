@@ -224,3 +224,23 @@ test('desktop hover glow draws cleanly for clumps and foxes', () => {
   scene.draw(ctx, s, 1920, 1080, 1200);
   assert.deepEqual(ctx.__bad, []);
 });
+
+test('a new round after a restart still pops its catch bubbles', () => {
+  const sparks = () => scene.particleCount;
+  const scene = createScene((w, h) => ({ width: w, height: h, getContext: () => fakeCtx() }));
+  const ctx = fakeCtx();
+  const catchOne = () => {
+    const { s } = playing();
+    const f = s.foxes[0];
+    scene.update(s, 0.01, 800, 500);
+    R.step(s, 0.01); // let the scene see it hiding
+    f.state = 'caught'; f.caughtT = 2.7; f.x = scene.camX;
+    scene.draw(ctx, s, 800, 500, 1000);
+    return sparks();
+  };
+  const first = catchOne();
+  assert.ok(first > 0, 'pop sparkles');
+  scene.reset();
+  assert.equal(sparks(), 0);
+  assert.ok(catchOne() > 0, 'the same fox number pops again in the new round');
+});
