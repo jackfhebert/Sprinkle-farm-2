@@ -501,7 +501,9 @@ export function spawnEffects(ui, e, now, reduced = false) {
     case 'plant': burst(e.x, e.y, [EARTH.soilLight, '#e0954a'], 6, 110, 2.5); if (e.golden) burst(e.x, e.y, [CANDY.gold, '#fff7c2'], 10, 180); break;
     case 'harvest':
       burst(e.x, e.y, e.golden ? [CANDY.gold, '#fff7c2', CANDY.lemon] : SPRINKLES, e.golden ? 22 : 10, e.golden ? 260 : 190);
-      text(e.x, e.y, `+${e.goldText ?? e.gold}`, e.golden ? '#b45309' : '#7c4a03', e.golden);
+      // Every few candies ride off to the Candy Factory instead of paying now.
+      if (e.factory) text(e.x, e.y, 'to the factory!', '#be185d');
+      else text(e.x, e.y, `+${e.goldText ?? e.gold}`, e.golden ? '#b45309' : '#7c4a03', e.golden);
       break;
     case 'rip': burst(e.x, e.y, [EARTH.bramble, CANDY.blackberry, EARTH.grassDark], 12, 180, 3.5); if (e.gold) text(e.x, e.y, `+${e.goldText ?? e.gold}`, '#4c1d95'); break;
     case 'blast':

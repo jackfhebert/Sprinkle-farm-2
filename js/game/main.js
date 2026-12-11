@@ -15,8 +15,10 @@ import { APP_VERSION } from '../version.js';
 import { saveKeyFor } from './players.js';
 import { choosePlayer, candyIcon } from './picker.js';
 import { hasStrikes, layoutFor } from './strikefarm.js';
+import { createFactoryPanel } from './factoryui.js';
 
 const $ = (id) => document.getElementById(id);
+let factoryPanel = null; // the Candy Factory side panel (made once the game is loaded)
 const canvas = $('farm');
 
 // A two-finger click on a trackpad (or Ctrl-click, or a long press) would
@@ -125,9 +127,24 @@ function frame(t) {
   }
   ctx.clearRect(0, 0, W, H);
   drawWorld(ctx, game, cam, W, H, Date.now(), ui);
+  factoryPanel?.draw(t);
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
+
+// The Candy Factory panel at the side.
+factoryPanel = createFactoryPanel({
+  els: {
+    box: $('factory'), canvas: $('factoryCanvas'), toggle: $('factoryToggle'), hint: $('factoryHint'),
+    tools: [...document.querySelectorAll('#factory .ftools button')],
+    costs: { glaze: $('costGlaze'), wrap: $('costWrap') },
+  },
+  get: () => game,
+  set: (next) => set(next),
+  fmt,
+  sound,
+});
+factoryPanel.refresh();
 
 // Helpers, raiders and brambles only move while the game is on screen;
 // crops grow by the clock either way.
@@ -136,6 +153,7 @@ let tickN = 0;
 setInterval(() => {
   if (document.hidden || roundupOpen || strikeOpen) return; // the farm waits during a Round-Up or a Big Table
   set(G.tick(game, Date.now()));
+  factoryPanel.ticked();
   // A tiny twinkle when crops become ready (rate-limited in the sound module).
   if (++tickN % 5 === 0) {
     const now = Date.now();
@@ -167,6 +185,7 @@ function handleEvent(e) {
   const name = soundFor(e);
   if (name) sound.play(name);
   spawnEffects(ui, e, now, reduced);
+  factoryPanel?.onEvent(e);
   switch (e.type) {
     case 'land':
       e.keys.forEach((k, i) => ui.pops.set(k, now + i * 60));
@@ -744,6 +763,7 @@ function shop(id, label, cost, enabled) {
 let alertKey = '';
 function renderHud() {
   const s = game;
+  factoryPanel?.refresh();
   text('gold', fmt(s.gold));
   const bill = s.strikes?.on ? G.wageBill(s.helpers) * G.wageUnit(s) : 0;
   $('wages').hidden = bill <= 0;

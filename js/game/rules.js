@@ -20,6 +20,7 @@
 // (sounds, effects) are queued in `state.events`.
 import { ISLANDS, newFarm, grow, currentIsland, progressOf, setLayout } from '../farmgrowth.js';
 import { disasterTick, newDisasters } from './disasters.js';
+import { newFactory, offerHarvest, factoryTick } from './factory.js';
 // Disasters live in disasters.js; the game reaches them through this module too.
 export * from './disasters.js';
 import { HAT_COST, FOREMAN_PAY, BREAK_LOSS } from '../strikelab/talk.js';
@@ -151,6 +152,7 @@ export function newGame() {
     strikes: newStrikes(), // helper strikes, for some farmers (see "Helper strikes" below)
     disasters: newDisasters(), // the Disasters menu (see disasters.js)
     pets: 0,           // baby dinos caught after a Dino Egg (they follow the farmer)
+    factory: newFactory(), // the Candy Factory beside the farm (see factory.js)
     disaster: null,    // the disaster happening now, if any (not saved)
     clock: 0,          // ticks the game has run (drives spreading)
     events: [],        // for the UI: sounds and effects
@@ -284,7 +286,18 @@ function applyWork(s, k, now, rng, by) {
   if (!t) return s;
   const r = workTile(t, s, now, rng);
   if (r.tile === t) return s;
-  const next = { ...s, tiles: { ...s.tiles, [k]: r.tile }, gold: s.gold + r.gold, events: [...s.events, { ...r.event, by }] };
+  let factory = s.factory;
+  if (r.event.type === 'harvest') {
+    // Every few candies, one goes down the Candy Factory's chute instead of
+    // straight to the shop (only while the factory can take it).
+    const offer = offerHarvest(s.factory, r.event.crop, r.gold, r.event.golden);
+    factory = offer.f;
+    if (offer.took) {
+      r.event = { ...r.event, gold: 0, factory: true, worth: r.gold };
+      r.gold = 0;
+    }
+  }
+  const next = { ...s, factory, tiles: { ...s.tiles, [k]: r.tile }, gold: s.gold + r.gold, events: [...s.events, { ...r.event, by }] };
   if (r.event.type === 'harvest') {
     next.harvested = s.harvested + 1;
     const first = !s.collection[r.event.crop];
@@ -694,6 +707,7 @@ export function tick(s, now, rng = Math.random) {
   let gold = s.gold;
   let harvested = s.harvested;
   let collection = s.collection;
+  let factory = s.factory;
 
   const br = brambles(s, tiles, now, rng, events);
   tiles = br.tiles;
@@ -736,12 +750,13 @@ export function tick(s, now, rng = Math.random) {
       // Midway through a job: finish it first.
       h.workTimer -= 1;
       if (h.workTimer === 0) {
-        const cur = { ...s, tiles, gold, harvested, collection, events: [] };
+        const cur = { ...s, tiles, gold, harvested, collection, factory, events: [] };
         const done = applyWork(cur, h.target, now, rng, 'helper');
         tiles = done.tiles;
         gold = done.gold;
         harvested = done.harvested;
         collection = done.collection;
+        factory = done.factory;
         events.push(...done.events);
         claimed.delete(h.target);
         h.target = null;
@@ -807,8 +822,11 @@ export function tick(s, now, rng = Math.random) {
   // Nobody's paid (or goes on strike) while they sleep.
   const st = asleep ? { strikes: s.strikes, helpers, gold } : strikeTick(s, helpers, gold, rng, events);
 
+  // The Candy Factory runs.
+  const fac = factoryTick(factory, TICK_MS / 1000, events);
+
   return disasterTick({
-    ...s, tiles, gold: st.gold, harvested, collection, helpers: st.helpers,
+    ...s, tiles, gold: st.gold + fac.gold, harvested, collection, helpers: st.helpers, factory: fac.f,
     foxes: foxesOut, burglars: burglarsOut,
     brambleTimer: br.timer, clock: s.clock + 1, events, roundup, strikes: st.strikes, asleep,
   }, now, rng);

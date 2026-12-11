@@ -56,6 +56,19 @@ button:focus-visible,summary:focus-visible{outline:3px solid #d97706;outline-off
 .camera button.round{font-size:24px;line-height:1}
 
 .menu{position:absolute;left:20px;bottom:20px;pointer-events:auto}
+.factory{position:absolute;right:20px;bottom:88px;border-radius:18px;padding:8px 10px 10px;pointer-events:auto;width:340px}
+.factory .fhead{display:flex;align-items:center;justify-content:space-between;width:100%;border:0;background:none;padding:2px 4px 6px;font:800 18px "Baloo 2",system-ui,sans-serif;color:#9d174d;cursor:pointer}
+.factory .chev{width:10px;height:10px;border-right:3px solid currentColor;border-bottom:3px solid currentColor;transform:rotate(45deg);margin:0 6px 4px}
+.factory.closed .chev{transform:rotate(-135deg);margin-bottom:-4px}
+.factory.closed .fbody{display:none}
+.factory.closed{width:auto}
+.factory canvas{display:block;margin:0 auto;border-radius:10px;touch-action:none;cursor:pointer}
+.factory .ftools{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:8px}
+.factory .ftools button{display:flex;flex-direction:column;align-items:center;gap:0;min-height:44px;border-radius:10px;border:2px solid var(--stone200);background:#fff;font:800 14px "Baloo 2",system-ui,sans-serif;line-height:1.1;cursor:pointer;padding:3px 2px}
+.factory .ftools button small{font:600 11px system-ui,sans-serif;color:var(--stone500)}
+.factory .ftools button.on{border-color:#db2777;background:#fdf2f8}
+.factory .ftools button.poor small{color:#b91c1c}
+.factory .fhint{margin:6px 2px 0;font-size:13px;color:var(--stone600);min-height:18px}
 .menu summary{list-style:none;cursor:pointer;min-width:48px;height:48px;border-radius:14px;display:flex;align-items:center;justify-content:center;gap:6px;padding:0 12px 0 10px}
 #menuName{font:800 18px/1 "Baloo 2",system-ui,sans-serif;color:var(--stone600);max-width:9em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #menuName:empty{display:none}
@@ -166,6 +179,7 @@ button:focus-visible,summary:focus-visible{outline:3px solid #d97706;outline-off
   .buy kbd{display:none}
   .pickbar{left:8px;right:8px;transform:none;bottom:66px;max-width:none}
   .camera{right:8px;bottom:8px}.menu{left:8px;bottom:8px}
+  .factory{right:8px;bottom:128px;width:340px;max-width:calc(100vw - 16px)}
   .banner b{font-size:26px}
 }
 canvas{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
@@ -241,6 +255,22 @@ canvas{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
   <span class="label">Planting</span>
   <div class="picker" id="picker"></div>
 </div>
+
+<section class="card factory" id="factory" hidden aria-label="Candy Factory">
+  <button class="fhead" id="factoryToggle" type="button" aria-expanded="true" aria-controls="factoryBody">
+    <b>Candy Factory</b><span class="chev" aria-hidden="true"></span>
+  </button>
+  <div class="fbody" id="factoryBody">
+    <canvas id="factoryCanvas" aria-label="The factory floor. Pick a tool, then tap or drag on the squares."></canvas>
+    <div class="ftools" role="group" aria-label="Factory tools">
+      <button type="button" data-tool="belt" title="Drag to lay belts. Tap a belt to turn it.">Belt<small>free</small></button>
+      <button type="button" data-tool="glaze" title="Glazer: 1 candy in, 1 glazed candy out, worth 1.5 times as much">Glazer<small id="costGlaze">0</small></button>
+      <button type="button" data-tool="wrap" title="Wrapper: 3 candies in, 1 gift box out, worth 5/3 as much">Wrapper<small id="costWrap">0</small></button>
+      <button type="button" data-tool="erase" title="Take things away (machines give their gold back)">Eraser<small>undo</small></button>
+    </div>
+    <p class="fhint" id="factoryHint" aria-live="polite"></p>
+  </div>
+</section>
 
 <div class="camera">
   <button class="card" id="mine" type="button" aria-keyshortcuts="F" title="Back to the island you're growing (F)">My island</button>

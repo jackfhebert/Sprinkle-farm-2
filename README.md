@@ -90,6 +90,17 @@ Live at **https://jackfhebert.github.io/Sprinkle-farm-2/**, published from
   They nap where they stand, tucked in with a nightcap: no farm work, no
   chasing raiders, no wages and no strikes. The farmer's own taps still
   work, and the helpers get back to work in the morning.
+- **Candy Factory** (`js/game/factory.js`, panel in `factoryui.js`): a
+  little conveyor-belt factory at the bottom right of the farm screen,
+  once the farm has 30 tiles. Every 4th candy you harvest drops down the
+  candy chute instead of paying straight away. Drag to lay belts (free;
+  tap one to turn it) and carry it to the shop, which sells whatever
+  arrives. Machines cost 25 harvests of your best crop (the Eraser gives
+  the gold back): a **Glazer** makes a candy worth ×1.5, and a **Wrapper**
+  turns 3 candies into a gift box worth ×5/3 (glaze, then wrap: ×2.5).
+  Candy only goes in while a belt is connected to the chute, and a jammed
+  chute (12 waiting) sends the harvest straight to gold, so nothing is
+  lost. The panel folds away with its header.
 - **Disasters** (in the farm's menu, for every farmer): silly candy
   disasters to set off on purpose, one at a time, on the island with the
   most crops. A **Gumdrop UFO** beams up crops (tap it 10 times and it
