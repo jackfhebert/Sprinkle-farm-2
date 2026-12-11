@@ -178,6 +178,13 @@ function set(next) {
   renderHud();
 }
 
+/** "You grew an Octopus island!" (and something special for the very last one). */
+function grewTitle(i) {
+  const name = ISLANDS[i].shape.name;
+  if (i === ISLANDS.length - 1 && ISLANDS.length >= 100) return `Island ${ISLANDS.length}! You grew them all!`;
+  return `You grew ${/^[AEIOU]/i.test(name) ? 'an' : 'a'} ${name} island!`;
+}
+
 let bannerTimer = 0;
 function handleEvent(e) {
   const now = Date.now();
@@ -195,7 +202,7 @@ function handleEvent(e) {
       camTarget = Cam.frame(islandBox(e.island), W, H - 160, { pad: hudPad() });
       break;
     case 'island':
-      showBanner(`You grew a ${ISLANDS[e.island].shape.name} island!`, `Bonus +${fmt(e.bonus)} gold`);
+      showBanner(grewTitle(e.island), `Bonus +${fmt(e.bonus)} gold`);
       burstConfetti(ui.confetti, W, H, now, reduced ? 40 : 120);
       persist();
       break;
@@ -778,6 +785,7 @@ function renderHud() {
   const pct = Math.floor(G.islandProgress(s) * 100);
   text('islandName', G.farmComplete(s) ? 'All islands grown!' : `${ISLANDS[i].shape.name} island`);
   text('islandPct', `${G.farmComplete(s) ? 100 : pct}%`);
+  text('islandNum', G.farmComplete(s) ? `All ${ISLANDS.length} islands!` : `Island ${i + 1} of ${ISLANDS.length}`);
   $('islandBar').style.width = `${G.farmComplete(s) ? 100 : pct}%`;
 
   shop('buyPlow', `Plow (Lv.${s.plowLevel})`, `Cost: ${fmt(G.plowCost(s))}`, s.gold >= G.plowCost(s));

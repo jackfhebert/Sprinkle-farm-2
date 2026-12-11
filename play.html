@@ -33,6 +33,7 @@ button{font:inherit;color:inherit}
 .island .row{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
 .island b{font:800 20px/1.2 "Baloo 2",system-ui,sans-serif}
 .island span{font-weight:700;color:var(--stone600)}
+.island .islandNum{display:block;margin-top:4px;font-size:13px;font-weight:700;color:var(--stone500)}
 .bar{height:12px;border-radius:999px;background:var(--stone200);margin-top:8px;overflow:hidden}
 .bar i{display:block;height:100%;width:0;border-radius:inherit;background:linear-gradient(90deg,#f472b6,#fbbf24);transition:width .3s}
 
@@ -210,6 +211,7 @@ canvas{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
     <div class="card island">
       <div class="row"><b id="islandName">Heart island</b><span id="islandPct">0%</span></div>
       <div class="bar" role="presentation"><i id="islandBar"></i></div>
+      <small class="islandNum" id="islandNum"></small>
     </div>
     <div aria-live="polite" class="left">
       <div class="alert fox" id="foxAlert" hidden>

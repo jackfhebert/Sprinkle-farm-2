@@ -18,7 +18,7 @@
 // Pure functions: state in, new state out. `now` (ms) and `rng` are passed
 // in so tests can control time and chance. Things the UI should react to
 // (sounds, effects) are queued in `state.events`.
-import { ISLANDS, newFarm, grow, currentIsland, progressOf, setLayout } from '../farmgrowth.js';
+import { ISLANDS, newFarm, grow, currentIsland, progressOf, setLayout, CLASSIC_ISLANDS } from '../farmgrowth.js';
 import { disasterTick, newDisasters } from './disasters.js';
 import { newFactory, offerHarvest, factoryTick } from './factory.js';
 // Disasters live in disasters.js; the game reaches them through this module too.
@@ -95,6 +95,8 @@ export const harvestValue = (cropId, plowLevel, golden = false) =>
 
 export const key = (x, y) => `${x},${y}`;
 export let TOTAL_TILES = 0;
+/** Tiles in the first (classic) islands: land prices climb the crop ladder over these, then stay at the top. */
+export let LADDER_TILES = 0;
 const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 
 /** Which island each land tile belongs to. */
@@ -110,6 +112,7 @@ export let ISLAND_BOUNDS = [];
 export function useLayout(id) {
   setLayout(id);
   TOTAL_TILES = ISLANDS.reduce((n, isl) => n + isl.tiles.length, 0);
+  LADDER_TILES = ISLANDS.slice(0, CLASSIC_ISLANDS).reduce((n, isl) => n + isl.tiles.length, 0);
   ISLAND_OF.clear();
   ISLANDS.forEach((isl, i) => isl.tiles.forEach(([x, y]) => ISLAND_OF.set(key(x, y), i)));
   ISLAND_BOUNDS = ISLANDS.map((isl) => {
@@ -207,7 +210,7 @@ export const landChunk = (s) => 3 + Math.floor(tileCount(s) / 100);
  */
 export function parValue(tiles) {
   const start = ISLANDS[0].tiles.length;
-  const u = Math.max(0, (tiles - start) / (TOTAL_TILES - start));
+  const u = Math.max(0, (tiles - start) / (LADDER_TILES - start));
   const tier = Math.min(CROP_ORDER.length - 1, u ** PAR_CURVE * CROP_ORDER.length);
   const i = Math.floor(tier), f = tier - i;
   const j = Math.min(CROP_ORDER.length - 1, i + 1);

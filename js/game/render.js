@@ -446,8 +446,11 @@ function drawBrambleMarks(ctx, game, view, w, h, t, reduced) {
 
 function dot(ctx, c, view, color, k) {
   ctx.fillStyle = color;
+  const r = Math.max(1, view.T * 0.3 * k);
+  // Very far out a square is as good as a circle, and much quicker.
+  if (r < 2.5) { ctx.fillRect(c.x - r, c.y - view.D * 0.15 - r, r * 2, r * 2); return; }
   ctx.beginPath();
-  ctx.arc(c.x, c.y - view.D * 0.15, Math.max(1, view.T * 0.3 * k), 0, Math.PI * 2);
+  ctx.arc(c.x, c.y - view.D * 0.15, r, 0, Math.PI * 2);
   ctx.fill();
 }
 

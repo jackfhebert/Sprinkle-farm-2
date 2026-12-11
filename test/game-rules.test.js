@@ -246,3 +246,16 @@ test('tick and actions never mutate their input', () => {
   G.buyHelper(s);
   assert.equal(JSON.stringify({ ...s, farm: [...s.farm.land, ...s.farm.bridges] }), snap);
 });
+
+test('100 islands: land prices climb over the first 12 islands as before, then stay at the top of the ladder', () => {
+  const classic = ISLANDS.slice(0, 12).reduce((n, i) => n + i.tiles.length, 0);
+  assert.equal(G.LADDER_TILES, classic, 'the price curve still spans the original islands');
+  assert.ok(G.TOTAL_TILES > classic * 5);
+  const top = G.parValue(classic);
+  assert.equal(G.parValue(classic * 3), top);
+  assert.equal(G.parValue(G.TOTAL_TILES), top);
+  // A chunk always costs a few whole-farm harvests at par, so the pace stays the same.
+  const s = growTo(G.newGame(), classic + 3000);
+  assert.ok(G.islandIndex(s) > 12, 'past the castle');
+  assert.equal(G.landCost(s), Math.floor(G.LAND_CYCLES * G.tileCount(s) * top));
+});

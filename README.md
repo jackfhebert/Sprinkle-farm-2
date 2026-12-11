@@ -2,7 +2,8 @@
 
 A candy-themed farming game for kids, played in the browser. Plow the grass,
 plant candy crops, harvest them for gold, and grow your farm into a chain of
-shaped islands, from a heart to a Candy Castle. Scare off foxes and the
+shaped islands: a heart, a Candy Castle, an octopus, a pirate ship… all the
+way to island 100, shaped like a giant "100". Scare off foxes and the
 shadowy burglar, and keep the blackberry brambles from taking over.
 
 **Status:** v2 is being built. v1 was a one-off prototype; this repo is its
@@ -167,7 +168,9 @@ js/game/             the game: rules.js (pure rules), save.js (autosave),
 js/v1/               the v1 port: rules.js (pure rules), view.js (layout and
                      hit-testing), render.js + crop-art.js (v1 drawings),
                      main.js (loop, input, HUD)
-js/farmgrowth.js     island farm layout and growth (pure)
+js/farmgrowth.js     island farm layout and growth (pure): 100 islands; land
+                     prices climb the crop ladder over the first 12, then
+                     stay at the top (whole-farm view draws tiles flat)
 js/foxlab/           the Fox Round-Up prototype: round.js (pure rules),
                      scene.js (golden-hour diorama drawing), howto.js
                      (How to play pages and demos), main.js
