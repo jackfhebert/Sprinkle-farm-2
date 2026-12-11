@@ -38,6 +38,13 @@ Live at **https://jackfhebert.github.io/Sprinkle-farm-2/**, published from
   over the farm, which waits. A farm's first Round-Up has 6 foxes instead of 9. Coming back pays gold for the foxes found and
   the candy saved. The offer stays until someone answers it, wiggling (with
   a fox yip) every 15 seconds so it isn't missed.
+  Each round has its own weather (`js/foxlab/weather.js`). Before 7 in the
+  morning or from 5 in the evening (by the player's own clock) it's a
+  moonlit **night** Round-Up: stars, fireflies, and the farmer carries a
+  lantern. In the daytime it's usually golden hour, and about one round
+  in three is **rainy**: grey clouds, puddles, and a rainbow when the rain
+  stops at the end. `fox-lab.html?weather=rain` (or `night`, `golden`)
+  picks one to try out.
 - **The Big Table prototype** (`strike-lab.html`): a try-out of helper
   strikes. The crew is on strike, and it's a negotiation, Monkey Island
   style: pick what to say from a short list of lines (never more than 4;
@@ -70,6 +77,10 @@ Live at **https://jackfhebert.github.io/Sprinkle-farm-2/**, published from
   4. A bigger farm brings a tougher crew. The deal sets each helper's pace and wage (paid every minute,
   shown under Gold, growing with the farm), and gives top hats and a
   Foreman's star. Helpers who quit leave the farm.
+- **Bedtime**: helpers sleep from 7 pm to 6 am by the player's own clock.
+  They nap where they stand, tucked in with a nightcap: no farm work, no
+  chasing raiders, no wages and no strikes. The farmer's own taps still
+  work, and the helpers get back to work in the morning.
 - **Disasters** (in the farm's menu, for every farmer): silly candy
   disasters to set off on purpose, one at a time, on the island with the
   most crops. A **Gumdrop UFO** beams up crops (tap it 10 times and it

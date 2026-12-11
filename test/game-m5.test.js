@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import * as G from '../js/game/rules.js';
 import { serialize, deserialize } from '../js/game/save.js';
 
-const T0 = 1_000_000;
+const T0 = new Date(2026, 0, 5, 9).getTime(); // 9 am local: the helpers are awake
 const calm = () => 0.99;           // nothing random happens
 const seq = (vals, rest = 0.99) => () => (vals.length ? vals.shift() : rest);
 const run = (s, n, now = T0, rng = calm) => {

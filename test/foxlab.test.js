@@ -301,3 +301,50 @@ test('tapping a clump\'s own bushes picks that clump, even in the back row', () 
     assert.ok(checked >= 6);
   }
 });
+
+test('weather: night by the local clock (before 7am, from 5pm), otherwise golden hour or sometimes rain', async () => {
+  const W8 = await import('../js/foxlab/weather.js');
+  const at = (h, m = 0) => new Date(2026, 11, 10, h, m);
+  for (const h of [0, 3, 6]) assert.equal(W8.pickWeather(at(h, 59), () => 0.9), 'night', `${h}:59`);
+  for (const h of [17, 20, 23]) assert.equal(W8.pickWeather(at(h), () => 0.9), 'night', `${h}:00`);
+  for (const h of [7, 12, 16]) {
+    assert.equal(W8.pickWeather(at(h), () => 0.9), 'golden', `${h}:00`);
+    assert.equal(W8.pickWeather(at(h), () => 0.1), 'rain', `${h}:00 rain`);
+  }
+  assert.equal(W8.pickWeather(at(23), () => 0.9, 'rain'), 'rain', '?weather= wins');
+  assert.equal(W8.pickWeather(at(12), () => 0.9, 'snow'), 'golden', 'unknown ?weather= is ignored');
+  const rng = seeded(9);
+  let rain = 0;
+  for (let i = 0; i < 3000; i++) rain += W8.pickWeather(at(12), rng) === 'rain';
+  assert.ok(rain > 800 && rain < 1200, `about a third rainy (${rain})`);
+  for (const w of W8.WEATHERS) assert.ok(W8.END_TITLE[w]);
+});
+
+test('rainy and night rounds draw every phase cleanly (rainbow, moon, lantern, fireflies)', () => {
+  for (const weather of ['rain', 'night', 'golden']) {
+    const made = [];
+    const scene = createScene((w, h) => { const c = { width: w, height: h, ctx: fakeCtx(), getContext() { return this.ctx; } }; made.push(c); return c; }, { weather });
+    assert.equal(scene.weather, weather);
+    const ctx = fakeCtx();
+    const rng = seeded(4);
+    const s = R.newRound(rng);
+    let now = 0;
+    for (let t = 0; t < R.INTRO_SECS + R.ROUND_SECS + 4; t += 1 / 10) {
+      now += 100;
+      R.step(s, 1 / 10, rng);
+      for (const e of R.takeEvents(s)) scene.onEvent(e, s, now);
+      scene.update(s, 1 / 10, 900, 600);
+      scene.draw(ctx, s, 900, 600, now);
+    }
+    assert.equal(s.phase, 'end');
+    assert.deepEqual(ctx.__bad, [], weather);
+    for (const m of made) assert.deepEqual(m.ctx.__bad, [], `${weather} sprites`);
+  }
+  // Switching weather between rounds works too.
+  const scene = createScene((w, h) => ({ width: w, height: h, getContext: () => fakeCtx() }));
+  assert.equal(scene.weather, 'golden');
+  scene.setWeather('night');
+  assert.equal(scene.weather, 'night');
+  scene.setWeather('hail');
+  assert.equal(scene.weather, 'golden');
+});

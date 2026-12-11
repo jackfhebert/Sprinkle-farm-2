@@ -24,17 +24,65 @@ const rgba = (hex, a) => {
   return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
 };
 
-// Golden-hour colours, all mixed from the palette.
-const SKY_TOP = mix(CANDY.blueberry, CANDY.grape, 0.55);
-const SKY_MID = mix(CANDY.bubblegum, CANDY.grape, 0.2);
-const SKY_LOW = mix(CANDY.tangerine, CANDY.bubblegum, 0.3);
-const SKY_HORIZON = mix(CANDY.lemon, CANDY.vanilla, 0.45);
-const SUN = mix(CANDY.cream, CANDY.lemon, 0.25);
-const WARM = mix(CANDY.tangerine, CANDY.lemon, 0.35);
-const SHADOW = mix(CANDY.darkChocolate, CANDY.grape, 0.35);
-const FIELD_FAR = mix(mix(EARTH.grassLight, CANDY.tangerine, 0.35), SKY_HORIZON, 0.35);
-const FIELD_NEAR = mix(EARTH.grassDark, CANDY.caramel, 0.3);
-const SOIL = mix(EARTH.soilLight, CANDY.tangerine, 0.2);
+// The light for each kind of round (see weather.js), all mixed from the
+// palette. SUN is the main light: the setting sun, the grey daylight of a
+// rainy day, or the moon.
+function theme(o) {
+  return {
+    ...o,
+    FIELD_FAR: mix(mix(EARTH.grassLight, o.TINT, 0.35), o.SKY_HORIZON, 0.35),
+  };
+}
+const THEMES = {
+  golden: theme({
+    SKY_TOP: mix(CANDY.blueberry, CANDY.grape, 0.55),
+    SKY_MID: mix(CANDY.bubblegum, CANDY.grape, 0.2),
+    SKY_LOW: mix(CANDY.tangerine, CANDY.bubblegum, 0.3),
+    SKY_HORIZON: mix(CANDY.lemon, CANDY.vanilla, 0.45),
+    SUN: mix(CANDY.cream, CANDY.lemon, 0.25),
+    WARM: mix(CANDY.tangerine, CANDY.lemon, 0.35),
+    SHADOW: mix(CANDY.darkChocolate, CANDY.grape, 0.35),
+    TINT: CANDY.tangerine,
+    FIELD_NEAR: mix(EARTH.grassDark, CANDY.caramel, 0.3),
+    SOIL: mix(EARTH.soilLight, CANDY.tangerine, 0.2),
+    RIM: CANDY.lemon,
+    CLOUD: [mix(CANDY.bubblegum, CANDY.grape, 0.3), mix(CANDY.bubblegum, CANDY.cream, 0.4), mix(CANDY.lemon, CANDY.tangerine, 0.4)],
+    GRADE: [[CANDY.tangerine, 0.55], [CANDY.bubblegum, 0.25], [CANDY.grape, 0.35]],
+    VIGNETTE: 0.38,
+  }),
+  rain: theme({
+    SKY_TOP: mix(mix(CANDY.blueberry, CANDY.licorice, 0.3), CANDY.grape, 0.25),
+    SKY_MID: mix(mix(CANDY.sky, CANDY.grape, 0.35), CANDY.cream, 0.25),
+    SKY_LOW: mix(CANDY.sky, CANDY.cream, 0.45),
+    SKY_HORIZON: mix(CANDY.cream, CANDY.sky, 0.3),
+    SUN: mix(CANDY.cream, CANDY.sky, 0.15),
+    WARM: mix(CANDY.sky, CANDY.cream, 0.4),
+    SHADOW: mix(CANDY.blackberry, CANDY.blueberry, 0.4),
+    TINT: CANDY.sky,
+    FIELD_NEAR: mix(EARTH.grassDark, CANDY.blueberry, 0.15),
+    SOIL: EARTH.soil,
+    RIM: CANDY.cream,
+    CLOUD: [mix(CANDY.blueberry, CANDY.licorice, 0.35), mix(CANDY.grape, CANDY.licorice, 0.3), mix(CANDY.sky, CANDY.cream, 0.3)],
+    GRADE: [[CANDY.sky, 0.35], [CANDY.grape, 0.2], [CANDY.blueberry, 0.35]],
+    VIGNETTE: 0.32,
+  }),
+  night: theme({
+    SKY_TOP: mix(CANDY.licorice, CANDY.blueberry, 0.25),
+    SKY_MID: mix(CANDY.blackberry, CANDY.blueberry, 0.45),
+    SKY_LOW: mix(CANDY.blueberry, CANDY.grape, 0.5),
+    SKY_HORIZON: mix(CANDY.grape, CANDY.bubblegum, 0.35),
+    SUN: mix(CANDY.cream, CANDY.sky, 0.3),
+    WARM: mix(CANDY.lemon, CANDY.tangerine, 0.3),
+    SHADOW: mix(CANDY.blackberry, CANDY.blueberry, 0.3),
+    TINT: CANDY.blueberry,
+    FIELD_NEAR: mix(EARTH.leafDark, CANDY.blackberry, 0.3),
+    SOIL: EARTH.soilDark,
+    RIM: CANDY.sky,
+    CLOUD: [mix(CANDY.blackberry, CANDY.blueberry, 0.5), mix(CANDY.blueberry, CANDY.grape, 0.4), mix(CANDY.grape, CANDY.sky, 0.4)],
+    GRADE: [[CANDY.blueberry, 0.5], [CANDY.grape, 0.35], [CANDY.blackberry, 0.45]],
+    VIGNETTE: 0.5,
+  }),
+};
 
 const SPRITE_RES = 3; // sprite pixels per art unit
 /** Field crops and foxes are drawn bigger than on the farm, so you're down among them. */
@@ -48,8 +96,17 @@ export const sunset = (s) => clamp(s.t / ROUND_SECS, 0, 1);
  * makeCanvas(w, h) must return a canvas-like object with getContext('2d')
  * (a DOM canvas in the page, or a Node canvas in tests).
  */
-export function createScene(makeCanvas) {
+export function createScene(makeCanvas, opts = {}) {
   const sprites = new Map();
+  let weather = 'golden';
+  let SKY_TOP, SKY_MID, SKY_LOW, SKY_HORIZON, SUN, WARM, SHADOW, FIELD_FAR, FIELD_NEAR, SOIL, TH;
+  function setWeather(w) {
+    weather = THEMES[w] ? w : 'golden';
+    TH = THEMES[weather];
+    ({ SKY_TOP, SKY_MID, SKY_LOW, SKY_HORIZON, SUN, WARM, SHADOW, FIELD_FAR, FIELD_NEAR, SOIL } = TH);
+    sprites.clear(); // the light is baked into the sprites
+    geo = null;
+  }
   const parts = [];      // world-space particles
   const texts = [];      // floating words ("Found you!")
   const flies = [];      // butterflies
@@ -61,6 +118,9 @@ export function createScene(makeCanvas) {
   let walkPhase = 0;
   let lastNow = 0;
   let hover = null;      // what the mouse is over (desktop): { kind, id | i }
+  let farmerAt = null;   // farmer's screen spot (for the night lantern)
+  let rainLeft = 1;      // 1 while it rains, down to 0 when it stops
+  setWeather(opts.weather);
 
   // ---- Sprites -------------------------------------------------------------------
 
@@ -81,7 +141,7 @@ export function createScene(makeCanvas) {
     // a cool, dusky shade low down and on the right.
     x.globalCompositeOperation = 'source-atop';
     const rim = x.createLinearGradient(0, 0, W * R, 0);
-    rim.addColorStop(0.25, rgba(CANDY.lemon, 0.45));
+    rim.addColorStop(0.25, rgba(TH.RIM, weather === 'golden' ? 0.45 : 0.25));
     rim.addColorStop(0.5, rgba(WARM, 0.1));
     rim.addColorStop(0.75, rgba(SHADOW, 0.12));
     rim.addColorStop(1, rgba(SHADOW, 0.3));
@@ -122,7 +182,7 @@ export function createScene(makeCanvas) {
     geo.fg = makeForeground();
     geo.filler = makeFiller();
     motes.length = 0;
-    for (let i = 0; i < 70; i++) {
+    for (let i = 0; i < (weather === 'rain' ? 140 : weather === 'night' ? 26 : 70); i++) {
       motes.push({ x: hash(i, 1) * w, y: hash(i, 2) * h, r: 0.8 + hash(i, 3) * 2.2, sp: 4 + hash(i, 4) * 10, ph: hash(i, 5) * TAU });
     }
     return geo;
@@ -146,7 +206,7 @@ export function createScene(makeCanvas) {
       for (let i = 0; i < 900; i += 14) {
         const px = i * k;
         const tall = 26 + hash(r, i) * 30;
-        const stem = mix(mix(EARTH.leafDark, CANDY.tangerine, 0.2), SKY_HORIZON, haze);
+        const stem = mix(mix(EARTH.leafDark, TH.TINT, 0.2), SKY_HORIZON, haze);
         x.fillStyle = stem;
         x.fillRect(px - 1.2 * k, hgt - tall * k, 2.4 * k, tall * k);
         x.beginPath();
@@ -155,7 +215,7 @@ export function createScene(makeCanvas) {
         x.fill();
         x.beginPath();
         x.ellipse(px + 6 * k, hgt - 6 * k, 10 * k, 7 * k, 0, 0, TAU);
-        x.fillStyle = mix(mix(EARTH.leaf, CANDY.tangerine, 0.25), SKY_HORIZON, haze);
+        x.fillStyle = mix(mix(EARTH.leaf, TH.TINT, 0.25), SKY_HORIZON, haze);
         x.fill();
       }
       rows.push({ c, period, hgt, par: 0.3 + r * 0.14, y: g.horizon + (g.hy - g.horizon) * ((r + 1) / 4.6) });
@@ -215,7 +275,7 @@ export function createScene(makeCanvas) {
     for (const tx of texts) tx.life += dt;
     for (let i = texts.length - 1; i >= 0; i--) if (texts[i].life > 1.4) texts.splice(i, 1);
     // Butterflies: a few always flutter about; startled ones fly off.
-    while (flies.filter((b) => !b.leaving).length < 4) {
+    while (flies.filter((b) => !b.leaving).length < (weather === 'golden' ? 4 : 0)) {
       const n = flies.length + Math.random() * 1000;
       flies.push({ x: camX + (Math.random() - 0.5) * 900, z: 0.2 + Math.random() * 0.7, y: 50 + Math.random() * 40, ph: n, hue: Math.floor(Math.random() * 3), leaving: false, life: 0 });
     }
@@ -254,7 +314,7 @@ export function createScene(makeCanvas) {
         break;
       case 'empty': {
         burst('leaf', 9, e, { color: EARTH.leaf, colors: [EARTH.leaf, EARTH.leafDark, CANDY.lime], y: 40, speed: 70, max: 1.4, size: 5 });
-        if (Math.random() < 0.6) flies.push({ x: e.x, z: e.z, y: 40, ph: Math.random() * 9, hue: Math.floor(Math.random() * 3), leaving: true, dirx: Math.random() < 0.5 ? -1 : 1, life: 0 });
+        if (weather === 'golden' && Math.random() < 0.6) flies.push({ x: e.x, z: e.z, y: 40, ph: Math.random() * 9, hue: Math.floor(Math.random() * 3), leaving: true, dirx: Math.random() < 0.5 ? -1 : 1, life: 0 });
         texts.push({ text: 'Not here…', x: e.x, z: e.z, y: 96, life: 0, small: true, color: CANDY.chocolate });
         break;
       }
@@ -293,16 +353,19 @@ export function createScene(makeCanvas) {
     const t = now / 1000;
     lastNow = now;
     const p = sunset(s);
+    // A rainy round's rain stops at the end, as the rainbow comes out.
+    rainLeft = s.phase === 'end' ? clamp(1 - (s.t - ROUND_SECS) / 1.5, 0, 1) : 1;
     // Intro: the camera tilts down out of the sky and the crops rise up.
     const tilt = s.phase === 'intro' ? 1 - ease.inOut(s.introT / (INTRO_SECS * 0.75)) : 0;
     const lift = tilt * h * 0.55;
 
-    drawSky(ctx, w, h, t, p, lift);
+    drawSky(ctx, w, h, t, p, lift, s);
     ctx.save();
     ctx.translate(0, lift);
     drawHills(ctx, w, h, t, p);
     drawFarRows(ctx, w, p);
     drawGround(ctx, w, h, t, p);
+    if (weather === 'rain') drawPuddles(ctx, w, t);
     drawField(ctx, s, t);
     drawParticles(ctx, t);
     drawForeground(ctx, s, t);
@@ -312,10 +375,13 @@ export function createScene(makeCanvas) {
   }
 
   function sunPos(w, h, p, lift) {
+    // The moon stays up high on the right; the sun sets on the left.
+    if (weather === 'night') return { x: w * 0.78 - (camX - FIELD_W / 2) * 0.01 * geo.u, y: h * 0.12 + lift * 0.35, r: h * 0.05 };
     return { x: w * 0.2 - (camX - FIELD_W / 2) * 0.015 * geo.u, y: geo.horizon - h * (0.3 - 0.27 * p) + lift * 0.35, r: h * 0.06 };
   }
 
-  function drawSky(ctx, w, h, t, p, lift) {
+  function drawSky(ctx, w, h, t, p0, lift, s) {
+    const p = weather === 'golden' ? p0 : 0; // only the golden-hour sky sets
     const top = mix(SKY_TOP, CANDY.licorice, 0.18 * p);
     const low = mix(SKY_LOW, CANDY.strawberry, 0.25 * p);
     const hz = geo.horizon + lift;
@@ -327,7 +393,14 @@ export function createScene(makeCanvas) {
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, w, h);
 
-    // The sun and its glow.
+    if (weather === 'night') drawStars(ctx, w, h, t, lift);
+    if (weather === 'night') drawMoon(ctx, sunPos(w, h, p, lift), h);
+    if (weather === 'rain' && s.phase === 'end') drawRainbow(ctx, w, h, lift, s.t - ROUND_SECS);
+    if (weather === 'golden') drawSun(ctx, w, h, p, lift);
+    drawClouds(ctx, w, h, t, lift);
+  }
+
+  function drawSun(ctx, w, h, p, lift) {
     const sun = sunPos(w, h, p, lift);
     const glow = ctx.createRadialGradient(sun.x, sun.y, sun.r * 0.5, sun.x, sun.y, h * 0.75);
     glow.addColorStop(0, rgba(SUN, 0.75));
@@ -344,18 +417,81 @@ export function createScene(makeCanvas) {
     disc.addColorStop(1, mix(CANDY.lemon, CANDY.tangerine, 0.3 + 0.4 * p));
     ctx.fillStyle = disc;
     ctx.fill();
+  }
 
-    // Long streaky clouds, lit pink and gold from below.
-    for (let i = 0; i < 6; i++) {
-      const cw = (160 + hash(i, 1) * 220) * geo.u;
+  /** Twinkly stars over the night field. */
+  function drawStars(ctx, w, h, t, lift) {
+    for (let i = 0; i < 90; i++) {
+      const x = ((hash(i, 21) * w * 1.4 - (camX - FIELD_W / 2) * 0.01 * geo.u) % w + w) % w;
+      const y = lift + hash(i, 22) * geo.horizon * 0.95;
+      const tw = 0.45 + 0.55 * Math.abs(Math.sin(t * (0.6 + hash(i, 23)) + i));
+      const r = (0.6 + hash(i, 24) * 1.4) * (geo.u + 0.3);
+      ctx.fillStyle = rgba(i % 7 ? CANDY.cream : CANDY.lemon, 0.35 + 0.55 * tw);
+      if (i % 11 === 0) sparkle(ctx, x, y, r * 3, t + i, CANDY.cream);
+      else { ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill(); }
+    }
+  }
+
+  /** A big friendly moon with a soft glow. */
+  function drawMoon(ctx, m, h, discOnly = false) {
+    if (m.y < -m.r) return;
+    if (discOnly) { ctx.save(); ctx.globalAlpha = 0.85; }
+    const glow = ctx.createRadialGradient(m.x, m.y, m.r * 0.8, m.x, m.y, h * 0.4);
+    glow.addColorStop(0, rgba(SUN, 0.45));
+    glow.addColorStop(0.35, rgba(CANDY.sky, 0.12));
+    glow.addColorStop(1, rgba(CANDY.sky, 0));
+    if (!discOnly) {
+      ctx.fillStyle = glow;
+      ctx.fillRect(m.x - h * 0.4, m.y - h * 0.4, h * 0.8, h * 0.8);
+    }
+    const disc = ctx.createRadialGradient(m.x - m.r * 0.3, m.y - m.r * 0.3, 0, m.x, m.y, m.r);
+    disc.addColorStop(0, '#ffffff');
+    disc.addColorStop(1, CANDY.cream);
+    ctx.fillStyle = disc;
+    ctx.beginPath();
+    ctx.arc(m.x, m.y, m.r, 0, TAU);
+    ctx.fill();
+    ctx.fillStyle = rgba(CANDY.vanilla, 0.8);
+    for (const [dx, dy, r] of [[-0.3, -0.15, 0.22], [0.25, 0.25, 0.16], [0.2, -0.35, 0.1], [-0.15, 0.4, 0.12]]) {
+      ctx.beginPath();
+      ctx.arc(m.x + dx * m.r, m.y + dy * m.r, r * m.r, 0, TAU);
+      ctx.fill();
+    }
+    if (discOnly) ctx.restore();
+  }
+
+  /** When the rain stops at the end of a rainy round, a rainbow. */
+  function drawRainbow(ctx, w, h, lift, a) {
+    const k = clamp(a / 1.5, 0, 1);
+    if (k <= 0) return;
+    const cx = w * 0.55, cy = geo.horizon + lift + h * 0.05, R = Math.min(w, h * 1.6) * 0.42;
+    const bands = [CANDY.cherry, CANDY.tangerine, CANDY.lemon, CANDY.lime, CANDY.sky, CANDY.grape];
+    ctx.save();
+    ctx.lineWidth = R * 0.045;
+    bands.forEach((c, i) => {
+      ctx.strokeStyle = rgba(c, 0.5 * k);
+      ctx.beginPath();
+      ctx.arc(cx, cy, R - i * R * 0.045, Math.PI, TAU);
+      ctx.stroke();
+    });
+    ctx.restore();
+  }
+
+  /** Streaky clouds: pink and gold at sunset, big and grey in the rain, dark wisps at night. */
+  function drawClouds(ctx, w, h, t, lift) {
+    const n = weather === 'rain' ? 9 : weather === 'night' ? 4 : 6;
+    const big = weather === 'rain' ? 1.6 : 1;
+    const alpha = weather === 'night' ? 0.6 : 1;
+    for (let i = 0; i < n; i++) {
+      const cw = (160 + hash(i, 1) * 220) * geo.u * big;
       const span = w + cw * 2;
       const cx = ((hash(i, 2) * span + t * (4 + i * 1.5) - (camX - FIELD_W / 2) * 0.03 * geo.u) % span + span) % span - cw;
-      const cy = lift + h * (0.06 + hash(i, 3) * 0.26);
-      const ch = (12 + hash(i, 4) * 10) * geo.u;
+      const cy = lift + h * (weather === 'rain' ? 0.02 + hash(i, 3) * 0.3 : 0.06 + hash(i, 3) * 0.26);
+      const ch = (12 + hash(i, 4) * 10) * geo.u * big;
       const cg = ctx.createLinearGradient(0, cy - ch, 0, cy + ch);
-      cg.addColorStop(0, rgba(mix(CANDY.bubblegum, CANDY.grape, 0.3), 0.55));
-      cg.addColorStop(0.6, rgba(mix(CANDY.bubblegum, CANDY.cream, 0.4), 0.75));
-      cg.addColorStop(1, rgba(mix(CANDY.lemon, CANDY.tangerine, 0.4), 0.85));
+      cg.addColorStop(0, rgba(TH.CLOUD[0], 0.55 * alpha));
+      cg.addColorStop(0.6, rgba(TH.CLOUD[1], 0.75 * alpha));
+      cg.addColorStop(1, rgba(TH.CLOUD[2], 0.85 * alpha));
       ctx.fillStyle = cg;
       ctx.beginPath();
       for (let j = 0; j < 4; j++) {
@@ -374,7 +510,7 @@ export function createScene(makeCanvas) {
     const layers = [
       { par: 0.05, base: geo.horizon - h * 0.02, amp: h * 0.06, col: mix(mix(CANDY.grape, CANDY.bubblegum, 0.45), SKY_HORIZON, 0.45) },
       { par: 0.12, base: geo.horizon + h * 0.015, amp: h * 0.045, col: mix(mix(EARTH.leafDark, CANDY.grape, 0.5), SKY_LOW, 0.4) },
-      { par: 0.22, base: geo.horizon + h * 0.05, amp: h * 0.035, col: mix(mix(EARTH.grassDark, CANDY.tangerine, 0.3), SKY_HORIZON, 0.25) },
+      { par: 0.22, base: geo.horizon + h * 0.05, amp: h * 0.035, col: mix(mix(EARTH.grassDark, TH.TINT, 0.3), SKY_HORIZON, 0.25) },
     ];
     layers.forEach((L, i) => {
       const off = (camX - FIELD_W / 2) * L.par * geo.u;
@@ -464,13 +600,41 @@ export function createScene(makeCanvas) {
       const sx = sxOf(x, z);
       if (sx < -20 || sx > w + 20) continue;
       const y = syOf(z), k = sc(z);
-      ctx.strokeStyle = mix(EARTH.grassDark, CANDY.tangerine, 0.15 + hash(i, 13) * 0.25);
+      ctx.strokeStyle = mix(EARTH.grassDark, TH.TINT, 0.15 + hash(i, 13) * 0.25);
       ctx.lineWidth = 1.4 * k;
       ctx.beginPath();
       for (let b = -1; b <= 1; b++) {
         ctx.moveTo(sx + b * 3 * k, y);
         ctx.quadraticCurveTo(sx + b * 4 * k, y - 6 * k, sx + b * 7 * k, y - (9 + hash(i, b + 5) * 5) * k);
       }
+      ctx.stroke();
+    }
+  }
+
+  /** Rainy day: puddles that shine with the sky, and raindrops splashing in them. */
+  function drawPuddles(ctx, w, t) {
+    for (let i = 0; i < 26; i++) {
+      const z = 0.05 + hash(i, 31) * 1.1;
+      const x = hash(i, 32) * FIELD_W;
+      const sx = sxOf(x, z);
+      const k = sc(z), y = syOf(z);
+      const rx = (24 + hash(i, 33) * 30) * k;
+      if (sx < -rx || sx > w + rx) continue;
+      ctx.fillStyle = rgba(mix(SKY_LOW, CANDY.sky, 0.3), 0.55);
+      ctx.beginPath();
+      ctx.ellipse(sx, y, rx, rx * 0.18, 0, 0, TAU);
+      ctx.fill();
+      ctx.fillStyle = rgba('#ffffff', 0.35);
+      ctx.beginPath();
+      ctx.ellipse(sx - rx * 0.3, y - rx * 0.04, rx * 0.35, rx * 0.04, 0, 0, TAU);
+      ctx.fill();
+      // A ring spreading out where a drop just landed.
+      if (rainLeft <= 0) continue;
+      const q = (t * 1.3 + hash(i, 34)) % 1;
+      ctx.strokeStyle = rgba('#ffffff', 0.5 * (1 - q));
+      ctx.lineWidth = Math.max(1, 1.2 * k);
+      ctx.beginPath();
+      ctx.ellipse(sx + (hash(i, 35) - 0.5) * rx, y, rx * 0.5 * q + 1, rx * 0.09 * q + 0.5, 0, 0, TAU);
       ctx.stroke();
     }
   }
@@ -527,6 +691,7 @@ export function createScene(makeCanvas) {
     // The farmer (he hops in at the end of the intro).
     if (s.phase !== 'intro' || s.introT > 1.25) {
       const k = sc(fm.z), px = sxOf(fm.x, fm.z), py = syOf(fm.z);
+      farmerAt = { x: px, y: py - 40 * k, k };
       const act = (lastNow - farmerAct) / 400;
       // He hops down into the field once the camera has arrived.
       const drop = s.phase === 'intro' ? (1 - ease.out((s.introT - 1.25) / 0.5)) * 260 : 0;
@@ -539,13 +704,16 @@ export function createScene(makeCanvas) {
         }),
       });
     }
-    // Long evening shadows, stretching away from the sun on the left.
+    // Long evening shadows, stretching away from the sun on the left
+    // (soft round ones under a cloudy sky or the moon).
+    const long = weather === 'golden';
     ctx.save();
-    ctx.fillStyle = rgba(SHADOW, 0.16);
+    ctx.fillStyle = rgba(SHADOW, long ? 0.16 : 0.13);
     ctx.beginPath();
     for (const [px, py, k] of shadows) {
-      ctx.moveTo(px, py);
-      ctx.ellipse(px + 34 * k, py + 2 * k, 46 * k, 6 * k, 0.03, 0, TAU);
+      const cx = px + (long ? 34 : 0) * k, rx = (long ? 46 : 30) * k;
+      ctx.moveTo(cx + rx, py + 2 * k);
+      ctx.ellipse(cx, py + 2 * k, rx, 6 * k, 0.03, 0, TAU);
     }
     ctx.fill();
     ctx.restore();
@@ -860,7 +1028,7 @@ export function createScene(makeCanvas) {
     const sun = sunPos(w, h, p, lift);
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
-    for (let i = 0; i < 7; i++) {
+    for (let i = 0; i < (weather === 'golden' ? 7 : 0); i++) {
       const a = 0.05 + i * 0.13 + Math.sin(t * 0.25 + i * 1.7) * 0.025;
       const spread = 0.025 + hash(i, 4) * 0.035;
       const len = Math.hypot(w, h) * 1.2;
@@ -877,8 +1045,9 @@ export function createScene(makeCanvas) {
       ctx.closePath();
       ctx.fill();
     }
+    if (weather === 'rain') drawRain(ctx, w, h, t);
     // Pollen drifting in the light.
-    for (const m of motes) {
+    for (const m of weather === 'golden' ? motes : []) {
       m.y -= m.sp * 0.016;
       m.x += Math.sin(t * 0.6 + m.ph) * 0.3 + 0.15;
       if (m.y < -5) m.y = h + 5;
@@ -892,22 +1061,91 @@ export function createScene(makeCanvas) {
     }
     ctx.restore();
 
-    // Warm colour grade: golden on the sun side, rosy on the far side.
+    // Colour grade: golden on the sun side, rosy on the far side (cool
+    // blues for rain and moonlight).
+    const [g0, g1, g2] = TH.GRADE;
+    const pp = weather === 'golden' ? p : 0;
     ctx.save();
     ctx.globalCompositeOperation = 'soft-light';
     const grade = ctx.createLinearGradient(0, 0, w, h);
-    grade.addColorStop(0, rgba(CANDY.tangerine, 0.55));
-    grade.addColorStop(0.6, rgba(CANDY.bubblegum, 0.25));
-    grade.addColorStop(1, rgba(CANDY.grape, 0.35 + 0.2 * p));
+    grade.addColorStop(0, rgba(g0[0], g0[1]));
+    grade.addColorStop(0.6, rgba(g1[0], g1[1]));
+    grade.addColorStop(1, rgba(g2[0], g2[1] + 0.2 * pp));
     ctx.fillStyle = grade;
     ctx.fillRect(0, 0, w, h);
     ctx.restore();
     // Vignette.
     const v = ctx.createRadialGradient(w * 0.45, h * 0.45, Math.min(w, h) * 0.35, w * 0.5, h * 0.5, Math.hypot(w, h) * 0.62);
     v.addColorStop(0, rgba(SHADOW, 0));
-    v.addColorStop(1, rgba(SHADOW, 0.38 + 0.12 * p));
+    v.addColorStop(1, rgba(SHADOW, TH.VIGNETTE + 0.12 * pp));
     ctx.fillStyle = v;
     ctx.fillRect(0, 0, w, h);
+    // Night: a blue dusk over everything (the moon and stars shine through).
+    if (weather === 'night') {
+      ctx.save();
+      ctx.globalCompositeOperation = 'multiply';
+      const dusk = ctx.createLinearGradient(0, 0, 0, h);
+      dusk.addColorStop(0, rgba(mix(CANDY.blueberry, CANDY.cream, 0.55), 0.35));
+      dusk.addColorStop(0.5, rgba(mix(CANDY.blueberry, CANDY.grape, 0.3), 0.5));
+      dusk.addColorStop(1, rgba(mix(CANDY.blueberry, CANDY.blackberry, 0.3), 0.55));
+      ctx.fillStyle = dusk;
+      ctx.fillRect(0, 0, w, h);
+      ctx.restore();
+      drawMoon(ctx, sun, h, true);
+      drawFireflies(ctx, w, h, t);
+    }
+    // At night the farmer carries a lantern: a warm pool of light round him.
+    if (weather === 'night' && farmerAt) {
+      const R = 190 * farmerAt.k;
+      const flick = 1 + Math.sin(t * 9) * 0.02 + Math.sin(t * 23) * 0.015;
+      const lg = ctx.createRadialGradient(farmerAt.x, farmerAt.y, 0, farmerAt.x, farmerAt.y, R * flick);
+      lg.addColorStop(0, rgba(WARM, 0.3));
+      lg.addColorStop(0.5, rgba(CANDY.lemon, 0.1));
+      lg.addColorStop(1, rgba(CANDY.lemon, 0));
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.fillStyle = lg;
+      ctx.beginPath();
+      ctx.arc(farmerAt.x, farmerAt.y, R * flick, 0, TAU);
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  /** Soft slanting rain (screen space), easing off as the round ends. */
+  function drawRain(ctx, w, h, t) {
+    if (rainLeft <= 0) return;
+    ctx.strokeStyle = rgba(CANDY.cream, 0.45 * rainLeft);
+    ctx.lineWidth = Math.max(1, geo.u * 1.2);
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    for (const m of motes) {
+      const len = (10 + m.r * 6) * (geo.u + 0.3);
+      const y = ((m.y + t * (420 + m.sp * 30) * (geo.u + 0.4)) % (h + 40)) - 20;
+      const x = ((m.x - y * 0.18) % (w + 40) + w + 40) % (w + 40) - 20;
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + len * 0.18, y - len);
+    }
+    ctx.stroke();
+  }
+
+  /** Fireflies blinking over the night field. */
+  function drawFireflies(ctx, w, h, t) {
+    for (const m of motes) {
+      const x = m.x + Math.sin(t * 0.5 + m.ph) * 40 * geo.u;
+      const y = h * 0.45 + (m.y / h) * h * 0.5 + Math.sin(t * 0.8 + m.ph * 2) * 18 * geo.u;
+      const on = Math.max(0, Math.sin(t * (1.2 + m.sp * 0.08) + m.ph));
+      if (on <= 0.05) continue;
+      const r = (3 + m.r * 2) * (geo.u + 0.3);
+      const g = ctx.createRadialGradient(x, y, 0, x, y, r * 3);
+      g.addColorStop(0, rgba(mix(CANDY.lemon, CANDY.lime, 0.4), 0.9 * on));
+      g.addColorStop(0.3, rgba(CANDY.lime, 0.35 * on));
+      g.addColorStop(1, rgba(CANDY.lime, 0));
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(x, y, r * 3, 0, TAU);
+      ctx.fill();
+    }
   }
 
   /** Sunset: the foxes you found trot past with a candy treat each. */
@@ -964,7 +1202,8 @@ export function createScene(makeCanvas) {
   }
 
   return {
-    update, draw, onEvent, hitTest,
+    update, draw, onEvent, hitTest, setWeather,
+    get weather() { return weather; },
     /** Forget the last round's effects (call when a new round starts). */
     reset() { parts.length = 0; texts.length = 0; popped.clear(); hover = null; farmerAct = -1e9; },
     set hover(h) { hover = h; },

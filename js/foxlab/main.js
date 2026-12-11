@@ -5,6 +5,7 @@ import { createSound } from '../game/sound.js';
 import { drawFox } from '../art/characters.js';
 import { APP_VERSION } from '../version.js';
 import { PAGES, drawDemo } from './howto.js';
+import { pickWeather, END_TITLE } from './weather.js';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('field');
@@ -96,10 +97,19 @@ let playing = false;   // false until the first round starts
 let paused = false;    // true while How to play is open mid-round
 let endShownAt = 0;
 
+// Each round's weather: moonlit when it's dark outside (by your clock),
+// otherwise usually golden hour and sometimes rain. ?weather=rain|night|golden
+// picks one (for trying them out).
+const newWeather = () => pickWeather(new Date(), Math.random, params.get('weather'));
+scene.setWeather(newWeather());
+let rounds = 0;
+
 function start() {
   helpMode = false;
   paused = false;
   round = R.newRound(Math.random, roundOpts);
+  if (rounds++) scene.setWeather(newWeather()); // each new round, maybe new weather
+  $('endTitle').textContent = END_TITLE[scene.weather];
   scene.reset();
   playing = true;
   endShownAt = 0;

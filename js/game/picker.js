@@ -7,6 +7,7 @@ import * as Save from './save.js';
 import * as G from './rules.js';
 import { fmt } from './format.js';
 import { ISLANDS } from '../farmgrowth.js';
+import { layoutFor } from './strikefarm.js';
 import { CROP_BY_ID, drawCrop } from '../art/crops.js';
 
 const $ = (id) => document.getElementById(id);
@@ -27,10 +28,11 @@ export function candyIcon(id, size = 64) {
 }
 
 /** One line about a farm: "Heart island · 1.2K gold", or "New farm". */
-export function farmLine(storage, id) {
+export function farmLine(storage, id, name) {
+  G.useLayout(layoutFor(name)); // the game sets it again once someone is picked
   const s = Save.load(storage, P.saveKeyFor(id));
   if (!s) return 'New farm';
-  const where = G.farmComplete(s) ? 'Candy Castle!' : `${ISLANDS[G.shownIsland(s)].shape.name} island`;
+  const where = G.farmComplete(s) ? `${ISLANDS.at(-1).shape.name}!` : `${ISLANDS[G.shownIsland(s)].shape.name} island`;
   return `${where} · ${fmt(s.gold)} gold`;
 }
 
@@ -59,7 +61,7 @@ export function choosePlayer(storage = globalThis.localStorage) {
         const name = document.createElement('b');
         name.textContent = p.name;
         const line = document.createElement('span');
-        line.textContent = farmLine(storage, p.id);
+        line.textContent = farmLine(storage, p.id, p.name);
         go.append(name, line);
         go.onclick = () => done(p);
         const edit = document.createElement('button');

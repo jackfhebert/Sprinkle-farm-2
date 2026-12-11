@@ -94,7 +94,7 @@ export function drawWorld(ctx, game, cam, w, h, now, ui) {
   for (const hp of game.helpers) {
     if (!on(hp.x, hp.y)) continue;
     const c = at(hp.x, hp.y);
-    items.push({ gy: hp.y + 0.55, draw: () => drawHelper(ctx, c.x, c.y, view.s, t + hashId(hp.id), { dir: hp.dir || 1, sign: hp.striking, hat: hp.hat, boss: hp.boss }) });
+    items.push({ gy: hp.y + 0.55, draw: () => drawHelper(ctx, c.x, c.y, view.s, t + hashId(hp.id), { dir: hp.dir || 1, sign: hp.striking, hat: hp.hat, boss: hp.boss, sleep: hp.asleep && !hp.striking, phase: hashId(hp.id) }) });
   }
   for (const f of game.foxes) {
     if (!on(f.x, f.y)) continue;
@@ -144,12 +144,47 @@ export function drawWorld(ctx, game, cam, w, h, now, ui) {
   for (const it of items) it.draw();
   if (ui.tumbles) ui.tumbles.splice(0, ui.tumbles.length, ...ui.tumbles.filter((tb) => now - tb.born < TUMBLE_MS));
 
+  drawSteam(ctx, game, view, t, ui.reduced);
   if (view.T < BRAMBLE_MARK_T) drawBrambleMarks(ctx, game, view, w, h, t, ui.reduced);
   drawEffects(ctx, view, ui.effects, now);
   ctx.restore();
 
   drawConfetti(ctx, ui.confetti, now);
   drawVignette(ctx, w, h);
+}
+
+/** On a coffee farm, warm steam curls up off the Coffee Cup island (once it's begun). */
+function drawSteam(ctx, game, view, t, reduced) {
+  const i = ISLANDS.findIndex((isl) => isl.shape.id === 'coffee');
+  if (i < 0) return;
+  const isl = ISLANDS[i];
+  if (!isl.tiles.some(([x, y]) => game.farm.land.has(key(x, y)))) return;
+  // Above the middle of the mug's rim.
+  const minY = Math.min(...isl.tiles.map((p) => p[1]));
+  const top = isl.tiles.filter((p) => p[1] <= minY + 2);
+  const cx = top.reduce((a, p) => a + p[0], 0) / top.length;
+  const c = view.center(cx, minY);
+  const T = view.T;
+  ctx.save();
+  ctx.lineCap = 'round';
+  for (let k = 0; k < 3; k++) {
+    const x0 = c.x + (k - 1) * T * 2.2;
+    const drift = reduced ? 0 : t * 0.8 + k * 1.7;
+    ctx.beginPath();
+    for (let j = 0; j <= 24; j++) {
+      const q = j / 24;
+      const x = x0 + Math.sin(q * 5 + drift) * T * 0.7 * (0.4 + q);
+      const y = c.y - T * 0.5 - q * T * 6;
+      if (j) ctx.lineTo(x, y); else ctx.moveTo(x, y);
+    }
+    const g = ctx.createLinearGradient(0, c.y, 0, c.y - T * 6.5);
+    g.addColorStop(0, 'rgba(255,255,255,0.55)');
+    g.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.strokeStyle = g;
+    ctx.lineWidth = Math.max(2, T * 0.45);
+    ctx.stroke();
+  }
+  ctx.restore();
 }
 
 const hashId = (id) => {

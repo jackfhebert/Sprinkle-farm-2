@@ -1,3 +1,5 @@
+// Special farms, matched by farm name: which farms have helper strikes, and
+// which are coffee farms.
 // Which farms have helper strikes (the Big Table). It's a special feature
 // for one farmer, matched by farm name. Names are kept as hashes rather than
 // written out, so this public code doesn't list anyone's name. Capitals,
@@ -22,3 +24,10 @@ const STRIKE_FARMERS = new Set(['ec1f421f']);
 
 /** Does this farmer's farm have helper strikes? */
 export const hasStrikes = (name) => STRIKE_FARMERS.has(nameHash(name));
+
+// A few grown-ups' farms are one big coffee cup (and a donut) instead of the
+// candy islands. Matched by farm name, kept as hashes like the one above.
+const COFFEE_FARMERS = new Set(['c19b2ed9', '757e3b3d', 'e69e7d88', 'e74f26b6', '2e53cc9a', 'a18b1ae3']);
+
+/** Which islands this farmer's farm uses: 'coffee' or 'candy' (see farmgrowth.js LAYOUTS). */
+export const layoutFor = (name) => (COFFEE_FARMERS.has(nameHash(name)) ? 'coffee' : 'candy');

@@ -18,7 +18,7 @@
 // Pure functions: state in, new state out. `now` (ms) and `rng` are passed
 // in so tests can control time and chance. Things the UI should react to
 // (sounds, effects) are queued in `state.events`.
-import { ISLANDS, newFarm, grow, currentIsland, progressOf } from '../farmgrowth.js';
+import { ISLANDS, newFarm, grow, currentIsland, progressOf, setLayout } from '../farmgrowth.js';
 import { HAT_COST, FOREMAN_PAY, BREAK_LOSS } from '../strikelab/talk.js';
 
 export const TILE = Object.freeze({ GRASS: 'GRASS', PLOWED: 'PLOWED', PLANTED: 'PLANTED', BRAMBLE: 'BRAMBLE' });
@@ -90,19 +90,31 @@ export const harvestValue = (cropId, plowLevel, golden = false) =>
 // ---- Map -------------------------------------------------------------------
 
 export const key = (x, y) => `${x},${y}`;
-export const TOTAL_TILES = ISLANDS.reduce((n, isl) => n + isl.tiles.length, 0);
+export let TOTAL_TILES = 0;
 const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 
 /** Which island each land tile belongs to. */
 export const ISLAND_OF = new Map();
-ISLANDS.forEach((isl, i) => isl.tiles.forEach(([x, y]) => ISLAND_OF.set(key(x, y), i)));
-
 /** Bounding box of each island, for raider entry and exit. */
-export const ISLAND_BOUNDS = ISLANDS.map((isl) => {
-  const xs = isl.tiles.map((t) => t[0]);
-  const ys = isl.tiles.map((t) => t[1]);
-  return { minX: Math.min(...xs), maxX: Math.max(...xs), minY: Math.min(...ys), maxY: Math.max(...ys) };
-});
+export let ISLAND_BOUNDS = [];
+
+/**
+ * Use a farm layout ('candy', or 'coffee' for a few grown-ups' farms; see
+ * farmgrowth.js LAYOUTS). Call it once a farmer is picked, before loading
+ * their farm.
+ */
+export function useLayout(id) {
+  setLayout(id);
+  TOTAL_TILES = ISLANDS.reduce((n, isl) => n + isl.tiles.length, 0);
+  ISLAND_OF.clear();
+  ISLANDS.forEach((isl, i) => isl.tiles.forEach(([x, y]) => ISLAND_OF.set(key(x, y), i)));
+  ISLAND_BOUNDS = ISLANDS.map((isl) => {
+    const xs = isl.tiles.map((t) => t[0]);
+    const ys = isl.tiles.map((t) => t[1]);
+    return { minX: Math.min(...xs), maxX: Math.max(...xs), minY: Math.min(...ys), maxY: Math.max(...ys) };
+  });
+}
+useLayout('candy');
 
 // ---- State -----------------------------------------------------------------
 
@@ -643,6 +655,19 @@ function brambles(s, tiles, now, rng, events) {
   return { tiles, timer };
 }
 
+// ---- Bedtime ---------------------------------------------------------------------
+// Helpers sleep from 7 in the evening until 6 in the morning, by the player's
+// own clock: they nap where they stand (no farm work, no chasing raiders, no
+// wages and no strikes), and get back to work in the morning. The farmer's
+// own taps still work.
+
+export const SLEEP_FROM = 19; // hour (local)
+export const WAKE_AT = 6;     // hour (local)
+export function helpersAsleep(now) {
+  const h = new Date(now).getHours();
+  return h >= SLEEP_FROM || h < WAKE_AT;
+}
+
 // ---- Tick ------------------------------------------------------------------------
 
 export function tick(s, now, rng = Math.random) {
@@ -661,6 +686,8 @@ export function tick(s, now, rng = Math.random) {
   let burglars = spawned.burglars;
   const raiders = () => [...foxes, ...burglars];
   const blasted = new Set();
+  const asleep = helpersAsleep(now);
+  if (s.helpers.length && asleep !== Boolean(s.asleep)) events.push({ type: asleep ? 'helpersSleep' : 'helpersWake' });
 
   // Helpers.
   const claimed = new Set(s.helpers.map((h) => h.target).filter(Boolean));
@@ -674,6 +701,14 @@ export function tick(s, now, rng = Math.random) {
       helpers.push(h);
       continue;
     }
+    if (asleep) {
+      // Bedtime: a nap right where they are.
+      if (h.target) { claimed.delete(h.target); h.target = null; }
+      h.workTimer = 0; h.path = []; h.chase = null; h.asleep = true;
+      helpers.push(h);
+      continue;
+    }
+    delete h.asleep;
     if (h.workTimer > 0) {
       // Midway through a job: finish it first.
       h.workTimer -= 1;
@@ -746,12 +781,13 @@ export function tick(s, now, rng = Math.random) {
     if (r.keep) burglarsOut.push(b);
   }
 
-  const st = strikeTick(s, helpers, gold, rng, events);
+  // Nobody's paid (or goes on strike) while they sleep.
+  const st = asleep ? { strikes: s.strikes, helpers, gold } : strikeTick(s, helpers, gold, rng, events);
 
   return disasterTick({
     ...s, tiles, gold: st.gold, harvested, collection, helpers: st.helpers,
     foxes: foxesOut, burglars: burglarsOut,
-    brambleTimer: br.timer, clock: s.clock + 1, events, roundup, strikes: st.strikes,
+    brambleTimer: br.timer, clock: s.clock + 1, events, roundup, strikes: st.strikes, asleep,
   }, now, rng);
 }
 

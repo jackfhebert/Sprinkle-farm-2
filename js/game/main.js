@@ -13,7 +13,7 @@ import { drawFox, drawHelper } from '../art/characters.js';
 import { APP_VERSION } from '../version.js';
 import { saveKeyFor } from './players.js';
 import { choosePlayer, candyIcon } from './picker.js';
-import { hasStrikes } from './strikefarm.js';
+import { hasStrikes, layoutFor } from './strikefarm.js';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('farm');
@@ -31,6 +31,7 @@ const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches 
 // Whose farm? Every visit starts on the "Who's farming?" screen.
 const player = await choosePlayer();
 const saveKey = saveKeyFor(player.id);
+G.useLayout(layoutFor(player.name)); // a few farms are a big coffee cup
 const loaded = Save.load(localStorage, saveKey);
 /** A brand-new farm: helper strikes (the Big Table) are part of it from the start. */
 const freshGame = () => ({ ...G.newGame(), strikes: G.newStrikes(true, true) });
@@ -238,6 +239,16 @@ function handleEvent(e) {
       persist();
       break;
     }
+    case 'moved':
+      showBanner(`Welcome to ${e.island} island!`, 'Your farm moved here. Same size, same gold and helpers');
+      camTarget = frameIsland();
+      break;
+    case 'helpersSleep':
+      softBanner('Goodnight, helpers!', 'They sleep from 7 pm to 6 am. You can still farm!');
+      break;
+    case 'helpersWake':
+      softBanner('Good morning!', 'The helpers are up and back at work');
+      break;
     case 'roundupReward':
       showBanner('Fox Round-Up!', e.caught
         ? `${e.caught} ${e.caught === 1 ? 'fox' : 'foxes'} found · +${fmt(e.gold)} gold`
@@ -370,6 +381,12 @@ function showBanner(title, sub) {
   $('banner').hidden = false;
   clearTimeout(bannerTimer);
   bannerTimer = setTimeout(() => { $('banner').hidden = true; }, 3500);
+}
+
+/** A banner that can wait its turn (it never covers a more important one). */
+function softBanner(title, sub) {
+  if ($('banner').hidden) showBanner(title, sub);
+  else setTimeout(() => softBanner(title, sub), 1000);
 }
 
 // ---- Input: one path for mouse, pen and touch (Pointer Events) --------------
