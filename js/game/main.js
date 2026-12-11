@@ -8,7 +8,7 @@ import { UFO_TAP, MONSTER_TAP } from '../art/disasters.js';
 import { walkTo } from './farmer.js';
 import { fmt } from './format.js';
 import { ISLANDS } from '../farmgrowth.js';
-import { CROP_BY_ID, drawCrop } from '../art/crops.js';
+import { CROP_BY_ID, drawCrop, setCropSkin } from '../art/crops.js';
 import { drawFox, drawHelper } from '../art/characters.js';
 import { APP_VERSION } from '../version.js';
 import { saveKeyFor } from './players.js';
@@ -31,7 +31,10 @@ const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches 
 // Whose farm? Every visit starts on the "Who's farming?" screen.
 const player = await choosePlayer();
 const saveKey = saveKeyFor(player.id);
-G.useLayout(layoutFor(player.name)); // a few farms are a big coffee cup
+// The Easter egg: a few farms are a big coffee cup, growing coffee, tea and biscotti.
+const coffee = layoutFor(player.name) === 'coffee';
+G.useLayout(coffee ? 'coffee' : 'candy');
+setCropSkin(coffee ? 'coffee' : 'candy');
 const loaded = Save.load(localStorage, saveKey);
 /** A brand-new farm: helper strikes (the Big Table) are part of it from the start. */
 const freshGame = () => ({ ...G.newGame(), strikes: G.newStrikes(true, true) });
@@ -177,7 +180,7 @@ function handleEvent(e) {
       persist();
       break;
     case 'unlock':
-      showBanner(`New candy: ${CROP_BY_ID[e.crop].name}!`, 'Pick it in the Planting bar');
+      showBanner(`${coffee ? 'New crop' : 'New candy'}: ${CROP_BY_ID[e.crop].name}!`, 'Pick it in the Planting bar');
       break;
     case 'collected':
       $('bookNew').hidden = false;
@@ -244,7 +247,7 @@ function handleEvent(e) {
       camTarget = frameIsland();
       break;
     case 'helpersSleep':
-      softBanner('Goodnight, helpers!', 'They sleep from 7 pm to 6 am. You can still farm!');
+      softBanner('Goodnight, helpers!', 'They sleep from 8 pm to 6 am. You can still farm!');
       break;
     case 'helpersWake':
       softBanner('Good morning!', 'The helpers are up and back at work');
@@ -630,7 +633,7 @@ function renderPicker() {
   best.dataset.crop = 'best';
   best.className = `pick best${game.selectedCrop === null ? ' on' : ''}`;
   best.setAttribute('aria-pressed', String(game.selectedCrop === null));
-  best.title = 'Always plant the newest candy';
+  best.title = coffee ? 'Always plant the newest crop' : 'Always plant the newest candy';
   best.textContent = 'Newest';
   const buttons = unlocked.slice().reverse().map((id) => {
     const b = document.createElement('button');
@@ -722,3 +725,9 @@ function renderHud() {
 }
 
 renderHud();
+
+if (coffee) {
+  $('bookTitle').textContent = 'Coffee Collection';
+  $('bookBtn').title = 'Coffee Collection book (B)';
+  document.querySelector('.pickbar')?.setAttribute('aria-label', 'Choose what to plant');
+}

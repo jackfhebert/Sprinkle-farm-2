@@ -656,12 +656,12 @@ function brambles(s, tiles, now, rng, events) {
 }
 
 // ---- Bedtime ---------------------------------------------------------------------
-// Helpers sleep from 7 in the evening until 6 in the morning, by the player's
+// Helpers sleep from 8 in the evening until 6 in the morning, by the player's
 // own clock: they nap where they stand (no farm work, no chasing raiders, no
 // wages and no strikes), and get back to work in the morning. The farmer's
 // own taps still work.
 
-export const SLEEP_FROM = 19; // hour (local)
+export const SLEEP_FROM = 20; // hour (local)
 export const WAKE_AT = 6;     // hour (local)
 export function helpersAsleep(now) {
   const h = new Date(now).getHours();

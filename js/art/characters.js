@@ -374,7 +374,7 @@ export function drawHelper(ctx, x, y, s, t, opts = {}) {
   ctx.restore();
 }
 
-/** A helper fast asleep (7 pm to 6 am): tucked in on a pillow, nightcap on, Zzz. */
+/** A helper fast asleep (8 pm to 6 am): tucked in on a pillow, nightcap on, Zzz. */
 export function drawSleepingHelper(ctx, x, y, s, t, opts = {}) {
   const breathe = Math.sin(t * 1.6 + (opts.phase ?? 0)) * 0.8;
   shadow(ctx, x, y, 20 * s, 6 * s);

@@ -77,7 +77,7 @@ Live at **https://jackfhebert.github.io/Sprinkle-farm-2/**, published from
   4. A bigger farm brings a tougher crew. The deal sets each helper's pace and wage (paid every minute,
   shown under Gold, growing with the farm), and gives top hats and a
   Foreman's star. Helpers who quit leave the farm.
-- **Bedtime**: helpers sleep from 7 pm to 6 am by the player's own clock.
+- **Bedtime**: helpers sleep from 8 pm to 6 am by the player's own clock.
   They nap where they stand, tucked in with a nightcap: no farm work, no
   chasing raiders, no wages and no strikes. The farmer's own taps still
   work, and the helpers get back to work in the morning.
