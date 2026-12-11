@@ -299,6 +299,7 @@ export function drawFox(ctx, x, y, s, t, opts = {}) {
  * hat from a Big Table deal, boss: the Foreman's gold star }
  */
 export function drawHelper(ctx, x, y, s, t, opts = {}) {
+  if (opts.sleep) return drawSleepingHelper(ctx, x, y, s, t, opts);
   const bob = opts.sign ? Math.abs(Math.sin(t * 4 + 1)) * -1.6 : Math.sin(t * 3 + 1) * 0.8;
   shadow(ctx, x, y, 15 * s, 5 * s);
   begin(ctx, x, y, s * 0.9, opts.dir || 1);
@@ -370,5 +371,44 @@ export function drawHelper(ctx, x, y, s, t, opts = {}) {
   ctx.fill();
   outline(ctx, EARTH.leafDark, 1.3);
   oval(ctx, 9, -45, 8, 2.4, EARTH.leafDark, { glossy: false, line: 1.1 });
+  ctx.restore();
+}
+
+/** A helper fast asleep (7 pm to 6 am): tucked in on a pillow, nightcap on, Zzz. */
+export function drawSleepingHelper(ctx, x, y, s, t, opts = {}) {
+  const breathe = Math.sin(t * 1.6 + (opts.phase ?? 0)) * 0.8;
+  shadow(ctx, x, y, 20 * s, 6 * s);
+  begin(ctx, x, y, s * 1.15, opts.dir || 1);
+  // Pillow, then the head on it, then a candy-striped blanket over the body.
+  oval(ctx, -13, -8, 9, 5.5, CANDY.cream, { glossy: false, line: 1.1 });
+  ball(ctx, -12, -13, 8.5, C.skin);
+  ctx.strokeStyle = '#3b2418';
+  ctx.lineWidth = 1.1;
+  ctx.lineCap = 'round';
+  for (const ex of [-15.5, -9]) { ctx.beginPath(); ctx.arc(ex, -13.5, 1.8, 0.15, Math.PI - 0.15); ctx.stroke(); }
+  ctx.fillStyle = 'rgba(255,130,120,0.45)';
+  ctx.beginPath(); ctx.arc(-17, -10.5, 1.8, 0, Math.PI * 2); ctx.arc(-7, -10.5, 1.8, 0, Math.PI * 2); ctx.fill();
+  // Nightcap with a pompom.
+  ctx.beginPath();
+  ctx.moveTo(-20, -16); ctx.quadraticCurveTo(-14, -27, -4, -20); ctx.quadraticCurveTo(-8, -15, -20, -16);
+  ctx.fillStyle = C.helperShirt; ctx.fill(); outline(ctx, C.helperShirt, 1);
+  ball(ctx, -3, -20, 2.6, CANDY.cream, { glossy: false, line: 0.9 });
+  rrect(ctx, -7, -17 - breathe, 28, 15 + breathe, 7);
+  ctx.fillStyle = litFill(ctx, 7, -8, 16, CANDY.blueberry);
+  ctx.fill();
+  outline(ctx, CANDY.blueberry, 1.2);
+  ctx.save();
+  ctx.clip();
+  ctx.fillStyle = 'rgba(255,255,255,0.35)';
+  for (let k = -5; k < 22; k += 6) ctx.fillRect(k, -19, 2.5, 19);
+  ctx.restore();
+  // Zzz, drifting up.
+  ctx.fillStyle = CANDY.grape;
+  ctx.font = '800 10px "Baloo 2", system-ui, sans-serif';
+  for (let i = 0; i < 2; i++) {
+    const z = (t * 0.5 + i * 0.5 + (opts.phase ?? 0)) % 1;
+    ctx.globalAlpha = 1 - z;
+    ctx.fillText('z', -8 + z * 10 + i * 3, -26 - z * 16);
+  }
   ctx.restore();
 }

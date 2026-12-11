@@ -5,7 +5,7 @@ import * as G from '../js/game/rules.js';
 import { serialize, deserialize, migrate, load, save, clear, SAVE_KEY, SAVE_VERSION } from '../js/game/save.js';
 import { fmt } from '../js/game/format.js';
 
-const T0 = 5_000_000;
+const T0 = new Date(2026, 0, 5, 9).getTime(); // 9 am local: the helpers are awake
 
 function memoryStorage() {
   const m = new Map();

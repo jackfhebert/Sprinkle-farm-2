@@ -5,12 +5,12 @@
 // before M5 load fine: the newer fields (collection, crop pick, sound,
 // brambles, golden crops) just take their defaults.
 import { newGame, makeHelper, TILE, ISLAND_OF, CROP_ORDER, GROW_MS, DISASTERS, key } from './rules.js';
-import { ISLANDS } from '../farmgrowth.js';
+import { ISLANDS, LAYOUT, newFarm, grow } from '../farmgrowth.js';
 
 export const SAVE_KEY = 'sprinkle-farm-v2';
 export const SAVE_VERSION = 1;
 
-const BRIDGE_KEYS = new Set(ISLANDS.flatMap((isl) => isl.bridge.map((b) => key(b.x, b.y))));
+const bridgeKeys = () => new Set(ISLANDS.flatMap((isl) => isl.bridge.map((b) => key(b.x, b.y))));
 
 /** Compact tile rows: [x, y, type, …details]. */
 function tileRow(t) {
@@ -28,6 +28,7 @@ export function serialize(s, now) {
   return JSON.stringify({
     v: SAVE_VERSION,
     savedAt: now,
+    layout: LAYOUT,
     gold: s.gold,
     plowLevel: s.plowLevel,
     helperSpeedLevel: s.helperSpeedLevel,
@@ -133,13 +134,29 @@ export function deserialize(text) {
   // The starting square is always there.
   for (const k of s.farm.land) if (!tiles[k]) tiles[k] = s.tiles[k];
   s.tiles = tiles;
+  const BRIDGE_KEYS = bridgeKeys();
   s.farm = {
     land: new Set(Object.keys(tiles)),
     bridges: new Set((data.bridges ?? []).filter((k) => BRIDGE_KEYS.has(k))),
   };
+  // A farm saved on other islands (the farm switched to the coffee islands,
+  // or back): it keeps its size, regrown as fresh grass on these islands.
+  // Gold, upgrades, helpers and the Candy Collection all stay.
+  const moved = (data.layout ?? 'candy') !== LAYOUT;
+  if (moved) {
+    const farm = newFarm();
+    grow(farm, Math.max(0, data.tiles.length - farm.land.size));
+    s.farm = farm;
+    s.tiles = {};
+    for (const k of farm.land) {
+      const [x, y] = k.split(',').map(Number);
+      s.tiles[k] = { x, y, type: TILE.GRASS };
+    }
+    s.events = [{ type: 'moved', island: ISLANDS[Math.min(ISLANDS.length - 1, 1)].shape.name }];
+  }
   const MOODS = ['delighted', 'happy', 'okay', 'grumbly', 'angry'];
   s.helpers = (data.helpers ?? []).filter(Array.isArray).map(([x, y, deal]) => {
-    const h = makeHelper(num(x, -1e3, 0), num(y, -1e3, 0));
+    const h = moved ? makeHelper(0, 0) : makeHelper(num(x, -1e3, 0), num(y, -1e3, 0));
     if (deal && typeof deal === 'object') {
       if (deal.striking === true) h.striking = true;
       if (Number.isFinite(deal.pace)) h.pace = Math.max(0.3, Math.min(2, deal.pace));

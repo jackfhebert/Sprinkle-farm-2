@@ -5,7 +5,7 @@ import * as G from '../js/game/rules.js';
 import { ISLANDS } from '../js/farmgrowth.js';
 
 const calm = () => 0.99; // no raiders spawn
-const T0 = 1_000_000;
+const T0 = new Date(2026, 0, 5, 9).getTime(); // 9 am local: the helpers are awake
 const run = (s, n, now = T0, rng = calm) => {
   for (let i = 0; i < n; i++) s = G.tick(s, now + i * G.TICK_MS, rng);
   return s;

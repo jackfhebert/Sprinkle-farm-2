@@ -5,7 +5,7 @@ import { serialize, deserialize } from '../js/game/save.js';
 import { hasStrikes, normalizeName } from '../js/game/strikefarm.js';
 import * as T from '../js/strikelab/talk.js';
 
-const T0 = 1_700_000_000_000;
+const T0 = new Date(2026, 0, 5, 9).getTime(); // 9 am local: the helpers are awake
 const rng = () => 0.5;
 
 /** A farm with n helpers and strikes switched on (or not). */

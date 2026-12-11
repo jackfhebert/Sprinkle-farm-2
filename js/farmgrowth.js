@@ -29,6 +29,7 @@ const poly = (pts) => (x, y) => {
   return inside;
 };
 const any = (...fs) => (x, y) => fs.some((f) => f(x, y));
+const ring = (cx, cy, ro, ri) => (x, y) => { const d = Math.hypot(x - cx, y - cy); return d <= ro && d >= ri; };
 const star = (cx, cy, ro, ri, n = 5) => {
   const pts = [];
   for (let i = 0; i < n * 2; i++) {
@@ -76,6 +77,24 @@ export const SHAPES = [
       rect(0.07, 0.26, 0.23, 0.77), rect(0.77, 0.26, 0.93, 0.77), poly([[0.05, 0.27], [0.25, 0.27], [0.15, 0.07]]), poly([[0.75, 0.27], [0.95, 0.27], [0.85, 0.07]]),
       rect(0.25, 0.37, 0.31, 0.42), rect(0.69, 0.37, 0.75, 0.42)),
   },
+];
+
+/**
+ * The coffee farm (a few grown-ups' farms, see strikefarm.js): the same 3×3
+ * start, then one big Coffee Cup island (mug, handle and saucer) and a Donut.
+ */
+export const COFFEE_SHAPES = [
+  SHAPES[0],
+  {
+    id: 'coffee', name: 'Coffee Cup', w: 40, h: 30,
+    inside: any(
+      poly([[0.1, 0.14], [0.7, 0.14], [0.64, 0.62], [0.16, 0.62]]), // the mug
+      ellipse(0.4, 0.14, 0.3, 0.07),                                // its rim
+      (x, y) => x > 0.66 && ring(0.71, 0.36, 0.19, 0.1)(x, y),      // the handle
+      ellipse(0.4, 0.66, 0.4, 0.09),                                // the saucer
+    ),
+  },
+  { id: 'donut', name: 'Donut', w: 22, h: 22, inside: ring(0.5, 0.5, 0.5, 0.2) },
 ];
 
 const key = (x, y) => `${x},${y}`;
@@ -135,14 +154,14 @@ const GAP = 3; // empty tiles between islands, crossed by a bridge
  * existing island by a straight (or L-shaped) bridge.
  * Returns [{ shape, tiles: [[x,y]], center: [x,y], bridge: [{x,y,dir}], landing: [x,y] }].
  */
-function layout() {
+function layout(shapes) {
   const islands = [];
   const taken = new Set(); // land tiles plus a GAP-wide margin
   const land = [];
   const mark = (x, y) => {
     for (let dy = -GAP; dy <= GAP; dy++) for (let dx = -GAP; dx <= GAP; dx++) taken.add(key(x + dx, y + dy));
   };
-  SHAPES.forEach((shape, i) => {
+  shapes.forEach((shape, i) => {
     const local = rasterize(shape);
     let ox = 0, oy = 0;
     if (i > 0) {
@@ -180,7 +199,19 @@ function layout() {
   return islands;
 }
 
-export const ISLANDS = layout();
+/** Every farm layout: the usual candy islands, and the coffee farm. */
+export const LAYOUTS = { candy: layout(SHAPES), coffee: layout(COFFEE_SHAPES) };
+
+/**
+ * The islands of the farm being played (a live binding: setLayout switches
+ * it, once a farmer is picked). Defaults to the candy islands.
+ */
+export let ISLANDS = LAYOUTS.candy;
+export let LAYOUT = 'candy';
+export function setLayout(id) {
+  LAYOUT = LAYOUTS[id] ? id : 'candy';
+  ISLANDS = LAYOUTS[LAYOUT];
+}
 
 /** The starting farm: the 3×3 square island. */
 export function newFarm() {
