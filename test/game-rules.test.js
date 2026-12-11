@@ -74,7 +74,7 @@ test('land is priced against par: from tens of gold to ~10^16 for the castle', (
   assert.deepEqual(G.UNLOCK_PLOW.slice(0, 6), [1, 2, 3, 5, 7, 11]);
   assert.equal(G.UNLOCK_PLOW.at(-1), 97);
   let prev = 0;
-  for (let t = 9; t <= G.TOTAL_TILES; t += 7) {
+  for (let t = 9; t < G.LADDER_TILES; t += 7) {
     const c = G.landCost({ farm: { land: { size: t } } });
     assert.ok(c > prev, `rises at ${t}`);
     assert.ok(Number.isFinite(c));
@@ -247,15 +247,34 @@ test('tick and actions never mutate their input', () => {
   assert.equal(JSON.stringify({ ...s, farm: [...s.farm.land, ...s.farm.bridges] }), snap);
 });
 
-test('100 islands: land prices climb over the first 12 islands as before, then stay at the top of the ladder', () => {
+test('100 islands: land prices climb over the first 12 islands, then drop to a flat, cheaper price', () => {
   const classic = ISLANDS.slice(0, 12).reduce((n, i) => n + i.tiles.length, 0);
   assert.equal(G.LADDER_TILES, classic, 'the price curve still spans the original islands');
   assert.ok(G.TOTAL_TILES > classic * 5);
   const top = G.parValue(classic);
   assert.equal(G.parValue(classic * 3), top);
   assert.equal(G.parValue(G.TOTAL_TILES), top);
-  // A chunk always costs a few whole-farm harvests at par, so the pace stays the same.
+  // Past the castle the chunk and its price stop growing: a share of the castle's last price.
+  const castle = Math.floor(G.LAND_CYCLES * classic * top);
   const s = growTo(G.newGame(), classic + 3000);
   assert.ok(G.islandIndex(s) > 12, 'past the castle');
-  assert.equal(G.landCost(s), Math.floor(G.LAND_CYCLES * G.tileCount(s) * top));
+  assert.equal(G.landCost(s), Math.floor(castle * G.NEW_ISLAND_PRICE));
+  assert.equal(G.landChunk(s), 3 + Math.floor(classic / 100));
+  assert.equal(G.landCost(growTo(s, G.TOTAL_TILES - 50)), G.landCost(s));
+});
+
+test('100 islands: a new island\'s bonus is one chunk, so islands never pay for themselves', () => {
+  let s = growTo(G.newGame(), G.LADDER_TILES + 10);
+  for (let n = 0; n < 5; n++) {
+    const start = G.islandIndex(s);
+    let spent = 0, back = 0;
+    while (G.islandIndex(s) === start) {
+      const cost = G.landCost(s);
+      s = G.buyLand({ ...s, gold: cost, events: [] });
+      spent += cost; back += s.gold;
+      const won = s.events.find((e) => e.type === 'island');
+      if (won) assert.equal(won.bonus, cost);
+    }
+    assert.ok(spent - back >= 2 * G.landCost(s), `island ${start + 1} costs more than its bonus`);
+  }
 });

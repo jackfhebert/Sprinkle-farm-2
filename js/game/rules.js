@@ -36,9 +36,16 @@ export const HELPER_BASE = 500;
 export const HELPER_GROWTH = 1.6;
 export const TILES_PER_HELPER = 20;
 /** A Grow Farm chunk costs about this many whole-farm harvests "at par". */
-export const LAND_CYCLES = 3;
+export const LAND_CYCLES = 1.5;
+/**
+ * Past the classic islands there are no new crops, so income levels off:
+ * land there is priced at this share of the Candy Castle's, in chunks that
+ * stop growing, so a new island takes minutes rather than hours.
+ */
+export const NEW_ISLAND_PRICE = 0.1;
 /** Shape of the par crop ladder over the farm: < 1 front-loads it. */
 export const PAR_CURVE = 0.6;
+/** Finishing a classic island pays this many chunks; a new island pays one, so it never pays for the next. */
 export const ISLAND_BONUS_CHUNKS = 3;
 export const MAX_FOX_GROUP = 8;
 
@@ -198,7 +205,7 @@ export const speedCost = (s) => Math.floor(SPEED_BASE * Math.pow(2, s.helperSpee
 export const helperCost = (s) => Math.floor(HELPER_BASE * Math.pow(HELPER_GROWTH, s.helpers.filter((h) => !h.robot).length));
 export const helperCap = (s) => Math.max(1, Math.floor(tileCount(s) / TILES_PER_HELPER));
 /** Tiles per Grow Farm purchase: 3, rising slowly with the farm. */
-export const landChunk = (s) => 3 + Math.floor(tileCount(s) / 100);
+export const landChunk = (s) => 3 + Math.floor(Math.min(tileCount(s), LADDER_TILES) / 100);
 
 /**
  * Land is priced against "par": the crop and Plow level a player would
@@ -217,7 +224,11 @@ export function parValue(tiles) {
   const geo = (a, b) => a ** (1 - f) * b ** f;
   return geo(CROP_VALUES[CROP_ORDER[i]], CROP_VALUES[CROP_ORDER[j]]) * geo(UNLOCK_PLOW[i], UNLOCK_PLOW[j]);
 }
-export const landCost = (s) => Math.floor(LAND_CYCLES * tileCount(s) * parValue(tileCount(s)));
+export function landCost(s) {
+  const tiles = tileCount(s);
+  const cost = LAND_CYCLES * Math.min(tiles, LADDER_TILES) * parValue(tiles);
+  return Math.floor(tiles >= LADDER_TILES && LADDER_TILES < TOTAL_TILES ? cost * NEW_ISLAND_PRICE : cost);
+}
 
 // ---- Working a tile ----------------------------------------------------------
 
@@ -380,7 +391,7 @@ export function buyLand(s) {
   const next = { ...s, farm, tiles, gold, events };
   const after = islandIndex(next);
   for (let i = before; i < after; i++) {
-    const bonus = ISLAND_BONUS_CHUNKS * landCost(next);
+    const bonus = (i < CLASSIC_ISLANDS ? ISLAND_BONUS_CHUNKS : 1) * cost;
     gold += bonus;
     events.push({ type: 'island', island: i, bonus });
   }
