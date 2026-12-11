@@ -81,11 +81,6 @@ Live at **https://jackfhebert.github.io/Sprinkle-farm-2/**, published from
   They nap where they stand, tucked in with a nightcap: no farm work, no
   chasing raiders, no wages and no strikes. The farmer's own taps still
   work, and the helpers get back to work in the morning.
-- **Coffee farms**: a few grown-ups' farms (matched by farm name, kept as
-  hashes in `js/game/strikefarm.js`) grow one big steaming **Coffee Cup**
-  island and a **Donut** island instead of the candy islands. A farm that
-  switches islands keeps its size, gold, upgrades and helpers, regrown as
-  fresh grass on the new islands.
 - **Disasters** (in the farm's menu, for every farmer): silly candy
   disasters to set off on purpose, one at a time, on the island with the
   most crops. A **Gumdrop UFO** beams up crops (tap it 10 times and it
