@@ -230,7 +230,7 @@ function handleEvent(e) {
       showBanner(...say);
       // Leave headroom above the island: these disasters are giants.
       const box = islandBox(e.island);
-      box.minY -= 3;
+      box.minY -= 8;
       camTarget = Cam.frame(box, W, H - 160, { pad: hudPad() });
       break;
     }

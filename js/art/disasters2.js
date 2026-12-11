@@ -23,9 +23,9 @@ const TAU = Math.PI * 2;
  * be huge, towering over the farm like a proper movie monster.
  */
 export const SIZE = Object.freeze({
-  tornado: 2.6, meteor: 3.2, snail: 3, volcano: 3.2, bubble: 2.2, robot: 3.6, cloud: 2.4, egg: 3.6, dino: 3.4,
+  tornado: 4.2, meteor: 5, snail: 6, volcano: 6.4, bubble: 3.5, robot: 7.2, cloud: 4, egg: 6.5, dino: 6.5,
 });
-const CLOUD_UP = 190;
+const CLOUD_UP = 330;
 const tap = (kind, up, r) => ({ up: up * (SIZE[kind] ?? 1), r: r * (SIZE[kind] ?? 1) });
 export const TAPS = Object.freeze({
   tornado: tap('tornado', 60, 44),
@@ -35,8 +35,8 @@ export const TAPS = Object.freeze({
   bubble: tap('bubble', 0, 22),
   cloud: { up: CLOUD_UP, r: 46 * SIZE.cloud },
 });
-export const METEOR_SKY = 240;     // how high a meteor starts, in art units
-export const BUBBLE_ARC = 130;     // how high a soda bubble flies
+export const METEOR_SKY = 420;     // how high a meteor starts, in art units
+export const BUBBLE_ARC = 260;     // how high a soda bubble flies
 
 /** How high a target is drawn above its ground spot (art units). */
 export function heightOf(target) {
@@ -83,7 +83,7 @@ export function drawTornado(ctx, x, y, s0, t, opts = {}) {
   eyes(ctx, fx, fy, 7, 4, t, hits >= need - 2);
   smile(ctx, fx, fy + 12, 6, true);
   ctx.restore();
-  meter(ctx, x, y - 122 * s, s0, hits, need, CANDY.bubblegum);
+  meter(ctx, x, y + 16 * s0, s0, hits, need, CANDY.bubblegum);
 }
 
 // ---- Tile messes -----------------------------------------------------------------------
@@ -272,7 +272,7 @@ export function drawSnail(ctx, x, y, s0, t, opts = {}) {
   ctx.stroke();
   gloss(ctx, -10, -38, 12);
   ctx.restore();
-  meter(ctx, x, y - 70 * s * 1.3, s0, opts.fed ?? 0, opts.need ?? 4, CANDY.lime);
+  meter(ctx, x, y + 16 * s0, s0, opts.fed ?? 0, opts.need ?? 4, CANDY.lime);
 }
 
 /** A crunchy lettuce laid out for the snail. */
@@ -328,7 +328,7 @@ export function drawVolcano(ctx, x, y, s0, t, opts = {}) {
   eyes(ctx, 0, -24, 6, 3.5, t);
   smile(ctx, 0, -14, 5, true);
   ctx.restore();
-  if (opts.need) meter(ctx, x, y - 96 * s0 * SIZE.volcano / 1.4 * 1.1, s0, opts.popped ?? 0, opts.need, CANDY.tangerine);
+  if (opts.need) meter(ctx, x, y + 16 * s0, s0, opts.popped ?? 0, opts.need, CANDY.tangerine);
 }
 
 /** A fizzy soda bubble flying through the air (ground point x, y; arc: 0..1 height). */
@@ -418,7 +418,7 @@ export function drawRobot(ctx, x, y, s0, t, opts = {}) {
   ball(ctx, -9, -59, 1.8, CANDY.bubblegum, { glossy: false, line: 0 });
   ball(ctx, 9, -59, 1.8, CANDY.bubblegum, { glossy: false, line: 0 });
   ctx.restore();
-  if (!friendly) meter(ctx, x, y - 92 * s, s0, opts.pressed ?? 0, need, CANDY.mint);
+  if (!friendly) meter(ctx, x, y + 16 * s0, s0, opts.pressed ?? 0, need, CANDY.mint);
 }
 
 // ---- Lollipop Lightning Storm ----------------------------------------------------------
@@ -559,7 +559,7 @@ export function drawDino(ctx, x, y, s0, t, opts = {}) {
   ctx.fill();
   outline(ctx, CANDY.mint, 1);
   ctx.restore();
-  if (!opts.pet && opts.need) meter(ctx, x, y - 50 * s, s0, opts.catches ?? 0, opts.need, CANDY.lime);
+  if (!opts.pet && opts.need) meter(ctx, x, y + 16 * s0, s0, opts.catches ?? 0, opts.need, CANDY.lime);
 }
 
 /** Pet dino colours: each pet a different candy colour. */

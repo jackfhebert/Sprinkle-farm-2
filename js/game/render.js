@@ -61,7 +61,7 @@ export function drawWorld(ctx, game, cam, w, h, now, ui) {
   } else if (!ui.reduced && STOMPERS.has(game.disaster?.kind)) {
     // Giants shake the ground with every step (a thump as each foot lands).
     const thump = Math.abs(Math.cos(t * 4)) ** 12;
-    ctx.translate(0, thump * Math.max(1.5, view.T * 0.06));
+    ctx.translate(Math.sin(t * 37) * thump * view.T * 0.04, thump * Math.max(3, view.T * 0.14));
   }
 
   drawSky(ctx, cam, w, h);

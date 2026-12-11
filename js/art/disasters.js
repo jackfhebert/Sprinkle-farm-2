@@ -6,9 +6,11 @@ import { ball, oval, outline, gloss, shadow, shade, sparkle } from './kit.js';
 import { CANDY, EARTH } from './palette.js';
 
 /** How big the UFO and the monster are drawn, and where to tap them (art units above the ground point). */
-export const UFO_SIZE = 4;
-export const MONSTER_SIZE = 3.4;
-export const UFO_TAP = { up: 58 * UFO_SIZE, r: 34 * UFO_SIZE };
+export const UFO_SIZE = 8;
+export const MONSTER_SIZE = 7;
+/** How high the UFO hovers over the ground, in art units (it's huge, but stays on screen). */
+export const UFO_HOVER = 250;
+export const UFO_TAP = { up: UFO_HOVER, r: 34 * UFO_SIZE };
 export const MONSTER_TAP = { up: 42 * MONSTER_SIZE, r: 36 * MONSTER_SIZE };
 
 export function eyes(ctx, x, y, gap, r, t, sleepy = false) {
@@ -47,7 +49,7 @@ export function smile(ctx, x, y, w, open = false) {
  */
 export function drawUfo(ctx, x, y, s0, t, opts = {}) {
   const s = s0 * UFO_SIZE;
-  const hover = 58 + Math.sin(t * 3) * 3;
+  const hover = (UFO_HOVER + Math.sin(t * 3) * 8) / UFO_SIZE;
   shadow(ctx, x, y, 22 * s, 7 * s, 0.25);
   if (opts.beam > 0) {
     // A soft lemon tractor beam with rising sparkles.
@@ -97,7 +99,7 @@ export function drawUfo(ctx, x, y, s0, t, opts = {}) {
     ball(ctx, Math.cos(a) * -26, 2 + Math.sin(a) * 4, 2.3, on ? lights[i % lights.length] : CANDY.cream, { glossy: false, line: 0.8 });
   }
   ctx.restore();
-  meter(ctx, x, y - (hover + 26) * s, s0, opts.hits ?? 0, opts.need ?? 10, CANDY.strawberry);
+  meter(ctx, x, y + 16 * s0, s0, opts.hits ?? 0, opts.need ?? 10, CANDY.strawberry);
 }
 
 /** A row of little dots: how many bonks (or gummies) so far, out of need. */
@@ -208,7 +210,7 @@ export function drawMonster(ctx, x, y, s0, t, opts = {}) {
   ball(ctx, -12, -52, 2.5, CANDY.bubblegum, { glossy: false, line: 0.3 });
   ball(ctx, 12, -52, 2.5, CANDY.bubblegum, { glossy: false, line: 0.3 });
   ctx.restore();
-  meter(ctx, x, y - 92 * s, s0, fed, need, CANDY.strawberry);
+  meter(ctx, x, y + 16 * s0, s0, fed, need, CANDY.strawberry);
 }
 
 /** The gummy statue a fed-up Gummy Monster curls into, fast asleep. */
