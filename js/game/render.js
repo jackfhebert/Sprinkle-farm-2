@@ -24,6 +24,8 @@ import { sparkle } from '../art/kit.js';
 import { CANDY, EARTH, SPRINKLES } from '../art/palette.js';
 
 const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+/** Disasters big enough to shake the ground as they walk. */
+const STOMPERS = new Set(['monster', 'robot']);
 const ART_TYPE = { GRASS: 'grass', PLOWED: 'plowed', PLANTED: 'planted', BRAMBLE: 'bramble' };
 const POP_MS = 520;
 const TUMBLE_MS = 650;
@@ -56,6 +58,10 @@ export function drawWorld(ctx, game, cam, w, h, now, ui) {
   if (!ui.reduced && ui.shakeUntil > now) {
     const k = (ui.shakeUntil - now) / 250;
     ctx.translate(Math.sin(now * 0.09) * 3 * k, Math.cos(now * 0.11) * 2 * k);
+  } else if (!ui.reduced && STOMPERS.has(game.disaster?.kind)) {
+    // Giants shake the ground with every step (a thump as each foot lands).
+    const thump = Math.abs(Math.cos(t * 4)) ** 12;
+    ctx.translate(0, thump * Math.max(1.5, view.T * 0.06));
   }
 
   drawSky(ctx, cam, w, h);
@@ -583,7 +589,7 @@ function drawEffects(ctx, view, fx, now) {
     ctx.globalAlpha = Math.max(0, 1 - (age * 1000) / p.life);
     if (p.bolt) {
       const from = view.center(p.cx, p.cy);
-      drawBolt(ctx, from.x, from.y - TAPS.cloud.up * view.s + 20 * view.s, c.x, c.y, view.s, (age * 1000) / p.life);
+      drawBolt(ctx, from.x, from.y - TAPS.cloud.up * view.s + 30 * view.s, c.x, c.y, view.s, (age * 1000) / p.life);
     } else if (p.text) {
       ctx.font = `800 ${p.size}px "Baloo 2", system-ui, sans-serif`;
       ctx.textAlign = 'center';

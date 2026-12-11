@@ -228,7 +228,10 @@ function handleEvent(e) {
         dino: ['A giant Dino Egg!', 'Something is hatching... catch the baby dino!'],
       }[e.kind];
       showBanner(...say);
-      camTarget = Cam.frame(islandBox(e.island), W, H - 160, { pad: hudPad() });
+      // Leave headroom above the island: these disasters are giants.
+      const box = islandBox(e.island);
+      box.minY -= 3;
+      camTarget = Cam.frame(box, W, H - 160, { pad: hudPad() });
       break;
     }
     case 'disasterOver': {

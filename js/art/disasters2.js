@@ -18,13 +18,22 @@ const TAU = Math.PI * 2;
  * up (how high its middle is) and r (how far from there still counts).
  * Falling meteors and flying bubbles add their height (see heightOf).
  */
+/**
+ * How big each disaster is drawn, times its plain size. These are meant to
+ * be huge, towering over the farm like a proper movie monster.
+ */
+export const SIZE = Object.freeze({
+  tornado: 2.6, meteor: 3.2, snail: 3, volcano: 3.2, bubble: 2.2, robot: 3.6, cloud: 2.4, egg: 3.6, dino: 3.4,
+});
+const CLOUD_UP = 190;
+const tap = (kind, up, r) => ({ up: up * (SIZE[kind] ?? 1), r: r * (SIZE[kind] ?? 1) });
 export const TAPS = Object.freeze({
-  tornado: { up: 60, r: 44 },
-  robot: { up: 70, r: 44 },
-  dino: { up: 26, r: 32 },
-  meteor: { up: 0, r: 32 },
-  bubble: { up: 0, r: 22 },
-  cloud: { up: 120, r: 46 },
+  tornado: tap('tornado', 60, 44),
+  robot: tap('robot', 50, 31),
+  dino: tap('dino', 23, 28),
+  meteor: tap('meteor', 0, 21),
+  bubble: tap('bubble', 0, 22),
+  cloud: { up: CLOUD_UP, r: 46 * SIZE.cloud },
 });
 export const METEOR_SKY = 240;     // how high a meteor starts, in art units
 export const BUBBLE_ARC = 130;     // how high a soda bubble flies
@@ -39,7 +48,8 @@ export function heightOf(target) {
 // ---- Cotton Candy Tornado --------------------------------------------------------------
 
 /** A swirly pink-and-blue cotton candy twister with a happy face. held: crops spinning in it. */
-export function drawTornado(ctx, x, y, s, t, opts = {}) {
+export function drawTornado(ctx, x, y, s0, t, opts = {}) {
+  const s = s0 * SIZE.tornado;
   const hits = opts.hits ?? 0;
   const need = opts.need ?? 10;
   const slow = 1 - (hits / need) * 0.6;
@@ -73,7 +83,7 @@ export function drawTornado(ctx, x, y, s, t, opts = {}) {
   eyes(ctx, fx, fy, 7, 4, t, hits >= need - 2);
   smile(ctx, fx, fy + 12, 6, true);
   ctx.restore();
-  meter(ctx, x, y - 122 * s, s, hits, need, CANDY.bubblegum);
+  meter(ctx, x, y - 122 * s, s0, hits, need, CANDY.bubblegum);
 }
 
 // ---- Tile messes -----------------------------------------------------------------------
@@ -173,7 +183,8 @@ export const PILE_MESSES = new Set(['snow', 'blob', 'goo']);
 // ---- Marshmallow Meteors ---------------------------------------------------------------
 
 /** A marshmallow falling on ground point (x, y); fall: 1 just appeared … 0 landing. */
-export function drawMeteor(ctx, x, y, s, t, fall) {
+export function drawMeteor(ctx, x, y, s0, t, fall) {
+  const s = s0 * SIZE.meteor;
   // A growing target ring on the ground shows where it'll land.
   ctx.save();
   ctx.globalAlpha = 0.35 + (1 - fall) * 0.4;
@@ -186,8 +197,8 @@ export function drawMeteor(ctx, x, y, s, t, fall) {
   ctx.restore();
   const h = 14 + fall * METEOR_SKY;
   ctx.save();
-  ctx.translate(x + fall * 40 * s, y - h * s);
-  ctx.scale(s * 1.5, s * 1.5);
+  ctx.translate(x + fall * 40 * s0, y - h * s0);
+  ctx.scale(s, s);
   // A toasty sparkly tail.
   for (let i = 1; i <= 5; i++) {
     ctx.globalAlpha = 0.5 - i * 0.08;
@@ -212,7 +223,8 @@ export function drawMeteor(ctx, x, y, s, t, fall) {
 // ---- Giant Hungry Snail ----------------------------------------------------------------
 
 /** A big, slow, smiley snail with a swirly lollipop shell. fed/need: lettuces eaten. */
-export function drawSnail(ctx, x, y, s, t, opts = {}) {
+export function drawSnail(ctx, x, y, s0, t, opts = {}) {
+  const s = s0 * SIZE.snail / 1.3;
   const dir = opts.dir ?? 1;
   const full = (opts.fed ?? 0) >= (opts.need ?? 4);
   shadow(ctx, x, y, 30 * s, 8 * s, 0.25);
@@ -260,7 +272,7 @@ export function drawSnail(ctx, x, y, s, t, opts = {}) {
   ctx.stroke();
   gloss(ctx, -10, -38, 12);
   ctx.restore();
-  meter(ctx, x, y - 70 * s, s, opts.fed ?? 0, opts.need ?? 4, CANDY.lime);
+  meter(ctx, x, y - 70 * s * 1.3, s0, opts.fed ?? 0, opts.need ?? 4, CANDY.lime);
 }
 
 /** A crunchy lettuce laid out for the snail. */
@@ -278,7 +290,7 @@ export function drawLettuce(ctx, x, y, s, t) {
 
 /** A little fizzy soda volcano with a bottle-cap rim. */
 export function drawVolcano(ctx, x, y, s0, t, opts = {}) {
-  const s = s0 * 1.4;
+  const s = s0 * SIZE.volcano;
   shadow(ctx, x, y, 34 * s, 10 * s, 0.25);
   ctx.save();
   ctx.translate(x, y);
@@ -316,15 +328,16 @@ export function drawVolcano(ctx, x, y, s0, t, opts = {}) {
   eyes(ctx, 0, -24, 6, 3.5, t);
   smile(ctx, 0, -14, 5, true);
   ctx.restore();
-  if (opts.need) meter(ctx, x, y - 96 * s, s0, opts.popped ?? 0, opts.need, CANDY.tangerine);
+  if (opts.need) meter(ctx, x, y - 96 * s0 * SIZE.volcano / 1.4 * 1.1, s0, opts.popped ?? 0, opts.need, CANDY.tangerine);
 }
 
 /** A fizzy soda bubble flying through the air (ground point x, y; arc: 0..1 height). */
-export function drawBubble(ctx, x, y, s, t, arc) {
+export function drawBubble(ctx, x, y, s0, t, arc) {
+  const s = s0 * SIZE.bubble;
   shadow(ctx, x, y, 8 * s, 3 * s, 0.15);
   const h = 18 + arc * BUBBLE_ARC;
   ctx.save();
-  ctx.translate(x, y - h * s);
+  ctx.translate(x, y - h * s0);
   ctx.scale(s, s);
   ctx.beginPath();
   ctx.arc(0, 0, 10, 0, TAU);
@@ -350,7 +363,7 @@ export function drawBubble(ctx, x, y, s, t, arc) {
  */
 export function drawRobot(ctx, x, y, s0, t, opts = {}) {
   const friendly = Boolean(opts.friendly);
-  const s = s0 * (friendly ? 0.7 : 1.4);
+  const s = s0 * (friendly ? 0.7 : SIZE.robot);
   const step = Math.sin(t * (friendly ? 8 : 4));
   shadow(ctx, x, y, 22 * s, 7 * s, 0.25);
   ctx.save();
@@ -405,15 +418,16 @@ export function drawRobot(ctx, x, y, s0, t, opts = {}) {
   ball(ctx, -9, -59, 1.8, CANDY.bubblegum, { glossy: false, line: 0 });
   ball(ctx, 9, -59, 1.8, CANDY.bubblegum, { glossy: false, line: 0 });
   ctx.restore();
-  if (!friendly) meter(ctx, x, y - 126 * s0, s0, opts.pressed ?? 0, need, CANDY.mint);
+  if (!friendly) meter(ctx, x, y - 92 * s, s0, opts.pressed ?? 0, need, CANDY.mint);
 }
 
 // ---- Lollipop Lightning Storm ----------------------------------------------------------
 
 /** A cloud: grumpy-cute grey-grape storm cloud, or (rain) a happy sky-blue rain cloud. */
-export function drawCloud(ctx, x, y, s, t, opts = {}) {
+export function drawCloud(ctx, x, y, s0, t, opts = {}) {
   const rain = Boolean(opts.rain);
-  const h = TAPS.cloud.up;
+  const h = CLOUD_UP;
+  const s = s0 * SIZE.cloud;
   shadow(ctx, x, y, 30 * s, 9 * s, rain ? 0.12 : 0.22);
   if (rain) {
     ctx.save();
@@ -423,7 +437,7 @@ export function drawCloud(ctx, x, y, s, t, opts = {}) {
     for (let i = 0; i < 10; i++) {
       const k = (t * 2.2 + i * 0.37) % 1;
       const dx = (i / 9 - 0.5) * 50 * s;
-      const yy = y - (h - 10) * s + k * (h - 10) * s;
+      const yy = y - (h - 10) * s0 + k * (h - 10) * s0;
       ctx.globalAlpha = 0.8 - k * 0.5;
       ctx.beginPath();
       ctx.moveTo(x + dx, yy);
@@ -433,7 +447,7 @@ export function drawCloud(ctx, x, y, s, t, opts = {}) {
     ctx.restore();
   }
   ctx.save();
-  ctx.translate(x, y - (h + Math.sin(t * 1.5 + x) * 3) * s);
+  ctx.translate(x, y - (h + Math.sin(t * 1.5 + x) * 3) * s0);
   ctx.scale(s, s);
   const c = rain ? mix(CANDY.sky, '#ffffff', 0.45) : mix(CANDY.grape, EARTH.stone, 0.45);
   ball(ctx, -18, 4, 14, c, { glossy: false, line: 1.2 });
@@ -483,8 +497,9 @@ export function drawBolt(ctx, x, top, x2, y, s, k) {
 // ---- Dino Egg and baby dino --------------------------------------------------------------
 
 /** The giant speckled candy egg, wobbling more as it gets ready to hatch (k 0..1). */
-export function drawEgg(ctx, x, y, s, t, k = 0) {
-  shadow(ctx, x, y, 18 * s, 6 * s, 0.25);
+export function drawEgg(ctx, x, y, s0, t, k = 0) {
+  const s = s0 * SIZE.egg / 1.2;
+  shadow(ctx, x, y, 18 * s * 1.2, 6 * s * 1.2, 0.25);
   ctx.save();
   ctx.translate(x, y);
   ctx.scale(s * 1.2, s * 1.2);
@@ -513,7 +528,7 @@ export function drawEgg(ctx, x, y, s, t, k = 0) {
 
 /** A baby candy dino: round, green, spotty, with a half-shell hat. pet: smaller and calm. */
 export function drawDino(ctx, x, y, s0, t, opts = {}) {
-  const s = s0 * (opts.pet ? 0.65 : 1.15);
+  const s = s0 * (opts.pet ? 0.65 : SIZE.dino);
   const dir = opts.dir || 1;
   const run = opts.still ? 0 : Math.abs(Math.sin(t * (opts.pet ? 8 : 12)));
   const hop = (opts.hop ?? 0) * 14;
@@ -544,7 +559,7 @@ export function drawDino(ctx, x, y, s0, t, opts = {}) {
   ctx.fill();
   outline(ctx, CANDY.mint, 1);
   ctx.restore();
-  if (!opts.pet && opts.need) meter(ctx, x, y - 58 * s0, s0, opts.catches ?? 0, opts.need, CANDY.lime);
+  if (!opts.pet && opts.need) meter(ctx, x, y - 50 * s, s0, opts.catches ?? 0, opts.need, CANDY.lime);
 }
 
 /** Pet dino colours: each pet a different candy colour. */
