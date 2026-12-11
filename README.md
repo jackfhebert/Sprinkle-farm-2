@@ -45,6 +45,15 @@ Live at **https://jackfhebert.github.io/Sprinkle-farm-2/**, published from
   in three is **rainy**: grey clouds, puddles, and a rainbow when the rain
   stops at the end. `fox-lab.html?weather=rain` (or `night`, `golden`)
   picks one to try out.
+  At night, two **skunks** and two **opossums** (`js/art/critters.js`) hide
+  in the crops too, so grabbing every rustle doesn't pay: look first, and
+  only catch the foxes. Bump into a skunk and it sprays (PEE-YOO!): the
+  farmer is stuck holding his nose for a few seconds, and every fox nearby
+  says "Ew, stinky!" and runs off the field for the rest of the round.
+  Bump into an opossum and it faints dramatically, then springs up
+  ("Ta-da! Just kidding!"); while the farmer stands there puzzled, the
+  nearest fox tiptoes off with a candy. Critters waddle to new clumps now
+  and then. The end card says how many times you got skunked.
 - **The Big Table prototype** (`strike-lab.html`): a try-out of helper
   strikes. The crew is on strike, and it's a negotiation, Monkey Island
   style: pick what to say from a short list of lines (never more than 4;
