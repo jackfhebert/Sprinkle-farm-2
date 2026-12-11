@@ -178,21 +178,215 @@ test('random disasters: switched on, one comes along after the wait; the switch 
 });
 
 test('fuzz: disasters never lose land, helpers or gold, and always end', () => {
-  for (let seed = 1; seed <= 30; seed++) {
+  for (let seed = 1; seed <= 65; seed++) {
     const rng = mulberry32(seed);
     let s = { ...cropFarm(), helpers: [G.makeHelper(0, 0), G.makeHelper(1, 0)] };
-    const kind = G.DISASTERS[seed % 3];
+    const kind = G.DISASTERS[seed % G.DISASTERS.length];
     s = G.startDisaster(s, kind, T0, rng);
     let gold = s.gold;
     for (let i = 0; i < 3000 && s.disaster; i++) {
       if (rng() < 0.05) s = kind === 'ufo' ? G.bonkUfo(s, T0) : kind === 'monster' ? G.feedMonster(s) : s;
+      if (rng() < 0.05) { const t = G.disasterTargets(s); if (t.length) s = G.tapDisaster(s, t[0].id, T0 + i * 100, rng); }
+      if (rng() < 0.05) { const t = Object.values(s.tiles)[Math.floor(rng() * Object.keys(s.tiles).length)]; s = G.tapDisasterTile(s, t.x, t.y) ?? s; }
       s = G.tick(s, T0 + i * 100, rng);
       [, s] = G.takeEvents(s);
       assert.ok(s.gold >= gold, 'gold never drops');
       gold = s.gold;
     }
     assert.equal(s.disaster, null, `${kind} ended (seed ${seed})`);
-    assert.equal(s.helpers.length, 2);
+    assert.ok(s.helpers.length >= 2);
     assert.equal(Object.keys(s.tiles).length, s.farm.land.size);
   }
+});
+
+
+// ---- The second wave ------------------------------------------------------------------
+
+const NEW = ['tornado', 'flood', 'meteor', 'snail', 'volcano', 'blob', 'robot', 'blizzard', 'storm', 'dino'];
+
+/** Tick a disaster along, calling act(s, i) first each tick. */
+function play(s, act, ticks = 2000, rng = () => 0.5) {
+  const events = [];
+  for (let i = 0; i < ticks && s.disaster; i++) {
+    s = act(s, i) ?? s;
+    s = G.tick(s, T0 + i * 100, rng);
+    const [ev, n] = G.takeEvents(s);
+    events.push(...ev);
+    s = n;
+  }
+  return [s, events];
+}
+const over = (ev) => ev.find((e) => e.type === 'disasterOver');
+const tapAll = (s, i) => { for (const t of G.disasterTargets(s)) s = G.tapDisaster(s, t.id, T0 + i * 100); return s; };
+const cleanAll = (s, i) => {
+  for (const t of Object.values(s.tiles)) if (t.mess) s = G.clickTile(s, t.x, t.y, T0 + i * 100);
+  return s;
+};
+
+test('all thirteen disasters have names and beaten counts, and the new ones are saved', () => {
+  assert.equal(G.DISASTERS.length, 13);
+  for (const k of NEW) {
+    assert.ok(G.DISASTER_NAMES[k], k);
+    assert.equal(G.newGame().disasters.beaten[k], 0);
+  }
+  const s = { ...G.newGame(), disasters: { ...G.newDisasters(), beaten: { ...G.newDisasters().beaten, dino: 2 } }, pets: 1 };
+  const back = deserialize(serialize(s, T0));
+  assert.equal(back.disasters.beaten.dino, 2);
+  assert.equal(back.pets, 1);
+});
+
+test('every new disaster ends by itself within a minute, with nothing lost but crops', () => {
+  for (const kind of NEW) {
+    for (let seed = 1; seed <= 5; seed++) {
+      const s0 = { ...cropFarm(), helpers: [] };
+      const [s, ev] = play(G.startDisaster(s0, kind, T0, mulberry32(seed)), () => null, 700, mulberry32(seed));
+      assert.equal(s.disaster, null, `${kind} ended`);
+      assert.equal(over(ev).kind, kind);
+      assert.ok(ev.filter((e) => e.type === 'disasterOver').length === 1);
+      assert.ok(s.gold >= s0.gold);
+      // Only a little goo or soda to tidy up afterwards; floods, snow and gum go away.
+      assert.ok(!Object.values(s.tiles).some((t) => t.mess && t.mess !== 'goo' && t.mess !== 'sticky'), `${kind} tidies up`);
+    }
+  }
+});
+
+test('the tornado sucks up crops, and tapping it enough brings them back as candy', () => {
+  const s0 = { ...cropFarm(), helpers: [] };
+  const [lost, ev] = play(G.startDisaster(s0, 'tornado', T0), () => null);
+  assert.ok(ev.some((e) => e.type === 'suck'));
+  assert.equal(over(ev).beaten, false);
+  assert.ok(crops(lost) < crops(s0));
+  let s = G.startDisaster(s0, 'tornado', T0);
+  [s] = play(s, () => null, 60);
+  const held = s.disaster.held.length;
+  for (let i = 0; i < G.TORNADO_HITS; i++) s = G.tapDisaster(s, 'tornado', T0);
+  const [ev2] = G.takeEvents(s);
+  assert.equal(s.disaster, null);
+  assert.equal(over(ev2).beaten, true);
+  assert.equal(over(ev2).back, held);
+  assert.ok(s.gold > s0.gold);
+});
+
+test('the chocolate flood rises; slurping it all up dips the soaked crops golden', () => {
+  const s0 = { ...cropFarm(), helpers: [] };
+  const [s, ev] = play(G.startDisaster(s0, 'flood', T0), (q, i) => (i > G.FLOOD_RISE * G.FLOOD_ROWS ? cleanAll(q, i) : q));
+  assert.ok(ev.some((e) => e.type === 'floodRise'));
+  assert.equal(over(ev).beaten, true);
+  assert.ok(over(ev).dipped > 0);
+  assert.equal(crops(s), crops(s0), 'no crops lost to chocolate');
+  assert.ok(Object.values(s.tiles).some((t) => t.golden));
+});
+
+test('marshmallow meteors: toast them all for gold; ones that land leave goo', () => {
+  const s0 = { ...cropFarm(), helpers: [] };
+  const [won, ev] = play(G.startDisaster(s0, 'meteor', T0), tapAll);
+  assert.equal(ev.filter((e) => e.type === 'toast').length, G.METEOR_COUNT);
+  assert.equal(over(ev).beaten, true);
+  assert.equal(crops(won), crops(s0));
+  assert.ok(won.gold > s0.gold);
+  const [, ev2] = play(G.startDisaster(s0, 'meteor', T0), (q, i) => (i % 400 === 399 ? cleanAll(q, i) : q), 290);
+  assert.ok(ev2.some((e) => e.type === 'splat'));
+});
+
+test('the snail goes for lettuce, and four lettuces fill it up', () => {
+  const s0 = { ...cropFarm(), helpers: [] };
+  let s = G.startDisaster(s0, 'snail', T0);
+  const t = Object.values(s.tiles)[0];
+  s = G.tapDisasterTile(s, t.x, t.y);
+  assert.equal(s.disaster.lettuce.length, 1);
+  assert.equal(G.tapDisasterTile(s, t.x, t.y), null, 'one lettuce per tile');
+  assert.equal(G.tapDisasterTile(G.newGame(), t.x, t.y), null, 'only during the snail');
+  const lay = (q) => {
+    if (q.disaster?.lettuce?.length) return q;
+    const tiles = Object.values(q.tiles);
+    const x = tiles[q.disaster.fed % tiles.length];
+    return G.tapDisasterTile(q, x.x, x.y) ?? q;
+  };
+  const [done, ev] = play(s, lay);
+  assert.equal(over(ev).beaten, true);
+  assert.equal(ev.filter((e) => e.type === 'nibble' && e.lettuce).length, G.SNAIL_FULL);
+  assert.equal(crops(done), crops(s0) - ev.filter((e) => e.type === 'nibble' && !e.lettuce).length);
+});
+
+test('the soda volcano: pop the bubbles in the air; landed ones make sticky tiles', () => {
+  const s0 = { ...cropFarm(), helpers: [] };
+  const [, ev] = play(G.startDisaster(s0, 'volcano', T0), tapAll);
+  assert.equal(over(ev).beaten, true);
+  assert.equal(ev.filter((e) => e.type === 'popBubble').length, G.VOLCANO_SHOTS);
+  const [, ev2] = play(G.startDisaster(s0, 'volcano', T0), () => null, 60);
+  assert.ok(ev2.some((e) => e.type === 'splash'));
+});
+
+test('the bubblegum blob spreads; popping every bit beats it', () => {
+  const s0 = { ...cropFarm(), helpers: [] };
+  let s = G.startDisaster(s0, 'blob', T0, mulberry32(3));
+  assert.equal(Object.values(s.tiles).filter((t) => t.mess === 'blob').length, 1);
+  [s] = play(s, () => null, 60, mulberry32(3));
+  assert.ok(Object.values(s.tiles).filter((t) => t.mess === 'blob').length > 1, 'it spreads');
+  const [, ev] = play(s, cleanAll);
+  assert.equal(over(ev).beaten, true);
+});
+
+test('the gingerbread robot: press the glowing buttons and it helps for a day', () => {
+  const s0 = { ...cropFarm(), helpers: [] };
+  let s = G.startDisaster(s0, 'robot', T0);
+  // A press when nothing glows just goes bzzt.
+  while (s.disaster.t % G.ROBOT_BLINK < 6) s = G.tick(s, T0, () => 0.5);
+  s = G.tapDisaster(s, 'robot', T0);
+  assert.equal(s.disaster.pressed, 0);
+  const [won, ev] = play(s, (q, i) => (q.disaster.t % G.ROBOT_BLINK < 6 ? G.tapDisaster(q, 'robot', T0 + i * 100) : q));
+  assert.ok(ev.some((e) => e.type === 'beep'));
+  assert.equal(over(ev).beaten, true);
+  const bot = won.helpers.find((h) => h.robot);
+  assert.ok(bot);
+  // It doesn't count against hiring, works at night, and goes home after a day.
+  assert.equal(G.helperCost(won), G.helperCost(s0));
+  const night = new Date(2026, 0, 5, 23).getTime();
+  const late = G.tick(won, night, () => 0.5);
+  assert.ok(!late.helpers.find((h) => h.robot).asleep);
+  const back = deserialize(serialize(won, T0));
+  assert.ok(back.helpers.find((h) => h.robot)?.until > T0);
+  const gone = G.tick(won, bot.until + 1, () => 0.5);
+  assert.ok(!gone.helpers.some((h) => h.robot));
+  assert.ok(G.takeEvents(gone)[0].some((e) => e.type === 'robotBye'));
+});
+
+test('the sprinkle blizzard: shovel all the snow for snow-candy gold', () => {
+  const s0 = { ...cropFarm(), helpers: [] };
+  const [s, ev] = play(G.startDisaster(s0, 'blizzard', T0), cleanAll);
+  assert.equal(over(ev).beaten, true);
+  assert.ok(ev.some((e) => e.type === 'clean' && e.mess === 'snow' && e.gold > 0));
+  assert.equal(crops(s), crops(s0));
+});
+
+test('the lollipop storm: zaps sometimes make crops golden; rain clouds ripen crops', () => {
+  const s0 = { ...cropFarm(), helpers: [] };
+  const [, ev] = play(G.startDisaster(s0, 'storm', T0, mulberry32(2)), () => null, 2000, mulberry32(2));
+  assert.ok(ev.some((e) => e.type === 'zap'));
+  let s = G.startDisaster(s0, 'storm', T0, mulberry32(2));
+  const ids = G.disasterTargets(s).map((t) => t.id);
+  assert.equal(ids.length, G.STORM_CLOUDS);
+  s = G.tapDisaster(s, ids[0], T0);
+  assert.equal(G.disasterTargets(s).length, G.STORM_CLOUDS - 1);
+  for (const i of ids.slice(1)) s = G.tapDisaster(s, i, T0);
+  s = G.tick(s, T0, () => 0.5);
+  const [ev2] = G.takeEvents(s);
+  assert.equal(over(ev2).beaten, true);
+});
+
+test('the dino egg hatches; catch the baby three times and it becomes a pet', () => {
+  const s0 = { ...cropFarm(), helpers: [] };
+  let s = G.startDisaster(s0, 'dino', T0);
+  assert.deepEqual(G.disasterTargets(s), [], 'nothing to catch until it hatches');
+  let ev;
+  [s, ev] = play(s, () => null, G.DINO_HATCH + 1);
+  assert.ok(ev.some((e) => e.type === 'hatch'));
+  s = G.tapDisaster(s, 'dino', T0);
+  assert.equal(G.takeEvents(s)[0].at(-1).type, 'boop');
+  s = G.tapDisaster(G.tapDisaster(s, 'dino', T0), 'dino', T0);
+  [ev, s] = G.takeEvents(s);
+  assert.equal(over(ev).beaten, true);
+  assert.equal(s.pets, 1);
+  // At most MAX_PETS pets.
+  assert.equal(G.tapDisaster({ ...G.startDisaster(s0, 'dino', T0), pets: G.MAX_PETS, disaster: { ...G.startDisaster(s0, 'dino', T0).disaster, phase: 'run', catches: 2 } }, 'dino', T0).pets, G.MAX_PETS);
 });

@@ -88,7 +88,19 @@ Live at **https://jackfhebert.github.io/Sprinkle-farm-2/**, published from
   (tap each crack 3 times to mend it, or let the helpers rush over; one
   hides a treasure chest). A **Gummy Monster** stomps along a row
   squishing crops (feed it 12 gummies by tapping and it curls up into a
-  gummy statue that stays, up to 3). Each lasts under a minute and only
+  gummy statue that stays, up to 3). Then ten more: a **Cotton Candy
+  Tornado** (tap it 10 times and the crops it sucked up rain back as
+  candy), a **Chocolate Flood** (slurp it all up and the soaked crops come
+  back golden), **Marshmallow Meteors** (toast them before they land), a
+  **Giant Hungry Snail** (tap tiles to put down lettuce; 4 fill it up), a
+  **Soda Volcano** (pop its bubbles in the air), a **Bubblegum Blob** (pop
+  every bit before it spreads), a **Gingerbread Robot** (tap it when a
+  button glows, 4 times, and it helps on the farm for a day), a **Sprinkle
+  Blizzard** (shovel the snow for snow candy), **Lollipop Lightning** (tap
+  the clouds into rain clouds that ripen crops; a zap sometimes turns a
+  crop golden) and a **Dino Egg** (catch the baby dino 3 times and it
+  follows the farmer around as a pet, up to 3). Helpers help clean up
+  floods, snow, gum and goo. Each lasts under a minute and only
   costs some crops: never land, helpers or gold. Beating one pays a bonus
   and counts on the menu. "Surprise disasters" (off by default) brings one
   every 6–12 minutes.

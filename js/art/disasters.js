@@ -11,7 +11,7 @@ export const MONSTER_SIZE = 1.3;
 export const UFO_TAP = { up: 58 * UFO_SIZE, r: 34 * UFO_SIZE };
 export const MONSTER_TAP = { up: 42 * MONSTER_SIZE, r: 36 * MONSTER_SIZE };
 
-function eyes(ctx, x, y, gap, r, t, sleepy = false) {
+export function eyes(ctx, x, y, gap, r, t, sleepy = false) {
   for (const dx of [-gap, gap]) {
     if (sleepy) {
       ctx.beginPath();
@@ -30,7 +30,7 @@ function eyes(ctx, x, y, gap, r, t, sleepy = false) {
   }
 }
 
-function smile(ctx, x, y, w, open = false) {
+export function smile(ctx, x, y, w, open = false) {
   ctx.beginPath();
   ctx.arc(x, y - w * 0.6, w, 0.25 * Math.PI, 0.75 * Math.PI);
   if (open) { ctx.closePath(); ctx.fillStyle = CANDY.berryRed; ctx.fill(); }
@@ -101,7 +101,7 @@ export function drawUfo(ctx, x, y, s0, t, opts = {}) {
 }
 
 /** A row of little dots: how many bonks (or gummies) so far, out of need. */
-function meter(ctx, x, y, s, have, need, color) {
+export function meter(ctx, x, y, s, have, need, color) {
   if (!have) return;
   const r = Math.max(2.2, 3 * s);
   const gap = r * 2.6;

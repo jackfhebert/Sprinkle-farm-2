@@ -157,6 +157,23 @@ export function soundFor(e) {
     case 'munch': return 'giggle';
     case 'mend': return e.chest ? 'golden' : 'plow';
     case 'boing': return 'pop';
+    case 'suck': return 'rustle';
+    case 'whirl': return 'pop';
+    case 'floodRise': return 'rustle';
+    case 'clean': return e.gold ? 'harvest' : 'plow';
+    case 'toast': return 'golden';
+    case 'splat': return 'crunch';
+    case 'lettuce': return 'plant';
+    case 'nibble': return e.lettuce ? 'giggle' : 'crunch';
+    case 'popBubble': return 'pop';
+    case 'splash': return 'rustle';
+    case 'stomp': return 'crunch';
+    case 'beep': return 'tick';
+    case 'bzzt': return 'rip';
+    case 'zap': return e.golden ? 'golden' : 'blast';
+    case 'rain': return 'ready';
+    case 'hatch': return 'unlock';
+    case 'boop': return 'giggle';
     case 'disasterOver': return e.beaten ? 'fanfare' : null;
     default: return null;
   }
