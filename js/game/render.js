@@ -8,8 +8,15 @@
 // only when the tiles or the camera change (§8.7).
 import { farmerPos } from './farmer.js';
 import { ISLANDS } from '../farmgrowth.js';
-import { TILE, GROW_MS, growth, isReady, isBramble, key, shownIsland, farmComplete, UFO_HITS, UFO_BEAM, MONSTER_FEED, CRACK_WORK } from './rules.js';
+import {
+  TILE, GROW_MS, growth, isReady, isBramble, key, shownIsland, farmComplete, UFO_HITS, UFO_BEAM, MONSTER_FEED, CRACK_WORK,
+  TORNADO_HITS, SNAIL_FULL, VOLCANO_WIN, ROBOT_BUTTONS, ROBOT_BLINK, DINO_CATCHES, DINO_HATCH, disasterTargets,
+} from './rules.js';
 import { drawUfo, drawCrack, drawMonster, drawStatue } from '../art/disasters.js';
+import {
+  drawTornado, drawMessGround, drawMessPile, PILE_MESSES, drawMeteor, drawSnail, drawLettuce, drawVolcano, drawBubble,
+  drawRobot, drawCloud, drawBolt, drawEgg, drawDino, PET_COLORS, TAPS,
+} from '../art/disasters2.js';
 import { makeView, drawTile, drawHover, drawBridge, DEPTH } from '../art/tiles.js';
 import { CROP_BY_ID, BRAMBLE, drawCrop } from '../art/crops.js';
 import { drawFarmer, drawHelper, drawFox, drawBurglar } from '../art/characters.js';
@@ -17,6 +24,8 @@ import { sparkle } from '../art/kit.js';
 import { CANDY, EARTH, SPRINKLES } from '../art/palette.js';
 
 const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+/** Disasters big enough to shake the ground as they walk. */
+const STOMPERS = new Set(['monster', 'robot']);
 const ART_TYPE = { GRASS: 'grass', PLOWED: 'plowed', PLANTED: 'planted', BRAMBLE: 'bramble' };
 const POP_MS = 520;
 const TUMBLE_MS = 650;
@@ -49,6 +58,10 @@ export function drawWorld(ctx, game, cam, w, h, now, ui) {
   if (!ui.reduced && ui.shakeUntil > now) {
     const k = (ui.shakeUntil - now) / 250;
     ctx.translate(Math.sin(now * 0.09) * 3 * k, Math.cos(now * 0.11) * 2 * k);
+  } else if (!ui.reduced && STOMPERS.has(game.disaster?.kind)) {
+    // Giants shake the ground with every step (a thump as each foot lands).
+    const thump = Math.abs(Math.cos(t * 4)) ** 12;
+    ctx.translate(Math.sin(t * 37) * thump * view.T * 0.04, thump * Math.max(3, view.T * 0.14));
   }
 
   drawSky(ctx, cam, w, h);
@@ -75,6 +88,11 @@ export function drawWorld(ctx, game, cam, w, h, now, ui) {
   // Sugarquake cracks sit on the ground, over the cached tiles.
   for (const tile of Object.values(game.tiles)) {
     if (tile.crack > 0) drawCrack(ctx, view.rect(tile.x, tile.y), tile.crack, CRACK_WORK, t, tile.chest);
+    if (tile.mess) drawMessGround(ctx, view.rect(tile.x, tile.y), tile.mess, tile.messLeft || 1, t);
+  }
+  // The snail's shiny trail.
+  if (game.disaster?.kind === 'snail') {
+    for (const p of game.disaster.trail) drawMessGround(ctx, view.rect(p.x, p.y), 'trail', 1, t);
   }
 
   if (ui.hover && game.tiles[key(ui.hover.x, ui.hover.y)]) drawHover(ctx, view, ui.hover.x, ui.hover.y);
@@ -94,6 +112,10 @@ export function drawWorld(ctx, game, cam, w, h, now, ui) {
   for (const hp of game.helpers) {
     if (!on(hp.x, hp.y)) continue;
     const c = at(hp.x, hp.y);
+    if (hp.robot) {
+      items.push({ gy: hp.y + 0.55, draw: () => drawRobot(ctx, c.x, c.y, view.s, t + hashId(hp.id), { friendly: true, dir: hp.dir || 1, pressed: ROBOT_BUTTONS, glow: -1 }) });
+      continue;
+    }
     items.push({ gy: hp.y + 0.55, draw: () => drawHelper(ctx, c.x, c.y, view.s, t + hashId(hp.id), { dir: hp.dir || 1, sign: hp.striking, hat: hp.hat, boss: hp.boss, sleep: hp.asleep && !hp.striking, phase: hashId(hp.id) }) });
   }
   for (const f of game.foxes) {
@@ -113,6 +135,14 @@ export function drawWorld(ctx, game, cam, w, h, now, ui) {
     const pos = farmerPos(f, now);
     const c = at(pos.x, pos.y);
     const act = (now - f.actAt) / 350;
+    // Pet dinos trot along behind the farmer.
+    for (let i = 0; i < (game.pets || 0); i++) {
+      const behind = (i + 1) * 0.55;
+      const px = pos.x - (pos.dir || 1) * behind;
+      const py = pos.y + 0.18 * (i % 2 ? -1 : 1);
+      const pc = at(px, py);
+      items.push({ gy: py + 0.6, draw: () => drawDino(ctx, pc.x, pc.y + view.D * 0.12, view.s, t + i * 0.7, { pet: true, dir: pos.dir || 1, color: PET_COLORS[i % PET_COLORS.length], still: !pos.hop }) });
+    }
     items.push({
       gy: pos.y + 0.62,
       draw: () => drawFarmer(ctx, c.x, c.y + view.D * 0.12, view.s, t, {
@@ -139,6 +169,12 @@ export function drawWorld(ctx, game, cam, w, h, now, ui) {
     // Flying, it's above everything on the ground.
     items.push({ gy: d.y + 50, draw: () => drawUfo(ctx, c.x, c.y, view.s, t, { beam, hit, hits: d.hits, need: UFO_HITS }) });
   }
+  if (d) pushDisaster2(items, ctx, game, view, at, on, t, now);
+  for (const tile of Object.values(game.tiles)) {
+    if (!PILE_MESSES.has(tile.mess) || !on(tile.x, tile.y)) continue;
+    const c = at(tile.x, tile.y);
+    items.push({ gy: tile.y + 0.56, draw: () => drawMessPile(ctx, c.x, c.y, view.s, tile.mess, tile.messLeft || 1, t) });
+  }
   for (const tb of ui.tumbles ?? []) items.push({ gy: tb.y + 0.6, draw: () => drawTumble(ctx, view, tb, now, t) });
   items.sort((a, b) => a.gy - b.gy);
   for (const it of items) it.draw();
@@ -151,6 +187,53 @@ export function drawWorld(ctx, game, cam, w, h, now, ui) {
 
   drawConfetti(ctx, ui.confetti, now);
   drawVignette(ctx, w, h);
+}
+
+/** The second wave of disasters, as depth-sorted items. */
+function pushDisaster2(items, ctx, game, view, at, on, t, now) {
+  const d = game.disaster;
+  const s = view.s;
+  const c = Number.isFinite(d.x) ? at(d.x, d.y) : null;
+  switch (d.kind) {
+    case 'tornado':
+      items.push({ gy: d.y + 0.7, draw: () => drawTornado(ctx, c.x, c.y, s, t, { hits: d.hits, need: TORNADO_HITS, held: d.held.length }) });
+      break;
+    case 'snail': {
+      for (const l of d.lettuce) { const lc = at(l.x, l.y); items.push({ gy: l.y + 0.5, draw: () => drawLettuce(ctx, lc.x, lc.y, s, t) }); }
+      const goal = d.lettuce[0] ?? (d.target ? game.tiles[d.target] : null);
+      const dir = d.fed >= SNAIL_FULL ? -1 : goal && goal.x < d.x ? -1 : 1;
+      items.push({ gy: d.y + 0.65, draw: () => drawSnail(ctx, c.x, c.y, s, t, { fed: d.fed, need: SNAIL_FULL, dir }) });
+      break;
+    }
+    case 'volcano':
+      items.push({ gy: d.y + 0.6, draw: () => drawVolcano(ctx, c.x, c.y, s, t, { popped: d.popped, need: VOLCANO_WIN }) });
+      break;
+    case 'robot': {
+      const glow = d.t % ROBOT_BLINK < 6 ? d.pressed : -1;
+      items.push({ gy: d.y + 0.65, draw: () => drawRobot(ctx, c.x, c.y, s, t, { pressed: d.pressed, need: ROBOT_BUTTONS, glow }) });
+      break;
+    }
+    case 'storm':
+      for (const cl of d.clouds) {
+        if (!on(cl.x, cl.y)) continue;
+        const cc = at(cl.x, cl.y);
+        items.push({ gy: cl.y + 40, draw: () => drawCloud(ctx, cc.x, cc.y, s, t, { rain: cl.rain }) });
+      }
+      break;
+    case 'dino':
+      if (d.phase === 'egg') items.push({ gy: d.y + 0.6, draw: () => drawEgg(ctx, c.x, c.y, s, t, 1 - d.hatchIn / DINO_HATCH) });
+      else {
+        const goal = d.target ? game.tiles[d.target] : null;
+        items.push({ gy: d.y + 0.6, draw: () => drawDino(ctx, c.x, c.y, s, t, { dir: goal && goal.x < d.x ? -1 : 1, hop: Math.sin((d.hop / 8) * Math.PI), catches: d.catches, need: DINO_CATCHES }) });
+      }
+      break;
+    default: break;
+  }
+  // Things in the air: meteors falling and soda bubbles flying.
+  for (const tg of disasterTargets(game)) {
+    if (tg.kind === 'meteor') { const mc = at(tg.x, tg.y); items.push({ gy: tg.y + 60, draw: () => drawMeteor(ctx, mc.x, mc.y, s, t, tg.fall) }); }
+    if (tg.kind === 'bubble') { const bc = at(tg.x, tg.y); items.push({ gy: tg.y + 60, draw: () => drawBubble(ctx, bc.x, bc.y, s, t, tg.arc) }); }
+  }
 }
 
 /** On a coffee farm, warm steam curls up off the Coffee Cup island (once it's begun). */
@@ -451,7 +534,41 @@ export function spawnEffects(ui, e, now, reduced = false) {
       if (e.chest) { burst(e.x, e.y, [CANDY.gold, '#fff7c2', CANDY.lemon], 24, 280); text(e.x, e.y, `Treasure! +${e.goldText ?? e.gold}`, '#b45309', true); }
       break;
     case 'boing': (ui.boing ??= new Map()).set(key(e.x, e.y), now); text(e.x, e.y - 0.6, 'boing!', '#6b8cff'); break;
+    case 'suck': burst(e.x, e.y, [CANDY.bubblegum, CANDY.sky, '#ffffff'], 10, 220); text(e.x, e.y, 'whoosh!', '#db2777'); break;
+    case 'whirl': burst(e.x, e.y - 1, [CANDY.bubblegum, CANDY.sky, '#ffffff'], 8, 200); text(e.x, e.y - 1.4, e.left > 0 ? 'poof!' : 'POOF!', '#db2777', e.left <= 0); break;
+    case 'floodRise': ui.shakeUntil = now + 300; break;
+    case 'clean': {
+      const colors = { flood: [CANDY.chocolate, CANDY.caramel], snow: ['#ffffff', ...SPRINKLES], blob: [CANDY.bubblegum, CANDY.strawberry], goo: ['#ffffff', CANDY.cream], sticky: [CANDY.tangerine, '#ffffff'] }[e.mess] ?? [CANDY.cream];
+      burst(e.x, e.y, colors, 10, 180);
+      const word = { flood: 'slurp!', snow: 'shovel!', blob: 'pop!', goo: 'scrub!', sticky: 'wipe!' }[e.mess];
+      if (e.left === 0) text(e.x, e.y, e.gold ? `+${e.goldText ?? e.gold}` : word, e.gold ? '#7c4a03' : '#7c3aed');
+      break;
+    }
+    case 'toast': burst(e.x, e.y - 1.5, [CANDY.tangerine, CANDY.lemon, CANDY.cream, '#ffffff'], 16, 240); text(e.x, e.y - 1.8, `toasty! +${e.goldText ?? e.gold}`, '#c2410c'); break;
+    case 'splat': burst(e.x, e.y, ['#ffffff', CANDY.cream], 14, 220, 3.5); text(e.x, e.y, 'splat!', '#a16207'); ui.shakeUntil = now + 150; break;
+    case 'lettuce': burst(e.x, e.y, [EARTH.leaf, CANDY.lime], 8, 140); break;
+    case 'nibble':
+      burst(e.x, e.y, e.lettuce ? [EARTH.leaf, CANDY.lime] : SPRINKLES, 8, 150);
+      text(e.x, e.y - 0.6, e.lettuce ? (e.left > 0 ? 'crunch!' : 'so full!') : 'nibble', e.lettuce ? '#15803d' : '#9a3412', e.lettuce && e.left <= 0);
+      break;
+    case 'fizz': burst(e.x, e.y - 0.8, ['#ffffff', CANDY.tangerine], 6, 160, 2.5); break;
+    case 'popBubble': burst(e.x, e.y - 1.5, ['#ffffff', CANDY.tangerine, CANDY.lemon], 12, 220); text(e.x, e.y - 1.8, `pop! +${e.goldText ?? e.gold}`, '#c2410c'); break;
+    case 'splash': burst(e.x, e.y, [CANDY.tangerine, '#ffffff'], 10, 180); break;
+    case 'blobGrow': burst(e.x, e.y, [CANDY.bubblegum], 5, 100); break;
+    case 'stomp': burst(e.x, e.y, [CANDY.cookie, EARTH.soilLight], 12, 200); text(e.x, e.y, 'stomp!', '#92400e'); ui.shakeUntil = now + 120; break;
+    case 'beep': burst(e.x, e.y - 1.2, [CANDY.lemon, CANDY.mint], 10, 200); text(e.x, e.y - 1.6, e.left > 0 ? 'beep!' : 'beep boop! :)', '#0f766e', e.left <= 0); break;
+    case 'bzzt': text(e.x, e.y - 1.6, 'bzzt! wait for the glow', '#64748b'); break;
+    case 'zap':
+      fx.push({ wx: e.x, wy: e.y, cx: e.cx, cy: e.cy, ox: 0, oy: 0, vx: 0, vy: 0, g: 0, born: now, life: 380, bolt: true, color: CANDY.lemon, size: 1 });
+      burst(e.x, e.y, e.golden ? [CANDY.gold, '#fff7c2', CANDY.lemon] : [CANDY.lemon, '#ffffff'], e.golden ? 20 : 10, 220);
+      text(e.x, e.y, e.golden ? 'ZAP! golden!' : 'ZAP!', e.golden ? '#b45309' : '#ca8a04', e.golden);
+      ui.shakeUntil = now + 150;
+      break;
+    case 'rain': burst(e.x, e.y, [CANDY.sky, '#ffffff'], 12, 160); text(e.x, e.y - 1.6, e.ripened ? `rain! ${e.ripened} ripe` : 'rain!', '#0369a1'); break;
+    case 'hatch': burst(e.x, e.y, [CANDY.mint, '#ffffff', CANDY.lemon, CANDY.grape], 24, 260); text(e.x, e.y - 1, 'CRACK! It hatched!', '#15803d', true); break;
+    case 'boop': burst(e.x, e.y - 0.4, SPRINKLES, 10, 200); text(e.x, e.y - 0.8, e.left > 0 ? 'boop! hee hee' : 'got it!', '#15803d'); break;
     case 'disasterOver':
+      if (e.kind === 'dino' && e.beaten) text(e.x, e.y - 1, 'A new pet!', '#15803d', true);
       if (e.beaten && e.gold && e.x !== undefined) { burst(e.x, e.y, [CANDY.gold, '#fff7c2', ...SPRINKLES], 30, 300); text(e.x, e.y - 0.6, `+${e.goldText ?? e.gold}`, '#b45309', true); }
       break;
     default: break;
@@ -470,7 +587,10 @@ function drawEffects(ctx, view, fx, now) {
     const x = c.x + p.ox + p.vx * age;
     const y = c.y + p.oy + p.vy * age + 0.5 * p.g * age * age;
     ctx.globalAlpha = Math.max(0, 1 - (age * 1000) / p.life);
-    if (p.text) {
+    if (p.bolt) {
+      const from = view.center(p.cx, p.cy);
+      drawBolt(ctx, from.x, from.y - TAPS.cloud.up * view.s + 30 * view.s, c.x, c.y, view.s, (age * 1000) / p.life);
+    } else if (p.text) {
       ctx.font = `800 ${p.size}px "Baloo 2", system-ui, sans-serif`;
       ctx.textAlign = 'center';
       ctx.lineWidth = 4;

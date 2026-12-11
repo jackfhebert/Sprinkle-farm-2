@@ -5,10 +5,11 @@ import * as Cam from './camera.js';
 import { drawWorld, burstConfetti, spawnEffects } from './render.js';
 import { createSound, soundFor } from './sound.js';
 import { UFO_TAP, MONSTER_TAP } from '../art/disasters.js';
+import { TAPS, heightOf } from '../art/disasters2.js';
 import { walkTo } from './farmer.js';
 import { fmt } from './format.js';
 import { ISLANDS } from '../farmgrowth.js';
-import { CROP_BY_ID, drawCrop } from '../art/crops.js';
+import { CROP_BY_ID, drawCrop, setCropSkin } from '../art/crops.js';
 import { drawFox, drawHelper } from '../art/characters.js';
 import { APP_VERSION } from '../version.js';
 import { saveKeyFor } from './players.js';
@@ -31,7 +32,10 @@ const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches 
 // Whose farm? Every visit starts on the "Who's farming?" screen.
 const player = await choosePlayer();
 const saveKey = saveKeyFor(player.id);
-G.useLayout(layoutFor(player.name)); // a few farms are a big coffee cup
+// The Easter egg: a few farms are a big coffee cup, growing coffee, tea and biscotti.
+const coffee = layoutFor(player.name) === 'coffee';
+G.useLayout(coffee ? 'coffee' : 'candy');
+setCropSkin(coffee ? 'coffee' : 'candy');
 const loaded = Save.load(localStorage, saveKey);
 /** A brand-new farm: helper strikes (the Big Table) are part of it from the start. */
 const freshGame = () => ({ ...G.newGame(), strikes: G.newStrikes(true, true) });
@@ -177,7 +181,7 @@ function handleEvent(e) {
       persist();
       break;
     case 'unlock':
-      showBanner(`New candy: ${CROP_BY_ID[e.crop].name}!`, 'Pick it in the Planting bar');
+      showBanner(`${coffee ? 'New crop' : 'New candy'}: ${CROP_BY_ID[e.crop].name}!`, 'Pick it in the Planting bar');
       break;
     case 'collected':
       $('bookNew').hidden = false;
@@ -212,9 +216,22 @@ function handleEvent(e) {
         ufo: ['Gumdrop UFO!', 'It\'s beaming up your candy! Tap it to bonk it away'],
         quake: ['Sugarquake!', 'Tap the cracks to mend them. One hides a treasure!'],
         monster: ['Gummy Monster!', 'It\'s hungry! Tap it to feed it gummies'],
+        tornado: ['Cotton Candy Tornado!', 'It\'s sucking up your crops! Tap it to puff it away'],
+        flood: ['Chocolate Flood!', 'Chocolate is rising! Tap it to slurp it up'],
+        meteor: ['Marshmallow Meteors!', 'Tap them before they land to toast them'],
+        snail: ['Giant Hungry Snail!', 'Tap the farm to put down lettuce. Fill it up!'],
+        volcano: ['Soda Volcano!', 'Pop the fizzy bubbles before they land'],
+        blob: ['Bubblegum Blob!', 'It\'s spreading! Tap it to pop every bit'],
+        robot: ['Gingerbread Robot!', 'Tap it when a button glows to switch it off'],
+        blizzard: ['Sprinkle Blizzard!', 'Tap the snow to shovel it (it\'s snow candy!)'],
+        storm: ['Lollipop Lightning!', 'Tap the clouds to turn them into rain clouds'],
+        dino: ['A giant Dino Egg!', 'Something is hatching... catch the baby dino!'],
       }[e.kind];
       showBanner(...say);
-      camTarget = Cam.frame(islandBox(e.island), W, H - 160, { pad: hudPad() });
+      // Leave headroom above the island: these disasters are giants.
+      const box = islandBox(e.island);
+      box.minY -= 8;
+      camTarget = Cam.frame(box, W, H - 160, { pad: hudPad() });
       break;
     }
     case 'disasterOver': {
@@ -224,6 +241,16 @@ function handleEvent(e) {
           ufo: e.back ? `It gave back ${e.back} golden ${e.back === 1 ? 'candy' : 'candies'} · +${fmt(e.gold)} gold` : `It zoomed off empty-handed · +${fmt(e.gold)} gold`,
           quake: 'All the cracks are mended!',
           monster: `It curled up for a nap${e.statue ? ' (and left a statue!)' : ''} · +${fmt(e.gold)} gold`,
+          tornado: `It rained back ${e.back} ${e.back === 1 ? 'crop' : 'crops'} as candy · +${fmt(e.gold)} gold`,
+          flood: e.dipped ? `${e.dipped} chocolate-dipped golden ${e.dipped === 1 ? 'crop' : 'crops'}!` : 'All slurped up!',
+          meteor: `${e.toasted} toasted marshmallows · +${fmt(e.gold)} gold`,
+          snail: `It's full and happy · +${fmt(e.gold)} gold`,
+          volcano: `${e.popped} bubbles popped · +${fmt(e.gold)} gold`,
+          blob: `Every bit popped · +${fmt(e.gold)} gold`,
+          robot: 'It\'s friendly now, and it will help on the farm for a day!',
+          blizzard: `All shovelled · +${fmt(e.gold)} gold`,
+          storm: `Rain clouds! · +${fmt(e.gold)} gold`,
+          dino: e.pet ? 'The baby dino is your pet now! It follows you around' : `The baby dino says thanks · +${fmt(e.gold)} gold`,
         }[e.kind];
         showBanner(`You beat the ${name}!`, sub);
         burstConfetti(ui.confetti, W, H, now, reduced ? 40 : 120);
@@ -232,7 +259,17 @@ function handleEvent(e) {
           ufo: e.lost ? `It flew off with ${e.lost} ${e.lost === 1 ? 'candy' : 'candies'}. Bonk it faster next time!` : 'It flew off home',
           quake: 'The cracks closed up by themselves',
           monster: e.lost ? `It stomped off after squishing ${e.lost}. Feed it next time!` : 'It wandered off',
-        }[e.kind];
+          tornado: e.lost ? `It blew away with ${e.lost}. Tap it faster next time!` : 'It blew away',
+          flood: 'The chocolate drained away',
+          meteor: `${e.toasted} toasted. Clean up the marshmallow goo!`,
+          snail: e.lost ? `It munched ${e.lost} and crawled off. Try lettuce!` : 'It crawled off',
+          volcano: `${e.popped} popped. Wipe up the sticky soda!`,
+          blob: 'The bubblegum went pop all by itself',
+          robot: e.lost ? `It stomped off after squishing ${e.lost}` : 'It stomped off',
+          blizzard: 'The snow melted away',
+          storm: 'The storm drifted away',
+          dino: 'The baby dino ran home to its mama',
+        }[e.kind] ?? 'All over';
         showBanner(`The ${name} left`, sub);
       }
       renderDisasters();
@@ -243,8 +280,11 @@ function handleEvent(e) {
       showBanner(`Welcome to ${e.island} island!`, 'Your farm moved here. Same size, same gold and helpers');
       camTarget = frameIsland();
       break;
+    case 'robotBye':
+      softBanner('Bye, robot!', 'The gingerbread robot\'s day of helping is over');
+      break;
     case 'helpersSleep':
-      softBanner('Goodnight, helpers!', 'They sleep from 7 pm to 6 am. You can still farm!');
+      softBanner('Goodnight, helpers!', 'They sleep from 8 pm to 6 am. You can still farm!');
       break;
     case 'helpersWake':
       softBanner('Good morning!', 'The helpers are up and back at work');
@@ -474,6 +514,15 @@ function tap(px, py) {
     const s = Cam.toScreen(cam, W, H, d.x + 0.5, d.y + 0.5);
     const spot = ufo ? UFO_TAP : MONSTER_TAP;
     if (Math.hypot(px - s.sx, py - (s.sy - spot.up * k)) < hitR(spot.r)) return set(ufo ? G.bonkUfo(game, Date.now()) : G.feedMonster(game));
+  } else if (d) {
+    // The nearest tappable thing (a tornado, a falling marshmallow, a cloud...).
+    let best = null;
+    for (const tg of G.disasterTargets(game)) {
+      const s = Cam.toScreen(cam, W, H, tg.x + 0.5, tg.y + 0.5);
+      const dist = Math.hypot(px - s.sx, py - (s.sy - heightOf(tg) * k));
+      if (dist < hitR(TAPS[tg.kind].r) && (!best || dist < best.dist)) best = { tg, dist };
+    }
+    if (best) return set(G.tapDisaster(game, best.tg.id, Date.now()));
   }
   const raiders = [...game.foxes.map((r) => [r, r.isBaby ? 26 : 38]), ...game.burglars.map((r) => [r, 38])];
   for (const [r, radius] of raiders) {
@@ -482,6 +531,9 @@ function tap(px, py) {
   }
   const c = Cam.cellAt(cam, W, H, px, py);
   if (!game.tiles[G.key(c.x, c.y)]) return;
+  // During the snail, tapping the farm lays lettuce instead.
+  const lettuce = G.tapDisasterTile(game, c.x, c.y);
+  if (lettuce) return set(lettuce);
   farmerTo(c.x, c.y);
   ui.farmer.actAt = Date.now();
   set(G.clickTile(game, c.x, c.y, Date.now()));
@@ -533,13 +585,25 @@ $('newFarm').onclick = () => {
   persist();
 };
 // Disasters: anyone can set one off, and random ones can be switched on.
+const DISASTER_ICONS = { ufo: '🛸', quake: '💥', monster: '🐻', tornado: '🌪️', flood: '🍫', meteor: '☄️', snail: '🐌', volcano: '🌋', blob: '🫧', robot: '🤖', blizzard: '❄️', storm: '⚡', dino: '🥚' };
+$('disasterBtns').replaceChildren(...G.DISASTERS.map((kind) => {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.dataset.kind = kind;
+  const name = document.createElement('span');
+  name.textContent = `${DISASTER_ICONS[kind]} ${G.DISASTER_NAMES[kind]}`;
+  const beaten = document.createElement('span');
+  beaten.className = 'beaten';
+  b.append(name, beaten);
+  return b;
+}));
 function renderDisasters() {
   const ds = game.disasters;
   $('disasterRandom').checked = ds.random;
   for (const b of document.querySelectorAll('#disasterBtns button[data-kind]')) {
     b.disabled = Boolean(game.disaster);
     const n = ds.beaten[b.dataset.kind] || 0;
-    b.querySelector('.beaten').textContent = n ? `beaten ×${n}` : '';
+    b.querySelector('.beaten').textContent = n ? `×${n}` : '';
   }
 }
 $('disasterBtns').addEventListener('click', (e) => {
@@ -630,7 +694,7 @@ function renderPicker() {
   best.dataset.crop = 'best';
   best.className = `pick best${game.selectedCrop === null ? ' on' : ''}`;
   best.setAttribute('aria-pressed', String(game.selectedCrop === null));
-  best.title = 'Always plant the newest candy';
+  best.title = coffee ? 'Always plant the newest crop' : 'Always plant the newest candy';
   best.textContent = 'Newest';
   const buttons = unlocked.slice().reverse().map((id) => {
     const b = document.createElement('button');
@@ -722,3 +786,9 @@ function renderHud() {
 }
 
 renderHud();
+
+if (coffee) {
+  $('bookTitle').textContent = 'Coffee Collection';
+  $('bookBtn').title = 'Coffee Collection book (B)';
+  document.querySelector('.pickbar')?.setAttribute('aria-label', 'Choose what to plant');
+}

@@ -38,6 +38,7 @@ export function serialize(s, now) {
     sound: s.sound,
     brambleTimer: s.brambleTimer,
     roundup: s.roundup ? { groups: s.roundup.groups, every: s.roundup.every, restUntil: s.roundup.restUntil, played: s.roundup.played } : undefined,
+    pets: s.pets || undefined,
     disasters: s.disasters ? { random: s.disasters.random === true, wait: s.disasters.wait, beaten: s.disasters.beaten } : undefined,
     tiles: Object.values(s.tiles).map(tileRow),
     bridges: [...s.farm.bridges],
@@ -51,6 +52,7 @@ export function serialize(s, now) {
       if (h.hat) deal.hat = true;
       if (h.boss) deal.boss = true;
       if (h.mood) deal.mood = h.mood;
+      if (h.robot) { deal.robot = true; deal.until = h.until; }
       return Object.keys(deal).length ? [...row, deal] : row;
     }),
     // Helper ids are made fresh on load, so the striking crew is saved by place in the list.
@@ -164,9 +166,11 @@ export function deserialize(text) {
       if (deal.hat === true) h.hat = true;
       if (deal.boss === true) h.boss = true;
       if (MOODS.includes(deal.mood)) h.mood = deal.mood;
+      if (deal.robot === true && Number.isFinite(deal.until)) { h.robot = true; h.until = deal.until; }
     }
     return h;
   });
+  s.pets = Math.min(3, Math.floor(num(data.pets, 0, 0)));
   const dz = data.disasters;
   if (dz && typeof dz === 'object') {
     const beaten = {};

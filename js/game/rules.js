@@ -19,6 +19,9 @@
 // in so tests can control time and chance. Things the UI should react to
 // (sounds, effects) are queued in `state.events`.
 import { ISLANDS, newFarm, grow, currentIsland, progressOf, setLayout } from '../farmgrowth.js';
+import { disasterTick, newDisasters } from './disasters.js';
+// Disasters live in disasters.js; the game reaches them through this module too.
+export * from './disasters.js';
 import { HAT_COST, FOREMAN_PAY, BREAK_LOSS } from '../strikelab/talk.js';
 
 export const TILE = Object.freeze({ GRASS: 'GRASS', PLOWED: 'PLOWED', PLANTED: 'PLANTED', BRAMBLE: 'BRAMBLE' });
@@ -146,7 +149,8 @@ export function newGame() {
     brambleTimer: BRAMBLE_ARRIVAL_TICKS[0], // ticks until a bramble may sprout
     roundup: newRoundup(), // Fox Round-Up offers (see "Fox Round-Up" below)
     strikes: newStrikes(), // helper strikes, for some farmers (see "Helper strikes" below)
-    disasters: newDisasters(), // the Disasters menu (see "Disasters" below)
+    disasters: newDisasters(), // the Disasters menu (see disasters.js)
+    pets: 0,           // baby dinos caught after a Dino Egg (they follow the farmer)
     disaster: null,    // the disaster happening now, if any (not saved)
     clock: 0,          // ticks the game has run (drives spreading)
     events: [],        // for the UI: sounds and effects
@@ -186,7 +190,7 @@ export const toggleSound = (s) => ({ ...s, sound: !s.sound });
 
 export const plowCost = (s) => Math.floor(PLOW_BASE * Math.pow(1.5, s.plowLevel - 1));
 export const speedCost = (s) => Math.floor(SPEED_BASE * Math.pow(2, s.helperSpeedLevel - 1));
-export const helperCost = (s) => Math.floor(HELPER_BASE * Math.pow(HELPER_GROWTH, s.helpers.length));
+export const helperCost = (s) => Math.floor(HELPER_BASE * Math.pow(HELPER_GROWTH, s.helpers.filter((h) => !h.robot).length));
 export const helperCap = (s) => Math.max(1, Math.floor(tileCount(s) / TILES_PER_HELPER));
 /** Tiles per Grow Farm purchase: 3, rising slowly with the farm. */
 export const landChunk = (s) => 3 + Math.floor(tileCount(s) / 100);
@@ -221,6 +225,16 @@ export function workTile(tile, s, now, rng) {
   const { x, y } = tile;
   // A gummy statue (from a Gummy Monster) just sits there looking proud.
   if (tile.statue) return { tile, gold: 0, event: null };
+  // A disaster's mess over a tile (chocolate, goo, sticky soda, bubblegum,
+  // snow): each bit of work clears some; the tile underneath is untouched.
+  if (tile.mess) {
+    const left = (tile.messLeft || 1) - 1;
+    const t = { ...tile };
+    if (left > 0) t.messLeft = left;
+    else { delete t.mess; delete t.messLeft; }
+    const gold = left === 0 ? messGold(tile.mess, s) : 0;
+    return { tile: t, gold, event: { type: 'clean', mess: tile.mess, x, y, left, gold } };
+  }
   // A Sugarquake crack: each bit of work mends it a little.
   if (tile.crack > 0) {
     const left = tile.crack - 1;
@@ -290,8 +304,10 @@ export function clickTile(s, x, y, now, rng = Math.random) {
 /** What a Sugarquake treasure chest holds: some of your best harvests. */
 export const CHEST_HARVESTS = 6;
 export const chestValue = (s) => CHEST_HARVESTS * harvestValue(activeCrop(s), s.plowLevel);
-/** A tile nothing can grow on right now (a statue, or a crack still to mend). */
-export const blocked = (t) => Boolean(t?.statue || t?.crack > 0);
+/** A tile nothing can grow on right now (a statue, a crack still to mend, or a mess). */
+export const blocked = (t) => Boolean(t?.statue || t?.crack > 0 || t?.mess);
+/** Clearing snow makes a snow-candy (one harvest); other messes just get cleaned up. */
+export const messGold = (mess, s) => (mess === 'snow' ? harvestValue(activeCrop(s), s.plowLevel) : 0);
 
 // ---- Shop --------------------------------------------------------------------
 
@@ -311,7 +327,9 @@ export function buySpeed(s) {
   return s.gold >= c ? bought({ ...s, gold: s.gold - c, helperSpeedLevel: s.helperSpeedLevel + 1 }, 'speed') : s;
 }
 
-export const canHire = (s) => s.helpers.length < helperCap(s) && s.gold >= helperCost(s);
+/** Helpers you hired (a visiting robot doesn't count). */
+const hired = (s) => s.helpers.filter((h) => !h.robot).length;
+export const canHire = (s) => hired(s) < helperCap(s) && s.gold >= helperCost(s);
 
 export function buyHelper(s) {
   if (!canHire(s)) return s;
@@ -435,7 +453,7 @@ function nearestWalkable(s, x, y) {
  * kind that exists anywhere, skipping tiles other helpers are heading for.
  */
 const JOBS = [
-  (t) => t.crack > 0, // after a Sugarquake, everyone rushes to mend the cracks
+  (t) => t.crack > 0 || Boolean(t.mess), // after a disaster, everyone rushes to clean up
   (t, now) => isReady(t, now),
   (t) => isBramble(t),
   (t) => t.type === TILE.GRASS && !t.statue,
@@ -656,12 +674,12 @@ function brambles(s, tiles, now, rng, events) {
 }
 
 // ---- Bedtime ---------------------------------------------------------------------
-// Helpers sleep from 7 in the evening until 6 in the morning, by the player's
+// Helpers sleep from 8 in the evening until 6 in the morning, by the player's
 // own clock: they nap where they stand (no farm work, no chasing raiders, no
 // wages and no strikes), and get back to work in the morning. The farmer's
 // own taps still work.
 
-export const SLEEP_FROM = 19; // hour (local)
+export const SLEEP_FROM = 20; // hour (local)
 export const WAKE_AT = 6;     // hour (local)
 export function helpersAsleep(now) {
   const h = new Date(now).getHours();
@@ -689,10 +707,15 @@ export function tick(s, now, rng = Math.random) {
   const asleep = helpersAsleep(now);
   if (s.helpers.length && asleep !== Boolean(s.asleep)) events.push({ type: asleep ? 'helpersSleep' : 'helpersWake' });
 
+  // A Gingerbread Robot helps for a day, then clanks off home.
+  const robotsGone = s.helpers.filter((h) => h.robot && h.until <= now);
+  for (const r of robotsGone) events.push({ type: 'robotBye', x: r.x, y: r.y });
+  const helpersNow = robotsGone.length ? s.helpers.filter((h) => !robotsGone.includes(h)) : s.helpers;
+
   // Helpers.
-  const claimed = new Set(s.helpers.map((h) => h.target).filter(Boolean));
+  const claimed = new Set(helpersNow.map((h) => h.target).filter(Boolean));
   const helpers = [];
-  for (const h0 of s.helpers) {
+  for (const h0 of helpersNow) {
     const h = { ...h0 };
     if (h.striking) {
       // On strike: tools down, picket sign up, standing still.
@@ -701,8 +724,8 @@ export function tick(s, now, rng = Math.random) {
       helpers.push(h);
       continue;
     }
-    if (asleep) {
-      // Bedtime: a nap right where they are.
+    if (asleep && !h.robot) {
+      // Bedtime: a nap right where they are (robots don't need sleep).
       if (h.target) { claimed.delete(h.target); h.target = null; }
       h.workTimer = 0; h.path = []; h.chase = null; h.asleep = true;
       helpers.push(h);
@@ -854,11 +877,11 @@ function strikeTick(s, helpers0, gold, rng, events) {
     }
   }
   // The next strike (one crew at a time).
-  if (!strikes.crew && helpers.length >= STRIKE_CREW) {
+  if (!strikes.crew && helpers.filter((h) => !h.robot).length >= STRIKE_CREW) {
     strikes.wait -= 1;
     if (strikes.wait <= 0) {
       // Helpers without a deal yet (or with the oldest one) go first.
-      const order = helpers.map((h, i) => [i, (h.dealAt ?? -1) + rng() * 0.5]).sort((a, b) => a[1] - b[1]);
+      const order = helpers.map((h, i) => [i, (h.robot ? 1e9 : 0) + (h.dealAt ?? -1) + rng() * 0.5]).sort((a, b) => a[1] - b[1]);
       const pick = new Set(order.slice(0, STRIKE_CREW).map(([i]) => i));
       helpers = helpers.map((h, i) => (pick.has(i) ? { ...h, striking: true, target: null, path: [], workTimer: 0, chase: null } : h));
       strikes.crew = helpers.filter((_, i) => pick.has(i)).map((h) => h.id);
@@ -1006,246 +1029,4 @@ export function finishRoundup(s, result, now) {
     roundup: { ...s.roundup, offer: null, playing: null, played: (s.roundup?.played ?? 0) + 1, restUntil: now + ROUNDUP_REST_MS },
     events: [...s.events, { type: 'roundupReward', gold, caught: result?.caught ?? 0, total: result?.total ?? 0, saved: result?.saved ?? 0 }],
   };
-}
-
-// ---- Disasters (the Disasters menu) ------------------------------------------------
-// Silly candy disasters, in the spirit of the old city-builder ones. Anyone
-// can set one off from the menu; with "random" switched on (off by default)
-// one turns up every DISASTER_EVERY_TICKS. Each lasts under a minute and only
-// touches some crops on one island: land, helpers and gold are never lost,
-// and beating it pays a cleanup bonus.
-//
-//   ufo     a Gumdrop UFO beams up crops. Tap it UFO_HITS times and it drops
-//           everything it took, ripe and golden.
-//   quake   a Sugarquake cracks some tiles (crops tumble off). Mend each crack
-//           (tap it, or helpers rush over); one hides a treasure chest.
-//   monster a Gummy Monster stomps along one row squishing crops. Tap to feed
-//           it MONSTER_FEED gummies and it curls up into a gummy statue.
-//
-// The disaster on now (s.disaster) isn't saved; the random switch, its timer,
-// the beaten counts and statues are.
-
-export const DISASTERS = Object.freeze(['ufo', 'quake', 'monster']);
-export const DISASTER_NAMES = Object.freeze({ ufo: 'Gumdrop UFO', quake: 'Sugarquake', monster: 'Gummy Monster' });
-export const DISASTER_EVERY_TICKS = [6 * MIN, 12 * MIN];
-export const UFO_HITS = 10;
-export const UFO_TAKE = 8;          // crops it can carry
-export const UFO_STAY = 500;        // ticks before it heads home
-export const UFO_SPEED = 0.15;      // tiles a tick
-export const UFO_BEAM = 20;         // ticks to beam up one crop
-export const QUAKE_CRACKS = 5;
-export const CRACK_WORK = 3;        // taps (or helper jobs) to mend a crack
-export const QUAKE_HEAL = 600;      // ticks before cracks close up by themselves
-export const MONSTER_FEED = 12;
-export const MONSTER_STEP = 0.05;   // tiles a tick
-export const MONSTER_SQUISH = 12;   // most crops it squishes
-export const MONSTER_WALK = 14;     // shortest walk, in tiles (about 28 s)
-export const MAX_STATUES = 3;
-
-const between = ([a, b], rng) => a + Math.floor(rng() * (b - a + 1));
-
-export function newDisasters(random = false) {
-  return { random, wait: DISASTER_EVERY_TICKS[0], beaten: { ufo: 0, quake: 0, monster: 0 } };
-}
-
-export const toggleRandomDisasters = (s) => ({ ...s, disasters: { ...s.disasters, random: !s.disasters.random } });
-export const statueCount = (s) => Object.values(s.tiles).filter((t) => t.statue).length;
-
-/** The island with the most crops (ties: the newest), else the newest one. */
-function disasterIsland(s, tiles) {
-  const last = shownIsland(s);
-  let best = last;
-  let most = 0;
-  for (let i = last; i >= 0; i--) {
-    const n = cropsOn(tiles, i).length;
-    if (n > most) { most = n; best = i; }
-  }
-  return best;
-}
-
-const onIsland = (tiles, i) => Object.values(tiles).filter((t) => ISLAND_OF.get(key(t.x, t.y)) === i);
-const ripeGolden = (x, y, cropType, now) => ({ x, y, type: TILE.PLANTED, cropType, plantedAt: now - GROW_MS, golden: true });
-
-/** Set off a disaster (kind: 'ufo' | 'quake' | 'monster'); one at a time. */
-export function startDisaster(s, kind, now, rng = Math.random) {
-  if (s.disaster || !DISASTERS.includes(kind)) return s;
-  const island = disasterIsland(s, s.tiles);
-  const b = ISLAND_BOUNDS[island];
-  const events = [...s.events, { type: 'disaster', kind, island }];
-  const disasters = { ...s.disasters, wait: between(DISASTER_EVERY_TICKS, rng) };
-  let tiles = s.tiles;
-  let disaster;
-  if (kind === 'ufo') {
-    disaster = { kind, island, t: 0, x: b.minX - 3, y: b.minY - 3, phase: 'fly', target: null, beamT: 0, taken: [], hits: 0 };
-  } else if (kind === 'quake') {
-    const spots = onIsland(tiles, island).filter((t) => !blocked(t) && !isBramble(t));
-    const crops = spots.filter(hasCrop).sort(() => rng() - 0.5);
-    const rest = spots.filter((t) => !hasCrop(t)).sort(() => rng() - 0.5);
-    const hit = [...crops, ...rest].slice(0, QUAKE_CRACKS);
-    tiles = { ...tiles };
-    const chestAt = Math.floor(rng() * hit.length);
-    hit.forEach((t, i) => {
-      if (hasCrop(t)) events.push({ type: 'tumble', x: t.x, y: t.y, crop: t.cropType });
-      tiles[key(t.x, t.y)] = { x: t.x, y: t.y, type: TILE.GRASS, crack: CRACK_WORK, ...(i === chestAt ? { chest: true } : {}) };
-    });
-    events.push({ type: 'quake', island });
-    disaster = { kind, island, t: 0, cracks: hit.map((t) => key(t.x, t.y)) };
-  } else {
-    // The row with the most crops on it.
-    const rows = {};
-    for (const t of onIsland(tiles, island)) rows[t.y] = (rows[t.y] || 0) + (hasCrop(t) ? 1 : 0);
-    const ys = Object.keys(rows).map(Number);
-    const y = ys.reduce((a, c) => (rows[c] > rows[a] ? c : a), ys[0] ?? b.minY);
-    // It walks in from the left and out the right: at least MONSTER_WALK tiles, so there's time to feed it.
-    const pad = Math.max(2, Math.ceil((MONSTER_WALK - (b.maxX - b.minX)) / 2));
-    disaster = { kind, island, t: 0, x: b.minX - pad, y, toX: b.maxX + pad, fed: 0, squished: 0 };
-  }
-  return { ...s, tiles, events, disasters, disaster };
-}
-
-function endDisaster(s, beaten, extra = {}) {
-  const d = s.disaster;
-  const beatenCounts = beaten ? { ...s.disasters.beaten, [d.kind]: (s.disasters.beaten[d.kind] || 0) + 1 } : s.disasters.beaten;
-  return {
-    ...s,
-    disaster: null,
-    disasters: { ...s.disasters, beaten: beatenCounts },
-    events: [...s.events, { type: 'disasterOver', kind: d.kind, beaten, x: d.x, y: d.y, ...extra }],
-  };
-}
-
-/** Tap the UFO: bonk! Enough bonks and it gives everything back. */
-export function bonkUfo(s, now) {
-  const d = s.disaster;
-  if (d?.kind !== 'ufo' || d.phase === 'gone') return s;
-  const hits = d.hits + 1;
-  s = { ...s, disaster: { ...d, hits }, events: [...s.events, { type: 'bonk', x: d.x, y: d.y, left: UFO_HITS - hits }] };
-  if (hits < UFO_HITS) return s;
-  // Beaten: the crops come back, ripe and golden, onto empty spots nearby.
-  const tiles = { ...s.tiles };
-  const spots = onIsland(tiles, d.island)
-    .filter((t) => (t.type === TILE.PLOWED || t.type === TILE.GRASS) && !blocked(t))
-    .sort((a, b2) => (a.type === TILE.PLOWED ? 0 : 1) - (b2.type === TILE.PLOWED ? 0 : 1)
-      || Math.hypot(a.x - d.x, a.y - d.y) - Math.hypot(b2.x - d.x, b2.y - d.y));
-  let back = 0;
-  for (const c of d.taken) {
-    const t = spots[back];
-    if (!t) break;
-    tiles[key(t.x, t.y)] = ripeGolden(t.x, t.y, c.cropType, now);
-    back++;
-  }
-  const gold = chestValue(s);
-  return endDisaster({ ...s, tiles, gold: s.gold + gold }, true, { gold, back });
-}
-
-/** Tap the Gummy Monster: feed it a gummy. Full up, it curls into a statue. */
-export function feedMonster(s) {
-  const d = s.disaster;
-  if (d?.kind !== 'monster') return s;
-  const fed = d.fed + 1;
-  s = { ...s, disaster: { ...d, fed }, events: [...s.events, { type: 'munch', x: d.x, y: d.y, left: MONSTER_FEED - fed }] };
-  if (fed < MONSTER_FEED) return s;
-  const gold = chestValue(s);
-  let tiles = s.tiles;
-  let statue = null;
-  if (statueCount(s) < MAX_STATUES) {
-    const spot = onIsland(tiles, d.island)
-      .filter((t) => !blocked(t) && !isBramble(t))
-      .sort((a, b) => (hasCrop(a) - hasCrop(b)) || Math.hypot(a.x - d.x, a.y - d.y) - Math.hypot(b.x - d.x, b.y - d.y))[0];
-    if (spot) {
-      tiles = { ...tiles, [key(spot.x, spot.y)]: { x: spot.x, y: spot.y, type: TILE.GRASS, statue: true } };
-      statue = { x: spot.x, y: spot.y };
-    }
-  }
-  return endDisaster({ ...s, tiles, gold: s.gold + gold }, true, { gold, statue });
-}
-
-function moveToward(d, tx, ty, step) {
-  const dx = tx - d.x;
-  const dy = ty - d.y;
-  const dist = Math.hypot(dx, dy);
-  if (dist <= step) return { x: tx, y: ty, there: true };
-  return { x: d.x + (dx / dist) * step, y: d.y + (dy / dist) * step, there: false };
-}
-
-function ufoTick(s, now) {
-  const d = { ...s.disaster, t: s.disaster.t + 1 };
-  const b = ISLAND_BOUNDS[d.island];
-  let tiles = s.tiles;
-  const events = [];
-  if (d.phase === 'beam') {
-    const t = tiles[d.target];
-    if (!t || !hasCrop(t)) { d.phase = 'fly'; d.target = null; }
-    else if (--d.beamT <= 0) {
-      tiles = { ...tiles, [d.target]: { x: t.x, y: t.y, type: TILE.PLOWED } };
-      d.taken = [...d.taken, { cropType: t.cropType, golden: Boolean(t.golden) }];
-      events.push({ type: 'beamed', x: t.x, y: t.y, crop: t.cropType });
-      d.phase = 'fly'; d.target = null;
-    }
-  }
-  if (d.phase === 'fly') {
-    const full = d.taken.length >= UFO_TAKE || d.t >= UFO_STAY;
-    if (!full && (!d.target || !hasCrop(tiles[d.target] ?? {}))) {
-      const crops = cropsOn(tiles, d.island);
-      const near = crops.sort((a, c) => Math.hypot(a.x - d.x, a.y - d.y) - Math.hypot(c.x - d.x, c.y - d.y))[0];
-      d.target = near ? key(near.x, near.y) : null;
-    }
-    if (full || !d.target) { d.phase = 'leave'; d.target = null; }
-    else {
-      const t = tiles[d.target];
-      const m = moveToward(d, t.x, t.y, UFO_SPEED);
-      d.x = m.x; d.y = m.y;
-      if (m.there) { d.phase = 'beam'; d.beamT = UFO_BEAM; events.push({ type: 'beam', x: t.x, y: t.y }); }
-    }
-  } else if (d.phase === 'leave') {
-    const m = moveToward(d, b.maxX + 4, b.minY - 4, UFO_SPEED * 1.5);
-    d.x = m.x; d.y = m.y;
-    if (m.there) {
-      const s2 = { ...s, tiles, disaster: d, events: [...s.events, ...events] };
-      return endDisaster(s2, false, { lost: d.taken.length });
-    }
-  }
-  return { ...s, tiles, disaster: d, events: [...s.events, ...events] };
-}
-
-function quakeTick(s) {
-  const d = { ...s.disaster, t: s.disaster.t + 1 };
-  const open = d.cracks.filter((k) => s.tiles[k]?.crack > 0);
-  if (!open.length) return endDisaster({ ...s, disaster: d }, true, { gold: 0 });
-  if (d.t < QUAKE_HEAL) return { ...s, disaster: d };
-  // Time's up: the cracks close by themselves (the chest goes with them).
-  const tiles = { ...s.tiles };
-  for (const k of open) tiles[k] = { x: tiles[k].x, y: tiles[k].y, type: TILE.GRASS };
-  return endDisaster({ ...s, tiles, disaster: d }, false, {});
-}
-
-function monsterTick(s) {
-  const d = { ...s.disaster, t: s.disaster.t + 1, x: s.disaster.x + MONSTER_STEP };
-  let tiles = s.tiles;
-  const events = [];
-  const k = key(Math.round(d.x), d.y);
-  const t = tiles[k];
-  if (t && hasCrop(t) && d.squished < MONSTER_SQUISH) {
-    tiles = { ...tiles, [k]: { x: t.x, y: t.y, type: TILE.PLOWED } };
-    d.squished += 1;
-    events.push({ type: 'squish', x: t.x, y: t.y, crop: t.cropType });
-  }
-  const s2 = { ...s, tiles, disaster: d, events: [...s.events, ...events] };
-  if (d.x >= d.toX) return endDisaster(s2, false, { lost: d.squished });
-  return s2;
-}
-
-/** One tick of disasters: the one on now, or the random timer. */
-export function disasterTick(s, now, rng = Math.random) {
-  if (!s.disasters) return s;
-  if (s.disaster) {
-    if (s.disaster.kind === 'ufo') return ufoTick(s, now);
-    if (s.disaster.kind === 'quake') return quakeTick(s);
-    return monsterTick(s);
-  }
-  if (!s.disasters.random) return s;
-  // Random ones only come when there are crops to fuss over.
-  if (!Object.values(s.tiles).some(hasCrop)) return s;
-  if (s.disasters.wait > 1) return { ...s, disasters: { ...s.disasters, wait: s.disasters.wait - 1 } };
-  return startDisaster(s, pick(DISASTERS, rng), now, rng);
 }

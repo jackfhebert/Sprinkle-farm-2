@@ -22,19 +22,19 @@ function run(s, from, ticks) {
 }
 const worked = (s) => Object.values(s.tiles).filter((t) => t.type !== G.TILE.GRASS).length;
 
-test('helpers sleep from 7 pm to 6 am (local time) and work the rest of the day', () => {
-  for (const [h, m, asleep] of [[18, 59, false], [19, 0, true], [23, 30, true], [2, 0, true], [5, 59, true], [6, 0, false], [12, 0, false]]) {
+test('helpers sleep from 8 pm to 6 am (local time) and work the rest of the day', () => {
+  for (const [h, m, asleep] of [[19, 59, false], [20, 0, true], [23, 30, true], [2, 0, true], [5, 59, true], [6, 0, false], [12, 0, false]]) {
     assert.equal(G.helpersAsleep(at(h, m)), asleep, `${h}:${m}`);
   }
   const s0 = farmWithHelpers();
-  const [night, ev] = run(s0, at(20), 300);
+  const [night, ev] = run(s0, at(21), 300);
   assert.equal(worked(night), 0, 'no farm work at night');
   assert.ok(night.helpers.every((h) => h.asleep && !h.target));
   assert.deepEqual(night.helpers.map((h) => [h.x, h.y]), s0.helpers.map((h) => [h.x, h.y]), 'they nap where they stand');
   assert.equal(ev.filter((e) => e.type === 'helpersSleep').length, 1, 'one goodnight');
   // The farmer's own taps still work.
   const t = Object.values(night.tiles)[0];
-  assert.equal(G.clickTile(night, t.x, t.y, at(20)).tiles[G.key(t.x, t.y)].type, G.TILE.PLOWED);
+  assert.equal(G.clickTile(night, t.x, t.y, at(21)).tiles[G.key(t.x, t.y)].type, G.TILE.PLOWED);
   // Morning: up and working again.
   const [day, ev2] = run(night, at(6), 300);
   assert.ok(worked(day) > 0);
@@ -104,4 +104,27 @@ test('a coffee farm grows, saves and loads on its own islands; a farm that switc
   } finally {
     G.useLayout('candy');
   }
+});
+
+test('coffee farms grow coffee beans, tea and biscotti: same crops underneath, every one draws cleanly', async () => {
+  const C = await import('../js/art/crops.js');
+  const candyName = C.CROP_BY_ID.SPRINKLE_TREE.name;
+  try {
+    C.setCropSkin('coffee');
+    const names = new Set();
+    for (const crop of C.CROPS) {
+      const c = C.CROP_BY_ID[crop.id];
+      assert.ok(c.coffee, crop.id);
+      assert.deepEqual([c.id, c.value, c.tier, c.unlockPlow], [crop.id, crop.value, crop.tier, crop.unlockPlow]);
+      assert.match(c.name, /Bean|Cherry|Tea|Biscotti|Matcha|Rooibos|Chai|Oolong/, c.name);
+      names.add(c.name);
+      const ctx = fakeCtx();
+      for (const p of [0, 0.05, 0.2, 0.4, 0.6, 0.8, 0.95, 1]) C.drawCrop(ctx, c, 50, 80, 1.2, p, p * 3, { readyAge: 0.3 });
+      assert.deepEqual(ctx.__bad, [], c.name);
+    }
+    assert.equal(names.size, C.CROPS.length, 'every crop has its own name');
+  } finally {
+    C.setCropSkin('candy');
+  }
+  assert.equal(C.CROP_BY_ID.SPRINKLE_TREE.name, candyName, 'back to candy');
 });

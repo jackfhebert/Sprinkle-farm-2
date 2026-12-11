@@ -11,6 +11,7 @@ import * as A from './crops-a.js';
 import * as B from './crops-b.js';
 import * as C from './crops-c.js';
 import { BRAMBLE } from './bramble.js';
+import { COFFEE_CROPS } from './crops-coffee.js';
 
 // [id, name, base value, accent colour, draw]. Order and values match v1.
 const TABLE = [
@@ -58,6 +59,18 @@ export const CROPS = TABLE.map(([id, name, value, color, draw], i) => ({ id, nam
 /** Every drawable plant: the 26 crops plus wild plants that aren't planted on purpose. */
 export const PLANTS = [...CROPS, BRAMBLE];
 export const CROP_BY_ID = Object.fromEntries(PLANTS.map((c) => [c.id, c]));
+
+const CANDY_BY_ID = { ...CROP_BY_ID };
+/**
+ * Which crops CROP_BY_ID holds: 'candy', or 'coffee' on a coffee farm (coffee
+ * beans, tea and biscotti; same ids, values and unlocks). CROPS stays candy.
+ */
+export function setCropSkin(skin) {
+  for (const c of CROPS) {
+    const coffee = skin === 'coffee' ? COFFEE_CROPS[c.id] : null;
+    CROP_BY_ID[c.id] = coffee ? { ...c, ...coffee, coffee: true } : CANDY_BY_ID[c.id];
+  }
+}
 export { BRAMBLE };
 
 /**
