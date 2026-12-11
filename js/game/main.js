@@ -14,7 +14,7 @@ import { drawFox, drawHelper } from '../art/characters.js';
 import { APP_VERSION } from '../version.js';
 import { saveKeyFor } from './players.js';
 import { choosePlayer, candyIcon } from './picker.js';
-import { hasStrikes, layoutFor } from './strikefarm.js';
+import { hasStrikes, hasFactory, layoutFor } from './strikefarm.js';
 import { createFactoryPanel } from './factoryui.js';
 
 const $ = (id) => document.getElementById(id);
@@ -50,6 +50,8 @@ let game = loaded ?? freshGame();
   game = on ? { ...game, strikes: st }
     : { ...game, strikes: { ...st, crew: null }, helpers: game.helpers.map((h) => (h.striking ? { ...h, striking: false } : h)) };
 }
+// The Candy Factory: one farmer's (see strikefarm.js).
+game = { ...game, factory: { ...game.factory, on: hasFactory(player.name) } };
 let W = 800, H = 600;
 
 const groundCanvas = document.createElement('canvas');
@@ -137,12 +139,18 @@ factoryPanel = createFactoryPanel({
   els: {
     box: $('factory'), canvas: $('factoryCanvas'), toggle: $('factoryToggle'), hint: $('factoryHint'),
     tools: [...document.querySelectorAll('#factory .ftools button')],
-    costs: { glaze: $('costGlaze'), wrap: $('costWrap') },
+    costs: { glaze: $('costGlaze'), wrap: $('costWrap'), split: $('costSplit') },
+    order: {
+      title: $('orderTitle'), clock: $('orderClock'), ask: $('orderAsk'), bar: $('orderBar'),
+      start: $('orderStart'), hintBtn: $('orderHint'), hintText: $('orderHintText'),
+    },
+    help: { btn: $('factoryHelpBtn'), box: $('factoryHelp'), close: $('factoryHelpClose') },
   },
   get: () => game,
   set: (next) => set(next),
   fmt,
   sound,
+  banner: (title, sub) => showBanner(title, sub),
 });
 factoryPanel.refresh();
 

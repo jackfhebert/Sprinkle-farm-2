@@ -92,16 +92,21 @@ Live at **https://jackfhebert.github.io/Sprinkle-farm-2/**, published from
   chasing raiders, no wages and no strikes. The farmer's own taps still
   work, and the helpers get back to work in the morning.
 - **Candy Factory** (`js/game/factory.js`, panel in `factoryui.js`): a
-  little conveyor-belt factory at the bottom right of the farm screen,
-  once the farm has 30 tiles. Every 4th candy you harvest drops down the
-  candy chute instead of paying straight away. Drag to lay belts (free;
-  tap one to turn it) and carry it to the shop, which sells whatever
-  arrives. Machines cost 25 harvests of your best crop (the Eraser gives
-  the gold back): a **Glazer** makes a candy worth ×1.5, and a **Wrapper**
-  turns 3 candies into a gift box worth ×5/3 (glaze, then wrap: ×2.5).
-  Candy only goes in while a belt is connected to the chute, and a jammed
-  chute (12 waiting) sends the harvest straight to gold, so nothing is
-  lost. The panel folds away with its header.
+  conveyor-belt puzzle factory at the bottom right of the farm screen, for
+  one farmer (matched by name hash in `strikefarm.js`, like the strikes).
+  Candy drops down a chute onto an 8×5 floor with rock-candy boulders in
+  the way; drag to lay belts (free; tap to turn) to the shop, which sells
+  whatever arrives. Machines cost 25 harvests of your best crop (the Eraser
+  gives the gold back): **Glazer** (1 candy → glazed, ×1.5, 3 s each),
+  **Wrapper** (3 candies → a gift box, ×5/3; a box of glazed candy is
+  "fancy") and **Splitter** (left, right, left, right). Six **orders** are
+  the puzzles: each brings its own candy down the chute, pays a reward and
+  unlocks the next tool; the last two are against the clock and need a
+  Splitter and two Glazers (one is too slow: the bottleneck). Every order
+  has a Hint, "?" opens How it works (shown the first time), and dotted
+  arrows show the first belt route. Every 4th harvest also rides the belts
+  while one is connected to the chute; a jammed chute sends harvests
+  straight to gold, so nothing is lost.
 - **Disasters** (in the farm's menu, for every farmer): silly candy
   disasters to set off on purpose, one at a time, on the island with the
   most crops. A **Gumdrop UFO** beams up crops (tap it 10 times and it

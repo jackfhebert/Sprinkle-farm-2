@@ -40,7 +40,7 @@ export function serialize(s, now) {
     brambleTimer: s.brambleTimer,
     roundup: s.roundup ? { groups: s.roundup.groups, every: s.roundup.every, restUntil: s.roundup.restUntil, played: s.roundup.played } : undefined,
     pets: s.pets || undefined,
-    factory: s.factory && (s.factory.cells.some(Boolean) || s.factory.chute.length || s.factory.n) ? s.factory : undefined,
+    factory: s.factory?.on || s.factory?.done ? { ...s.factory, order: undefined } : undefined,
     disasters: s.disasters ? { random: s.disasters.random === true, wait: s.disasters.wait, beaten: s.disasters.beaten } : undefined,
     tiles: Object.values(s.tiles).map(tileRow),
     bridges: [...s.farm.bridges],

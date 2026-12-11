@@ -148,6 +148,9 @@ export function soundFor(e) {
     case 'arrive': return e.kind === 'fox' ? 'yip' : 'sneak';
     case 'collected': return null; // the harvest sound covers it
     case 'made': return e.kind === 'box' ? 'pop' : null; // the Candy Factory wrapped a gift box
+    case 'orderStart': return 'unlock';
+    case 'orderDone': return 'fanfare';
+    case 'orderFail': return 'giggle';
     // Disasters.
     case 'disaster': return e.kind === 'quake' ? null : 'whistle';
     case 'quake': return 'crunch';

@@ -1,22 +1,53 @@
-// The Candy Factory panel: a little grid at the side of the farm screen.
-// Pick a tool (Belt, Glazer, Wrapper, Eraser), then tap or drag on the grid.
-// Belts follow your finger as you drag; tapping a belt or machine turns it.
+// The Candy Factory panel: a little puzzle factory at the side of the farm
+// screen. Pick a tool (Belt, Glazer, Wrapper, Splitter, Eraser), then tap or
+// drag on the floor. Belts follow your finger as you drag; tapping a belt or
+// machine turns it. Above the floor is the current order (the puzzle), with
+// Start and Hint; "?" opens How it works. For the first order, dotted arrows
+// show where to lay the belt.
 // Rules live in factory.js; this file only draws and turns taps into actions.
 import * as F from './factory.js';
 import { CANDY, EARTH, SPRINKLES } from '../art/palette.js';
 import { ball, mix, rrect, sparkle } from '../art/kit.js';
 import { CROP_BY_ID } from '../art/crops.js';
 
-const C = 40;            // cell size (CSS px)
+const C = 36;            // cell size (CSS px)
 const COLS = F.FW + 2;   // chute + grid + shop
 const TAU = Math.PI * 2;
 const OPEN_KEY = 'sprinkle-factory-open';
+const HELP_KEY = 'sprinkle-factory-help-seen';
+const NAMES = { belt: 'Belt', glaze: 'Glazer', wrap: 'Wrapper', split: 'Splitter', erase: 'Eraser' };
+
+/** The shortest belt route from the chute to the shop, around the rocks: [{ x, y, d }]. */
+export function guidePath() {
+  const start = [0, F.CHUTE_Y], goal = [F.FW - 1, F.SHOP_Y];
+  const k = (x, y) => y * F.FW + x;
+  const rock = new Set(F.ROCKS.map(([x, y]) => k(x, y)));
+  const prev = new Map([[k(...start), null]]);
+  const queue = [start];
+  while (queue.length) {
+    const [x, y] = queue.shift();
+    if (x === goal[0] && y === goal[1]) break;
+    for (const d of [0, 1, 3, 2]) {
+      const nx = x + F.DX[d], ny = y + F.DY[d];
+      if (nx < 0 || ny < 0 || nx >= F.FW || ny >= F.FH || rock.has(k(nx, ny)) || prev.has(k(nx, ny))) continue;
+      prev.set(k(nx, ny), [x, y, d]);
+      queue.push([nx, ny]);
+    }
+  }
+  const path = [{ x: goal[0], y: goal[1], d: 0 }];
+  for (let p = prev.get(k(...goal)); p; p = prev.get(k(p[0], p[1]))) path.unshift({ x: p[0], y: p[1], d: p[2] });
+  return path;
+}
 
 /**
- * els: { box, canvas, tools (buttons with data-tool), hint, toggle, costs: { glaze, wrap } }
- * get(): the game state; set(next): replace it; fmt: number format; sound.
+ * els: { box, canvas, tools (buttons with data-tool), hint, toggle, costs: { glaze, wrap, split },
+ *   order: { title, clock, ask, bar, start, hintBtn, hintText }, help: { btn, box, close } }
+ * get(): the game state; set(next): replace it; fmt: number format; sound;
+ * banner(title, sub): a big celebration banner.
  */
-export function createFactoryPanel({ els, get, set, fmt, sound }) {
+export function createFactoryPanel({ els, get, set, fmt, sound, banner = () => {} }) {
+  const GUIDE = guidePath();
+  let failed = null;    // the last order that ran out of time: { i, got }
   const { canvas } = els;
   const ctx = canvas.getContext('2d');
   let tool = 'belt';
@@ -47,6 +78,21 @@ export function createFactoryPanel({ els, get, set, fmt, sound }) {
     b.onclick = () => { tool = b.dataset.tool; refresh(); };
   }
 
+  // The order card.
+  const O = els.order;
+  O.start.onclick = () => { failed = null; O.hintText.hidden = true; if (apply(F.startOrder)) refresh(); };
+  O.hintBtn.onclick = () => { O.hintText.hidden = !O.hintText.hidden; };
+
+  // How it works: opens by itself the first time, and from the "?" button.
+  const H = els.help;
+  const showHelp = (on) => { H.box.hidden = !on; if (on) H.close.focus(); };
+  H.btn.onclick = () => showHelp(true);
+  H.close.onclick = () => {
+    showHelp(false);
+    try { localStorage.setItem(HELP_KEY, '1'); } catch { /* private mode */ }
+  };
+  let helpChecked = false;
+
   // ---- Input --------------------------------------------------------------------------
 
   const cellOf = (e) => {
@@ -68,6 +114,7 @@ export function createFactoryPanel({ els, get, set, fmt, sound }) {
     canvas.setPointerCapture?.(e.pointerId);
     const had = F.cellAt(get().factory, c.x, c.y);
     drag = { start: c, last: c, moved: false, had };
+    if (had?.k === 'rock') { flash('That\'s a rock-candy boulder: build around it!'); return; }
     if (tool === 'erase') { if (apply((s) => F.clearCell(s, c.x, c.y))) sound.play('rip'); return; }
     if (tool === 'belt') {
       if (!had) { apply((s) => F.placeBelt(s, c.x, c.y, 0)); sound.play('plow'); }
@@ -76,8 +123,7 @@ export function createFactoryPanel({ els, get, set, fmt, sound }) {
     // A machine.
     if (had?.k === tool) return; // turned on pointerup
     if (apply((s) => F.placeMachine(s, c.x, c.y, tool, had ? had.d : 0))) sound.play('buy');
-    else if (had?.k !== tool) flash(`Not enough gold for a ${tool === 'glaze' ? 'Glazer' : 'Wrapper'} yet.`);
-    drag.placed = true;
+    else flash(`Not enough gold for a ${NAMES[tool]} yet.`);
   });
   canvas.addEventListener('pointermove', (e) => {
     if (!drag) return;
@@ -111,7 +157,7 @@ export function createFactoryPanel({ els, get, set, fmt, sound }) {
       apply((s) => F.placeBelt(s, last.x, last.y, 0));
     }
     // A tap (no drag) on something already there turns it.
-    if (!moved && had && tool !== 'erase' && (tool === 'belt' ? had.k === 'belt' : had.k === tool)) {
+    if (!moved && had && had.k !== 'rock' && tool !== 'erase' && (tool === 'belt' || had.k === tool)) {
       apply((s) => F.rotateCell(s, start.x, start.y));
       sound.play('pop');
     }
@@ -129,6 +175,14 @@ export function createFactoryPanel({ els, get, set, fmt, sound }) {
   function onEvent(e) {
     if (e.type === 'ship') pops.push({ kind: 'coin', text: `+${fmt(e.gold)}`, x: COLS - 0.5, y: F.SHOP_Y + 0.5, born: performance.now(), box: e.kind === 'box' });
     if (e.type === 'made') pops.push({ kind: 'spark', x: e.x + 1.5, y: e.y + 0.5, born: performance.now() });
+    if (e.type === 'orderDone') {
+      const o = F.ORDERS[e.i];
+      banner(e.last ? 'All factory orders done!' : `Order done: ${o.title}!`, `+${fmt(e.gold)} gold${e.unlock ? ` · New: ${NAMES[e.unlock]}!` : ''}`);
+      if (e.unlock) tool = e.unlock;
+      O.hintText.hidden = true;
+      refresh();
+    }
+    if (e.type === 'orderFail') { failed = { i: e.i, got: e.got }; refresh(); }
   }
   function ticked() { tickAt = performance.now(); }
 
@@ -139,20 +193,56 @@ export function createFactoryPanel({ els, get, set, fmt, sound }) {
     const openNow = F.factoryOpen(s);
     els.box.hidden = !openNow;
     if (!openNow) return;
-    for (const b of els.tools) b.classList.toggle('on', b.dataset.tool === tool);
+    const f = s.factory;
+    if (!helpChecked) {
+      helpChecked = true;
+      let seen = false;
+      try { seen = localStorage.getItem(HELP_KEY) === '1'; } catch { /* private mode */ }
+      if (!seen) showHelp(true);
+    }
+    if (!f.unlocked.includes(tool)) tool = 'belt';
     const cost = F.machineCost(s);
-    els.costs.glaze.textContent = fmt(cost);
-    els.costs.wrap.textContent = fmt(cost);
-    for (const b of els.tools) if (b.dataset.tool === 'glaze' || b.dataset.tool === 'wrap') b.classList.toggle('poor', s.gold < cost);
+    for (const b of els.tools) {
+      const tl = b.dataset.tool;
+      const locked = !f.unlocked.includes(tl);
+      b.disabled = locked;
+      b.classList.toggle('on', tl === tool);
+      if (F.MACHINES.includes(tl)) {
+        els.costs[tl].textContent = locked ? 'locked' : fmt(cost);
+        b.classList.toggle('poor', !locked && s.gold < cost);
+      }
+    }
+    // The order card.
+    const o = F.nextOrder(f);
+    const ord = f.order;
+    if (!o) {
+      O.title.textContent = 'All orders done!';
+      O.clock.textContent = '';
+      O.ask.textContent = 'Every 4th candy you harvest still rides the belts: build the best factory you can.';
+      O.bar.style.width = '100%';
+      O.start.hidden = true;
+      O.hintBtn.hidden = true;
+      O.hintText.hidden = true;
+    } else {
+      O.title.textContent = `Order ${f.done + 1} of ${F.ORDERS.length}: ${o.title}`;
+      O.ask.textContent = failed && failed.i === f.done ? `Out of time! You sent ${failed.got} of ${o.n}. Try again?` : o.ask;
+      O.hintText.textContent = o.hint;
+      const got = ord ? ord.got : 0;
+      O.bar.style.width = `${Math.round((100 * got) / o.n)}%`;
+      O.clock.textContent = ord ? (o.secs ? `${Math.max(0, Math.ceil(o.secs - ord.t))} s` : `${got} / ${o.n}`) : (o.secs ? `${o.secs} s` : '');
+      O.start.hidden = false;
+      O.hintBtn.hidden = false;
+      O.start.disabled = Boolean(ord);
+      O.start.textContent = ord ? 'Going…' : failed && failed.i === f.done ? 'Try again' : 'Start';
+    }
     els.hint.textContent = performance.now() < flashUntil ? flashText : hintFor(s);
   }
 
   function hintFor(s) {
     const f = s.factory;
-    if (!F.chuteLinked(f)) return 'Draw a belt from the candy chute to the shop!';
-    if (F.jammed(f)) return 'Jam! The chute is full, so candy goes straight to gold.';
-    if (!f.cells.some((c) => c && c.k !== 'belt')) return 'Add a Glazer (×1.5) or a Wrapper (3 candies → a gift box)!';
-    return f.bonus > 0 ? `Factory bonus so far: +${fmt(f.bonus)} gold` : 'Every 4th candy you harvest rides the belt.';
+    if (!F.chuteLinked(f)) return f.done === 0 ? 'Pick Belt, then drag along the dotted arrows.' : 'Draw a belt from the candy chute to the shop!';
+    if (F.jammed(f)) return 'Jam! Candy is piling up. Is a belt pointing the wrong way, or a machine too slow?';
+    return f.bonus > 0 ? `Factory bonus so far: +${fmt(f.bonus)} gold` : 'Every 4th candy you harvest rides the belts too.';
   }
 
   // ---- Drawing ------------------------------------------------------------------------------
@@ -172,6 +262,14 @@ export function createFactoryPanel({ els, get, set, fmt, sound }) {
     }
     drawChute(f, t);
     drawShop(t);
+    // First order: dotted arrows show where the belt goes (until it's built).
+    if (f.done === 0) {
+      for (const g of GUIDE) {
+        const c = F.cellAt(f, g.x, g.y);
+        if (c?.k === 'belt' && c.d === g.d) continue;
+        drawGuide((g.x + 1) * C, g.y * C, g.d, t);
+      }
+    }
     // Belts first, then machines, then the items riding on top.
     for (let y = 0; y < F.FH; y++) for (let x = 0; x < F.FW; x++) {
       const c = F.cellAt(f, x, y);
@@ -179,7 +277,9 @@ export function createFactoryPanel({ els, get, set, fmt, sound }) {
     }
     for (let y = 0; y < F.FH; y++) for (let x = 0; x < F.FW; x++) {
       const c = F.cellAt(f, x, y);
-      if (c && c.k !== 'belt') drawMachine((x + 1) * C, y * C, c, t);
+      if (c?.k === 'rock') drawRock((x + 1) * C, y * C, x * 7 + y);
+      else if (c?.k === 'split') drawSplitter((x + 1) * C, y * C, c);
+      else if (c && c.k !== 'belt') drawMachine((x + 1) * C, y * C, c, t);
     }
     for (let y = 0; y < F.FH; y++) for (let x = 0; x < F.FW; x++) {
       const c = F.cellAt(f, x, y);
@@ -213,6 +313,82 @@ export function createFactoryPanel({ els, get, set, fmt, sound }) {
       ctx.restore();
     }
     if (performance.now() > flashUntil && flashText) { flashText = ''; refresh(); }
+  }
+
+  function drawGuide(x, y, d, t) {
+    ctx.save();
+    ctx.translate(x + C / 2, y + C / 2);
+    ctx.rotate(d * Math.PI / 2);
+    ctx.globalAlpha = 0.55 + 0.3 * Math.sin(t * 4);
+    ctx.strokeStyle = CANDY.strawberry;
+    ctx.lineWidth = 3;
+    ctx.setLineDash([4, 4]);
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-C * 0.32, 0);
+    ctx.lineTo(C * 0.3, 0);
+    ctx.moveTo(C * 0.12, -C * 0.16);
+    ctx.lineTo(C * 0.3, 0);
+    ctx.lineTo(C * 0.12, C * 0.16);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  /** A pile of rock-candy crystals. */
+  function drawRock(x, y, seed) {
+    const cols = [CANDY.sky, CANDY.grape, CANDY.bubblegum];
+    const pts = [[0.3, 0.62, 0.2], [0.62, 0.58, 0.24], [0.46, 0.36, 0.2]];
+    pts.forEach(([px, py, r], i) => {
+      const col = cols[(seed + i) % 3];
+      ctx.fillStyle = col;
+      ctx.strokeStyle = mix(col, CANDY.licorice, 0.45);
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      for (let k = 0; k < 6; k++) {
+        const a = (k * TAU) / 6 + seed + i;
+        const rr = r * C * (k % 2 ? 0.8 : 1);
+        ctx.lineTo(x + px * C + Math.cos(a) * rr, y + py * C + Math.sin(a) * rr);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = 'rgba(255,255,255,0.6)';
+      ctx.fillRect(x + px * C - 2, y + py * C - r * C * 0.5, 3, r * C * 0.5);
+    });
+  }
+
+  /** A splitter: a mint box with a fork arrow (out both sides). */
+  function drawSplitter(x, y, c) {
+    ctx.save();
+    ctx.translate(x + C / 2, y + C / 2);
+    ctx.rotate(c.d * Math.PI / 2);
+    ctx.fillStyle = CANDY.mint;
+    rrect(ctx, -C * 0.4, -C * 0.4, C * 0.8, C * 0.8, 9);
+    ctx.fill();
+    ctx.strokeStyle = mix(CANDY.mint, CANDY.licorice, 0.45);
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    // In from the back, out to both sides (the next side glows).
+    ctx.strokeStyle = CANDY.licorice;
+    ctx.lineWidth = 3;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-C * 0.28, 0);
+    ctx.lineTo(0, 0);
+    ctx.moveTo(0, -C * 0.26);
+    ctx.lineTo(0, C * 0.26);
+    ctx.stroke();
+    for (const side of [-1, 1]) {
+      const next = (c.side ? 1 : -1) === side;
+      ctx.fillStyle = next ? CANDY.strawberry : CANDY.licorice;
+      ctx.beginPath();
+      ctx.moveTo(0, side * C * 0.5);
+      ctx.lineTo(-7, side * C * 0.3);
+      ctx.lineTo(7, side * C * 0.3);
+      ctx.fill();
+    }
+    ctx.restore();
+    if (c.out) drawItem(x + C / 2, y + C / 2, c.out, 0.75);
   }
 
   function drawChute(f, t) {
@@ -374,7 +550,7 @@ export function createFactoryPanel({ els, get, set, fmt, sound }) {
       ctx.strokeStyle = mix(col, CANDY.licorice, 0.4);
       ctx.lineWidth = 1.5;
       ctx.stroke();
-      ctx.fillStyle = item.golden ? CANDY.gold : '#ffffff';
+      ctx.fillStyle = item.golden || item.fancy ? CANDY.gold : '#ffffff';
       ctx.fillRect(x - 2 * k, y - 8 * k, 4 * k, 16 * k);
       ctx.fillRect(x - 9 * k, y - 2 * k, 18 * k, 4 * k);
       ctx.beginPath();

@@ -57,18 +57,36 @@ button:focus-visible,summary:focus-visible{outline:3px solid #d97706;outline-off
 .camera button.round{font-size:24px;line-height:1}
 
 .menu{position:absolute;left:20px;bottom:20px;pointer-events:auto}
-.factory{position:absolute;right:20px;bottom:88px;border-radius:18px;padding:8px 10px 10px;pointer-events:auto;width:340px}
-.factory .fhead{display:flex;align-items:center;justify-content:space-between;width:100%;border:0;background:none;padding:2px 4px 6px;font:800 18px "Baloo 2",system-ui,sans-serif;color:#9d174d;cursor:pointer}
+.factory{position:absolute;right:20px;bottom:88px;border-radius:18px;padding:8px 10px 10px;pointer-events:auto;width:384px;max-height:calc(100dvh - 110px);overflow-y:auto}
+.factory .fhead{display:flex;align-items:center;gap:8px;flex:1;border:0;background:none;padding:2px 4px 6px;font:800 18px "Baloo 2",system-ui,sans-serif;color:#9d174d;cursor:pointer}
 .factory .chev{width:10px;height:10px;border-right:3px solid currentColor;border-bottom:3px solid currentColor;transform:rotate(45deg);margin:0 6px 4px}
 .factory.closed .chev{transform:rotate(-135deg);margin-bottom:-4px}
 .factory.closed .fbody{display:none}
 .factory.closed{width:auto}
 .factory canvas{display:block;margin:0 auto;border-radius:10px;touch-action:none;cursor:pointer}
-.factory .ftools{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:8px}
+.factory .ftools{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-top:8px}
 .factory .ftools button{display:flex;flex-direction:column;align-items:center;gap:0;min-height:44px;border-radius:10px;border:2px solid var(--stone200);background:#fff;font:800 14px "Baloo 2",system-ui,sans-serif;line-height:1.1;cursor:pointer;padding:3px 2px}
 .factory .ftools button small{font:600 11px system-ui,sans-serif;color:var(--stone500)}
 .factory .ftools button.on{border-color:#db2777;background:#fdf2f8}
 .factory .ftools button.poor small{color:#b91c1c}
+.factory .fheadrow{display:flex;align-items:center;gap:6px}
+.factory .fhelp{flex:none;width:32px;height:32px;border-radius:50%;border:2px solid #f9a8d4;background:#fdf2f8;color:#9d174d;font:800 17px "Baloo 2",system-ui,sans-serif;cursor:pointer}
+.factory.closed .fhelp{display:none}
+.factory .forder{background:#fdf2f8;border-radius:12px;padding:8px 10px;margin-bottom:8px}
+.factory .forder .row{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.factory .forder b{font:800 16px "Baloo 2",system-ui,sans-serif;color:#9d174d}
+.factory .forder p{margin:2px 0 6px;font-size:14px;color:var(--stone600)}
+.factory .forder .bar{height:8px}
+.factory .forder #orderClock{font-weight:800;color:#b91c1c}
+.factory .obtns{display:flex;gap:6px;margin-top:6px}
+.factory .obtns button{flex:1;min-height:36px;border-radius:10px;border:0;background:#db2777;color:#fff;font:800 15px "Baloo 2",system-ui,sans-serif;cursor:pointer}
+.factory .obtns button#orderHint{background:#fff;color:#9d174d;border:2px solid #f9a8d4}
+.factory .obtns button:disabled{opacity:.45;cursor:default}
+.factory .forder .ohint{margin:6px 0 0;font-size:13px;color:#831843;background:#fff;border-radius:8px;padding:6px 8px}
+.factory .ftools button:disabled{opacity:.4;cursor:default}
+.fhelpbox{max-width:620px;max-height:calc(100vh - 32px);overflow:auto;text-align:left}
+.fhelpbox ol{padding-left:22px;margin:0 0 16px;display:flex;flex-direction:column;gap:8px;font-size:16px;line-height:1.35}
+.fhelpbox ul{padding-left:18px;margin:6px 0 0}
 .factory .fhint{margin:6px 2px 0;font-size:13px;color:var(--stone600);min-height:18px}
 .menu summary{list-style:none;cursor:pointer;min-width:48px;height:48px;border-radius:14px;display:flex;align-items:center;justify-content:center;gap:6px;padding:0 12px 0 10px}
 #menuName{font:800 18px/1 "Baloo 2",system-ui,sans-serif;color:var(--stone600);max-width:9em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -180,7 +198,7 @@ button:focus-visible,summary:focus-visible{outline:3px solid #d97706;outline-off
   .buy kbd{display:none}
   .pickbar{left:8px;right:8px;transform:none;bottom:66px;max-width:none}
   .camera{right:8px;bottom:8px}.menu{left:8px;bottom:8px}
-  .factory{right:8px;bottom:128px;width:340px;max-width:calc(100vw - 16px)}
+  .factory{right:8px;bottom:128px;width:384px;max-width:calc(100vw - 16px)}
   .banner b{font-size:26px}
 }
 canvas{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
@@ -259,15 +277,29 @@ canvas{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 </div>
 
 <section class="card factory" id="factory" hidden aria-label="Candy Factory">
-  <button class="fhead" id="factoryToggle" type="button" aria-expanded="true" aria-controls="factoryBody">
-    <b>Candy Factory</b><span class="chev" aria-hidden="true"></span>
-  </button>
+  <div class="fheadrow">
+    <button class="fhead" id="factoryToggle" type="button" aria-expanded="true" aria-controls="factoryBody">
+      <span class="chev" aria-hidden="true"></span><b>Candy Factory</b>
+    </button>
+    <button class="fhelp" id="factoryHelpBtn" type="button" title="How the factory works">?</button>
+  </div>
   <div class="fbody" id="factoryBody">
+    <div class="forder" id="factoryOrder">
+      <div class="row"><b id="orderTitle"></b><span id="orderClock"></span></div>
+      <p id="orderAsk"></p>
+      <div class="bar" role="presentation"><i id="orderBar"></i></div>
+      <div class="obtns">
+        <button type="button" id="orderStart">Start</button>
+        <button type="button" id="orderHint">Hint</button>
+      </div>
+      <p class="ohint" id="orderHintText" hidden></p>
+    </div>
     <canvas id="factoryCanvas" aria-label="The factory floor. Pick a tool, then tap or drag on the squares."></canvas>
     <div class="ftools" role="group" aria-label="Factory tools">
       <button type="button" data-tool="belt" title="Drag to lay belts. Tap a belt to turn it.">Belt<small>free</small></button>
-      <button type="button" data-tool="glaze" title="Glazer: 1 candy in, 1 glazed candy out, worth 1.5 times as much">Glazer<small id="costGlaze">0</small></button>
-      <button type="button" data-tool="wrap" title="Wrapper: 3 candies in, 1 gift box out, worth 5/3 as much">Wrapper<small id="costWrap">0</small></button>
+      <button type="button" data-tool="glaze" title="Glazer: 1 candy in, 1 glazed candy out (worth 1.5 times as much). Slow: 3 seconds.">Glazer<small id="costGlaze">0</small></button>
+      <button type="button" data-tool="wrap" title="Wrapper: 3 candies in, 1 gift box out (worth 5/3 as much)">Wrapper<small id="costWrap">0</small></button>
+      <button type="button" data-tool="split" title="Splitter: sends things out left, right, left, right…">Splitter<small id="costSplit">0</small></button>
       <button type="button" data-tool="erase" title="Take things away (machines give their gold back)">Eraser<small>undo</small></button>
     </div>
     <p class="fhint" id="factoryHint" aria-live="polite"></p>
@@ -317,6 +349,27 @@ canvas{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 <iframe id="roundupFrame" title="Fox Round-Up" hidden></iframe>
 
 <div class="card banner" id="banner" role="status" aria-live="polite" hidden><b id="bannerTitle"></b><span id="bannerSub"></span></div>
+
+<div class="modal" id="factoryHelp" hidden>
+  <div class="box fhelpbox" role="dialog" aria-labelledby="fhelpTitle">
+    <h1 id="fhelpTitle">How the Candy Factory works</h1>
+    <ol>
+      <li><b>Candy comes in</b> down the striped <b>chute</b> on the left: some of your harvest, and the candy each order brings.</li>
+      <li><b>Belts carry it.</b> Pick <b>Belt</b> and drag across the squares: the belt follows your finger. Tap a belt to turn it. Candy rides the way the arrows point, and stops if a belt leads nowhere.</li>
+      <li><b>The shop</b> on the right buys everything that reaches it. Rock-candy boulders are in the way: go around them.</li>
+      <li><b>Machines make candy worth more.</b> They cost gold (the Eraser gives it back). Each has a little black arrow: that's where things come out. Tap a machine to turn it. Things can go in from any other side.
+        <ul>
+          <li><b>Glazer</b>: 1 candy → 1 glazed candy, worth 1.5×. It's slow (3 seconds each).</li>
+          <li><b>Wrapper</b>: 3 candies → 1 gift box. A box of glazed candy is a <b>fancy</b> box.</li>
+          <li><b>Splitter</b>: sends things left, right, left, right. Use it to share candy between machines.</li>
+        </ul>
+      </li>
+      <li><b>Orders</b> are the puzzles. Press <b>Start</b>: the order sends its own candy down the chute. Ship what it asks for to win gold and a new tool. Stuck? Press <b>Hint</b>.</li>
+      <li><b>Too slow?</b> If candy piles up in front of a machine, that machine is the <b>bottleneck</b>. Split the candy and use two machines side by side.</li>
+    </ol>
+    <button id="factoryHelpClose" type="button">Let's build!</button>
+  </div>
+</div>
 
 <div class="modal" id="book" hidden>
   <div class="box bookbox" role="dialog" aria-labelledby="bookTitle">
