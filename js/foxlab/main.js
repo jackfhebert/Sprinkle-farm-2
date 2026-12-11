@@ -73,6 +73,7 @@ showSound();
 const SOUND_FOR = {
   whistle: 'whistle', empty: 'rustle', rustle: 'rustle', munch: 'crunch', bolt: 'yip', escape: 'yip',
   show: 'yip', arrive: 'yip', start: 'unlock', end: 'fanfare',
+  spray: 'rip', flop: 'giggle', tada: 'pop', ew: 'yip', sneakoff: 'sneak',
 };
 
 // ---- Size ---------------------------------------------------------------------------
@@ -92,7 +93,10 @@ resize();
 
 // A farm's first Round-Up asks for fewer foxes (?foxes=6).
 const roundOpts = embedded && params.has('foxes') ? { foxes: Number(params.get('foxes')) } : {};
-let round = R.newRound(Math.random, roundOpts);
+// At night, skunks and opossums hide in the crops too. Don't catch them!
+const optsFor = (weather) => ({ ...roundOpts, critters: weather === 'night' });
+const HINT_DAY = 'Click a rustle to look · Click a fox you can see to whistle!';
+const HINT_NIGHT = 'Skunks and opossums are out tonight. Look before you grab: only catch the foxes!';
 let playing = false;   // false until the first round starts
 let paused = false;    // true while How to play is open mid-round
 let endShownAt = 0;
@@ -102,13 +106,15 @@ let endShownAt = 0;
 // picks one (for trying them out).
 const newWeather = () => pickWeather(new Date(), Math.random, params.get('weather'));
 scene.setWeather(newWeather());
+let round = R.newRound(Math.random, optsFor(scene.weather));
 let rounds = 0;
 
 function start() {
   helpMode = false;
   paused = false;
-  round = R.newRound(Math.random, roundOpts);
   if (rounds++) scene.setWeather(newWeather()); // each new round, maybe new weather
+  round = R.newRound(Math.random, optsFor(scene.weather));
+  $('hint').textContent = scene.weather === 'night' ? HINT_NIGHT : HINT_DAY;
   $('endTitle').textContent = END_TITLE[scene.weather];
   scene.reset();
   playing = true;
@@ -235,6 +241,9 @@ function handle(e) {
     $('endSaved').textContent = `${e.saved}%`;
     $('endLine').textContent = e.caught === e.total ? 'You found every single fox!'
       : e.caught >= e.total / 2 ? 'What a round-up!' : embedded ? 'Those foxes are sneaky!' : 'Those foxes are sneaky! Try again?';
+    const oops = [e.skunked ? `skunked ${e.skunked === 1 ? 'once' : `${e.skunked} times`}` : '', e.flopped ? `fooled by an opossum${e.flopped === 1 ? '' : ` ${e.flopped} times`}` : ''].filter(Boolean);
+    if (oops.length) $('endLine').textContent += ` (You got ${oops.join(' and ')}. Pee-yoo!)`;
+    else if (scene.weather === 'night') $('endLine').textContent += ' And not one skunk!';
   }
 }
 
@@ -246,6 +255,7 @@ canvas.addEventListener('pointerdown', (e) => {
   const hit = scene.hitTest(round, W, H, e.clientX - r.left, e.clientY - r.top);
   if (!hit) return;
   if (hit.kind === 'fox') R.tapFox(round, hit.id);
+  else if (hit.kind === 'critter') R.tapCritter(round, hit.id);
   else if (hit.kind === 'clump') R.tapClump(round, hit.i);
   else R.tapGround(round, hit.x, hit.z);
   hint(false);

@@ -15,7 +15,8 @@ import { CANDY, EARTH, CHARACTER, SPRINKLES } from '../art/palette.js';
 import { mix, hash, sparkle, ease } from '../art/kit.js';
 import { CROP_BY_ID } from '../art/crops.js';
 import { drawFox, drawFarmer } from '../art/characters.js';
-import { FIELD_W, ROUND_SECS, INTRO_SECS, TALL, BUSH, foxVisible } from './round.js';
+import { drawSkunk, drawPossum } from '../art/critters.js';
+import { FIELD_W, ROUND_SECS, INTRO_SECS, TALL, BUSH, foxVisible, critterVisible, FLOP_SECS } from './round.js';
 
 const TAU = Math.PI * 2;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -254,7 +255,7 @@ export function createScene(makeCanvas, opts = {}) {
     if (fm.walking) walkPhase += dt * 9;
     // Dust behind running foxes.
     for (const f of s.foxes) {
-      if (f.state === 'dash' && Math.random() < dt * 14) {
+      if ((f.state === 'dash' || f.state === 'flee') && Math.random() < dt * 14) {
         parts.push({ kind: 'dust', x: f.x - f.dir * 14, z: f.z + 0.005, y: 2, vx: -f.dir * 20, vy: 12, life: 0, max: 0.6, size: 6 + Math.random() * 5 });
       }
     }
@@ -332,6 +333,33 @@ export function createScene(makeCanvas, opts = {}) {
       case 'bolt': case 'escape': case 'arrive':
         burst('dust', 5, e, { y: 4, speed: 40, up: 0.5, max: 0.7, size: 9 });
         if (e.type !== 'arrive') texts.push({ text: 'Hee hee!', x: e.x, z: e.z, y: 70, life: 0, small: true, color: CHARACTER.foxDark });
+        break;
+      case 'spray':
+        // Pee-yoo! A green cloud drifts over the farmer.
+        for (let i = 0; i < 16; i++) {
+          const q = i / 16;
+          parts.push({ kind: 'stink', x: e.x + (e.fx - e.x) * q + (Math.random() - 0.5) * 30, z: e.z + (e.fz - e.z) * q, y: 20 + q * 40 + Math.random() * 20, vx: (Math.random() - 0.5) * 30, vy: 8 + Math.random() * 14, life: -q * 0.35, max: 2.6 + Math.random(), size: 9 + Math.random() * 6, ph: Math.random() * TAU });
+        }
+        texts.push({ text: 'PEE-YOO!', x: e.fx, z: e.fz, y: 120, life: -0.3, big: true, color: CANDY.lime });
+        texts.push({ text: 'Pfffft!', x: e.x, z: e.z, y: 60, life: 0, small: true, color: CANDY.licorice });
+        break;
+      case 'flop':
+        burst('dust', 4, e, { y: 4, speed: 40, up: 0.5, max: 0.7, size: 9 });
+        texts.push({ text: '*faints dramatically*', x: e.x, z: e.z, y: 50, life: -0.1, small: true, color: CANDY.grape });
+        break;
+      case 'tada':
+        burst('spark', 10, e, { colors: [CANDY.lemon, '#ffffff', CANDY.bubblegum], y: 30, speed: 90, size: 6 });
+        texts.push({ text: 'Ta-da! Just kidding!', x: e.x, z: e.z, y: 70, life: 0, color: CANDY.grape });
+        break;
+      case 'ew':
+        burst('stink', 4, e, { y: 30, speed: 30, max: 1.6, size: 8 });
+        texts.push({ text: 'Ew, stinky!', x: e.x, z: e.z, y: 70, life: -0.2, color: CHARACTER.foxDark });
+        break;
+      case 'sneakoff':
+        texts.push({ text: 'Shhh… thanks for the candy!', x: e.x, z: e.z, y: 100, life: -1.2, small: true, color: CHARACTER.foxDark });
+        break;
+      case 'unfreeze':
+        if (e.by === 'skunk') texts.push({ text: 'Phew!', x: e.x, z: e.z, y: 110, life: 0, small: true, color: CANDY.lime });
         break;
       case 'show':
         burst('heart', 5, e, { colors: [CANDY.strawberry, CANDY.bubblegum], y: 40, speed: 50, max: 1.4, size: 6 });
@@ -688,6 +716,14 @@ export function createScene(makeCanvas, opts = {}) {
       if (f.state !== 'hide') shadows.push([px, py, k * 0.6]);
       items.push({ z: v.z, xray: f.state === 'stunned', draw: () => drawFoxView(ctx, f, v, px, py, k, t) });
     }
+    for (const c of s.critters ?? []) {
+      const v = critterView(c, t);
+      if (!v) continue;
+      const k = sc(v.z), px = sxOf(v.x, v.z), py = syOf(v.z);
+      if (px < -100 * k || px > geo.w + 100 * k) continue;
+      if (c.state !== 'hide') shadows.push([px, py, k * 0.6]);
+      items.push({ z: v.z, xray: c.state === 'spray' || c.state === 'flop', draw: () => drawCritterView(ctx, c, v, px, py, k, t) });
+    }
     // The farmer (he hops in at the end of the intro).
     if (s.phase !== 'intro' || s.introT > 1.25) {
       const k = sc(fm.z), px = sxOf(fm.x, fm.z), py = syOf(fm.z);
@@ -696,13 +732,25 @@ export function createScene(makeCanvas, opts = {}) {
       // He hops down into the field once the camera has arrived.
       const drop = s.phase === 'intro' ? (1 - ease.out((s.introT - 1.25) / 0.5)) * 260 : 0;
       shadows.push([px, py, k * 0.7]);
+      const stinky = fm.frozen > 0 && fm.frozenBy === 'skunk';
+      const puzzled = fm.frozen > 0 && fm.frozenBy === 'possum';
       items.push({
         z: fm.z + 0.004,
         xray: true,
-        draw: () => drawFarmer(ctx, px, py - drop * k, k * FARMER_K, t, {
-          hop: fm.walking ? Math.abs(Math.sin(walkPhase)) * 0.45 : 0, dir: fm.dir, action: act >= 0 && act < 1 ? act : 0,
-        }),
+        draw: () => {
+          ctx.save();
+          // Stinky: he wobbles about, holding his nose. Puzzled: he scratches his head.
+          const wob = stinky ? Math.sin(t * 9) * 0.09 : puzzled ? Math.sin(t * 2.5) * 0.05 : 0;
+          if (wob) { ctx.translate(px, py); ctx.rotate(wob); ctx.translate(-px, -py); }
+          drawFarmer(ctx, px, py - drop * k, k * FARMER_K, t, {
+            hop: fm.walking ? Math.abs(Math.sin(walkPhase)) * 0.45 : 0, dir: fm.dir, action: act >= 0 && act < 1 ? act : 0,
+          });
+          ctx.restore();
+          if (stinky) drawStinkLines(ctx, px, py - 70 * k * FARMER_K, k, t);
+          if (puzzled) drawQuestion(ctx, px + 18 * k, py - (112 + Math.sin(t * 4) * 4) * k * FARMER_K, k, t);
+        },
       });
+      if (stinky && Math.random() < 0.15) parts.push({ kind: 'stink', x: fm.x + (Math.random() - 0.5) * 40, z: fm.z, y: 40 + Math.random() * 40, vx: (Math.random() - 0.5) * 20, vy: 14, life: 0, max: 1.6, size: 7, ph: Math.random() * TAU });
     }
     // Long evening shadows, stretching away from the sun on the left
     // (soft round ones under a cloudy sky or the moon).
@@ -739,6 +787,11 @@ export function createScene(makeCanvas, opts = {}) {
       const v = f && foxVisible(f) ? foxView(f, t) : null;
       if (!v) return;
       x = v.x; z = v.z; rx = 55;
+    } else if (hover.kind === 'critter') {
+      const c = s.critters?.find((g) => g.id === hover.id);
+      const v = c && critterVisible(c) ? critterView(c, t) : null;
+      if (!v) return;
+      x = v.x; z = v.z; rx = 55;
     } else return;
     const k = sc(z), px = sxOf(x, z), py = syOf(z);
     const pulse = 0.85 + 0.15 * Math.sin(t * 5);
@@ -772,7 +825,7 @@ export function createScene(makeCanvas, opts = {}) {
       ctx.ellipse(px, py, rx * k * 0.85 * pulse, rx * k * 0.24 * pulse, 0, 0, TAU);
       ctx.stroke();
     }
-    if (onTop && hover.kind === 'fox') {
+    if (onTop && (hover.kind === 'fox' || hover.kind === 'critter')) {
       // A little music note: clicking will whistle.
       ctx.translate(px + 26 * k, py - (78 + Math.sin(t * 6) * 4) * k);
       ctx.fillStyle = CANDY.blueberry;
@@ -785,6 +838,74 @@ export function createScene(makeCanvas, opts = {}) {
   function part(dx, dz) {
     if (Math.abs(dx) > 90 || Math.abs(dz) > 0.12) return 0;
     return Math.sign(dx) * (1 - Math.abs(dx) / 90) * 0.34;
+  }
+
+  /** Where and how to draw a skunk or opossum (null when it's gone). */
+  function critterView(c, t) {
+    switch (c.state) {
+      case 'hide': {
+        let dx = 0, lift = -6, dir = c.dir;
+        if (c.tell && (c.tell.kind === 'peek' || c.tell.kind === 'tail')) {
+          const q = c.tell.t / c.tell.dur;
+          const vis = q < 0.25 ? ease.out(q / 0.25) : q > 0.8 ? 1 - ease.out((q - 0.8) / 0.2) : 1;
+          dir = c.tell.side;
+          if (c.tell.kind === 'peek') { dx = c.tell.side * 62 * vis; lift = -6 + 4 * vis; }
+          else dx = -c.tell.side * 50 * vis;
+        }
+        return { x: c.x + dx, z: c.z, lift, dir, walk: 0.2 };
+      }
+      case 'walk': return { x: c.x, z: c.z, lift: 0, dir: c.dir, walk: t * 1.4 };
+      case 'spray': return { x: c.x, z: c.z, lift: Math.abs(Math.sin(t * 14)) * 2, dir: c.dir, walk: 0, spray: true };
+      case 'flop': {
+        // Over it goes, lies there (one leg twitching), then springs back up.
+        const q = c.timer / FLOP_SECS;
+        const flop = q < 0.15 ? ease.out(q / 0.15) : q > 0.88 ? 1 - ease.out((q - 0.88) / 0.12) : 1;
+        return { x: c.x, z: c.z, lift: 0, dir: c.dir, walk: 0, flop };
+      }
+      default: return null;
+    }
+  }
+
+  function drawCritterView(ctx, c, v, px, py, k, t) {
+    const fk = k * FOX_K;
+    const y = py - v.lift * k;
+    if (c.kind === 'skunk') drawSkunk(ctx, px, y, fk, t, { dir: v.dir, walk: v.walk, spray: v.spray });
+    else drawPossum(ctx, px, y, fk, t, { dir: v.dir, walk: v.walk, flop: v.flop ?? 0 });
+  }
+
+  /** Wavy green stink lines rising off the farmer. */
+  function drawStinkLines(ctx, x, y, k, t) {
+    ctx.save();
+    ctx.strokeStyle = rgba(CANDY.lime, 0.85);
+    ctx.lineWidth = 3 * k;
+    ctx.lineCap = 'round';
+    for (let i = -1; i <= 1; i++) {
+      const bx = x + i * 16 * k, rise = ((t * 0.8 + i * 0.33) % 1 + 1) % 1;
+      ctx.globalAlpha = 1 - rise;
+      ctx.beginPath();
+      for (let j = 0; j <= 8; j++) {
+        const yy = y - rise * 30 * k - j * 4 * k;
+        const xx = bx + Math.sin(j * 0.9 + t * 6 + i) * 4 * k;
+        if (j === 0) ctx.moveTo(xx, yy); else ctx.lineTo(xx, yy);
+      }
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  /** A big bobbing question mark. */
+  function drawQuestion(ctx, x, y, k, t) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(Math.sin(t * 3) * 0.15);
+    ctx.font = `800 ${Math.round(34 * k)}px "Baloo 2", system-ui, sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.lineWidth = 4 * k;
+    ctx.strokeStyle = '#ffffff';
+    ctx.fillStyle = CANDY.blueberry;
+    ctx.strokeText('?', 0, 0);
+    ctx.fillText('?', 0, 0);
+    ctx.restore();
   }
 
   /** Where and how to draw a fox (null when it's gone). */
@@ -801,6 +922,7 @@ export function createScene(makeCanvas, opts = {}) {
         return { x: f.x + dx, z: f.z, lift, dir, walk: f.type === 'greedy' ? 0 : 0.2, munch: FOXW[f.type] };
       }
       case 'dash': return { x: f.x, z: f.z, lift: 0, dir: f.dir, walk: t * 1.9 };
+      case 'flee': return { x: f.x, z: f.z, lift: Math.abs(Math.sin(t * 12)) * 4, dir: f.dir, walk: t * 2.2 };
       case 'show': return { x: f.x, z: f.z, lift: Math.abs(Math.sin(t * 7)) * 9, dir: Math.sin(t * 3) > 0 ? 1 : -1, walk: 0.3 };
       case 'stunned': return { x: f.x, z: f.z, lift: 0, dir: f.dir, walk: 0.25, stunned: true };
       case 'caught': return { x: f.x, z: f.z, lift: 0, dir: f.dir, walk: 0, caught: f.caughtT };
@@ -935,6 +1057,15 @@ export function createScene(makeCanvas, opts = {}) {
           ctx.fillStyle = CANDY.blueberry;
           note(ctx, p.size * k);
           break;
+        case 'stink': {
+          const r = p.size * k * (0.6 + p.life * 0.5);
+          ctx.globalAlpha = fade * 0.55;
+          ctx.fillStyle = mix(CANDY.lime, EARTH.leaf, 0.35);
+          ctx.beginPath();
+          ctx.arc(Math.sin(t * 3 + p.ph) * 6 * k, 0, r, 0, TAU);
+          ctx.fill();
+          break;
+        }
         case 'zzz':
           ctx.fillStyle = rgba(CANDY.cream, 0.95);
           ctx.strokeStyle = rgba(CANDY.grape, 0.8);
@@ -1167,6 +1298,7 @@ export function createScene(makeCanvas, opts = {}) {
 
   /**
    * What a tap at screen (sx, sy) means: a fox you can see ({ kind: 'fox', id }),
+   * a skunk or opossum you can see ({ kind: 'critter', id }),
    * a clump to look in ({ kind: 'clump', i }), a spot on the field
    * ({ kind: 'ground', x, z }) or nothing (null).
    */
@@ -1181,6 +1313,15 @@ export function createScene(makeCanvas, opts = {}) {
       const cx = sxOf(v.x, v.z) + v.dir * 4 * k * FOX_K, cy = syOf(v.z) - 18 * k * FOX_K;
       const d = Math.hypot(sx - cx, sy - cy);
       if (d < Math.max(36, 40 * k * FOX_K) && d < bd) { bd = d; best = { kind: 'fox', id: f.id }; }
+    }
+    for (const c of s.critters ?? []) {
+      if (!critterVisible(c)) continue;
+      const v = critterView(c, t);
+      if (!v) continue;
+      const k = sc(v.z);
+      const cx = sxOf(v.x, v.z) + v.dir * 4 * k * FOX_K, cy = syOf(v.z) - 18 * k * FOX_K;
+      const d = Math.hypot(sx - cx, sy - cy);
+      if (d < Math.max(36, 40 * k * FOX_K) && d < bd) { bd = d; best = { kind: 'critter', id: c.id }; }
     }
     if (best) return best;
     // Clumps overlap (a front one's tall crops stand in front of the bushes

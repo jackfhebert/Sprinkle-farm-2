@@ -6,6 +6,13 @@
 // to whistle, which freezes it in surprise so you can walk over and catch it.
 // Caught foxes float off in candy bubbles. Nobody gets hurt.
 //
+// At night, a few critters that are NOT foxes hide in the crops too: skunks
+// (black-and-white striped tail) and opossums (pink tail, white face). Poke
+// into a skunk's hiding spot (or whistle at one) and it sprays: PEE-YOO! The
+// farmer is too stinky to move for a few seconds. An opossum faints
+// dramatically (playing possum) and the farmer stops, confused, until it pops
+// up with a "ta-da!". So it pays to look before you leap.
+//
 // World units: x along the field (0..FIELD_W, about one art unit each at the
 // middle depth), z across it (0 = far edge, 1 = near edge). For speed in a
 // 60 fps loop the state is mutated in place by step()/tap*(); rendering reads
@@ -22,6 +29,13 @@ export const STUN_SECS = 2.8;
 export const MAX_FOXES = 9;
 export const SPAWN_EVERY = 11;
 const DASH_SPEED = 390;
+/** Night critters: how long each one stops the farmer, and how they wander. */
+export const STINK_SECS = 3.2;
+export const FLOP_SECS = 2.2;
+export const NIGHT_CRITTERS = ['skunk', 'possum', 'skunk', 'possum'];
+const WADDLE_SPEED = 150;
+const CRITTER_MOVE = [12, 20];   // seconds between moving to another clump
+const CRITTER_TELLS = { skunk: ['tail', 'rustle', 'tail'], possum: ['tail', 'peek', 'rustle'] };
 const ROWS = [0.14, 0.44, 0.74];
 
 export const TALL = ['LOLLIPOP_SUNFLOWER', 'JELLY_BEAN_STALK', 'SPRINKLE_TREE', 'COTTON_CANDY_CLOUD', 'TAFFY_TULIP', 'PRETZEL_PALM', 'TOFFEE_THISTLE', 'PRALINE_POPLAR'];
@@ -66,7 +80,7 @@ function makeClumps(rng) {
 }
 
 /** A new round, starting with the camera dive (phase 'intro'). */
-export function newRound(rng = Math.random, { foxes = MAX_FOXES } = {}) {
+export function newRound(rng = Math.random, { foxes = MAX_FOXES, critters = false } = {}) {
   const maxFoxes = Math.max(3, Math.min(MAX_FOXES, Math.floor(foxes) || MAX_FOXES));
   const s = {
     maxFoxes,           // foxes in the whole round (a first Round-Up has fewer)
@@ -75,10 +89,12 @@ export function newRound(rng = Math.random, { foxes = MAX_FOXES } = {}) {
     introT: 0,
     clumps: makeClumps(rng),
     foxes: [],
+    critters: [],       // skunks and opossums (night only): don't catch these!
+    oops: { skunk: 0, possum: 0 },
     nextId: 1,
     spawnIn: SPAWN_EVERY,
     whistleCool: 0,
-    farmer: { x: FIELD_W / 2, z: 0.92, tx: FIELD_W / 2, tz: 0.92, dir: 1, walking: false, goal: null },
+    farmer: { x: FIELD_W / 2, z: 0.92, tx: FIELD_W / 2, tz: 0.92, dir: 1, walking: false, goal: null, frozen: 0, frozenBy: null },
     events: [],
   };
   // Start foxes in spots away from the farmer.
@@ -88,7 +104,22 @@ export function newRound(rng = Math.random, { foxes = MAX_FOXES } = {}) {
     const c = freeClump(s, rng, (cl) => Math.abs(cl.x - s.farmer.x) > 350);
     if (c) addFox(s, type, { clump: c.i, x: c.x, z: c.z, state: 'hide' }, rng);
   }
+  if (critters) {
+    for (const kind of NIGHT_CRITTERS) {
+      const c = freeClump(s, rng, (cl) => Math.abs(cl.x - s.farmer.x) > 250);
+      if (c) addCritter(s, kind, c, rng);
+    }
+  }
   return s;
+}
+
+function addCritter(s, kind, c, rng) {
+  const cr = {
+    id: s.nextId++, kind, state: 'hide', clump: c.i, x: c.x, z: c.z + HIDE_DZ, tx: c.x, tz: c.z, target: null,
+    dir: rng() < 0.5 ? 1 : -1, tell: null, tellIn: between(1, 3, rng), moveIn: between(...CRITTER_MOVE, rng), timer: 0,
+  };
+  s.critters.push(cr);
+  return cr;
 }
 
 function addFox(s, type, at, rng) {
@@ -103,7 +134,8 @@ function addFox(s, type, at, rng) {
   return fox;
 }
 
-const occupied = (s, i) => s.foxes.some((f) => f.clump === i && (f.state === 'hide' || f.target === i));
+const occupied = (s, i) => s.foxes.some((f) => (f.clump === i && f.state === 'hide') || f.target === i)
+  || (s.critters ?? []).some((c) => c.clump === i || c.target === i);
 
 function freeClump(s, rng, ok = () => true) {
   const list = s.clumps.filter((c) => !occupied(s, c.i) && ok(c));
@@ -116,6 +148,15 @@ export function foxVisible(f) {
   return f.state === 'hide' && f.tell != null && (f.tell.kind === 'peek' || f.tell.kind === 'tail');
 }
 
+/** Can you see a critter (so a tap on it counts)? */
+export function critterVisible(c) {
+  if (c.state !== 'hide') return true;
+  return c.tell != null && (c.tell.kind === 'peek' || c.tell.kind === 'tail');
+}
+
+/** The farmer can't do anything while he's stinky (skunk) or puzzled (opossum). */
+const stuck = (s) => s.farmer.frozen > 0;
+
 /** Where a hiding fox actually is: tucked just behind its clump. */
 const HIDE_DZ = -0.012;
 
@@ -123,20 +164,20 @@ const HIDE_DZ = -0.012;
 
 /** Walk to a spot on the field. */
 export function tapGround(s, x, z) {
-  if (s.phase !== 'play') return;
+  if (s.phase !== 'play' || stuck(s)) return;
   setTarget(s, x, z, null);
 }
 
 /** Walk into a clump to look inside it. */
 export function tapClump(s, i) {
-  if (s.phase !== 'play') return;
+  if (s.phase !== 'play' || stuck(s)) return;
   const c = s.clumps[i];
   setTarget(s, c.x, Math.min(1, c.z + 0.035), { clump: i });
 }
 
 /** Whistle at a fox you can see: it freezes in surprise, and you walk over. */
 export function tapFox(s, id) {
-  if (s.phase !== 'play') return false;
+  if (s.phase !== 'play' || stuck(s)) return false;
   const f = s.foxes.find((g) => g.id === id);
   if (!f || !foxVisible(f) || s.whistleCool > 0) return false;
   s.whistleCool = 0.5;
@@ -154,6 +195,45 @@ export function tapFox(s, id) {
   s.events.push({ type: 'whistle', id: f.id, x: f.x, z: f.z, fx: s.farmer.x, fz: s.farmer.z });
   setTarget(s, f.x, f.z, { fox: f.id });
   return true;
+}
+
+/** Whistle at a critter you can see. Oops: the skunk sprays, the opossum faints. */
+export function tapCritter(s, id) {
+  if (s.phase !== 'play' || stuck(s) || s.whistleCool > 0) return false;
+  const c = s.critters.find((g) => g.id === id);
+  if (!c || !critterVisible(c) || c.state === 'spray' || c.state === 'flop') return false;
+  s.whistleCool = 0.5;
+  s.events.push({ type: 'whistle', id: c.id, x: c.x, z: c.z, fx: s.farmer.x, fz: s.farmer.z });
+  oops(s, c);
+  return true;
+}
+
+/** The farmer bothered a critter. */
+function oops(s, c) {
+  const fm = s.farmer;
+  if (c.clump != null) { s.clumps[c.clump].shake = 1; c.clump = null; }
+  c.target = null;
+  c.tell = null;
+  c.timer = 0;
+  // It hops out in front of its clump to do its thing.
+  c.z = Math.min(1, c.z + 0.05);
+  c.dir = fm.x < c.x ? -1 : 1;
+  fm.tx = fm.x; fm.tz = fm.z; fm.goal = null;
+  fm.frozenBy = c.kind;
+  if (c.kind === 'skunk') {
+    c.state = 'spray';
+    c.dir = -c.dir; // tail first!
+    fm.frozen = STINK_SECS;
+    s.oops.skunk++;
+    s.stinkPending = true; // foxes nearby smell it next step and run off
+    s.events.push({ type: 'spray', id: c.id, x: c.x, z: c.z, fx: fm.x, fz: fm.z });
+  } else {
+    c.state = 'flop';
+    fm.frozen = FLOP_SECS;
+    s.oops.possum++;
+    s.sneakPending = true; // while you stare at it, a fox sneaks off with a candy
+    s.events.push({ type: 'flop', id: c.id, x: c.x, z: c.z, fx: fm.x, fz: fm.z });
+  }
 }
 
 function setTarget(s, x, z, goal) {
@@ -178,8 +258,15 @@ export function step(s, dt, rng = Math.random) {
   if (s.phase === 'play') {
     s.t += dt;
     s.whistleCool = Math.max(0, s.whistleCool - dt);
-    moveFarmer(s, dt);
+    const fm = s.farmer;
+    if (fm.frozen > 0) {
+      fm.frozen = Math.max(0, fm.frozen - dt);
+      if (fm.frozen === 0) { s.events.push({ type: 'unfreeze', by: fm.frozenBy, x: fm.x, z: fm.z }); fm.frozenBy = null; }
+    } else moveFarmer(s, dt);
+    if (s.stinkPending) { s.stinkPending = false; stinkScatter(s, rng); }
+    if (s.sneakPending) { s.sneakPending = false; sneakOff(s, rng); }
     for (const f of s.foxes) stepFox(s, f, dt, rng);
+    for (const c of s.critters) stepCritter(s, c, dt, rng);
     catchCheck(s);
     s.spawnIn -= dt;
     if (s.spawnIn <= 0 && s.foxes.length < s.maxFoxes) {
@@ -221,8 +308,11 @@ function arrive(s) {
   const goal = fm.goal;
   fm.goal = null;
   if (goal?.clump == null) return;
-  // Looked in a clump with no fox: leaves flutter (and maybe a butterfly).
   const c = s.clumps[goal.clump];
+  // Uh oh: something else was in there.
+  const critter = s.critters.find((g) => g.clump === c.i && g.state === 'hide');
+  if (critter && !s.foxes.some((f) => f.clump === c.i && f.state === 'hide')) { oops(s, critter); return; }
+  // Looked in a clump with no fox: leaves flutter (and maybe a butterfly).
   if (!s.foxes.some((f) => f.clump === c.i && f.state === 'hide')) {
     c.shake = 1;
     s.events.push({ type: 'empty', clump: c.i, x: c.x, z: c.z });
@@ -286,7 +376,7 @@ function stepFox(s, f, dt, rng) {
       if (f.showLeft <= 0) dashTo(s, f, freeClump(s, rng) ?? s.clumps[0], rng);
       else fleeCheck(s, f, rng);
       break;
-    case 'dash': {
+    case 'dash': case 'flee': {
       const dx = f.tx - f.x, dz = f.tz - f.z;
       const d = Math.hypot(dx, dz * 900);
       const stepLen = DASH_SPEED * dt;
@@ -323,6 +413,77 @@ function stepFox(s, f, dt, rng) {
   }
 }
 
+function stepCritter(s, c, dt, rng) {
+  c.timer += dt;
+  switch (c.state) {
+    case 'hide': {
+      const cl = s.clumps[c.clump];
+      c.x = cl.x;
+      c.z = cl.z + HIDE_DZ;
+      if (c.tell) {
+        c.tell.t += dt;
+        if (c.tell.t >= c.tell.dur) c.tell = null;
+      } else if ((c.tellIn -= dt) <= 0) {
+        const kind = pick(CRITTER_TELLS[c.kind], rng);
+        c.tell = { kind, t: 0, dur: kind === 'rustle' ? 0.7 : 1.8, side: rng() < 0.5 ? -1 : 1 };
+        c.tellIn = between(2, 4, rng);
+        if (kind === 'rustle') { cl.shake = 1; s.events.push({ type: 'rustle', id: c.id, x: cl.x, z: cl.z }); }
+      }
+      // Now and then it waddles off to another clump (not the one the farmer's heading for).
+      if ((c.moveIn -= dt) <= 0 && !c.tell) {
+        const goal = s.farmer.goal?.clump;
+        const to = freeClump(s, rng, (k) => k.i !== goal && Math.abs(k.x - s.farmer.x) > 200);
+        if (to) waddleTo(c, to);
+        else c.moveIn = 3;
+      }
+      break;
+    }
+    case 'walk': {
+      const dx = c.tx - c.x, dz = c.tz - c.z;
+      const d = Math.hypot(dx, dz * 900);
+      const stepLen = WADDLE_SPEED * dt;
+      if (Math.abs(dx) > 1) c.dir = dx > 0 ? 1 : -1;
+      if (d <= stepLen) {
+        c.x = c.tx; c.z = c.tz;
+        if (c.target == null) { c.state = 'gone'; break; }
+        c.state = 'hide';
+        c.clump = c.target;
+        c.target = null;
+        c.timer = 0;
+        c.tellIn = between(1.5, 3, rng);
+        c.moveIn = between(...CRITTER_MOVE, rng);
+      } else {
+        c.x += (dx / d) * stepLen;
+        c.z += ((dz * 900) / d) * stepLen / 900;
+      }
+      break;
+    }
+    case 'spray':
+    case 'flop': {
+      const done = c.state === 'spray' ? 1.6 : FLOP_SECS;
+      if (c.timer >= done) {
+        if (c.state === 'flop') s.events.push({ type: 'tada', id: c.id, x: c.x, z: c.z });
+        const to = freeClump(s, rng, (k) => Math.abs(k.x - s.farmer.x) > 300) ?? freeClump(s, rng);
+        if (to) waddleTo(c, to);
+        else { c.state = 'walk'; c.target = null; c.tx = c.x + 3000 * c.dir; c.tz = c.z; }
+      }
+      break;
+    }
+    default:
+      break;
+  }
+}
+
+function waddleTo(c, cl) {
+  c.state = 'walk';
+  c.clump = null;
+  c.target = cl.i;
+  c.tx = cl.x;
+  c.tz = cl.z + HIDE_DZ;
+  c.tell = null;
+  c.timer = 0;
+}
+
 /** Sneaky and show-off foxes bolt when the farmer gets close. */
 function fleeCheck(s, f, rng) {
   const T = FOX_TYPES[f.type];
@@ -348,6 +509,43 @@ function startShow(s, f, rng) {
   f.x = c.x + (rng() < 0.5 ? -1 : 1) * between(60, 90, rng);
   f.z = Math.min(1, c.z + between(0.08, 0.14, rng));
   s.events.push({ type: 'show', id: f.id, x: f.x, z: f.z });
+}
+
+/**
+ * Ew, stinky! Foxes near a skunked farmer hold their noses and run right off
+ * the field: gone for this round (and too quick to whistle at).
+ */
+export const STINK_RANGE = 550;
+const canLeave = (f) => f.state === 'hide' || f.state === 'stunned' || f.state === 'show';
+function stinkScatter(s, rng) {
+  const fm = s.farmer;
+  for (const f of s.foxes) {
+    if (!canLeave(f) || Math.abs(f.x - fm.x) > STINK_RANGE) continue;
+    flee(s, f, rng);
+    s.events.push({ type: 'ew', id: f.id, x: f.x, z: f.z });
+  }
+}
+
+/** Fooled by an opossum: the nearest fox tiptoes off the field with a candy. */
+function sneakOff(s, rng) {
+  const fm = s.farmer;
+  const f = s.foxes.filter((g) => canLeave(g) && Math.abs(g.x - fm.x) < STINK_RANGE)
+    .sort((a, b) => Math.abs(a.x - fm.x) - Math.abs(b.x - fm.x))[0];
+  if (!f) return;
+  flee(s, f, rng);
+  f.carrying = true;
+  s.events.push({ type: 'sneakoff', id: f.id, x: f.x, z: f.z });
+}
+
+function flee(s, f, rng) {
+  if (f.clump != null) s.clumps[f.clump].shake = 1;
+  f.state = 'flee';
+  f.clump = null;
+  f.target = null;
+  f.tell = null;
+  f.dir = f.x < s.farmer.x ? -1 : 1;
+  f.tx = f.dir < 0 ? -200 - rng() * 100 : FIELD_W + 200 + rng() * 100;
+  f.tz = f.z;
 }
 
 /** A free clump well away from the farmer (or any free one). */
@@ -384,7 +582,7 @@ function endRound(s, rng) {
   s.farmer.goal = null;
   s.farmer.walking = false;
   for (const f of s.foxes) {
-    if (f.state === 'caught' || f.state === 'home' || f.state === 'gone') continue;
+    if (f.state === 'caught' || f.state === 'home' || f.state === 'gone' || f.state === 'flee') continue;
     f.state = 'dash';
     f.target = null;
     f.clump = null;
@@ -399,7 +597,7 @@ function endRound(s, rng) {
 export function summary(s) {
   const caught = s.foxes.filter((f) => f.state === 'caught' || f.state === 'home').length;
   const saved = Math.round((100 * s.clumps.reduce((a, c) => a + c.full, 0)) / s.clumps.length);
-  return { caught, total: s.foxes.length, saved };
+  return { caught, total: s.foxes.length, saved, skunked: s.oops?.skunk ?? 0, flopped: s.oops?.possum ?? 0 };
 }
 
 export const takeEvents = (s) => s.events.splice(0, s.events.length);

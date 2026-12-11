@@ -348,3 +348,167 @@ test('rainy and night rounds draw every phase cleanly (rainbow, moon, lantern, f
   scene.setWeather('hail');
   assert.equal(scene.weather, 'golden');
 });
+
+// ---- Night critters ---------------------------------------------------------------------
+
+function nightRound(seed = 3) {
+  const rng = seeded(seed);
+  const s = R.newRound(rng, { critters: true });
+  R.step(s, R.INTRO_SECS + 0.01, rng);
+  R.takeEvents(s);
+  return { s, rng };
+}
+const critterOf = (s, kind) => s.critters.find((c) => c.kind === kind && c.state === 'hide');
+
+test('skunks and opossums only come out at night, hiding in their own clumps away from the farmer', () => {
+  assert.equal(R.newRound(seeded(1)).critters.length, 0);
+  for (let seed = 1; seed < 20; seed++) {
+    const s = R.newRound(seeded(seed), { critters: true });
+    assert.equal(s.critters.length, R.NIGHT_CRITTERS.length);
+    const used = new Set(s.foxes.map((f) => f.clump));
+    for (const c of s.critters) {
+      assert.equal(c.state, 'hide');
+      assert.ok(!used.has(c.clump), 'not in a fox\'s clump');
+      used.add(c.clump);
+      assert.ok(Math.abs(c.x - s.farmer.x) > 250);
+    }
+  }
+});
+
+test('walking into a skunk\'s clump: pee-yoo! the farmer is stuck holding his nose', () => {
+  const { s, rng } = nightRound();
+  const c = critterOf(s, 'skunk');
+  R.tapClump(s, c.clump);
+  const ev = run(s, 8, rng);
+  const spray = ev.find((e) => e.type === 'spray');
+  assert.ok(spray, 'it sprays');
+  assert.ok(!ev.some((e) => e.type === 'catch' && e.id === c.id));
+  assert.equal(s.oops.skunk, 1);
+  assert.equal(R.summary(s).skunked, 1);
+  assert.ok(ev.some((e) => e.type === 'unfreeze' && e.by === 'skunk'));
+});
+
+test('while stinky, the farmer ignores taps; afterwards he can move again', () => {
+  const { s, rng } = nightRound(5);
+  const c = critterOf(s, 'skunk');
+  R.tapClump(s, c.clump);
+  for (let i = 0; i < 300 && !(s.farmer.frozen > 0); i++) R.step(s, 1 / 30, rng);
+  assert.ok(s.farmer.frozen > 0);
+  const { x, z } = s.farmer;
+  R.tapGround(s, 40, 0.5);
+  R.tapClump(s, 0);
+  run(s, R.STINK_SECS - 0.3, rng);
+  assert.equal(s.farmer.x, x);
+  assert.equal(s.farmer.z, z);
+  run(s, 0.5, rng);
+  assert.equal(s.farmer.frozen, 0);
+  R.tapGround(s, x - 300, z);
+  run(s, 1, rng);
+  assert.notEqual(s.farmer.x, x);
+});
+
+test('an opossum faints dramatically, then pops up "ta-da!" and waddles off', () => {
+  const { s, rng } = nightRound(7);
+  const c = critterOf(s, 'possum');
+  c.tell = { kind: 'tail', t: 0.5, dur: 1.8, side: 1 };
+  assert.equal(R.tapCritter(s, c.id), true);
+  assert.equal(c.state, 'flop');
+  assert.equal(s.farmer.frozen, R.FLOP_SECS);
+  const ev = run(s, R.FLOP_SECS + 0.2, rng);
+  assert.ok(ev.some((e) => e.type === 'tada' && e.id === c.id));
+  assert.equal(c.state, 'walk');
+  assert.equal(R.summary(s).flopped, 1);
+});
+
+test('you can\'t whistle at a critter that is hidden', () => {
+  const { s } = nightRound(9);
+  const c = critterOf(s, 'skunk');
+  c.tell = null;
+  assert.equal(R.tapCritter(s, c.id), false);
+  assert.equal(s.oops.skunk, 0);
+});
+
+test('critters waddle between clumps now and then, so the safe clumps keep changing', () => {
+  const { s, rng } = nightRound(11);
+  const start = s.critters.map((c) => c.clump);
+  s.farmer.tx = s.farmer.x; // stand still
+  run(s, 30, rng);
+  assert.ok(s.critters.some((c, i) => c.clump !== start[i]));
+  for (const c of s.critters) if (c.state === 'hide') assert.ok(!s.foxes.some((f) => f.state === 'hide' && f.clump === c.clump));
+});
+
+test('a night round with critters draws cleanly: hover, spray, faint, and the end', () => {
+  const made = [];
+  const scene = createScene((w, h) => { const c = { width: w, height: h, ctx: fakeCtx(), getContext() { return this.ctx; } }; made.push(c); return c; }, { weather: 'night' });
+  const ctx = fakeCtx();
+  const { s, rng } = nightRound(4);
+  const W = 1024, H = 640;
+  let now = 0;
+  const frames = (secs) => {
+    for (let t = 0; t < secs; t += 1 / 30) {
+      now += 1000 / 30;
+      R.step(s, 1 / 30, rng);
+      for (const e of R.takeEvents(s)) scene.onEvent(e, s, now);
+      scene.update(s, 1 / 30, W, H);
+      scene.draw(ctx, s, W, H, now);
+    }
+  };
+  const sk = critterOf(s, 'skunk');
+  scene.camX = sk.x;
+  sk.tell = { kind: 'peek', t: 0.5, dur: 1.8, side: 1 };
+  sk.tellIn = 99;
+  scene.update(s, 1 / 30, W, H);
+  scene.draw(ctx, s, W, H, now);
+  let hit = null;
+  for (let dx = 0; dx < 140 && !hit; dx += 4) for (let dy = 10; dy < 80; dy += 4) {
+    const h = scene.hitTest(s, W, H, W / 2 + dx, H * 0.5 + H * 0.42 * sk.z - dy);
+    if (h?.kind === 'critter') { hit = h; break; }
+  }
+  assert.deepEqual(hit, { kind: 'critter', id: sk.id });
+  scene.hover = hit;
+  scene.draw(ctx, s, W, H, now);
+  R.tapCritter(s, sk.id);
+  frames(1);
+  const po = critterOf(s, 'possum');
+  s.farmer.frozen = 0;
+  if (po) { po.tell = { kind: 'tail', t: 0.2, dur: 1.8, side: -1 }; s.whistleCool = 0; R.tapCritter(s, po.id); }
+  frames(4);
+  frames(R.ROUND_SECS);
+  assert.equal(s.phase, 'end');
+  assert.deepEqual(ctx.__bad, []);
+  for (const m of made) assert.deepEqual(m.ctx.__bad, [], 'sprites');
+  assert.ok(scene.particleCount <= 500);
+});
+
+test('getting skunked costs foxes: the ones nearby hold their noses and run off the field', () => {
+  const { s, rng } = nightRound(3);
+  const c = critterOf(s, 'skunk');
+  // Put a fox in a clump right next to the skunk.
+  const f = s.foxes.find((g) => g.state === 'hide');
+  const near = s.clumps.find((k) => Math.abs(k.x - c.x) < 300 && k.i !== c.clump && !s.foxes.some((g) => g.clump === k.i) && !s.critters.some((g) => g.clump === k.i));
+  f.clump = near.i; f.x = near.x; f.z = near.z;
+  s.farmer.x = c.x; s.farmer.tx = c.x;
+  c.tell = { kind: 'tail', t: 0.5, dur: 1.8, side: 1 };
+  R.tapCritter(s, c.id);
+  const ev = run(s, 8, rng);
+  assert.ok(ev.some((e) => e.type === 'ew' && e.id === f.id));
+  assert.equal(f.state, 'gone');
+  assert.equal(R.foxVisible({ ...f, state: 'flee' }), false, 'too quick to whistle at');
+  assert.ok(R.summary(s).caught < R.summary(s).total);
+});
+
+test('fooled by an opossum: the nearest fox tiptoes off with a candy', () => {
+  const { s, rng } = nightRound(7);
+  const c = critterOf(s, 'possum');
+  s.farmer.x = c.x; s.farmer.tx = c.x;
+  const f = s.foxes.filter((g) => g.state === 'hide').sort((a, b) => Math.abs(a.x - c.x) - Math.abs(b.x - c.x))[0];
+  if (Math.abs(f.x - c.x) > R.STINK_RANGE) { f.x = c.x + 100; }
+  c.tell = { kind: 'tail', t: 0.5, dur: 1.8, side: 1 };
+  R.tapCritter(s, c.id);
+  const ev = run(s, 0.2, rng);
+  const sneak = ev.find((e) => e.type === 'sneakoff');
+  assert.ok(sneak);
+  const g = s.foxes.find((h) => h.id === sneak.id);
+  assert.equal(g.state, 'flee');
+  assert.equal(g.carrying, true);
+});
