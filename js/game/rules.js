@@ -36,13 +36,13 @@ export const HELPER_BASE = 500;
 export const HELPER_GROWTH = 1.6;
 export const TILES_PER_HELPER = 20;
 /** A Grow Farm chunk costs about this many whole-farm harvests "at par". */
-export const LAND_CYCLES = 1.5;
+export const LAND_CYCLES = 0.5;
 /**
  * Past the classic islands there are no new crops, so income levels off:
  * land there is priced at this share of the Candy Castle's, in chunks that
  * stop growing, so a new island takes minutes rather than hours.
  */
-export const NEW_ISLAND_PRICE = 0.1;
+export const NEW_ISLAND_PRICE = 0.15;
 /** Shape of the par crop ladder over the farm: < 1 front-loads it. */
 export const PAR_CURVE = 0.6;
 /** Finishing a classic island pays this many chunks; a new island pays one, so it never pays for the next. */
