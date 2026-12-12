@@ -127,7 +127,13 @@ Live at **https://jackfhebert.github.io/Sprinkle-farm-2/**, published from
   Splitter and two Glazers (one is too slow: the bottleneck). Every order
   has a Hint, "?" opens How it works (shown the first time), and on the
   first order the Hint also shows dotted arrows along the belt route (the
-  floor starts empty apart from the rocks). Every 4th harvest also rides the belts
+  floor starts empty apart from the rocks). After those six, the factory
+  moves up to bigger floors with new boulder layouts and the chute and shop
+  on different rows: **The big hall** (9×6, three orders, the timed ones
+  need two Glazers) and **The crystal cave** (10×7, three orders, the
+  timed ones need three Glazers and two Splitters). "Go up!" packs up the
+  old floor (machines are paid back); bigger floors get smaller squares so
+  the panel stays the same width. Every 4th harvest also rides the belts
   while one is connected to the chute; a jammed chute sends harvests
   straight to gold, so nothing is lost.
 - **Disasters** (in the farm's menu, for every farmer): silly candy
