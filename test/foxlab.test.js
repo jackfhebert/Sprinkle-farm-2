@@ -401,15 +401,19 @@ test('wind gusts come and go (and blow tails out); foggy foxes puff out breath',
   // Fog: hidden foxes breathe out little clouds, even when nothing else happens.
   const fog = make('fog');
   const s2 = R.newRound(rng);
-  for (let t = 0; t < R.INTRO_SECS + 4; t += 0.1) {
+  // (Puffs come at random moments, so look for one over a few seconds, not at one instant.)
+  let puffs = 0;
+  for (let t = 0; t < R.INTRO_SECS + 8; t += 0.1) {
     R.step(s2, 0.1, rng);
     R.takeEvents(s2);
     fog.update(s2, 0.1, 900, 600);
+    if (t > R.INTRO_SECS) puffs = Math.max(puffs, fog.particleCount);
   }
   assert.ok(s2.foxes.some((f) => f.state === 'hide'));
-  assert.ok(fog.particleCount > 0, 'puffs of breath');
+  assert.ok(puffs > 0, 'puffs of breath');
   const golden = make('golden');
-  for (let t = 0; t < 4; t += 0.1) golden.update(s2, 0.1, 900, 600);
+  const hiding = { ...s2, foxes: s2.foxes.filter((f) => f.state === 'hide') }; // (running foxes kick up dust)
+  for (let t = 0; t < 4; t += 0.1) golden.update(hiding, 0.1, 900, 600);
   assert.equal(golden.particleCount, 0, 'no breath on a warm evening');
 });
 
