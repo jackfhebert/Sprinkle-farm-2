@@ -6,8 +6,10 @@ shaped islands: a heart, a Candy Castle, an octopus, a pirate ship… all the
 way to island 100, shaped like a giant "100". Scare off foxes and the
 shadowy burglar, and keep the blackberry brambles from taking over.
 
-**Status:** v2 is being built. v1 was a one-off prototype; this repo is its
-rebuild as a proper project.
+**Status:** v2 is built and live (0.x versions until the 2.0.0 launch). v1
+was a one-off prototype; this repo is its rebuild as a proper project. What
+was planned, what was added since and what's next are in
+[docs/PRD-v2.md](docs/PRD-v2.md).
 
 ## Try it
 
@@ -173,9 +175,10 @@ js/game/             the game: rules.js (pure rules), save.js (autosave),
 js/v1/               the v1 port: rules.js (pure rules), view.js (layout and
                      hit-testing), render.js + crop-art.js (v1 drawings),
                      main.js (loop, input, HUD)
-js/farmgrowth.js     island farm layout and growth (pure): 100 islands; land
-                     prices climb the crop ladder over the first 12, then
-                     stay at the top (whole-farm view draws tiles flat)
+js/farmgrowth.js     island farm layout and growth (pure): 100 islands
+                     (land prices are in js/game/rules.js: they climb the
+                     crop ladder over the first 12 islands, then drop to a
+                     flat, cheaper price; the whole-farm view draws tiles flat)
 js/foxlab/           the Fox Round-Up prototype: round.js (pure rules),
                      scene.js (golden-hour diorama drawing), howto.js
                      (How to play pages and demos), main.js
@@ -184,7 +187,7 @@ js/strikelab/        the Big Table prototype: talk.js (pure rules: dialog
 js/art/              all art, drawn in code
 test/                unit tests
 docs/PRD-v1.md       what v1 was (retrospective)
-docs/PRD-v2.md       what v2 will be
+docs/PRD-v2.md       v2: the plan, what was added since (§12), what's next (§13)
 ```
 
 ## Contributing
