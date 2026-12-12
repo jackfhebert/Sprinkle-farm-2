@@ -43,6 +43,12 @@ export const LAND_CYCLES = 0.5;
  * stop growing, so a new island takes minutes rather than hours.
  */
 export const NEW_ISLAND_PRICE = 0.15;
+/**
+ * The last island of the crop ladder (the Candy Castle on the candy farm) is
+ * the biggest and sits at the top of the price curve, so it took hours. Its
+ * land costs this share of the curve.
+ */
+export const CASTLE_PRICE = 0.4;
 /** Shape of the par crop ladder over the farm: < 1 front-loads it. */
 export const PAR_CURVE = 0.6;
 /** Finishing a classic island pays this many chunks; a new island pays one, so it never pays for the next. */
@@ -104,6 +110,8 @@ export const key = (x, y) => `${x},${y}`;
 export let TOTAL_TILES = 0;
 /** Tiles in the first (classic) islands: land prices climb the crop ladder over these, then stay at the top. */
 export let LADDER_TILES = 0;
+/** Tiles owned when the last ladder island (the castle) starts. */
+export let CASTLE_TILES = 0;
 const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 
 /** Which island each land tile belongs to. */
@@ -120,6 +128,8 @@ export function useLayout(id) {
   setLayout(id);
   TOTAL_TILES = ISLANDS.reduce((n, isl) => n + isl.tiles.length, 0);
   LADDER_TILES = ISLANDS.slice(0, CLASSIC_ISLANDS).reduce((n, isl) => n + isl.tiles.length, 0);
+  // (coffee farms have fewer, bigger islands than the ladder: no castle discount there)
+  CASTLE_TILES = ISLANDS.length >= CLASSIC_ISLANDS ? LADDER_TILES - ISLANDS[CLASSIC_ISLANDS - 1].tiles.length : Infinity;
   ISLAND_OF.clear();
   ISLANDS.forEach((isl, i) => isl.tiles.forEach(([x, y]) => ISLAND_OF.set(key(x, y), i)));
   ISLAND_BOUNDS = ISLANDS.map((isl) => {
@@ -227,7 +237,8 @@ export function parValue(tiles) {
 export function landCost(s) {
   const tiles = tileCount(s);
   const cost = LAND_CYCLES * Math.min(tiles, LADDER_TILES) * parValue(tiles);
-  return Math.floor(tiles >= LADDER_TILES && LADDER_TILES < TOTAL_TILES ? cost * NEW_ISLAND_PRICE : cost);
+  if (tiles >= LADDER_TILES && LADDER_TILES < TOTAL_TILES) return Math.floor(cost * NEW_ISLAND_PRICE);
+  return Math.floor(tiles >= CASTLE_TILES ? cost * CASTLE_PRICE : cost);
 }
 
 // ---- Working a tile ----------------------------------------------------------
