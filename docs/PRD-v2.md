@@ -60,7 +60,7 @@ Design principles, in priority order:
 - Accounts, cloud saves, leaderboards, multiplayer, ads or purchases.
 - Mobile-first design (it should *work* on a tablet, but isn't optimised for one).
 - Day/night cycles, weather, seasons. (**Built anyway, in small ways:**
-  helpers sleep at night and the Fox Round-Up has night and rainy rounds;
+  helpers sleep at night and the Fox Round-Up has night, rainy and snowy rounds;
   see §12.)
 
 ---
@@ -614,7 +614,7 @@ detail. All follow §2: nothing wipes progress.
 | Feature | Version | Where | In short |
 |---|---|---|---|
 | **Players** | before 0.9 | `js/game/players.js`, `picker.js` | "Who's farming?": one farm per player, with a name and a favourite-candy picture; rename, remove or start over. |
-| **Fox Round-Up** | 0.9–0.19 | `fox-lab.html`, `js/foxlab/` | A bonus hide-and-seek game: spot hidden foxes in a candy field and catch them. Offered on the farm by some fox groups once a farm reaches its 2nd island; pays gold. Golden-hour, rainy and night rounds; at night, skunks and opossums hide too and shouldn't be caught. |
+| **Fox Round-Up** | 0.9–0.19 | `fox-lab.html`, `js/foxlab/` | A bonus hide-and-seek game: spot hidden foxes in a candy field and catch them. Offered on the farm by some fox groups once a farm reaches its 2nd island; pays gold. Golden-hour, rainy, snowy (with footprints) and night rounds; at night, skunks and opossums hide too and shouldn't be caught. |
 | **The Big Table** (helper strikes) | 0.10–0.13 | `strike-lab.html`, `js/strikelab/` | Monkey Island–style negotiation: pick lines (4 at most), find out what each helper wants, then build a deal most of them vote for. On the farm, a crew of 4 goes on strike now and then once a farm has 4+ helpers; a "Skip: fair raise" button avoids the talking. Five difficulty levels. |
 | **Big Table: haggling** | 0.23–0.24 | `strike-lab.html`, `js/strikelab/haggle.js`, `js/art/bigtable.js` | The rethink, replacing the version above on the lab page and the farm. Offers and counter-offers in rounds: the crew opens with a demand plus one silly thing (a gold tractor...), and comes down each round by how much you move (a little: they match it; nothing: they barely move; a lot: they slow down). "Last offer!" can be true or a bluff, with a tell. The silly demand is traded away (a wasted round) or laughed off with the right comeback. Deals mix costs (every payday, once, lost work) and the farm can ask for things back. A ledger shows the sums; stars come from gold left on the table against the best deal. On the farm: a no-strike promise delays the next strike, Festival Saturdays and singing speed the crew up (singers get music notes), and a Snack Shack or an agreed silly thing stands on a tile like a statue (one of each per farm). |
 | **Bedtime** | 0.16–0.17 | `js/game/rules.js` | Helpers sleep 8 pm–6 am by the player's clock: no work, wages or strikes. |
