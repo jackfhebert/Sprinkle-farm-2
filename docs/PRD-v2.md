@@ -340,6 +340,9 @@ v1's circle, triangle and globe are dropped. Star and USA stay.
   Simulated time to island 100: about 4 hours for a perfect player and about
   8 for a kid (the castle takes about 1–2 of those). The knobs were halved
   twice in 0.22.x after play-testing felt too slow.
+  In 0.26.1 the Candy Castle (island 12, the biggest, at the top of the
+  curve) was cut to `CASTLE_PRICE` (40%) of the curve after a kid was stuck
+  on it for an hour: about 4.6 whole-farm harvests instead of 11.5.
 - New tiles **pop in** with a small rise-and-bounce animation and a puff of
   grass.
 - An **island progress meter** in the HUD: island icon, name and percent

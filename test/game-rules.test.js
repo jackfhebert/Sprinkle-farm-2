@@ -76,12 +76,24 @@ test('land is priced against par: from tens of gold to ~10^16 for the castle', (
   let prev = 0;
   for (let t = 9; t < G.LADDER_TILES; t += 7) {
     const c = G.landCost({ farm: { land: { size: t } } });
-    assert.ok(c > prev, `rises at ${t}`);
+    // (it steps down once, where the castle starts: see the next test)
+    if (t < G.CASTLE_TILES || t - 7 >= G.CASTLE_TILES) assert.ok(c > prev, `rises at ${t}`);
     assert.ok(Number.isFinite(c));
     prev = c;
   }
   assert.ok(G.landCost(G.newGame()) < 1000, 'first chunk is cheap');
   assert.ok(prev > 1e15 && prev < 1e18, `last chunk ${prev}`);
+});
+
+test('the Candy Castle (the last, biggest ladder island) costs CASTLE_PRICE of the curve', () => {
+  assert.equal(ISLANDS[11].shape.name, 'Candy Castle');
+  assert.equal(G.CASTLE_TILES, G.LADDER_TILES - ISLANDS[11].tiles.length);
+  const at = (t) => G.landCost({ farm: { land: { size: t } } });
+  const curve = (t) => Math.floor(G.LAND_CYCLES * t * G.parValue(t));
+  assert.equal(at(G.CASTLE_TILES - 1), curve(G.CASTLE_TILES - 1), 'the island before is full price');
+  for (const t of [G.CASTLE_TILES, G.CASTLE_TILES + 200, G.LADDER_TILES - 1]) {
+    assert.equal(at(t), Math.floor(G.LAND_CYCLES * t * G.parValue(t) * G.CASTLE_PRICE), `castle at ${t}`);
+  }
 });
 
 test('chunk size grows slowly; land cost rises with tiles owned', () => {
