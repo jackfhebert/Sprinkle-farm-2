@@ -115,6 +115,7 @@ test('2.5D world: brambles, smothered and golden crops, every effect, ground cac
     { type: 'rip', x: 1, y: 1, gold: 20 }, { type: 'sprout', x: -1, y: -1 },
     { type: 'blast', kind: 'fox', baby: true, x: 0, y: 0, gold: 20, by: 'helper', hx: 1, hy: 1 },
     { type: 'blast', kind: 'burglar', x: 1, y: 0, gold: 100, by: 'player' }, { type: 'buy', what: 'land' },
+    { type: 'harvest', x: 1, y: 1, gold: 40, moflin: 'pink' },
   ];
   for (const e of events) spawnEffects(ui, e, now - 50);
   assert.ok(ui.effects.length > 50);
@@ -126,6 +127,10 @@ test('2.5D world: brambles, smothered and golden crops, every effect, ground cac
     // A whole herd of pet dinos parading behind the farmer.
     for (const pets of [1, 3, 4, 25, 120]) drawWorld(ctx, { ...s, pets }, { cx: 0, cy: 0, b }, 1280, 720, now, ui);
     assert.deepEqual(ctx.__bad, [], `tile ${b}px with pets`);
+    // Moflins, sitting and mid-shuffle.
+    const moflins = G.MOFLIN_COLORS.map((color, i) => ({ color, x: i % 2, y: 0, px: 0, py: 1, movedAt: now - i * 200, next: 0 }));
+    drawWorld(ctx, { ...s, moflins }, { cx: 0, cy: 0, b }, 1280, 720, now, ui);
+    assert.deepEqual(ctx.__bad, [], `tile ${b}px with moflins`);
   }
   // Ground cache: drawn once, reused until tiles or camera change.
   const gctx = fakeCtx();

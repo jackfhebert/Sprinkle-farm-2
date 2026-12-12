@@ -20,6 +20,8 @@
 // (sounds, effects) are queued in `state.events`.
 import { ISLANDS, newFarm, grow, currentIsland, progressOf, setLayout, CLASSIC_ISLANDS } from '../farmgrowth.js';
 import { disasterTick, newDisasters } from './disasters.js';
+import { moflinNear, moveMoflins, MOFLIN_MULT } from './moflins.js';
+export * from './moflins.js';
 import { newFactory, offerHarvest, factoryTick } from './factory.js';
 // Disasters live in disasters.js; the game reaches them through this module too.
 export * from './disasters.js';
@@ -172,6 +174,7 @@ export function newGame() {
     strikes: newStrikes(), // helper strikes, for some farmers (see "Helper strikes" below)
     disasters: newDisasters(), // the Disasters menu (see disasters.js)
     pets: 0,           // baby dinos caught after a Dino Egg (they follow the farmer)
+    moflins: [],       // fluffy moflins wandering the farm (see moflins.js)
     factory: newFactory(), // the Candy Factory beside the farm (see factory.js)
     disaster: null,    // the disaster happening now, if any (not saved)
     clock: 0,          // ticks the game has run (drives spreading)
@@ -281,11 +284,13 @@ export function workTile(tile, s, now, rng) {
     }
     case TILE.PLANTED: {
       if (!isReady(tile, now)) return { tile, gold: 0, event: null };
-      const gold = harvestValue(tile.cropType, s.plowLevel, tile.golden);
+      // A moflin nearby makes it worth more.
+      const mof = moflinNear(s.moflins, x, y);
+      const gold = harvestValue(tile.cropType, s.plowLevel, tile.golden) * (mof ? MOFLIN_MULT : 1);
       return {
         tile: { x, y, type: TILE.PLOWED },
         gold,
-        event: { type: 'harvest', x, y, gold, crop: tile.cropType, golden: Boolean(tile.golden) },
+        event: { type: 'harvest', x, y, gold, crop: tile.cropType, golden: Boolean(tile.golden), moflin: mof ? mof.color : null },
       };
     }
     case TILE.BRAMBLE: {
@@ -850,8 +855,12 @@ export function tick(s, now, rng = Math.random) {
   // The Candy Factory runs.
   const fac = factoryTick(factory, TICK_MS / 1000, events);
 
+  // Moflins shuffle about (and new ones turn up as islands are reached).
+  const mf = moveMoflins(s.moflins, s.farm.land, islandIndex(s), s.clock, now, rng);
+  if (mf.arrived.length) events.push({ type: 'moflin', colors: mf.arrived });
+
   return disasterTick({
-    ...s, tiles, gold: st.gold + fac.gold, harvested, collection, helpers: st.helpers, factory: fac.f,
+    ...s, tiles, gold: st.gold + fac.gold, harvested, collection, helpers: st.helpers, factory: fac.f, moflins: mf.moflins,
     foxes: foxesOut, burglars: burglarsOut,
     brambleTimer: br.timer, clock: s.clock + 1, events, roundup, strikes: st.strikes, asleep,
   }, now, rng);

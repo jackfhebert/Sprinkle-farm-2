@@ -4,7 +4,7 @@
 // so they carry on growing while the game is closed. Version 1 saves from
 // before M5 load fine: the newer fields (collection, crop pick, sound,
 // brambles, golden crops) just take their defaults.
-import { newGame, makeHelper, TILE, ISLAND_OF, CROP_ORDER, GROW_MS, DISASTERS, PROP_IDS, key } from './rules.js';
+import { newGame, makeHelper, TILE, ISLAND_OF, CROP_ORDER, GROW_MS, DISASTERS, PROP_IDS, MOFLIN_COLORS, key } from './rules.js';
 import { ISLANDS, LAYOUT, newFarm, grow } from '../farmgrowth.js';
 import { readFactory } from './factory.js';
 
@@ -42,6 +42,7 @@ export function serialize(s, now) {
     brambleTimer: s.brambleTimer,
     roundup: s.roundup ? { groups: s.roundup.groups, every: s.roundup.every, restUntil: s.roundup.restUntil, played: s.roundup.played } : undefined,
     pets: s.pets || undefined,
+    moflins: s.moflins?.length ? s.moflins.map((m) => [m.color, m.x, m.y]) : undefined,
     factory: s.factory?.on || s.factory?.done ? { ...s.factory, order: undefined } : undefined,
     disasters: s.disasters ? { random: s.disasters.random === true, wait: s.disasters.wait, beaten: s.disasters.beaten } : undefined,
     tiles: Object.values(s.tiles).map(tileRow),
@@ -181,6 +182,17 @@ export function deserialize(text) {
     return h;
   });
   s.pets = Math.floor(num(data.pets, 0, 0));
+  // Moflins: where each was (one of each colour, on land); any missing turn up again.
+  s.moflins = [];
+  if (Array.isArray(data.moflins)) {
+    for (const row of data.moflins) {
+      if (!Array.isArray(row)) continue;
+      const [color, x, y] = row;
+      if (!MOFLIN_COLORS.includes(color) || s.moflins.some((m) => m.color === color)) continue;
+      if (!Number.isInteger(x) || !Number.isInteger(y) || !s.farm.land.has(key(x, y))) continue;
+      s.moflins.push({ color, x, y, px: x, py: y, movedAt: 0, next: 0 });
+    }
+  }
   s.factory = readFactory(data.factory, CROP_ORDER);
   const dz = data.disasters;
   if (dz && typeof dz === 'object') {
