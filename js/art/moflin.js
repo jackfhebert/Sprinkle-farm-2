@@ -27,13 +27,13 @@ function curve(x0, y0, cx, cy, x1, y1, n) {
 }
 
 /** One silky strand: thick at the root, tapering to a fine tip. */
-function strand(ctx, pts, w, color) {
+function strand(ctx, pts, w, color, taper = 0.9) {
   const n = pts.length - 1;
   const left = [], right = [];
   for (let i = 0; i <= n; i++) {
     const [ax, ay] = pts[Math.max(0, i - 1)], [bx, by] = pts[Math.min(n, i + 1)];
     const dx = bx - ax, dy = by - ay, len = Math.hypot(dx, dy) || 1;
-    const half = (w / 2) * (1 - (i / n) * 0.9);
+    const half = (w / 2) * (1 - (i / n) * taper);
     const nx = -dy / len * half, ny = dx / len * half;
     left.push([pts[i][0] + nx, pts[i][1] + ny]);
     right.push([pts[i][0] - nx, pts[i][1] - ny]);
@@ -53,8 +53,8 @@ function strand(ctx, pts, w, color) {
 const FUR = (() => {
   const out = [];
   const add = (i, a, rr, edge) => out.push({ i, a, rr, edge, j: hash(i, 7), k: hash(i, 9) });
-  for (let i = 0; i < 150; i++) add(i, hash(i, 1) * TAU, Math.sqrt(hash(i, 2)) * 0.92, false);
-  for (let i = 0; i < 56; i++) add(200 + i, (i / 56) * TAU + hash(i, 5) * 0.1, 0.93 + hash(i, 6) * 0.07, true);
+  for (let i = 0; i < 230; i++) add(i, hash(i, 1) * TAU, Math.sqrt(hash(i, 2)) * 0.9, false);
+  for (let i = 0; i < 70; i++) add(300 + i, (i / 70) * TAU + hash(i, 5) * 0.1, 0.9 + hash(i, 6) * 0.08, true);
   const face = [0.55, 0.1];
   const dist = (f) => Math.hypot(Math.cos(f.a) * f.rr - face[0], Math.sin(f.a) * f.rr - face[1]);
   return out.sort((p, q) => dist(q) - dist(p));
@@ -85,8 +85,17 @@ export function drawMoflin(ctx, x, y, s, t, opts = {}) {
   ctx.rotate(wiggle);
   ctx.scale(1 + breath, 1 - breath * 1.2);
   const rx = 22, ry = 13.5, cy = -13;
-  const root = shade(fur, 0.3), mid = fur, tip = shade(fur, -0.45);
+  const root = shade(fur, 0.16), mid = shade(fur, -0.05), tip = shade(fur, -0.4);
 
+  // A soft fuzzy halo, so the outline reads as fluff, not a hard edge.
+  for (let k = 3; k >= 1; k--) {
+    ctx.fillStyle = shade(fur, 0.05 * k);
+    ctx.globalAlpha = 0.16;
+    ctx.beginPath();
+    ctx.ellipse(0, cy + 0.5, rx + k * 1.6, ry + k * 1.4, 0, 0, TAU);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
   // The body under the fur: rounded, lit from the top-left, a paler tummy.
   const body = ctx.createRadialGradient(-6, cy - 7, 2, 0, cy, rx * 1.2);
   body.addColorStop(0, shade(fur, -0.2));
@@ -102,22 +111,32 @@ export function drawMoflin(ctx, x, y, s, t, opts = {}) {
   const gust = hop * 2.5;
   for (const f of FUR) {
     const px = Math.cos(f.a) * f.rr * rx, py = cy + Math.sin(f.a) * f.rr * ry;
+    // Fur lies back along the body: away from the face, bent round the curve
+    // of the body (towards its outline's tangent) and drooping a little.
     let dx = px - fx, dy = py - fy;
     const d = Math.hypot(dx, dy) || 1;
     dx /= d; dy /= d;
-    const len = Math.min(10, 2.5 + d * 0.32) * (0.8 + f.j * 0.45) * (f.edge ? 1.15 : 1);
+    const nx = Math.cos(f.a) / rx, ny = Math.sin(f.a) / ry, nl = Math.hypot(nx, ny);
+    const out = (dx * nx + dy * ny) / nl; // how much it points out of the body
+    const flat = f.rr * f.rr * 0.8;
+    dx -= (nx / nl) * out * flat; dy -= (ny / nl) * out * flat;
+    const dl = Math.hypot(dx, dy) || 1;
+    dx /= dl; dy /= dl;
+    const len = Math.min(9, 2.5 + d * 0.3) * (0.8 + f.j * 0.4) * (f.edge ? 0.75 : 1);
     const sw = Math.sin(t * 1.7 + f.i * 0.37 + ph) * 0.5 * (d / rx);
-    const tx = px + dx * len + sw, ty = py + dy * len + 1.2 + gust * (d / rx);
-    const cxp = px + dx * len * 0.5 - dy * 1.2, cyp = py + dy * len * 0.5 + dx * 1.2;
-    const pts = curve(px - dx * 1.5, py - dy * 1.5, cxp, cyp, tx, ty, 5);
-    // Light from the top-left; the tummy is paler; streaks vary strand to strand.
+    const tx = px + dx * len + sw, ty = py + dy * len + 1 + gust * (d / rx);
+    const cxp = px + dx * len * 0.55, cyp = py + dy * len * 0.55 - 0.6;
+    const pts = curve(px - dx * 1.5, py - dy * 1.5, cxp, cyp, tx, ty, 6);
+    // Light from the top-left; the tummy is paler; soft streaks strand to strand.
     const lit = (-Math.cos(f.a) - Math.sin(f.a)) * 0.5 * f.rr; // -0.7 .. 0.7
-    const belly = Math.sin(f.a) > 0.55 && f.rr > 0.6 ? -0.18 : 0;
-    const streak = (f.k - 0.5) * 0.28;
-    const w = 2.6 + f.j * 1.4;
-    strand(ctx, pts, w, shade(root, -lit * 0.25 + streak * 0.5));
-    strand(ctx, pts.slice(2), w * 0.75, shade(mid, -lit * 0.3 + belly + streak));
-    strand(ctx, pts.slice(4), w * 0.5, shade(tip, -lit * 0.15 + streak * 0.3));
+    const belly = Math.sin(f.a) > 0.55 && f.rr > 0.6 ? -0.15 : 0;
+    const streak = (f.k - 0.5) * 0.14;
+    const w = (f.edge ? 1.5 : 1.9) + f.j * 0.9;
+    strand(ctx, pts, w, shade(root, -lit * 0.25 + streak), 0.6);
+    strand(ctx, pts.slice(2), w * 0.8, shade(mid, -lit * 0.3 + belly + streak), 0.6);
+    ctx.globalAlpha = 0.85;
+    strand(ctx, pts.slice(4), w * 0.6, shade(tip, -lit * 0.12 + belly * 0.5), 0.5);
+    ctx.globalAlpha = 1;
   }
 
   // A soft sheen on the top-left.
