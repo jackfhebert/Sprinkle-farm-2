@@ -4,7 +4,7 @@
 // so they carry on growing while the game is closed. Version 1 saves from
 // before M5 load fine: the newer fields (collection, crop pick, sound,
 // brambles, golden crops) just take their defaults.
-import { newGame, makeHelper, TILE, ISLAND_OF, CROP_ORDER, GROW_MS, DISASTERS, key } from './rules.js';
+import { newGame, makeHelper, TILE, ISLAND_OF, CROP_ORDER, GROW_MS, DISASTERS, PROP_IDS, key } from './rules.js';
 import { ISLANDS, LAYOUT, newFarm, grow } from '../farmgrowth.js';
 import { readFactory } from './factory.js';
 
@@ -21,6 +21,8 @@ function tileRow(t) {
   }
   // A gummy statue (left by a Gummy Monster) stays. Quake cracks don't: they'd
   // have closed up by themselves anyway.
+  // So do Big Table props (a Snack Shack, a gold tractor...), statue-style.
+  if (t.statue && t.prop) return t.text ? [t.x, t.y, t.type, 'statue', t.prop, t.text] : [t.x, t.y, t.type, 'statue', t.prop];
   if (t.statue) return [t.x, t.y, t.type, 'statue'];
   return [t.x, t.y, t.type];
 }
@@ -53,6 +55,7 @@ export function serialize(s, now) {
       if (h.wage) deal.wage = h.wage;
       if (h.hat) deal.hat = true;
       if (h.boss) deal.boss = true;
+      if (h.sing) deal.sing = true;
       if (h.mood) deal.mood = h.mood;
       if (h.robot) { deal.robot = true; deal.until = h.until; }
       return Object.keys(deal).length ? [...row, deal] : row;
@@ -131,6 +134,10 @@ export function deserialize(text) {
       tiles[k] = { x, y, type };
     } else if (row[3] === 'statue') {
       tiles[k] = { x, y, type: TILE.GRASS, statue: true };
+      if (PROP_IDS.includes(row[4])) {
+        tiles[k].prop = row[4];
+        if (typeof row[5] === 'string' && row[5]) tiles[k].text = row[5].replace(/[^A-Za-z]/g, '').slice(0, 12);
+      }
     } else {
       tiles[k] = { x, y, type: TILE.GRASS };
     }
@@ -167,6 +174,7 @@ export function deserialize(text) {
       if (Number.isFinite(deal.wage)) h.wage = Math.max(0, Math.min(20, deal.wage));
       if (deal.hat === true) h.hat = true;
       if (deal.boss === true) h.boss = true;
+      if (deal.sing === true) h.sing = true;
       if (MOODS.includes(deal.mood)) h.mood = deal.mood;
       if (deal.robot === true && Number.isFinite(deal.until)) { h.robot = true; h.until = deal.until; }
     }

@@ -68,7 +68,9 @@ test('the whole farm draws cleanly, zoomed in and out, with every crop and chara
     if (kind === 1) tiles[G.key(t.x, t.y)] = { ...t, type: G.TILE.PLOWED };
     if (kind >= 2) tiles[G.key(t.x, t.y)] = { ...t, type: G.TILE.PLANTED, cropType: G.CROP_ORDER[i % 26], plantedAt: now - (kind === 3 ? 1e9 : 7000) };
   });
-  s = { ...s, tiles, helpers: [{ ...G.makeHelper(0, 0), workTimer: 3 }, G.makeHelper(1.5, 0.5)],
+  // Big Table props on a few tiles, statue-style.
+  G.PROP_IDS.forEach((prop, i) => { const t = Object.values(tiles)[i * 7]; tiles[G.key(t.x, t.y)] = { x: t.x, y: t.y, type: G.TILE.GRASS, statue: true, prop, text: 'Pip' }; });
+  s = { ...s, tiles, helpers: [{ ...G.makeHelper(0, 0), workTimer: 3, sing: true }, G.makeHelper(1.5, 0.5)],
     foxes: [{ id: 'f', x: -3, y: 0 }, { id: 'g', x: 0.5, y: 0.2, isBaby: true }], burglars: [{ id: 'b', x: 2, y: 1 }] };
   const ui = { hover: { x: 0, y: 0 }, blast: { x: 10, y: 10, time: now - 100 }, pops: new Map([['0,0', now - 200], ['1,0', now - 9999]]), confetti: [] };
   burstConfetti(ui.confetti, 1024, 768, now - 500, 20);

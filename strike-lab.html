@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>The Big Table (prototype)</title>
+<title>The Big Table</title>
 <meta name="description" content="A prototype for Sprinkle Farm: your helpers are on strike. Talk it out at the Big Table and make a deal.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -47,7 +47,6 @@ canvas{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .next{border:0;border-radius:999px;padding:10px 20px;background:#ffd84a;color:#4a2617;font:800 18px "Baloo 2",system-ui,sans-serif;cursor:pointer;white-space:nowrap}
 
 /* The deal builder. */
-.offer{display:grid;gap:8px}
 .row{display:grid;grid-template-columns:120px 1fr;align-items:center;gap:10px}
 .row > b{font:800 18px "Baloo 2",system-ui,sans-serif;color:#ffd84a}
 .seg{display:flex;flex-wrap:wrap;gap:6px}
@@ -203,21 +202,6 @@ body.embedded .lab,body.embedded .levels{display:none}
       </span>
     </div>
   </div>
-  <div class="offer" id="offer" hidden>
-    <div class="row"><b>Raise</b><div class="seg" id="segRaise"></div></div>
-    <div class="row"><b>Breaks</b><div class="seg" id="segBreaks"></div></div>
-    <div class="row"><b>Fancy hats</b><div class="seg" id="segHats"></div></div>
-    <div class="row"><b>Foreman</b><div class="seg" id="segForeman"></div></div>
-    <div class="row"><b>Bonus</b><div class="seg" id="segBonus"></div></div>
-    <div class="sum">
-      <span class="money">Farm earns per payday: <b id="earn">100</b> <span id="earnWas">(now 100)</span></span>
-      <span class="btns">
-        <button class="ghost" id="offerBack" type="button">Not yet</button>
-        <button class="ghost" id="offerTheirs" type="button" hidden>Use their offer</button>
-        <button class="next" id="offerGo" type="button">Put it on the table!</button>
-      </span>
-    </div>
-  </div>
 </div>
 
 <div class="overlay" id="intro">
@@ -264,10 +248,6 @@ body.embedded .lab,body.embedded .levels{display:none}
   </div>
 </div>
 
-<script type="module">
-// The lab page plays the haggling version; the farm (embedded) still plays the first one.
-const embedded = new URLSearchParams(location.search).has('embed') && window.parent !== window;
-import(embedded ? './js/strikelab/main.js' : './js/strikelab/haggle-main.js');
-</script>
+<script type="module" src="js/strikelab/haggle-main.js"></script>
 </body>
 </html>

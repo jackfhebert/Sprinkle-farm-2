@@ -13,6 +13,7 @@ import {
   TORNADO_HITS, SNAIL_FULL, VOLCANO_WIN, ROBOT_BUTTONS, ROBOT_BLINK, DINO_CATCHES, DINO_HATCH, disasterTargets,
 } from './rules.js';
 import { drawUfo, drawCrack, drawMonster, drawStatue } from '../art/disasters.js';
+import { drawProp, drawNote } from '../art/bigtable.js';
 import {
   drawTornado, drawMessGround, drawMessPile, PILE_MESSES, drawMeteor, drawSnail, drawLettuce, drawVolcano, drawBubble,
   drawRobot, drawCloud, drawBolt, drawEgg, drawDino, PET_COLORS, TAPS,
@@ -116,7 +117,15 @@ export function drawWorld(ctx, game, cam, w, h, now, ui) {
       items.push({ gy: hp.y + 0.55, draw: () => drawRobot(ctx, c.x, c.y, view.s, t + hashId(hp.id), { friendly: true, dir: hp.dir || 1, pressed: ROBOT_BUTTONS, glow: -1 }) });
       continue;
     }
-    items.push({ gy: hp.y + 0.55, draw: () => drawHelper(ctx, c.x, c.y, view.s, t + hashId(hp.id), { dir: hp.dir || 1, sign: hp.striking, hat: hp.hat, boss: hp.boss, sleep: hp.asleep && !hp.striking, phase: hashId(hp.id) }) });
+    const singing = hp.sing && !hp.asleep && !hp.striking;
+    items.push({
+      gy: hp.y + 0.55,
+      draw: () => {
+        drawHelper(ctx, c.x, c.y, view.s, t + hashId(hp.id), { dir: hp.dir || 1, sign: hp.striking, hat: hp.hat, boss: hp.boss, sleep: hp.asleep && !hp.striking, phase: hashId(hp.id) });
+        // Singing while they work (a Big Table deal): a note floats up now and then.
+        if (singing) drawNote(ctx, c.x + 12 * view.s * (hp.dir || 1), c.y - 48 * view.s, view.s, t + hashId(hp.id) * 3);
+      },
+    });
   }
   for (const f of game.foxes) {
     if (!on(f.x, f.y)) continue;
@@ -155,7 +164,9 @@ export function drawWorld(ctx, game, cam, w, h, now, ui) {
     const c = at(tile.x, tile.y);
     const b = ui.boing?.get(key(tile.x, tile.y));
     const wob = b ? Math.max(0, 1 - (now - b) / 700) : 0;
-    items.push({ gy: tile.y + 0.55, draw: () => drawStatue(ctx, c.x, c.y, view.s, t, wob) });
+    // Big Table props (a Snack Shack, a gold tractor...) stand on tiles the same way.
+    if (tile.prop) items.push({ gy: tile.y + 0.55, draw: () => drawProp(ctx, c.x, c.y, view.s, t, tile.prop, { wobble: wob, text: tile.text }) });
+    else items.push({ gy: tile.y + 0.55, draw: () => drawStatue(ctx, c.x, c.y, view.s, t, wob) });
   }
   const d = game.disaster;
   if (d?.kind === 'monster') {

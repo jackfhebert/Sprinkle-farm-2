@@ -1,7 +1,7 @@
-// The Big Table lab page, haggling version: plays the conversation, shows the
-// lines you can say, what's on the table, the deal builder with the farm's
-// ledger, the notebook and the ending with a review. (The farm still opens the
-// first version, main.js.)
+// The Big Table page: plays the conversation, shows the lines you can say,
+// what's on the table, the deal builder with the farm's ledger, the notebook
+// and the ending with a review. On its own it's the lab page (a level ladder);
+// the farm opens it in a frame (?embed=1) when a crew goes on strike.
 import * as H from './haggle.js';
 import { createScene, lookOf } from './scene.js';
 import { createSound } from '../game/sound.js';
@@ -21,7 +21,17 @@ const store = {
 };
 const SOUND_KEY = 'sprinkle-big-table-sound';
 sound.setEnabled(store.get(SOUND_KEY) !== 'off');
-$('ver').textContent = `v${APP_VERSION} · haggling`;
+$('ver').textContent = `v${APP_VERSION}`;
+
+// Opened from the farm (strike-lab.html?embed=1&level=..&crew=..&shack=1&owned=..
+// in a frame): the result goes back to the farm instead of starting a new
+// game, and the intro shows once.
+const params = new URLSearchParams(location.search);
+const embedded = params.has('embed') && window.parent !== window;
+const SEEN_KEY = 'sprinkle-big-table-2-seen';
+function toFarm(msg) {
+  window.parent.postMessage(msg, location.origin);
+}
 
 // The level ladder: best stars per level; 3 stars opens the next. (Its own
 // keys: the stars mean something different from the first version's.)
@@ -34,12 +44,27 @@ const bestStars = () => readJSON(STARS_KEY, {});
 const knownComebacks = () => new Set(readJSON(COMEBACK_KEY, []));
 const unlocked = (lv, best = bestStars()) => lv === 1 || (best[lv - 1] ?? 0) >= 3;
 const clampLevel = (n) => Math.max(1, Math.min(H.LEVELS.length, Math.round(Number(n) || 1)));
-let level = clampLevel(store.get(LEVEL_KEY));
-while (level > 1 && !unlocked(level)) level--;
-const startTalk = () => H.newTalk(Math.random, { level });
+let level = embedded ? clampLevel(params.get('level')) : clampLevel(store.get(LEVEL_KEY));
+if (!embedded) while (level > 1 && !unlocked(level)) level--;
+const farmOpts = embedded ? {
+  crewSize: params.get('crew') ? Number(params.get('crew')) : undefined,
+  noShack: params.get('shack') === '1',
+  owned: (params.get('owned') ?? '').split(',').filter(Boolean),
+} : {};
+const startTalk = () => H.newTalk(Math.random, { level, ...farmOpts });
+
+if (embedded) {
+  document.body.classList.add('embedded');
+  $('homeBtn').removeAttribute('href');
+  $('homeBtn').title = 'Back to the farm (talk later)';
+  $('homeBtn').setAttribute('aria-label', 'Back to the farm, talk later');
+  // Leaving before a deal: the crew stays on strike, to talk another time.
+  $('homeBtn').onclick = (e) => { e.preventDefault(); toFarm({ type: 'strike-later' }); };
+  $('again').textContent = 'Back to the farm';
+  if (store.get(SEEN_KEY)) $('intro').hidden = true;
+}
 
 // The intro card, for this version.
-document.title = 'The Big Table (haggling prototype)';
 $('intro').querySelector('ul').innerHTML = [
   ['🗣️', 'Hear their demands.', 'The spokes-helper shouts what the crew wants, plus one totally silly thing.'],
   ['🔁', 'Offer and counter-offer.', 'Each time they say no, they come down a bit and make their own offer. Give a little and they give more. Don\'t budge and they barely move. Give too much at once and they\'ll want even more!'],
@@ -187,7 +212,7 @@ function renderOffer() {
   $('raiseUp').disabled = offer.raise >= H.RAISE_MAX;
   seg($('hBonus'), H.bonusesOf(s).map((b) => [b ? `${b} each` : 'None', b]), (v) => v === offer.bonus, (v) => { offer.bonus = v; });
   seg($('hBreaks'), H.BREAKS.map((b, i) => [b, i]), (v) => v === offer.breaks, (v) => { offer.breaks = v; });
-  seg($('hExtras'), [['Snack Shack', 'shack'], ['Fancy hats', 'hats']], (k) => offer[k], (k) => { offer[k] = !offer[k]; });
+  seg($('hExtras'), [...(s.noShack ? [] : [['Snack Shack', 'shack']]), ['Fancy hats', 'hats']], (k) => offer[k], (k) => { offer[k] = !offer[k]; });
   seg($('hForeman'), [['Nobody', null], ...s.crew.map((h) => [h.name, h.id])], (v) => v === offer.foreman, (v) => { offer.foreman = v; });
   seg($('hAsks'), H.ASK_IDS.map((id) => [H.ASKS[id].label, id]), (id) => offer[id], (id) => { offer[id] = !offer[id]; }, 'ask');
   // The ledger: every line of the deal in gold per payday.
@@ -303,6 +328,7 @@ function showEnd() {
           : o.rounds <= 2 ? 'Tip: keep haggling! Each round they come down a bit more.'
             : 'Tip: mix and match. Things one helper loves can be cheap for the farm.';
   $('endUnlock').hidden = true;
+  if (embedded) { $('end').hidden = false; return; }
   const best = bestStars();
   const wasOpen = unlocked(s.level + 1, best);
   if (o.stars > (best[s.level] ?? 0)) { best[s.level] = o.stars; store.set(STARS_KEY, JSON.stringify(best)); }
@@ -316,7 +342,11 @@ function showEnd() {
   $('end').hidden = false;
 }
 
-$('again').onclick = () => newGame();
+$('again').onclick = () => {
+  if (!embedded) { newGame(); return; }
+  // Back to the farm with the deal.
+  toFarm(H.farmResult(s));
+};
 
 function newGame() {
   s = startTalk();
@@ -353,6 +383,7 @@ function renderLevels(el) {
 $('start').onclick = () => {
   sound.unlock();
   $('intro').hidden = true;
+  store.set(SEEN_KEY, '1');
   if (!started) {
     started = true;
     if (level !== s.level) { newGame(); return; }
@@ -365,7 +396,8 @@ $('helpBtn').onclick = () => {
   $('introLevels').hidden = true;
   $('start').textContent = 'Back to the table';
 };
-renderLevels($('introLevels'));
+if (!embedded) renderLevels($('introLevels'));
+else $('introLevels').hidden = true;
 
 function soundButton() {
   $('soundBtn').classList.toggle('off', !sound.enabled);
@@ -391,6 +423,8 @@ function frame(now) {
 }
 requestAnimationFrame(frame);
 render();
+// Opened from the farm after the first time: no intro, straight to the table.
+if ($('intro').hidden) { started = true; pump(); }
 
 /** For tests and the console. */
 window.bigTable = { get state() { return s; }, choose, render, advance };

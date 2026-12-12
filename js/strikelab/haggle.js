@@ -1,6 +1,6 @@
-// The Big Table, haggling version: rules for a helper strike negotiation in
-// rounds (pure, no drawing). The lab page plays this one; the farm still uses
-// the first version (talk.js) until the new cards have farm effects.
+// The Big Table: rules for a helper strike negotiation in rounds (pure, no
+// drawing). The lab page plays it, and so does the farm (in a frame) when a
+// crew goes on strike; js/game/rules.js turns the deal into farm effects.
 //
 // The crew is on strike. Their spokes-helper opens with a big demand, with
 // one completely silly thing mixed in (a solid gold tractor!). Then it's
@@ -26,9 +26,37 @@
 // State is a plain object changed in place. Things to show (speech, votes)
 // go into s.events; take them with takeEvents(s).
 
-import { NAMES, LOOK_COUNT, QUIRKS, JOKES } from './talk.js';
+/** Everyone who might be at the table (a few are picked each time). */
+export const NAMES = ['Pip', 'Moss', 'Juniper', 'Biscuit', 'Clover', 'Taffy', 'Bramble', 'Nutmeg',
+  'Pepper', 'Sprout', 'Fizz', 'Waffles', 'Hazel', 'Gumbo', 'Tulip', 'Marbles'];
+/** How many looks (shirt and cap) the barn can draw. */
+export const LOOK_COUNT = 8;
 
-export { NAMES, LOOK_COUNT, QUIRKS, JOKES };
+/** Quirks a helper might have. Found out by asking about them. */
+export const QUIRKS = {
+  hatHater: { note: 'Hates hats (they itch!)', line: 'And whatever you do, NO hats. They make my head itch like crazy.' },
+  sweetTooth: { note: 'Sweet tooth: loves a bonus', line: 'Oh, and I have a HUGE sweet tooth. Bonus gold buys a lot of fudge...' },
+  clown: { note: 'Loves jokes, even bad ones', line: 'I love jokes! Even the really bad ones. ESPECIALLY the bad ones.' },
+  proud: { note: 'Proud: hates being threatened', line: 'One thing: I don\'t like being bossed around. Don\'t you threaten us!' },
+  chatterbox: { note: 'Chatterbox: tells you anything (and talks a lot)', line: 'Did I mention I like talking? I could talk all day! Ask me anything!' },
+  suspicious: { note: 'Suspicious: needs LOTS of trust', line: 'I don\'t trust bosses easily. You\'ll have to really earn it.' },
+  grudge: { note: 'Still upset about last year', line: 'You forgot my birthday last year, boss. I\'m still a bit sore about that.' },
+};
+
+export const JOKES = [
+  'Why did the gumdrop go to school? To become a Smartie!',
+  'Knock knock! (Who\'s there?) Candy. (Candy who?) Candy-ou all please come back to work?',
+  'What do you call a cow that eats candy? A MILK chocolate cow!',
+  'Why did the lollipop blush? It saw the candy dish!',
+  'What\'s a scarecrow\'s favourite candy? STRAW-berry gummies!',
+  'Why don\'t jelly beans ever get lost? They always stick together!',
+  'What did the gingerbread man put on his bed? A cookie sheet!',
+  'Why was the chocolate so good at school? It was one smart cookie!',
+  'What do you call a sleepy candy cane? A candy CAN\'T!',
+];
+
+/** Patience the candle is drawn for (a full candle). */
+export const PATIENCE = 100;
 
 // ---- What can go in a deal --------------------------------------------------------
 
@@ -238,13 +266,13 @@ export const preview = (s, o) => s.crew.map((h) => moodOf(satisfaction(s, h, o) 
 const offerCache = new Map();
 /** Every possible deal (asks limited to the ones given; never the silly thing). Shared: don't change them. */
 export function allOffers(s, asks = ASK_IDS) {
-  const key = `${s.crew.length}|${bonusesOf(s).join()}|${asks.join()}`;
+  const key = `${s.crew.length}|${bonusesOf(s).join()}|${asks.join()}|${s.noShack ? 0 : 1}`;
   if (offerCache.has(key)) return offerCache.get(key);
   const list = [];
   const askSets = [[]];
   for (const id of asks) for (const set of askSets.slice()) askSets.push([...set, id]);
   for (let raise = 0; raise <= RAISE_MAX; raise++) for (const bonus of bonusesOf(s))
-    for (let breaks = 0; breaks < BREAKS.length; breaks++) for (const shack of [false, true]) for (const hats of [false, true])
+    for (let breaks = 0; breaks < BREAKS.length; breaks++) for (const shack of s.noShack ? [false] : [false, true]) for (const hats of [false, true])
       for (const foreman of [null, ...s.crew.map((h) => h.id)]) for (const set of askSets) {
         const o = { raise, bonus, breaks, shack, hats, foreman, noStrike: false, festival: false, sing: false, wild: false };
         for (const id of set) o[id] = true;
@@ -291,7 +319,7 @@ export function counterOffer(s) {
     const score = (INCOME - earnings(s, o)) - 0.6 * value(r, o) + (prev ? 0.5 * diff(o, { ...prev, wild: false }) : 0);
     if (score < bc) { bc = score; best = o; }
   }
-  const o = best ?? { ...emptyOffer(), raise: RAISE_MAX, bonus: bonusesOf(s).at(-1), breaks: 2, shack: true, hats: true };
+  const o = best ?? { ...emptyOffer(), raise: RAISE_MAX, bonus: bonusesOf(s).at(-1), breaks: 2, shack: !s.noShack, hats: true };
   // Never ask for more than last time.
   if (prev && earnings(s, o) < earnings(s, { ...prev, wild: false })) return { ...prev, wild: s.wildOn };
   return { ...o, wild: s.wildOn };
@@ -317,8 +345,10 @@ const KIND_LINES = [
 ];
 
 /**
- * A new negotiation. opts: { level: 1-5, crewSize: 3-5, situation, wild }.
- * Anything not given is picked for the level.
+ * A new negotiation. opts: { level: 1-5, crewSize: 3-5, situation, wild,
+ * noShack: the farm has a Snack Shack already, owned: silly things the farm
+ * already has (they demand something else) }. Anything not given is picked
+ * for the level.
  */
 export function newTalk(rng = Math.random, opts = {}) {
   const level = Math.max(1, Math.min(LEVELS.length, Math.round(Number(opts.level) || 1)));
@@ -327,9 +357,11 @@ export function newTalk(rng = Math.random, opts = {}) {
   const sitIds = Object.keys(SITUATIONS).filter((id) => L.hard || !SITUATIONS[id].hard);
   const situation = SITUATIONS[opts.situation] ? opts.situation : pick(sitIds, rng);
 
-  let kinds;
+  // A mix of kinds (the same kind can turn up twice, but not everyone alike).
+  let kinds, tries = 0;
   do kinds = Array.from({ length: n }, () => pick(KIND_LIST, rng));
-  while (new Set(kinds).size < Math.min(3, n - 1));
+  while (new Set(kinds).size < Math.min(3, n - 1) && ++tries < 50);
+  if (tries >= 50) kinds = Array.from({ length: n }, (_, i) => KIND_LIST[i % KIND_LIST.length]);
   const names = shuffle(NAMES, rng).slice(0, n);
   const looks = shuffle([...Array(LOOK_COUNT).keys()], rng).slice(0, n);
 
@@ -361,7 +393,9 @@ export function newTalk(rng = Math.random, opts = {}) {
   if (situation === 'goodYear') trustStart += 20;
   if (situation === 'grumpy') trustStart -= 15;
   const jokes = shuffle([...JOKES.keys()], rng).slice(0, 3);
-  const wild = WILDS[opts.wild] ? opts.wild : pick(WILD_IDS, rng);
+  const owned = new Set(Array.isArray(opts.owned) ? opts.owned : []);
+  const wilds = WILD_IDS.filter((id) => !owned.has(id));
+  const wild = WILDS[opts.wild] ? opts.wild : pick(wilds.length ? wilds : WILD_IDS, rng);
   const s = {
     version: 2,
     phase: 'talk',          // talk | offer | done
@@ -378,6 +412,7 @@ export function newTalk(rng = Math.random, opts = {}) {
     give: L.give,           // how fast they come down
     breakLoss: situation === 'rainy' ? BREAK_LOSS / 2 : BREAK_LOSS,
     bonuses: situation === 'tightBudget' ? [0, 25] : BONUSES,
+    noShack: opts.noShack === true,
     wild,                   // which silly demand
     wildOn: true,           // still on the table
     wildGone: null,         // 'comeback' | 'traded'
@@ -764,7 +799,7 @@ function priceHint(s, h) {
   const tries = [
     ...Array.from({ length: RAISE_MAX }, (_, i) => [{ ...emptyOffer(), raise: i + 1 }, `a raise of ${i + 1}`]),
     [{ ...emptyOffer(), breaks: 1 }, 'short breaks'], [{ ...emptyOffer(), breaks: 2 }, 'long breaks'],
-    [{ ...emptyOffer(), shack: true }, 'a Snack Shack'], [{ ...emptyOffer(), hats: true }, 'fancy hats'],
+    ...(s.noShack ? [] : [[{ ...emptyOffer(), shack: true }, 'a Snack Shack']]), [{ ...emptyOffer(), hats: true }, 'fancy hats'],
     [{ ...emptyOffer(), foreman: h.id }, 'being Foreman'],
     ...bonusesOf(s).filter((b) => b > 0).map((b) => [{ ...emptyOffer(), bonus: b }, `a bonus of ${b}`]),
   ];
@@ -783,7 +818,7 @@ function priceHint(s, h) {
 /** Put a deal on the table. They vote; if it's a no, they come down a bit and make their own offer. */
 export function propose(s, o, rng = Math.random) {
   if (s.phase !== 'offer') return;
-  o = { ...o, wild: false };
+  o = { ...o, wild: false, shack: Boolean(o.shack) && !s.noShack };
   s.rounds++;
   burn(s, COST.offer);
   for (const id of ASK_IDS) if (o[id]) s.asked.add(id);
@@ -879,6 +914,21 @@ export function cancelOffer(s) {
 }
 
 // ---- How it ends -------------------------------------------------------------------------
+
+/**
+ * What goes back to the farm when it's over (see settleStrike in
+ * js/game/rules.js): the silly thing goes by name, so the farm can put it up.
+ */
+export function farmResult(s) {
+  const o = s.outcome;
+  if (!o) return null;
+  return {
+    type: 'strike-done', kind: o.kind, breakLoss: breakLossOf(s),
+    offer: { ...o.offer, wild: o.offer.wild ? s.wild : null },
+    repName: s.crew[s.rep].name,
+    crew: o.crew.map((c) => ({ speed: c.speed, stays: c.stays, mood: c.mood })),
+  };
+}
 
 export const quitters = (s) => Math.floor(s.crew.length / 2) + (s.situation === 'rival' ? 1 : 0);
 

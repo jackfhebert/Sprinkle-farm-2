@@ -57,7 +57,8 @@ export function newDisasters(random = false) {
 }
 
 export const toggleRandomDisasters = (s) => ({ ...s, disasters: { ...s.disasters, random: !s.disasters.random } });
-export const statueCount = (s) => Object.values(s.tiles).filter((t) => t.statue).length;
+/** Gummy statues (not Big Table props, which stand on tiles the same way). */
+export const statueCount = (s) => Object.values(s.tiles).filter((t) => t.statue && !t.prop).length;
 
 /** The island with the most crops (ties: the newest), else the newest one. */
 function disasterIsland(s, tiles) {

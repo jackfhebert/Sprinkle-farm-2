@@ -11,7 +11,7 @@
 import { CANDY, EARTH, CHARACTER as C } from '../art/palette.js';
 import { ball, oval, shadow, outline, litFill, shade, rrect, gloss, sparkle, ease, hash, mix } from '../art/kit.js';
 import { drawFarmer } from '../art/characters.js';
-import { PATIENCE } from './talk.js';
+import { PATIENCE } from './haggle.js';
 
 export const STAGE_W = 1280;
 export const STAGE_H = 620;
@@ -44,7 +44,7 @@ export const LOOKS = [
   { shirt: CANDY.bubblegum, cap: CANDY.blueberry },
   { shirt: CANDY.lime, cap: CANDY.toffee },
 ];
-/** A helper's look (helpers from talk.js carry a look number). */
+/** A helper's look (helpers from haggle.js carry a look number). */
 export const lookOf = (h, i = 0) => LOOKS[(h?.look ?? i) % LOOKS.length];
 const SIGNS = ['NO SUGAR, NO WORK!', 'STRIKE!', 'FAIR DEAL!', 'ON STRIKE!', 'CANDY CREW UNITE!', 'NO DEAL, NO WORK!'];
 const FONT = '"Baloo 2", system-ui, sans-serif';

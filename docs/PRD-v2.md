@@ -616,7 +616,7 @@ detail. All follow §2: nothing wipes progress.
 | **Players** | before 0.9 | `js/game/players.js`, `picker.js` | "Who's farming?": one farm per player, with a name and a favourite-candy picture; rename, remove or start over. |
 | **Fox Round-Up** | 0.9–0.19 | `fox-lab.html`, `js/foxlab/` | A bonus hide-and-seek game: spot hidden foxes in a candy field and catch them. Offered on the farm by some fox groups once a farm reaches its 2nd island; pays gold. Golden-hour, rainy and night rounds; at night, skunks and opossums hide too and shouldn't be caught. |
 | **The Big Table** (helper strikes) | 0.10–0.13 | `strike-lab.html`, `js/strikelab/` | Monkey Island–style negotiation: pick lines (4 at most), find out what each helper wants, then build a deal most of them vote for. On the farm, a crew of 4 goes on strike now and then once a farm has 4+ helpers; a "Skip: fair raise" button avoids the talking. Five difficulty levels. |
-| **Big Table: haggling** | 0.23 | `strike-lab.html`, `js/strikelab/haggle.js` | The rethink, on the lab page for now (the farm still opens the version above). Offers and counter-offers in rounds: the crew opens with a demand plus one silly thing (a gold tractor...), and comes down each round by how much you move (a little: they match it; nothing: they barely move; a lot: they slow down). "Last offer!" can be true or a bluff, with a tell. The silly demand is traded away (a wasted round) or laughed off with the right comeback. Deals mix costs (every payday, once, lost work) and the farm can ask for things back. A ledger shows the sums; stars come from gold left on the table against the best deal. |
+| **Big Table: haggling** | 0.23–0.24 | `strike-lab.html`, `js/strikelab/haggle.js`, `js/art/bigtable.js` | The rethink, replacing the version above on the lab page and the farm. Offers and counter-offers in rounds: the crew opens with a demand plus one silly thing (a gold tractor...), and comes down each round by how much you move (a little: they match it; nothing: they barely move; a lot: they slow down). "Last offer!" can be true or a bluff, with a tell. The silly demand is traded away (a wasted round) or laughed off with the right comeback. Deals mix costs (every payday, once, lost work) and the farm can ask for things back. A ledger shows the sums; stars come from gold left on the table against the best deal. On the farm: a no-strike promise delays the next strike, Festival Saturdays and singing speed the crew up (singers get music notes), and a Snack Shack or an agreed silly thing stands on a tile like a statue (one of each per farm). |
 | **Bedtime** | 0.16–0.17 | `js/game/rules.js` | Helpers sleep 8 pm–6 am by the player's clock: no work, wages or strikes. |
 | **Disasters** | 0.14–0.18 | `js/game/disasters.js` | 13 silly disasters set off on purpose from the menu (UFO, Sugarquake, Gummy Monster, tornado, flood, meteors, snail, volcano, blob, robot, blizzard, lightning, dino egg). Each is beaten by tapping, costs a few crops at most, and pays a bonus. Optional surprise disasters. |
 | **Candy Factory** | 0.20–0.22 | `js/game/factory.js`, `factoryui.js` | A tiny Factorio-like puzzle beside the farm, for one player (matched by name hash). Every 4th harvest drops down a chute; lay belts around rocks to the shop, and use Glazers, Wrappers and a Splitter. Six orders teach it, the last two timed. |
@@ -624,10 +624,6 @@ detail. All follow §2: nothing wipes progress.
 
 ## 13. Next / parked
 
-- **Big Table on the farm:** hook the haggling version up to the farm once
-  its new cards have farm effects (a no-strike promise delays the next
-  strike, a Snack Shack, Festival Saturdays, singing). The earlier
-  "diplomacy" idea (best friends, rivals, private promises) is dropped.
 - **Candy Factory:** more orders or a bigger floor once the first six are
   done.
 - **Land price tuning:** revisit after more play (§7.3).

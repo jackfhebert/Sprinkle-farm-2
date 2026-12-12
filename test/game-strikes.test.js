@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import * as G from '../js/game/rules.js';
 import { serialize, deserialize } from '../js/game/save.js';
 import { hasStrikes, normalizeName } from '../js/game/strikefarm.js';
-import * as T from '../js/strikelab/talk.js';
+import * as T from '../js/strikelab/haggle.js';
 
 const T0 = new Date(2026, 0, 5, 9).getTime(); // 9 am local: the helpers are awake
 const rng = () => 0.5;
@@ -205,4 +205,108 @@ test('a farm begun with strikes keeps them after a save; older saves do not get 
   assert.equal(old.strikes.byDefault, false);
   assert.equal(old.strikes.on, false);
   assert.equal(G.newGame().strikes.byDefault, false, 'the rules alone start with none (the page turns them on)');
+});
+
+// ---- What the farm asked for, and what the crew talked it into --------------------------
+
+const happy = Array(4).fill({ speed: 1, stays: true, mood: 'okay' });
+const dealWith = (s, offer, extra = {}) => G.settleStrike(s, { kind: 'deal', offer: { ...T.emptyOffer(), ...offer }, crew: happy, ...extra }, () => 0);
+const props = (s) => Object.values(s.tiles).filter((t) => t.prop);
+
+test('a no-strike promise puts the next strike off by 10 paydays', () => {
+  const [s] = untilStrike(farm(5));
+  assert.equal(dealWith(s, {}).strikes.wait, G.STRIKE_EVERY_TICKS[0]);
+  const calm = dealWith(s, { noStrike: true });
+  assert.equal(calm.strikes.wait, G.STRIKE_EVERY_TICKS[0] + G.NO_STRIKE_TICKS);
+  assert.equal(G.takeEvents(calm)[0].find((e) => e.type === 'strikeOver').noStrike, true);
+});
+
+test('Festival Saturdays and singing: a bit more work, and the singers get music notes', () => {
+  const [s] = untilStrike(farm(5));
+  const crew = s.strikes.crew;
+  const paceOf = (next) => next.helpers.find((h) => h.id === crew[0]).pace;
+  assert.equal(paceOf(dealWith(s, {})), 1);
+  assert.ok(Math.abs(paceOf(dealWith(s, { festival: true })) - (1 + T.ASKS.festival.gain / T.INCOME)) < 1e-9);
+  const both = dealWith(s, { festival: true, sing: true });
+  assert.ok(Math.abs(paceOf(both) - (1 + (T.ASKS.festival.gain + T.ASKS.sing.gain) / T.INCOME)) < 1e-9);
+  assert.ok(crew.every((id) => both.helpers.find((h) => h.id === id).sing));
+  assert.ok(both.helpers.filter((h) => !crew.includes(h.id)).every((h) => !h.sing), 'only the crew that agreed');
+  // A later deal without singing: they stop.
+  let [again] = untilStrike({ ...both, events: [] });
+  again = { ...again, strikes: { ...again.strikes, crew } , helpers: again.helpers.map((h) => (crew.includes(h.id) ? { ...h, striking: true } : h)) };
+  assert.ok(dealWith(again, {}).helpers.every((h) => !h.sing));
+});
+
+test('a Snack Shack and a silly thing stand on the farm like statues, paid for once', () => {
+  const [s] = untilStrike(farm(5));
+  const gold0 = s.gold;
+  let next = dealWith(s, { shack: true, wild: 'tractor' });
+  const ps = props(next);
+  assert.deepEqual(ps.map((t) => t.prop).sort(), ['shack', 'tractor']);
+  assert.ok(ps.every((t) => t.statue && G.blocked(t)), 'nothing grows there, helpers leave them be');
+  assert.equal(next.gold, gold0 - Math.round((T.SHACK_COST + T.WILDS.tractor.cost) * G.wageUnit(s)));
+  assert.deepEqual(G.takeEvents(next)[0].find((e) => e.type === 'strikeOver').props, ['shack', 'tractor']);
+  assert.equal(G.statueCount(next), 0, 'not gummy statues');
+  assert.ok(G.hasProp(next, 'shack'));
+  assert.deepEqual(G.ownedWilds(next), ['tractor']);
+  // Tapping one makes it wobble; it never gets worked.
+  const t = ps[0];
+  [, next] = G.takeEvents(next);
+  const tapped = G.clickTile(next, t.x, t.y, T0);
+  assert.deepEqual(tapped.tiles[`${t.x},${t.y}`], t);
+  assert.equal(tapped.events.at(-1).type, 'boing');
+  // A second Snack Shack is never built (or paid for).
+  next = { ...next, strikes: { ...next.strikes, crew: s.strikes.crew }, helpers: next.helpers.map((h) => (s.strikes.crew.includes(h.id) ? { ...h, striking: true } : h)) };
+  const again = dealWith(next, { shack: true });
+  assert.equal(props(again).filter((p) => p.prop === 'shack').length, 1);
+  assert.equal(again.gold, next.gold);
+});
+
+test('renaming the farm puts up a sign with the spokes-helper\'s name (letters only)', () => {
+  const [s] = untilStrike(farm(5));
+  const next = dealWith(s, { wild: 'rename' }, { repName: 'Biscuit<script>' });
+  const sign = props(next).find((t) => t.prop === 'rename');
+  assert.equal(sign.text, 'Biscuitscrip', 'at most 12 letters');
+});
+
+test('props and singing survive a save; strange props from the page are ignored', () => {
+  const [s] = untilStrike(farm(5));
+  const next = dealWith(s, { shack: true, wild: 'rename', sing: true }, { repName: 'Pip' });
+  const back = deserialize(serialize(next, T0));
+  assert.deepEqual(props(back).map((t) => [t.prop, t.text]).sort(), [['rename', 'Pip'], ['shack', undefined]]);
+  assert.equal(back.helpers.filter((h) => h.sing).length, 4);
+  const odd = dealWith(s, { wild: 'constructor', shack: 'yes' });
+  assert.deepEqual(props(odd), []);
+});
+
+/** A small seeded random (a constant one would never pick a mixed crew). */
+const mulberry = (a) => () => {
+  a = (a + 0x6d2b79f5) | 0;
+  let t = Math.imul(a ^ (a >>> 15), 1 | a);
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+};
+
+test('a whole strike: the farm opens the Big Table, a deal comes back, and the farm gets it all', () => {
+  let [s] = untilStrike(farm(5));
+  // Accept the crew's opening demand, silly thing and all (a raise, maybe a shack...).
+  const talkS = T.newTalk(mulberry(7), { level: G.strikeLevel(s), crewSize: G.STRIKE_CREW, wild: 'dragon', noShack: G.hasProp(s, 'shack'), owned: G.ownedWilds(s) });
+  T.choose(talkS, 'what');
+  T.choose(talkS, 'accept');
+  const msg = JSON.parse(JSON.stringify(T.farmResult(talkS))); // as postMessage would copy it
+  assert.equal(msg.type, 'strike-done');
+  assert.equal(msg.offer.wild, 'dragon');
+  const crew = s.strikes.crew;
+  const gold0 = s.gold;
+  s = G.settleStrike(s, msg, () => 0);
+  assert.equal(G.striking(s).length, 0);
+  assert.ok(G.ownedWilds(s).includes('dragon'), 'a pet dragon on the farm');
+  assert.ok(s.gold < gold0, 'paid for');
+  const o = msg.offer;
+  for (const id of crew) assert.equal(s.helpers.find((h) => h.id === id).wage, o.raise + (o.foreman != null && crew[o.foreman] === id ? T.FOREMAN_PAY : 0));
+  // Next time: the farm says what it has, and the crew wants something else.
+  const next = T.newTalk(mulberry(8), { owned: G.ownedWilds(s), noShack: G.hasProp(s, 'shack') });
+  assert.notEqual(next.wild, 'dragon');
+  // Leaving the table without a deal (or no result at all) changes nothing.
+  assert.equal(T.farmResult(T.newTalk(mulberry(9))), null);
 });
