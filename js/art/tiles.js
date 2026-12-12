@@ -29,9 +29,28 @@ export function makeView(T, ox, oy) {
  * Draw one tile. `has(x,y)` says whether a neighbour exists, used to round
  * exposed corners and to draw the soil front face at the farm's edge.
  */
+/** Below this many pixels a tile, tiles are drawn as plain flat blocks (fast: whole-farm view). */
+export const FLAT_T = 8;
+const FLAT = {
+  grass: [EARTH.grass, EARTH.grassLight],
+  bramble: [EARTH.grassDark, EARTH.grassDark],
+  soil: [EARTH.soilLight, EARTH.soilLight],
+};
+
 export function drawTile(ctx, view, tile, has) {
   const { x, y } = tile;
   const r = view.rect(x, y);
+  if (view.T < FLAT_T) {
+    // Tiny: a flat top and, at the farm's edge, a strip of soil.
+    const pair = FLAT[tile.type] ?? FLAT.soil;
+    ctx.fillStyle = pair[(x + y) & 1];
+    ctx.fillRect(r.x, r.y, r.w + 0.5, r.h + 0.5);
+    if (!has(x, y + 1)) {
+      ctx.fillStyle = EARTH.soil;
+      ctx.fillRect(r.x, r.y + r.h, r.w + 0.5, Math.max(1, view.H));
+    }
+    return;
+  }
   const rad = Math.min(view.T * 0.22, 12);
   const up = has(x, y - 1), down = has(x, y + 1), left = has(x - 1, y), right = has(x + 1, y);
   const corners = [!up && !left ? rad : 0, !up && !right ? rad : 0, !down && !right ? rad : 0, !down && !left ? rad : 0];

@@ -6,6 +6,7 @@
 // brambles, golden crops) just take their defaults.
 import { newGame, makeHelper, TILE, ISLAND_OF, CROP_ORDER, GROW_MS, DISASTERS, key } from './rules.js';
 import { ISLANDS, LAYOUT, newFarm, grow } from '../farmgrowth.js';
+import { readFactory } from './factory.js';
 
 export const SAVE_KEY = 'sprinkle-farm-v2';
 export const SAVE_VERSION = 1;
@@ -39,6 +40,7 @@ export function serialize(s, now) {
     brambleTimer: s.brambleTimer,
     roundup: s.roundup ? { groups: s.roundup.groups, every: s.roundup.every, restUntil: s.roundup.restUntil, played: s.roundup.played } : undefined,
     pets: s.pets || undefined,
+    factory: s.factory?.on || s.factory?.done ? { ...s.factory, order: undefined } : undefined,
     disasters: s.disasters ? { random: s.disasters.random === true, wait: s.disasters.wait, beaten: s.disasters.beaten } : undefined,
     tiles: Object.values(s.tiles).map(tileRow),
     bridges: [...s.farm.bridges],
@@ -171,6 +173,7 @@ export function deserialize(text) {
     return h;
   });
   s.pets = Math.min(3, Math.floor(num(data.pets, 0, 0)));
+  s.factory = readFactory(data.factory, CROP_ORDER);
   const dz = data.disasters;
   if (dz && typeof dz === 'object') {
     const beaten = {};

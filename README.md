@@ -2,7 +2,8 @@
 
 A candy-themed farming game for kids, played in the browser. Plow the grass,
 plant candy crops, harvest them for gold, and grow your farm into a chain of
-shaped islands, from a heart to a Candy Castle. Scare off foxes and the
+shaped islands: a heart, a Candy Castle, an octopus, a pirate ship… all the
+way to island 100, shaped like a giant "100". Scare off foxes and the
 shadowy burglar, and keep the blackberry brambles from taking over.
 
 **Status:** v2 is being built. v1 was a one-off prototype; this repo is its
@@ -90,6 +91,22 @@ Live at **https://jackfhebert.github.io/Sprinkle-farm-2/**, published from
   They nap where they stand, tucked in with a nightcap: no farm work, no
   chasing raiders, no wages and no strikes. The farmer's own taps still
   work, and the helpers get back to work in the morning.
+- **Candy Factory** (`js/game/factory.js`, panel in `factoryui.js`): a
+  conveyor-belt puzzle factory at the bottom right of the farm screen, for
+  one farmer (matched by name hash in `strikefarm.js`, like the strikes).
+  Candy drops down a chute onto an 8×5 floor with rock-candy boulders in
+  the way; drag to lay belts (free; tap to turn) to the shop, which sells
+  whatever arrives. Machines cost 25 harvests of your best crop (the Eraser
+  gives the gold back): **Glazer** (1 candy → glazed, ×1.5, 3 s each),
+  **Wrapper** (3 candies → a gift box, ×5/3; a box of glazed candy is
+  "fancy") and **Splitter** (left, right, left, right). Six **orders** are
+  the puzzles: each brings its own candy down the chute, pays a reward and
+  unlocks the next tool; the last two are against the clock and need a
+  Splitter and two Glazers (one is too slow: the bottleneck). Every order
+  has a Hint, "?" opens How it works (shown the first time), and dotted
+  arrows show the first belt route. Every 4th harvest also rides the belts
+  while one is connected to the chute; a jammed chute sends harvests
+  straight to gold, so nothing is lost.
 - **Disasters** (in the farm's menu, for every farmer): silly candy
   disasters to set off on purpose, one at a time, on the island with the
   most crops. A **Gumdrop UFO** beams up crops (tap it 10 times and it
@@ -156,7 +173,9 @@ js/game/             the game: rules.js (pure rules), save.js (autosave),
 js/v1/               the v1 port: rules.js (pure rules), view.js (layout and
                      hit-testing), render.js + crop-art.js (v1 drawings),
                      main.js (loop, input, HUD)
-js/farmgrowth.js     island farm layout and growth (pure)
+js/farmgrowth.js     island farm layout and growth (pure): 100 islands; land
+                     prices climb the crop ladder over the first 12, then
+                     stay at the top (whole-farm view draws tiles flat)
 js/foxlab/           the Fox Round-Up prototype: round.js (pure rules),
                      scene.js (golden-hour diorama drawing), howto.js
                      (How to play pages and demos), main.js

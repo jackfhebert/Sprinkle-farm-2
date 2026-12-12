@@ -25,6 +25,12 @@ const STRIKE_FARMERS = new Set(['ec1f421f']);
 /** Does this farmer's farm have helper strikes? */
 export const hasStrikes = (name) => STRIKE_FARMERS.has(nameHash(name));
 
+// The Candy Factory (a conveyor-belt puzzle beside the farm) is for one farmer too.
+const FACTORY_FARMERS = new Set(['ec1f421f']);
+
+/** Does this farmer's farm have the Candy Factory? */
+export const hasFactory = (name) => FACTORY_FARMERS.has(nameHash(name));
+
 // A few grown-ups' farms are one big coffee cup (and a donut) instead of the
 // candy islands. Matched by farm name, kept as hashes like the one above.
 const COFFEE_FARMERS = new Set(['c19b2ed9', '757e3b3d', 'e69e7d88', 'e74f26b6', '2e53cc9a', 'a18b1ae3']);

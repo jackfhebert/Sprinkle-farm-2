@@ -18,8 +18,9 @@
 // Pure functions: state in, new state out. `now` (ms) and `rng` are passed
 // in so tests can control time and chance. Things the UI should react to
 // (sounds, effects) are queued in `state.events`.
-import { ISLANDS, newFarm, grow, currentIsland, progressOf, setLayout } from '../farmgrowth.js';
+import { ISLANDS, newFarm, grow, currentIsland, progressOf, setLayout, CLASSIC_ISLANDS } from '../farmgrowth.js';
 import { disasterTick, newDisasters } from './disasters.js';
+import { newFactory, offerHarvest, factoryTick } from './factory.js';
 // Disasters live in disasters.js; the game reaches them through this module too.
 export * from './disasters.js';
 import { HAT_COST, FOREMAN_PAY, BREAK_LOSS } from '../strikelab/talk.js';
@@ -35,9 +36,16 @@ export const HELPER_BASE = 500;
 export const HELPER_GROWTH = 1.6;
 export const TILES_PER_HELPER = 20;
 /** A Grow Farm chunk costs about this many whole-farm harvests "at par". */
-export const LAND_CYCLES = 3;
+export const LAND_CYCLES = 0.5;
+/**
+ * Past the classic islands there are no new crops, so income levels off:
+ * land there is priced at this share of the Candy Castle's, in chunks that
+ * stop growing, so a new island takes minutes rather than hours.
+ */
+export const NEW_ISLAND_PRICE = 0.15;
 /** Shape of the par crop ladder over the farm: < 1 front-loads it. */
 export const PAR_CURVE = 0.6;
+/** Finishing a classic island pays this many chunks; a new island pays one, so it never pays for the next. */
 export const ISLAND_BONUS_CHUNKS = 3;
 export const MAX_FOX_GROUP = 8;
 
@@ -94,6 +102,8 @@ export const harvestValue = (cropId, plowLevel, golden = false) =>
 
 export const key = (x, y) => `${x},${y}`;
 export let TOTAL_TILES = 0;
+/** Tiles in the first (classic) islands: land prices climb the crop ladder over these, then stay at the top. */
+export let LADDER_TILES = 0;
 const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 
 /** Which island each land tile belongs to. */
@@ -109,6 +119,7 @@ export let ISLAND_BOUNDS = [];
 export function useLayout(id) {
   setLayout(id);
   TOTAL_TILES = ISLANDS.reduce((n, isl) => n + isl.tiles.length, 0);
+  LADDER_TILES = ISLANDS.slice(0, CLASSIC_ISLANDS).reduce((n, isl) => n + isl.tiles.length, 0);
   ISLAND_OF.clear();
   ISLANDS.forEach((isl, i) => isl.tiles.forEach(([x, y]) => ISLAND_OF.set(key(x, y), i)));
   ISLAND_BOUNDS = ISLANDS.map((isl) => {
@@ -151,6 +162,7 @@ export function newGame() {
     strikes: newStrikes(), // helper strikes, for some farmers (see "Helper strikes" below)
     disasters: newDisasters(), // the Disasters menu (see disasters.js)
     pets: 0,           // baby dinos caught after a Dino Egg (they follow the farmer)
+    factory: newFactory(), // the Candy Factory beside the farm (see factory.js)
     disaster: null,    // the disaster happening now, if any (not saved)
     clock: 0,          // ticks the game has run (drives spreading)
     events: [],        // for the UI: sounds and effects
@@ -193,7 +205,7 @@ export const speedCost = (s) => Math.floor(SPEED_BASE * Math.pow(2, s.helperSpee
 export const helperCost = (s) => Math.floor(HELPER_BASE * Math.pow(HELPER_GROWTH, s.helpers.filter((h) => !h.robot).length));
 export const helperCap = (s) => Math.max(1, Math.floor(tileCount(s) / TILES_PER_HELPER));
 /** Tiles per Grow Farm purchase: 3, rising slowly with the farm. */
-export const landChunk = (s) => 3 + Math.floor(tileCount(s) / 100);
+export const landChunk = (s) => 3 + Math.floor(Math.min(tileCount(s), LADDER_TILES) / 100);
 
 /**
  * Land is priced against "par": the crop and Plow level a player would
@@ -205,14 +217,18 @@ export const landChunk = (s) => 3 + Math.floor(tileCount(s) / 100);
  */
 export function parValue(tiles) {
   const start = ISLANDS[0].tiles.length;
-  const u = Math.max(0, (tiles - start) / (TOTAL_TILES - start));
+  const u = Math.max(0, (tiles - start) / (LADDER_TILES - start));
   const tier = Math.min(CROP_ORDER.length - 1, u ** PAR_CURVE * CROP_ORDER.length);
   const i = Math.floor(tier), f = tier - i;
   const j = Math.min(CROP_ORDER.length - 1, i + 1);
   const geo = (a, b) => a ** (1 - f) * b ** f;
   return geo(CROP_VALUES[CROP_ORDER[i]], CROP_VALUES[CROP_ORDER[j]]) * geo(UNLOCK_PLOW[i], UNLOCK_PLOW[j]);
 }
-export const landCost = (s) => Math.floor(LAND_CYCLES * tileCount(s) * parValue(tileCount(s)));
+export function landCost(s) {
+  const tiles = tileCount(s);
+  const cost = LAND_CYCLES * Math.min(tiles, LADDER_TILES) * parValue(tiles);
+  return Math.floor(tiles >= LADDER_TILES && LADDER_TILES < TOTAL_TILES ? cost * NEW_ISLAND_PRICE : cost);
+}
 
 // ---- Working a tile ----------------------------------------------------------
 
@@ -284,7 +300,18 @@ function applyWork(s, k, now, rng, by) {
   if (!t) return s;
   const r = workTile(t, s, now, rng);
   if (r.tile === t) return s;
-  const next = { ...s, tiles: { ...s.tiles, [k]: r.tile }, gold: s.gold + r.gold, events: [...s.events, { ...r.event, by }] };
+  let factory = s.factory;
+  if (r.event.type === 'harvest') {
+    // Every few candies, one goes down the Candy Factory's chute instead of
+    // straight to the shop (only while the factory can take it).
+    const offer = offerHarvest(s.factory, r.event.crop, r.gold, r.event.golden);
+    factory = offer.f;
+    if (offer.took) {
+      r.event = { ...r.event, gold: 0, factory: true, worth: r.gold };
+      r.gold = 0;
+    }
+  }
+  const next = { ...s, factory, tiles: { ...s.tiles, [k]: r.tile }, gold: s.gold + r.gold, events: [...s.events, { ...r.event, by }] };
   if (r.event.type === 'harvest') {
     next.harvested = s.harvested + 1;
     const first = !s.collection[r.event.crop];
@@ -364,7 +391,7 @@ export function buyLand(s) {
   const next = { ...s, farm, tiles, gold, events };
   const after = islandIndex(next);
   for (let i = before; i < after; i++) {
-    const bonus = ISLAND_BONUS_CHUNKS * landCost(next);
+    const bonus = (i < CLASSIC_ISLANDS ? ISLAND_BONUS_CHUNKS : 1) * cost;
     gold += bonus;
     events.push({ type: 'island', island: i, bonus });
   }
@@ -694,6 +721,7 @@ export function tick(s, now, rng = Math.random) {
   let gold = s.gold;
   let harvested = s.harvested;
   let collection = s.collection;
+  let factory = s.factory;
 
   const br = brambles(s, tiles, now, rng, events);
   tiles = br.tiles;
@@ -736,12 +764,13 @@ export function tick(s, now, rng = Math.random) {
       // Midway through a job: finish it first.
       h.workTimer -= 1;
       if (h.workTimer === 0) {
-        const cur = { ...s, tiles, gold, harvested, collection, events: [] };
+        const cur = { ...s, tiles, gold, harvested, collection, factory, events: [] };
         const done = applyWork(cur, h.target, now, rng, 'helper');
         tiles = done.tiles;
         gold = done.gold;
         harvested = done.harvested;
         collection = done.collection;
+        factory = done.factory;
         events.push(...done.events);
         claimed.delete(h.target);
         h.target = null;
@@ -807,8 +836,11 @@ export function tick(s, now, rng = Math.random) {
   // Nobody's paid (or goes on strike) while they sleep.
   const st = asleep ? { strikes: s.strikes, helpers, gold } : strikeTick(s, helpers, gold, rng, events);
 
+  // The Candy Factory runs.
+  const fac = factoryTick(factory, TICK_MS / 1000, events);
+
   return disasterTick({
-    ...s, tiles, gold: st.gold, harvested, collection, helpers: st.helpers,
+    ...s, tiles, gold: st.gold + fac.gold, harvested, collection, helpers: st.helpers, factory: fac.f,
     foxes: foxesOut, burglars: burglarsOut,
     brambleTimer: br.timer, clock: s.clock + 1, events, roundup, strikes: st.strikes, asleep,
   }, now, rng);
