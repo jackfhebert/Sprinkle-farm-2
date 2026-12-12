@@ -77,6 +77,23 @@ Live at **https://jackfhebert.github.io/Sprinkle-farm-2/**, published from
   rainy week, a tight budget, a rival farm hiring...), three of nine jokes,
   and a surprise partway through. Five levels, from Easy Crew to The
   Toughest Crew in Candy Land: 3 stars opens the next one.
+  **Haggling version (0.23, lab page only):** `strike-lab.html` on its own
+  now plays a rethink built around back-and-forth (`js/strikelab/haggle.js`);
+  the farm still opens the version above. The spokes-helper opens with a big
+  demand plus one silly thing (a solid gold tractor, a pet dragon...). Then
+  it's offers and counter-offers: every "no" comes with their own offer, a
+  bit lower. Give a little and they give more; don't budge and they barely
+  move (and get cross); give a lot at once and they slow right down. "That's
+  our LAST offer!" is sometimes true (they all nod) and sometimes a bluff
+  (someone looks away). The silly demand can be traded away (which wastes a
+  round) or laughed off with the right comeback, Monkey Island style;
+  comebacks that worked get a star next time. Deals mix things that cost the
+  farm differently (a raise every payday, a bonus or a Snack Shack once,
+  breaks in lost work, hats, a Foreman), and the farm can ask for things
+  back (no strikes for 10 paydays, Festival Saturdays, singing at work). A
+  ledger shows every line in gold per payday; the notebook keeps the haggle
+  round by round; the end card shows the best deal they'd have taken and
+  the gold left on the table, which sets the stars.
   On the farm, strikes are part of every farm started from 0.13.0 on
   (including "Start over"). Farms already in progress stay as they were:
   only one farmer's older farm has them, matched by farm name
@@ -183,7 +200,9 @@ js/foxlab/           the Fox Round-Up prototype: round.js (pure rules),
                      scene.js (golden-hour diorama drawing), howto.js
                      (How to play pages and demos), main.js
 js/strikelab/        the Big Table prototype: talk.js (pure rules: dialog
-                     tree, deals, votes), scene.js (the barn), main.js
+                     tree, deals, votes; what the farm plays), haggle.js
+                     (the haggling version's rules; what the lab page
+                     plays), scene.js (the barn), main.js / haggle-main.js
 js/art/              all art, drawn in code
 test/                unit tests
 docs/PRD-v1.md       what v1 was (retrospective)

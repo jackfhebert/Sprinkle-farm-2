@@ -100,6 +100,42 @@ canvas{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .dealLine{font-weight:700;color:#7a4528;margin:6px 0}
 .lab{position:absolute;left:14px;top:118px;font-size:12px;font-weight:700;color:rgba(255,243,214,.7);pointer-events:none}
 body.embedded .lab,body.embedded .levels{display:none}
+
+/* Haggling version (the lab page): what's on the table, the deal builder with its ledger, the review. */
+.table{display:flex;flex-wrap:wrap;gap:4px 18px;margin:0 0 8px;padding:6px 12px;border-radius:12px;background:rgba(255,230,168,.08);font-size:15px;font-weight:700;color:#ffe6a8}
+.table b{color:#ff9fd2}
+.table .mine b{color:#6fe0b4}
+.table em{font-style:normal;color:#ffd84a}
+.hag{display:grid;gap:8px;max-height:62vh;overflow-y:auto}
+.hagCols{display:grid;grid-template-columns:1.4fr 1fr;gap:16px}
+.hsec{font:800 15px "Baloo 2",system-ui,sans-serif;color:#e0954a;text-transform:uppercase;letter-spacing:1px;margin:2px 0 -2px}
+.hag .row{grid-template-columns:96px 1fr;gap:8px}
+.hag .row > b{font-size:16px}
+.hag .seg button{padding:4px 10px;min-width:44px}
+.hag .seg small{align-self:center;color:#c9a07a;font-weight:700;font-size:13px}
+.step{display:flex;align-items:center;gap:8px}
+.step output{font:800 22px "Baloo 2",system-ui,sans-serif;color:#ffd84a;min-width:1.4em;text-align:center}
+.seg button.ask[aria-pressed="true"]{background:#6fe0b4;border-color:#6fe0b4}
+.ledger{background:rgba(255,243,214,.07);border-radius:14px;padding:10px 12px;font-size:14px}
+.ledger h3{margin:0 0 4px;font:800 17px "Baloo 2",system-ui,sans-serif;color:#ffd84a}
+.ledger ul{list-style:none;margin:0;padding:0;display:grid;gap:2px}
+.ledger li{display:flex;justify-content:space-between;gap:8px}
+.ledger li span small{color:#c9a07a}
+.ledger li b{color:#ff9fd2}
+.ledger li b.plus{color:#6fe0b4}
+.ledger .tot{margin-top:6px;padding-top:6px;border-top:1px solid rgba(255,230,168,.25);font-weight:800;display:flex;justify-content:space-between;align-items:baseline}
+.ledger .tot b{font:800 26px "Baloo 2",system-ui,sans-serif;color:#6fe0b4}
+.ledger .tot b.down{color:#ff9fd2}
+.ledger p{margin:6px 0 0;color:#ffe6a8;font-weight:700}
+.review{background:#fff;border-radius:16px;padding:10px 14px;text-align:left;font-weight:700;color:#5a2e30;margin:8px 0}
+.review p{margin:3px 0}
+.review b{color:#c8324e}
+.history{display:grid;gap:4px;text-align:left;margin:6px 0 10px;font-size:14px}
+.history div{background:#fff;border-radius:12px;padding:6px 10px;font-weight:700;color:#7a4528;display:flex;justify-content:space-between;gap:10px}
+.history div.farm{border-left:6px solid #6fe0b4}
+.history div.crew{border-left:6px solid #ff9fd2}
+.history b{white-space:nowrap;color:#4a2617}
+@media (max-width:640px){.hagCols{grid-template-columns:1fr}}
 @keyframes pop{from{transform:scale(.85);opacity:0}to{transform:none;opacity:1}}
 @media (max-width:640px){.row{grid-template-columns:1fr}.lines button{font-size:17px}.notes,.crew{grid-template-columns:repeat(2,1fr)}}
 @media (prefers-reduced-motion:reduce){.card{animation:none}.round.wiggle{animation:none}}
@@ -137,7 +173,36 @@ body.embedded .lab,body.embedded .levels{display:none}
     <span class="narr" id="narr"></span>
     <button class="next" id="next" type="button">Next ▸</button>
   </div>
+  <div class="table" id="onTable" hidden></div>
   <ol class="lines" id="lines"></ol>
+  <div class="hag" id="hag" hidden>
+    <div class="hagCols">
+      <div>
+        <div class="hsec">You give</div>
+        <div class="row"><b>Raise</b><div class="step"><span class="seg"><button type="button" id="raiseDown" aria-label="Smaller raise">−</button></span><output id="raiseVal">0</output><span class="seg"><button type="button" id="raiseUp" aria-label="Bigger raise">+</button><small>gold each, every payday</small></span></div></div>
+        <div class="row"><b>Bonus</b><div class="seg" id="hBonus"></div></div>
+        <div class="row"><b>Breaks</b><div class="seg" id="hBreaks"></div></div>
+        <div class="row"><b>Extras</b><div class="seg" id="hExtras"></div></div>
+        <div class="row"><b>Foreman</b><div class="seg" id="hForeman"></div></div>
+        <div class="hsec">You ask for</div>
+        <div class="seg" id="hAsks"></div>
+      </div>
+      <div class="ledger">
+        <h3>The farm's ledger <small>(gold per payday)</small></h3>
+        <ul id="ledger"></ul>
+        <div class="tot"><span>Farm keeps</span><b id="hEarn">100</b></div>
+        <p id="hTheirs"></p>
+      </div>
+    </div>
+    <div class="sum">
+      <span class="money" id="hVotes"></span>
+      <span class="btns">
+        <button class="ghost" id="hBack" type="button">Not yet</button>
+        <button class="ghost" id="hCopy" type="button">Copy their offer</button>
+        <button class="next" id="hGo" type="button">Put it on the table!</button>
+      </span>
+    </div>
+  </div>
   <div class="offer" id="offer" hidden>
     <div class="row"><b>Raise</b><div class="seg" id="segRaise"></div></div>
     <div class="row"><b>Breaks</b><div class="seg" id="segBreaks"></div></div>
@@ -176,6 +241,7 @@ body.embedded .lab,body.embedded .levels{display:none}
     <h1 id="notesTitle">Your notebook</h1>
     <p class="notesSit" id="notesSit"></p>
     <div class="notes" id="noteList"></div>
+    <div class="history" id="history" hidden></div>
     <button class="go" id="notesClose" type="button">Back to the table</button>
   </div>
 </div>
@@ -190,6 +256,7 @@ body.embedded .lab,body.embedded .levels{display:none}
       <div><span>Deal</span><div class="stars" id="endStars"></div></div>
       <div><span>Boss reputation</span><div class="stars" id="endRep"></div></div>
     </div>
+    <div class="review" id="endReview" hidden></div>
     <p class="dealLine" id="endTip"></p>
     <p class="unlock" id="endUnlock" hidden></p>
     <div class="levels" id="endLevels"></div>
@@ -197,6 +264,10 @@ body.embedded .lab,body.embedded .levels{display:none}
   </div>
 </div>
 
-<script type="module" src="js/strikelab/main.js"></script>
+<script type="module">
+// The lab page plays the haggling version; the farm (embedded) still plays the first one.
+const embedded = new URLSearchParams(location.search).has('embed') && window.parent !== window;
+import(embedded ? './js/strikelab/main.js' : './js/strikelab/haggle-main.js');
+</script>
 </body>
 </html>
