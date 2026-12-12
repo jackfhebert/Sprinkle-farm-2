@@ -77,10 +77,8 @@ export function drawMoflin(ctx, x, y, s, t, opts = {}) {
 
   // Under-coat: a rounded mound, lit from the top-left, darker underneath.
   ctx.beginPath();
-  ctx.moveTo(-rx - 1, -1);
-  ctx.bezierCurveTo(-rx - 3, cy - ry * 0.9, -rx * 0.55, cy - ry - 2, 0, cy - ry - 1);
-  ctx.bezierCurveTo(rx * 0.55, cy - ry - 2, rx + 3, cy - ry * 0.9, rx + 1, -1);
-  ctx.quadraticCurveTo(0, 1.5, -rx - 1, -1);
+  ctx.ellipse(0, cy + 1, rx + 1, ry, 0, Math.PI * 0.94, Math.PI * 2.06);
+  ctx.quadraticCurveTo(0, 2, -rx * 0.98, -1);
   ctx.closePath();
   const body = ctx.createRadialGradient(-7, cy - 8, 2, 0, cy + 2, rx * 1.5);
   body.addColorStop(0, shade(fur, -0.35));
@@ -92,9 +90,9 @@ export function drawMoflin(ctx, x, y, s, t, opts = {}) {
   // Three layers of strands from the crown, falling round the body.
   const crownX = 1, crownY = cy - ry + 1;
   const LAYERS = [
-    { n: 30, spread: 1.12, tone: 0.3, w: 3.2, skipFace: false },
-    { n: 26, spread: 1.04, tone: 0.1, w: 2.8, skipFace: true },
-    { n: 20, spread: 0.96, tone: -0.12, w: 2.3, skipFace: true },
+    { n: 34, spread: 1.06, tone: 0.16, w: 4.2, skipFace: false },
+    { n: 28, spread: 1.0, tone: 0.05, w: 3.6, skipFace: true },
+    { n: 22, spread: 0.94, tone: -0.1, w: 3.0, skipFace: true },
   ];
   LAYERS.forEach((L, li) => {
     for (let i = 0; i < L.n; i++) {
@@ -106,14 +104,14 @@ export function drawMoflin(ctx, x, y, s, t, opts = {}) {
       const au = Math.abs(u);
       const rootX = crownX + u * 7;
       const rootY = crownY + au * au * 5 + j * 2;
-      const tipX = u * (rx + 2) * L.spread + sway(i + li * 7) + (j - 0.5) * 2;
-      const tipY = -0.5 - (1 - au) * (li === 0 ? 1 : 2.5) + (j - 0.5) * 1.5;
-      const ctlX = u * (rx + 5) * L.spread;
-      const ctlY = cy - ry * 0.35 + au * 5;
+      const tipX = u * (rx - 1) * L.spread + sway(i + li * 7) * au + (j - 0.5) * 1.5;
+      const tipY = -0.5 - (1 - au) * 1.5 + (j - 0.5) * 1;
+      const ctlX = u * (rx + 11) * L.spread;
+      const ctlY = cy - ry * 0.25 + au * 3;
       const pts = curve(rootX, rootY, ctlX, ctlY, tipX, tipY, 9);
       // Light from the top-left: strands on the left and front are brighter.
       const lit = (1 - u) / 2; // 1 on the left
-      const tone = L.tone + 0.28 * (0.5 - lit) + (j - 0.5) * 0.12;
+      const tone = L.tone + 0.22 * (0.5 - lit) + (j - 0.5) * 0.06;
       strand(ctx, pts, L.w + j * 0.9, shade(fur, tone));
     }
   });
@@ -128,7 +126,7 @@ export function drawMoflin(ctx, x, y, s, t, opts = {}) {
     ctx.globalAlpha = 0.55;
     ctx.beginPath();
     ctx.moveTo(crownX + u * 5, crownY + 1 + Math.abs(u) * 3);
-    ctx.quadraticCurveTo(u * (rx + 3), cy - ry * 0.4 + Math.abs(u) * 4, u * (rx - 2) + sway(i), cy + 4 + j * 6);
+    ctx.quadraticCurveTo(u * (rx + 9), cy - ry * 0.3, u * (rx - 3), cy + 6 + j * 5);
     ctx.stroke();
   }
   ctx.globalAlpha = 1;
@@ -149,10 +147,11 @@ export function drawMoflin(ctx, x, y, s, t, opts = {}) {
 
   // The face, in the parting: a soft shadow under the fringe, then the eyes.
   const shy = ctx.createRadialGradient(5, cy - 3, 1, 5, cy - 1, 11);
-  shy.addColorStop(0, shade(fur, 0.12));
-  shy.addColorStop(1, 'rgba(0,0,0,0)');
+  shy.addColorStop(0, shade(fur, -0.2));
+  shy.addColorStop(0.7, shade(fur, -0.05));
+  shy.addColorStop(1, fur);
   ctx.fillStyle = shy;
-  ctx.globalAlpha = 0.6;
+  ctx.globalAlpha = 0.9;
   ctx.beginPath();
   ctx.ellipse(5, cy - 1, 11, 7, 0, 0, TAU);
   ctx.fill();
@@ -205,13 +204,11 @@ export function drawMoflin(ctx, x, y, s, t, opts = {}) {
     const pts = curve(fx - d * 2, cy - 12, fx + d * 3, cy - 7, fx + d * 1.5 + sway(k) * 0.4, cy - 2.5, 7);
     strand(ctx, pts, 2.2, shade(fur, -0.15 + k * 0.06));
   }
-  // A little curl on the crown.
-  ctx.strokeStyle = shade(fur, -0.25);
-  ctx.lineWidth = 1.8;
-  ctx.beginPath();
-  ctx.moveTo(crownX, crownY + 1);
-  ctx.quadraticCurveTo(crownX - 2 + Math.sin(t * 2 + ph), crownY - 7, crownX + 4, crownY - 6);
-  ctx.stroke();
+  // A soft little tuft on the crown.
+  for (const [d, k] of [[-1, 0], [0.2, 1], [1, 2]]) {
+    const pts = curve(crownX, crownY + 2, crownX + d * 2, crownY - 3, crownX + d * 4 + Math.sin(t * 2 + ph + k) * 0.6, crownY - 3.5 + Math.abs(d), 6);
+    strand(ctx, pts, 2.4, shade(fur, -0.2 + k * 0.08));
+  }
   ctx.restore();
   // A happy sparkle now and then.
   if (((t * 0.7 + ph) % 3) < 0.35) sparkle(ctx, x + 15 * s, y - 34 * s, 5 * s, t * 6, CANDY.cream);
