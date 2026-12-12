@@ -62,3 +62,68 @@ export function walkTo(game, f, x, y, now) {
   const dir = sign(x - cur.x) || cur.dir;
   return { x, y, pts, moveAt: now, stepMs, dir, actAt: f.actAt };
 }
+
+/**
+ * Where n pet dinos stand around the farmer at pos ({ x, y, dir }): in single
+ * file for a few, or a herd that grows wider as it grows longer, trotting
+ * behind him. onLand(x, y) says whether a spot is on land (or a bridge):
+ * a dino whose place would be over the sky (the farmer is near an edge)
+ * moves to the nearest free spot on land near him instead, so none float.
+ * Returns [{ x, y }] (n of them).
+ */
+export function herdSpots(pos, n, onLand) {
+  const dir = pos.dir || 1;
+  const abreast = n > 3 ? Math.max(3, Math.ceil(Math.sqrt(n / 1.5))) : 1;
+  const spots = [];
+  const taken = new Set();
+  const slot = (x, y) => `${Math.round(x / 0.3)},${Math.round(y / 0.3)}`;
+  let spare = null; // land spots near the farmer, nearest first (made when first needed)
+  for (let i = 0; i < n; i++) {
+    const row = Math.floor(i / abreast), col = i % abreast;
+    const behind = (row + 1) * (abreast > 1 ? 0.45 : 0.55);
+    let x = pos.x - dir * behind;
+    let y = pos.y + (abreast > 1 ? (col - (abreast - 1) / 2) * 0.3 : 0.18 * (i % 2 ? -1 : 1));
+    if (!onLand(x, y) || taken.has(slot(x, y))) {
+      if (!spare) {
+        spare = [];
+        for (let dy = -3; dy <= 3.001; dy += 0.3) for (let dx = -3; dx <= 3.001; dx += 0.3) {
+          const sx = pos.x + dx, sy = pos.y + dy;
+          if ((Math.abs(dx) > 0.2 || Math.abs(dy) > 0.2) && onLand(sx, sy)) spare.push([sx, sy]);
+        }
+      }
+      // The nearest free spot; on a crowded little island, the nearest
+      // spot at all (they share rather than float); else by his feet.
+      const nearest = (free) => {
+        let best = null, bestD = Infinity;
+        for (const [sx, sy] of spare) {
+          if (free && taken.has(slot(sx, sy))) continue;
+          const d = (sx - x) ** 2 + (sy - y) ** 2;
+          if (d < bestD) { bestD = d; best = [sx, sy]; }
+        }
+        return best;
+      };
+      [x, y] = nearest(true) ?? nearest(false) ?? [pos.x, pos.y];
+    }
+    taken.add(slot(x, y));
+    spots.push({ x, y });
+  }
+  return spots;
+}
+
+/**
+ * onLand for herdSpots from a tile test walk(x, y) (integer tiles): a spot is
+ * on land if its tile is, and it isn't hanging over the edge of that tile
+ * where the next tile over is sky.
+ */
+export function landTest(walk, margin = 0.3) {
+  return (x, y) => {
+    const tx = Math.round(x), ty = Math.round(y);
+    if (!walk(tx, ty)) return false;
+    const fx = x - tx, fy = y - ty;
+    if (fx > margin && !walk(tx + 1, ty)) return false;
+    if (fx < -margin && !walk(tx - 1, ty)) return false;
+    if (fy > margin && !walk(tx, ty + 1)) return false;
+    if (fy < -margin && !walk(tx, ty - 1)) return false;
+    return true;
+  };
+}
