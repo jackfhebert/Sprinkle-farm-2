@@ -8,6 +8,7 @@ import { PALETTE_GROUPS, SPRINKLES, EARTH } from './art/palette.js';
 import { sprinkle } from './art/kit.js';
 import { PROPS, PROP_NAMES, drawProp, drawNote } from './art/bigtable.js';
 import { APP_VERSION } from './version.js';
+import { drawSea, drawVisitor, VISITOR_KINDS, VISITOR_NAMES } from './art/sea.js';
 
 {
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -210,22 +211,8 @@ import { APP_VERSION } from './version.js';
     spreadBrambles();
     layout();
     const { w, h } = size;
-    const sky = ctx.createLinearGradient(0, 0, 0, h);
-    sky.addColorStop(0, '#bfe8ff');
-    sky.addColorStop(1, '#ecfbff');
-    ctx.fillStyle = sky;
-    ctx.fillRect(0, 0, w, h);
-    // Soft clouds drifting.
-    ctx.fillStyle = 'rgba(255,255,255,0.8)';
-    for (let i = 0; i < 3; i++) {
-      const cx = ((t * (6 + i * 3) + i * 380) % (w + 300)) - 150;
-      const cy = 30 + i * 34;
-      ctx.beginPath();
-      ctx.ellipse(cx, cy, 46, 14, 0, 0, Math.PI * 2);
-      ctx.ellipse(cx + 26, cy - 9, 28, 14, 0, 0, Math.PI * 2);
-      ctx.ellipse(cx - 24, cy - 5, 22, 11, 0, 0, Math.PI * 2);
-      ctx.fill();
-    }
+    // The sea all round the little farm.
+    drawSea(ctx, w, h, t, view.ox, view.oy, view.T);
     // Shadow under the whole farm block.
     const fc = view.center(COLS / 2 - 0.5, ROWS);
     ctx.fillStyle = 'rgba(60,90,110,0.16)';
@@ -440,6 +427,24 @@ import { APP_VERSION } from './version.js';
     ['Singing', (ctx, x, y, s, t) => { drawHelper(ctx, x, y, s, t, { hat: true }); drawNote(ctx, x + 12 * s, y - 48 * s, s, t); }],
     ...PROPS.map((p) => [PROP_NAMES[p].replace(/^A /, ''), (ctx, x, y, s, t) => drawProp(ctx, x, y, s, t, p, { text: 'Biscuit', wobble: (t % 4) < 0.7 ? 1 - (t % 4) / 0.7 : 0 })]),
   ];
+  // ── At sea ──────────────────────────────────────────────────────────────
+  const seaBoard = setup(document.getElementById('sea'));
+  function drawSeaBand(t) {
+    const { ctx, size } = seaBoard;
+    const { w, h } = size;
+    drawSea(ctx, w, h, t, 0, 0, 40);
+    const n = VISITOR_KINDS.length;
+    const s = Math.min(w / n / 230, h / 200);
+    VISITOR_KINDS.forEach((kind, i) => {
+      const x = (w / n) * (i + 0.5), y = h - 50;
+      drawVisitor(ctx, kind, x, y, s, t + i, i === 1 ? -1 : 1);
+      ctx.textAlign = 'center';
+      ctx.font = '800 14px "Baloo 2", system-ui, sans-serif';
+      ctx.fillStyle = '#ffffff';
+      ctx.fillText(VISITOR_NAMES[kind], x, h - 12);
+    });
+  }
+
   function drawCast(t, board = cast, CAST = CAST_LIST) {
     const { ctx, size } = board;
     const { w, h } = size;
@@ -504,6 +509,7 @@ import { APP_VERSION } from './version.js';
     drawStages(t);
     drawCast(t);
     drawCast(t, propBoard, PROP_LIST);
+    drawSeaBand(t);
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);

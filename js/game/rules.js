@@ -514,7 +514,7 @@ export function findJob(s, h, now, claimed) {
   return { target: key(end[0], end[1]), path: fromHere(h, [[sx, sy], ...path]) };
 }
 
-/** Path toward the walkable tile nearest a raider (it may be over the sky). */
+/** Path toward the walkable tile nearest a raider (it may be off the island, out at sea). */
 function chasePath(s, h, r) {
   const [sx, sy] = nearestWalkable(s, h.x, h.y) ?? [0, 0];
   const goal = nearestWalkable(s, r.x, r.y);
@@ -666,7 +666,7 @@ function walk(h, step) {
 
 // ---- Brambles ------------------------------------------------------------------
 
-/** Land tiles at an island's edge (a side open to the sky). */
+/** Land tiles at an island's edge (a side open to the sea). */
 const isEdge = (s, t) => DIRS.some(([dx, dy]) => !s.farm.land.has(key(t.x + dx, t.y + dy)));
 
 /** Smother whatever is on tile t with a fresh bramble. */

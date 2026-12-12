@@ -1,7 +1,7 @@
 // The farmer's walk (render-side only; he isn't part of the saved game).
 // He follows the cursor or your taps, walking tile to tile over land and
 // bridges, so going to another island means crossing its bridge rather than
-// floating over the sky. Long walks speed up so he never lags far behind.
+// floating over the sea. Long walks speed up so he never lags far behind.
 
 import { search } from './rules.js';
 
@@ -67,7 +67,7 @@ export function walkTo(game, f, x, y, now) {
  * Where n pet dinos stand around the farmer at pos ({ x, y, dir }): in single
  * file for a few, or a herd that grows wider as it grows longer, trotting
  * behind him. onLand(x, y) says whether a spot is on land (or a bridge):
- * a dino whose place would be over the sky (the farmer is near an edge)
+ * a dino whose place would be out in the sea (the farmer is near an edge)
  * moves to the nearest free spot on land near him instead, so none float.
  * Returns [{ x, y }] (n of them).
  */

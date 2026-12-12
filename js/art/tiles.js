@@ -4,6 +4,7 @@
 // one projection.
 import { EARTH, CANDY } from './palette.js';
 import { hash, shade } from './kit.js';
+import { drawFoam } from './sea.js';
 
 /** Ground foreshortening (tile depth ÷ width) and block height ÷ width. */
 export const DEPTH = 0.62;
@@ -76,6 +77,8 @@ export function drawTile(ctx, view, tile, has) {
       ctx.ellipse(px, py, view.T * 0.025 + 0.6, view.T * 0.018 + 0.5, 0, 0, Math.PI * 2);
       ctx.fill();
     }
+    // Where the island meets the sea: a line of foam.
+    drawFoam(ctx, view, r);
   }
 
   // Top face.
@@ -222,8 +225,8 @@ export function drawBridge(ctx, view, x, y, dir) {
   const dy = across ? r.y + r.h * 0.25 : r.y - 1;
   const dw = across ? r.w + 2 : r.w * 0.44;
   const dh = across ? r.h * 0.5 : r.h + 2;
-  // Shadow on the sky below.
-  ctx.fillStyle = 'rgba(60,90,110,0.14)';
+  // Shadow on the sea below.
+  ctx.fillStyle = 'rgba(40,60,110,0.16)';
   ctx.fillRect(dx, dy + dh + view.H * 0.6, dw, view.H * 0.35);
   // Deck: cream planks with a peppermint-red edge.
   ctx.fillStyle = CANDY.cream;

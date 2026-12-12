@@ -4,6 +4,7 @@
 import { ISLANDS, DEPTH, fullGrowthOrder } from './farmgrowth.js';
 import { makeView, drawTile, drawBridge } from './art/tiles.js';
 import { ease } from './art/kit.js';
+import { drawSea } from './art/sea.js';
 
 {
   const canvas = document.getElementById('islands');
@@ -116,12 +117,8 @@ import { ease } from './art/kit.js';
     camReady = true;
     const view = makeView(cam.T, size.w / 2 - cam.x * cam.T, size.h / 2 - cam.y * cam.T * DEPTH);
 
-    // Sky.
-    const sky = ctx.createLinearGradient(0, 0, 0, size.h);
-    sky.addColorStop(0, '#bfe8ff');
-    sky.addColorStop(1, '#ecfbff');
-    ctx.fillStyle = sky;
-    ctx.fillRect(0, 0, size.w, size.h);
+    // The sea between the islands.
+    drawSea(ctx, size.w, size.h, ms / 1000, view.ox, view.oy, view.T);
 
     const has = (x, y) => {
       const i = indexOf.get(`${x},${y}`);

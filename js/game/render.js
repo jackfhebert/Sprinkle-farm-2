@@ -14,6 +14,8 @@ import {
 } from './rules.js';
 import { drawUfo, drawCrack, drawMonster, drawStatue } from '../art/disasters.js';
 import { drawProp, drawNote } from '../art/bigtable.js';
+import { drawSea, drawVisitor } from '../art/sea.js';
+import { newSchedule, stepSchedule, visitorAt } from './seavisitors.js';
 import {
   drawTornado, drawMessGround, drawMessPile, PILE_MESSES, drawMeteor, drawSnail, drawLettuce, drawVolcano, drawBubble,
   drawRobot, drawCloud, drawBolt, drawEgg, drawDino, PET_COLORS, TAPS,
@@ -65,7 +67,9 @@ export function drawWorld(ctx, game, cam, w, h, now, ui) {
     ctx.translate(Math.sin(t * 37) * thump * view.T * 0.04, thump * Math.max(3, view.T * 0.14));
   }
 
-  drawSky(ctx, cam, w, h);
+  // The sea between the islands, and now and then something passing by on it.
+  drawSea(ctx, w, h, t, view.ox, view.oy, view.T);
+  drawSeaVisitor(ctx, view, w, h, now, t, ui);
 
   // Ground: cached unless tiles are popping in.
   const popping = ui.pops?.size > 0;
@@ -146,7 +150,7 @@ export function drawWorld(ctx, game, cam, w, h, now, ui) {
     const act = (now - f.actAt) / 350;
     // Pet dinos trot along behind the farmer: in single file, or for a big
     // herd, a parade that widens as it grows. Near an island's edge they
-    // gather on the land around him rather than float over the sky.
+    // gather on the land around him rather than stand in the sea.
     const pets = game.pets || 0;
     const onLand = landTest((x, y) => walkable(game, x, y));
     herdSpots(pos, pets, onLand).forEach((p, i) => {
@@ -288,26 +292,19 @@ const hashId = (id) => {
   return n / 97;
 };
 
-// ---- Sky and ground ------------------------------------------------------------
+// ---- Sea and ground ------------------------------------------------------------
 
-function drawSky(ctx, cam, w, h) {
-  const g = ctx.createLinearGradient(0, 0, 0, h);
-  g.addColorStop(0, '#9fd8ff');
-  g.addColorStop(0.6, '#d7efff');
-  g.addColorStop(1, '#ffe4f1');
-  ctx.fillStyle = g;
-  ctx.fillRect(-10, -10, w + 20, h + 20);
-  // A few soft clouds drifting with a little parallax.
-  ctx.fillStyle = 'rgba(255,255,255,0.55)';
-  for (let i = 0; i < 7; i++) {
-    const px = ((i * 397 - cam.cx * cam.b * 0.25) % (w + 300) + w + 300) % (w + 300) - 150;
-    const py = ((i * 211 - cam.cy * cam.b * 0.15) % (h + 200) + h + 200) % (h + 200) - 100;
-    const r = 30 + (i % 3) * 14;
-    ctx.beginPath();
-    ctx.ellipse(px, py, r * 1.8, r * 0.6, 0, 0, Math.PI * 2);
-    ctx.ellipse(px + r * 0.8, py - r * 0.3, r, r * 0.55, 0, 0, Math.PI * 2);
-    ctx.fill();
-  }
+/**
+ * A pirate ship, whale or octopus crossing the sea in view (scenery only;
+ * see seavisitors.js). Drawn under the islands, so it passes behind them.
+ */
+function drawSeaVisitor(ctx, view, w, h, now, t, ui) {
+  const box = { x0: -view.ox / view.T, x1: (w - view.ox) / view.T, y0: -view.oy / view.D, y1: (h - view.oy) / view.D };
+  ui.sea = stepSchedule(ui.sea ?? newSchedule(now), now, box);
+  const v = ui.sea.visitor && visitorAt(ui.sea.visitor, now);
+  if (!v) return;
+  const s = Math.max(view.s, 0.3) * 1.6;
+  drawVisitor(ctx, ui.sea.visitor.kind, view.ox + v.x * view.T, view.oy + v.y * view.D, s, t, v.dir);
 }
 
 /** Tiles, bridges and the dotted outline of the island still to grow. */
