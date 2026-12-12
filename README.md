@@ -122,8 +122,9 @@ Live at **https://jackfhebert.github.io/Sprinkle-farm-2/**, published from
   the puzzles: each brings its own candy down the chute, pays a reward and
   unlocks the next tool; the last two are against the clock and need a
   Splitter and two Glazers (one is too slow: the bottleneck). Every order
-  has a Hint, "?" opens How it works (shown the first time), and dotted
-  arrows show the first belt route. Every 4th harvest also rides the belts
+  has a Hint, "?" opens How it works (shown the first time), and on the
+  first order the Hint also shows dotted arrows along the belt route (the
+  floor starts empty apart from the rocks). Every 4th harvest also rides the belts
   while one is connected to the chute; a jammed chute sends harvests
   straight to gold, so nothing is lost.
 - **Disasters** (in the farm's menu, for every farmer): silly candy

@@ -2,8 +2,9 @@
 // screen. Pick a tool (Belt, Glazer, Wrapper, Splitter, Eraser), then tap or
 // drag on the floor. Belts follow your finger as you drag; tapping a belt or
 // machine turns it. Above the floor is the current order (the puzzle), with
-// Start and Hint; "?" opens How it works. For the first order, dotted arrows
-// show where to lay the belt.
+// Start and Hint; "?" opens How it works. For the first order, Hint also
+// shows dotted arrows where to lay the belt (only then: drawn from the start,
+// they looked like belts already laid).
 // Rules live in factory.js; this file only draws and turns taps into actions.
 import * as F from './factory.js';
 import { CANDY, EARTH, SPRINKLES } from '../art/palette.js';
@@ -240,7 +241,7 @@ export function createFactoryPanel({ els, get, set, fmt, sound, banner = () => {
 
   function hintFor(s) {
     const f = s.factory;
-    if (!F.chuteLinked(f)) return f.done === 0 ? 'Pick Belt, then drag along the dotted arrows.' : 'Draw a belt from the candy chute to the shop!';
+    if (!F.chuteLinked(f)) return f.done === 0 ? 'Pick Belt, then draw a belt from the candy chute to the shop. Stuck? Tap Hint.' : 'Draw a belt from the candy chute to the shop!';
     if (F.jammed(f)) return 'Jam! Candy is piling up. Is a belt pointing the wrong way, or a machine too slow?';
     return f.bonus > 0 ? `Factory bonus so far: +${fmt(f.bonus)} gold` : 'Every 4th candy you harvest rides the belts too.';
   }
@@ -262,8 +263,8 @@ export function createFactoryPanel({ els, get, set, fmt, sound, banner = () => {
     }
     drawChute(f, t);
     drawShop(t);
-    // First order: dotted arrows show where the belt goes (until it's built).
-    if (f.done === 0) {
+    // First order, with the hint open: dotted arrows show where the belt goes (until it's built).
+    if (f.done === 0 && !O.hintText.hidden) {
       for (const g of GUIDE) {
         const c = F.cellAt(f, g.x, g.y);
         if (c?.k === 'belt' && c.d === g.d) continue;
