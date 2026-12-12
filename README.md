@@ -44,12 +44,17 @@ Live at **https://jackfhebert.github.io/Sprinkle-farm-2/**, published from
   Each round has its own weather (`js/foxlab/weather.js`). Before 7 in the
   morning or from 5 in the evening (by the player's own clock) it's a
   moonlit **night** Round-Up: stars, fireflies, and the farmer carries a
-  lantern. In the daytime it's usually golden hour, and about one round
-  in three is wet: half of those are **rainy** (grey clouds, puddles, and
-  a rainbow when the rain stops at the end) and half are **snowy** (falling
-  snow, frosted crops, and footprints: paw prints where the foxes ran,
-  which lead to where they hid, and the farmer's boot prints, all slowly
-  filling in with snow). `fox-lab.html?weather=snow` (or `rain`, `night`,
+  lantern. In the daytime it's golden hour 40% of the time, and 15% each
+  **rainy** (grey clouds, puddles, and a rainbow when the rain stops at the
+  end), **snowy** (falling snow, frosted crops, and footprints: paw prints
+  where the foxes ran, which lead to where they hid, and the farmer's boot
+  prints, all slowly filling in with snow), **windy** (an autumn day with
+  leaves tumbling past; every few seconds a gust sweeps across, the crops
+  lean over and a hidden fox's tail blows out of its clump) and **foggy**
+  (a mist that's clear round the farmer and thick further off; hidden
+  foxes puff out little clouds of breath, and now and then their eyes
+  twinkle through the mist). Each weather has its own tip as the round
+  starts. `fox-lab.html?weather=fog` (or `wind`, `snow`, `rain`, `night`,
   `golden`) picks one to try out.
   At night, two **skunks** and two **opossums** (`js/art/critters.js`) hide
   in the crops too, so grabbing every rustle doesn't pay: look first, and

@@ -302,7 +302,7 @@ test('tapping a clump\'s own bushes picks that clump, even in the back row', () 
   }
 });
 
-test('weather: night by the local clock (before 7am, from 5pm), otherwise golden hour or sometimes rain or snow', async () => {
+test('weather: night by the local clock (before 7am, from 5pm), otherwise golden hour or sometimes rain, snow, wind or fog', async () => {
   const W8 = await import('../js/foxlab/weather.js');
   const at = (h, m = 0) => new Date(2026, 11, 10, h, m);
   for (const h of [0, 3, 6]) assert.equal(W8.pickWeather(at(h, 59), () => 0.9), 'night', `${h}:59`);
@@ -316,19 +316,20 @@ test('weather: night by the local clock (before 7am, from 5pm), otherwise golden
   assert.equal(W8.pickWeather(at(12), () => 0.9, 'snow'), 'snow', '?weather=snow works');
   assert.equal(W8.pickWeather(at(12), () => 0.9, 'hail'), 'golden', 'unknown ?weather= is ignored');
   const rng = seeded(9);
-  let rain = 0, snow = 0;
+  const seen = {};
   for (let i = 0; i < 3000; i++) {
     const w = W8.pickWeather(at(12), rng);
-    rain += w === 'rain';
-    snow += w === 'snow';
+    seen[w] = (seen[w] ?? 0) + 1;
   }
-  assert.ok(rain > 380 && rain < 620, `about a sixth rainy (${rain})`);
-  assert.ok(snow > 380 && snow < 620, `about a sixth snowy (${snow})`);
-  for (const w of W8.WEATHERS) assert.ok(W8.END_TITLE[w]);
+  for (const w of ['rain', 'snow', 'wind', 'fog']) assert.ok(seen[w] > 330 && seen[w] < 570, `${w}: about 15% (${seen[w]})`);
+  assert.ok(seen.golden > 1050 && seen.golden < 1350, `golden: about 40% (${seen.golden})`);
+  assert.equal(seen.night, undefined, 'no night in the daytime');
+  assert.ok(Math.abs(W8.DAY_WEATHERS.reduce((a, [, p]) => a + p, 0) - 1) < 1e-9);
+  for (const w of W8.WEATHERS) { assert.ok(W8.END_TITLE[w], w); assert.ok(W8.HINTS[w], w); }
 });
 
-test('rainy, snowy and night rounds draw every phase cleanly (rainbow, snow, moon, lantern, fireflies)', () => {
-  for (const weather of ['rain', 'snow', 'night', 'golden']) {
+test('every weather draws every phase cleanly (rainbow, snow, wind, fog, moon, lantern, fireflies)', () => {
+  for (const weather of ['rain', 'snow', 'wind', 'fog', 'night', 'golden']) {
     const made = [];
     const scene = createScene((w, h) => { const c = { width: w, height: h, ctx: fakeCtx(), getContext() { return this.ctx; } }; made.push(c); return c; }, { weather });
     assert.equal(scene.weather, weather);
@@ -382,6 +383,34 @@ test('snow: the farmer leaves boot prints, and a new round starts with fresh sno
   run(0.2);
   scene.update(R.newRound(rng), 1 / 10, 900, 600);
   assert.deepEqual(scene.printCounts, { paw: 0, babypaw: 0, boot: 0 });
+});
+
+test('wind gusts come and go (and blow tails out); foggy foxes puff out breath', () => {
+  const make = (weather) => createScene((w, h) => ({ width: w, height: h, getContext: () => fakeCtx() }), { weather });
+  const rng = seeded(8);
+  const s = R.newRound(rng);
+  const wind = make('wind');
+  let most = 0, calm = false;
+  for (let t = 0; t < 12; t += 0.1) {
+    wind.update(s, 0.1, 900, 600);
+    most = Math.max(most, wind.gustNow);
+    if (wind.gustNow === 0) calm = true;
+  }
+  assert.ok(most > 0.8 && calm, `gusts (${most.toFixed(2)}) with calm between`);
+  assert.equal(make('golden').gustNow, 0, 'no wind on other days');
+  // Fog: hidden foxes breathe out little clouds, even when nothing else happens.
+  const fog = make('fog');
+  const s2 = R.newRound(rng);
+  for (let t = 0; t < R.INTRO_SECS + 4; t += 0.1) {
+    R.step(s2, 0.1, rng);
+    R.takeEvents(s2);
+    fog.update(s2, 0.1, 900, 600);
+  }
+  assert.ok(s2.foxes.some((f) => f.state === 'hide'));
+  assert.ok(fog.particleCount > 0, 'puffs of breath');
+  const golden = make('golden');
+  for (let t = 0; t < 4; t += 0.1) golden.update(s2, 0.1, 900, 600);
+  assert.equal(golden.particleCount, 0, 'no breath on a warm evening');
 });
 
 // ---- Night critters ---------------------------------------------------------------------

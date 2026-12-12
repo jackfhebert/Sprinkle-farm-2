@@ -35,6 +35,8 @@ function theme(o) {
   };
 }
 const SNOW = mix('#ffffff', CANDY.sky, 0.1);
+const FOG = mix(CANDY.cream, CANDY.sky, 0.2);
+const LEAVES = [EARTH.leaf, CANDY.tangerine, CANDY.caramel, CANDY.lemon, CANDY.strawberry];
 const THEMES = {
   golden: theme({
     SKY_TOP: mix(CANDY.blueberry, CANDY.grape, 0.55),
@@ -84,6 +86,38 @@ const THEMES = {
     CLOUD: [mix(CANDY.sky, CANDY.grape, 0.25), mix(CANDY.cream, CANDY.sky, 0.35), mix(CANDY.cream, '#ffffff', 0.5)],
     GRADE: [[CANDY.sky, 0.3], [CANDY.bubblegum, 0.12], [CANDY.blueberry, 0.3]],
     VIGNETTE: 0.26,
+  }),
+  wind: theme({
+    SKY_TOP: mix(CANDY.blueberry, CANDY.sky, 0.5),
+    SKY_MID: mix(CANDY.sky, CANDY.cream, 0.3),
+    SKY_LOW: mix(CANDY.cream, CANDY.tangerine, 0.25),
+    SKY_HORIZON: mix(CANDY.vanilla, CANDY.cream, 0.5),
+    SUN: mix(CANDY.cream, CANDY.lemon, 0.3),
+    WARM: mix(CANDY.tangerine, CANDY.caramel, 0.4),
+    SHADOW: mix(CANDY.darkChocolate, CANDY.blueberry, 0.4),
+    TINT: CANDY.caramel,
+    FIELD_NEAR: mix(EARTH.grassDark, CANDY.caramel, 0.4),
+    SOIL: EARTH.soilLight,
+    RIM: CANDY.vanilla,
+    CLOUD: [mix(CANDY.sky, CANDY.cream, 0.5), mix(CANDY.cream, '#ffffff', 0.4), mix(CANDY.vanilla, CANDY.cream, 0.5)],
+    GRADE: [[CANDY.tangerine, 0.35], [CANDY.caramel, 0.2], [CANDY.blueberry, 0.25]],
+    VIGNETTE: 0.3,
+  }),
+  fog: theme({
+    SKY_TOP: mix(CANDY.grape, CANDY.cream, 0.55),
+    SKY_MID: mix(CANDY.sky, CANDY.cream, 0.6),
+    SKY_LOW: mix(CANDY.cream, CANDY.bubblegum, 0.15),
+    SKY_HORIZON: mix(CANDY.cream, '#ffffff', 0.4),
+    SUN: mix(CANDY.cream, '#ffffff', 0.5),
+    WARM: mix(CANDY.cream, CANDY.bubblegum, 0.25),
+    SHADOW: mix(CANDY.grape, CANDY.blueberry, 0.4),
+    TINT: CANDY.grape,
+    FIELD_NEAR: mix(EARTH.grassDark, CANDY.sky, 0.2),
+    SOIL: EARTH.soil,
+    RIM: CANDY.cream,
+    CLOUD: [mix(CANDY.cream, CANDY.grape, 0.2), mix(CANDY.cream, '#ffffff', 0.5), mix(CANDY.cream, CANDY.sky, 0.3)],
+    GRADE: [[CANDY.grape, 0.2], [CANDY.sky, 0.2], [CANDY.bubblegum, 0.15]],
+    VIGNETTE: 0.22,
   }),
   night: theme({
     SKY_TOP: mix(CANDY.licorice, CANDY.blueberry, 0.25),
@@ -138,7 +172,9 @@ export function createScene(makeCanvas, opts = {}) {
   let lastNow = 0;
   let hover = null;      // what the mouse is over (desktop): { kind, id | i }
   let farmerAt = null;   // farmer's screen spot (for the night lantern)
-  let rainLeft = 1;      // 1 while it rains (or snows), down to 0 when it stops
+  let rainLeft = 1;      // 1 while it rains (snows, blows, is misty), down to 0 when it stops
+  let windRun = 0;       // how far the blowing leaves have gone
+  const breathAt = new Map(); // fog: when each hidden fox next puffs out a breath
   const prints = [];     // footprints in the snow: { x, z, dir, kind, side, born }
   const stepAt = new Map(); // where each walker last left a print
   let clock = 0;         // seconds, for footprints fading
@@ -214,7 +250,7 @@ export function createScene(makeCanvas, opts = {}) {
     geo.fg = makeForeground();
     geo.filler = makeFiller();
     motes.length = 0;
-    for (let i = 0; i < (weather === 'rain' ? 140 : weather === 'snow' ? 160 : weather === 'night' ? 26 : 70); i++) {
+    for (let i = 0; i < (weather === 'rain' ? 140 : weather === 'snow' ? 160 : weather === 'wind' ? 60 : weather === 'night' ? 26 : 70); i++) {
       motes.push({ x: hash(i, 1) * w, y: hash(i, 2) * h, r: 0.8 + hash(i, 3) * 2.2, sp: 4 + hash(i, 4) * 10, ph: hash(i, 5) * TAU });
     }
     return geo;
@@ -286,6 +322,8 @@ export function createScene(makeCanvas, opts = {}) {
     if (fm.walking) walkPhase += dt * 9;
     clock += dt;
     if (weather === 'snow') leavePrints(s);
+    if (weather === 'wind') windRun += dt * 150 * (1 + 2.5 * gust());
+    if (weather === 'fog') breathe(s);
     // Dust behind running foxes.
     for (const f of s.foxes) {
       if ((f.state === 'dash' || f.state === 'flee') && Math.random() < dt * 14) {
@@ -383,6 +421,66 @@ export function createScene(makeCanvas, opts = {}) {
       ctx.fill();
     }
     ctx.restore();
+  }
+
+  // ---- Fog: puffs of breath ------------------------------------------------------------
+  // A fox hiding in the crops on a cold misty morning puffs out a little
+  // cloud of breath every couple of seconds: the way to find it in the fog.
+
+  function breathe(s) {
+    if (rainLeft <= 0) return;
+    for (const f of s.foxes) {
+      if (f.state !== 'hide') { breathAt.delete(f.id); continue; }
+      const next = breathAt.get(f.id);
+      if (next === undefined) { breathAt.set(f.id, clock + 0.5 + Math.random() * 1.5); continue; }
+      if (clock < next) continue;
+      breathAt.set(f.id, clock + 1.6 + Math.random() * 1.4);
+      const baby = f.type === 'baby';
+      parts.push({ kind: 'breath', x: f.x + f.dir * (baby ? 12 : 20), z: f.z + 0.004, y: baby ? 10 : 16, vx: f.dir * 16, vy: 12, life: 0, max: 1.8, size: baby ? 4 : 5.5 });
+    }
+  }
+
+  /** The mist: clear around the farmer, thick further off. Eyes glint through it now and then. */
+  function drawFog(ctx, s, w, h, t) {
+    if (weather !== 'fog' || rainLeft <= 0) return;
+    const a = rainLeft;
+    const k = farmerAt?.k ?? geo.u;
+    const cx = farmerAt?.x ?? w / 2, cy = (farmerAt?.y ?? h * 0.75) + 30 * k;
+    const g = ctx.createRadialGradient(cx, cy, 80 * k, cx, cy, 440 * k);
+    g.addColorStop(0, rgba(FOG, 0));
+    g.addColorStop(0.45, rgba(FOG, 0.5 * a));
+    g.addColorStop(1, rgba(FOG, 0.82 * a));
+    ctx.fillStyle = g;
+    ctx.fillRect(0, -h, w, h * 3);
+    // Slow drifting banks of mist.
+    ctx.fillStyle = rgba('#ffffff', 0.12 * a);
+    for (let i = 0; i < 6; i++) {
+      const bw = (260 + hash(i, 51) * 220) * geo.u;
+      const span = w + bw * 2;
+      const bx = ((hash(i, 52) * span + t * (6 + i * 2) * geo.u - (camX - FIELD_W / 2) * 0.2 * geo.u) % span + span) % span - bw;
+      const by = syOf(0.1 + hash(i, 53) * 1.1);
+      ctx.beginPath();
+      ctx.ellipse(bx, by, bw, 26 * geo.u, 0, 0, TAU);
+      ctx.fill();
+    }
+    // Eyes twinkling in the mist.
+    for (const f of s.foxes) {
+      if (f.state !== 'hide') continue;
+      const q = (clock * 0.22 + hash(f.id, 41)) % 1;
+      if (q > 0.1) continue;
+      const on = Math.sin((q / 0.1) * Math.PI) * a;
+      const v = foxView(f, t);
+      if (!v) continue;
+      const fk = sc(v.z) * FOX_K * (f.type === 'baby' ? 0.62 : 1);
+      const ex = sxOf(v.x, v.z) + v.dir * 15 * fk, ey = syOf(v.z) - v.lift * sc(v.z) - 19 * fk;
+      ctx.fillStyle = rgba(CANDY.lemon, on);
+      for (const side of [-1, 1]) {
+        ctx.beginPath();
+        ctx.arc(ex + side * 3.2 * fk, ey, 2.2 * fk, 0, TAU);
+        ctx.fill();
+      }
+      sparkle(ctx, ex, ey - 4 * fk, 6 * fk * on, t * 6, CANDY.cream);
+    }
   }
 
   // ---- Reacting to round events -------------------------------------------------------
@@ -490,6 +588,7 @@ export function createScene(makeCanvas, opts = {}) {
     if (weather === 'snow') drawPrints(ctx, w);
     drawField(ctx, s, t);
     drawParticles(ctx, t);
+    drawFog(ctx, s, w, h, t);
     drawForeground(ctx, s, t);
     ctx.restore();
     drawLight(ctx, w, h, t, p, lift);
@@ -518,7 +617,7 @@ export function createScene(makeCanvas, opts = {}) {
     if (weather === 'night') drawStars(ctx, w, h, t, lift);
     if (weather === 'night') drawMoon(ctx, sunPos(w, h, p, lift), h);
     if (weather === 'rain' && s.phase === 'end') drawRainbow(ctx, w, h, lift, s.t - ROUND_SECS);
-    if (weather === 'golden') drawSun(ctx, w, h, p, lift);
+    if (weather === 'golden' || weather === 'wind') drawSun(ctx, w, h, p, lift);
     drawClouds(ctx, w, h, t, lift);
   }
 
@@ -601,13 +700,14 @@ export function createScene(makeCanvas, opts = {}) {
 
   /** Streaky clouds: pink and gold at sunset, big and grey in the rain, dark wisps at night. */
   function drawClouds(ctx, w, h, t, lift) {
-    const n = weather === 'rain' ? 9 : weather === 'snow' ? 8 : weather === 'night' ? 4 : 6;
+    const n = weather === 'rain' ? 9 : weather === 'snow' ? 8 : weather === 'fog' ? 7 : weather === 'night' ? 4 : 6;
+    const fast = weather === 'wind' ? 6 : 1;
     const big = weather === 'rain' ? 1.6 : weather === 'snow' ? 1.4 : 1;
     const alpha = weather === 'night' ? 0.6 : 1;
     for (let i = 0; i < n; i++) {
       const cw = (160 + hash(i, 1) * 220) * geo.u * big;
       const span = w + cw * 2;
-      const cx = ((hash(i, 2) * span + t * (4 + i * 1.5) - (camX - FIELD_W / 2) * 0.03 * geo.u) % span + span) % span - cw;
+      const cx = ((hash(i, 2) * span + t * (4 + i * 1.5) * fast - (camX - FIELD_W / 2) * 0.03 * geo.u) % span + span) % span - cw;
       const cy = lift + h * (weather === 'rain' || weather === 'snow' ? 0.02 + hash(i, 3) * 0.3 : 0.06 + hash(i, 3) * 0.26);
       const ch = (12 + hash(i, 4) * 10) * geo.u * big;
       const cg = ctx.createLinearGradient(0, cy - ch, 0, cy + ch);
@@ -765,7 +865,7 @@ export function createScene(makeCanvas, opts = {}) {
   function drawField(ctx, s, t) {
     const items = [];
     const fm = s.farmer;
-    const gust = (x) => Math.sin(t * 0.9 - x * 0.004) * 0.5 + 0.5;
+    const breeze = (x) => Math.sin(t * 0.9 - x * 0.004) * 0.5 + 0.5;
     const shadows = [];
     for (const c of s.clumps) {
       const k = sc(c.z);
@@ -783,7 +883,7 @@ export function createScene(makeCanvas, opts = {}) {
         const z = c.z + q.dz, x = c.x + q.dx;
         const kk = sc(z), px = sxOf(x, z), py = syOf(z);
         const ph = (c.seed % 100) + q.dx;
-        let rot = (gust(x) - 0.5) * 0.09 + Math.sin(t * 1.4 + ph) * 0.025;
+        let rot = (breeze(x) - 0.5) * 0.09 + Math.sin(t * 1.4 + ph) * 0.025 + windLean(x, t);
         rot += c.shake * Math.sin(t * 38 + ph) * 0.13;
         const d = x - fm.x;
         rot += part(d, z - fm.z);
@@ -798,7 +898,7 @@ export function createScene(makeCanvas, opts = {}) {
       const rise = s.phase === 'intro' ? ease.back((s.introT - 0.45 - Math.abs(px - geo.w / 2) / geo.w * 0.6) / 0.6) : 1;
       if (rise <= 0) continue;
       const py = syOf(q.z);
-      const rot = (gust(q.x) - 0.5) * 0.08 + Math.sin(t * 1.5 + q.ph) * 0.03 + part(q.x - fm.x, q.z - fm.z);
+      const rot = (breeze(q.x) - 0.5) * 0.08 + Math.sin(t * 1.5 + q.ph) * 0.03 + part(q.x - fm.x, q.z - fm.z) + windLean(q.x, t);
       shadows.push([px, py, kk * q.size * 0.8]);
       items.push({ z: q.z, draw: () => drawSprite(ctx, sprite(q.id), px, py, kk * q.size, { rot, flip: q.flip, sy: rise }) });
     }
@@ -928,6 +1028,21 @@ export function createScene(makeCanvas, opts = {}) {
     ctx.restore();
   }
 
+  /**
+   * Windy rounds: a gust every few seconds (0..1), sweeping across the field
+   * from the left, dying down as the round ends.
+   */
+  function gust(x = 0) {
+    if (weather !== 'wind') return 0;
+    const P = 5.5, q = (((clock - x * 0.0008 + 1.3) % P) + P) % P / P;
+    return (q < 0.3 ? Math.sin((q / 0.3) * Math.PI) : 0) * rainLeft;
+  }
+  /** How far the wind leans a crop over (to the right, the way it blows). */
+  function windLean(x, t) {
+    if (weather !== 'wind') return 0;
+    return ((0.05 + 0.2 * gust(x)) + Math.sin(t * 2.2 - x * 0.01) * 0.03) * rainLeft;
+  }
+
   /** Crops lean out of the farmer's way as he walks through, then spring back. */
   function part(dx, dz) {
     if (Math.abs(dx) > 90 || Math.abs(dz) > 0.12) return 0;
@@ -1012,6 +1127,10 @@ export function createScene(makeCanvas, opts = {}) {
           vis = q < 0.25 ? ease.out(q / 0.25) : q > 0.8 ? 1 - ease.out((q - 0.8) / 0.2) : 1;
           if (f.tell.kind === 'peek') { dir = f.tell.side; dx = f.tell.side * 62 * vis; lift = -6 + 4 * vis; }
           else { dir = f.tell.side; dx = -f.tell.side * 50 * vis; }
+        } else if (weather === 'wind') {
+          // A gust blows its bushy tail out of the crops, downwind.
+          const g = gust(f.x);
+          if (g > 0.05) { dir = -1; dx = 44 * g; }
         }
         return { x: f.x + dx, z: f.z, lift, dir, walk: f.type === 'greedy' ? 0 : 0.2, munch: FOXW[f.type] };
       }
@@ -1119,6 +1238,16 @@ export function createScene(makeCanvas, opts = {}) {
       ctx.globalAlpha = Math.min(1, fade * 1.6);
       ctx.translate(sx, sy);
       switch (p.kind) {
+        case 'breath': {
+          const r = p.size * k * (1 + p.life * 1.3);
+          ctx.globalAlpha = fade * 0.75;
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath();
+          ctx.arc(0, 0, r, 0, TAU);
+          ctx.arc(r * 0.9, -r * 0.3, r * 0.7, 0, TAU);
+          ctx.fill();
+          break;
+        }
         case 'dust': {
           const r = p.size * k * (1 + p.life * 1.5);
           ctx.globalAlpha = fade * 0.45;
@@ -1241,7 +1370,7 @@ export function createScene(makeCanvas, opts = {}) {
       const px = sxOf(f.x, f.z);
       if (px < -90 * k || px > geo.w + 90 * k) continue;
       const py = syOf(f.z);
-      let rot = Math.sin(t * 0.9 - f.x * 0.004 + f.ph) * 0.05;
+      let rot = Math.sin(t * 0.9 - f.x * 0.004 + f.ph) * 0.05 + windLean(f.x, t) * 0.7;
       const d = f.x - fm.x;
       if (Math.abs(d) < 90 && fm.z > 0.8) rot += Math.sign(d) * (1 - Math.abs(d) / 90) * 0.25;
       drawSprite(ctx, sprite(f.id, true), px, py, k * 1.25, { rot, flip: f.flip });
@@ -1272,6 +1401,7 @@ export function createScene(makeCanvas, opts = {}) {
     }
     if (weather === 'rain') drawRain(ctx, w, h, t);
     if (weather === 'snow') drawSnow(ctx, w, h, t);
+    if (weather === 'wind') drawLeaves(ctx, w, h, t);
     // Pollen drifting in the light.
     for (const m of weather === 'golden' ? motes : []) {
       m.y -= m.sp * 0.016;
@@ -1370,6 +1500,33 @@ export function createScene(makeCanvas, opts = {}) {
     ctx.fill();
   }
 
+  /** Leaves tumbling across the screen on the wind, thicker in a gust. */
+  function drawLeaves(ctx, w, h, t) {
+    if (rainLeft <= 0) return;
+    const g = gust();
+    motes.forEach((m, i) => {
+      if (i % 3 && g < 0.3 + (i % 3) * 0.2) return; // most only fly in a gust
+      const x = ((m.x + windRun * (0.7 + m.sp * 0.05) * (geo.u + 0.3)) % (w + 60) + w + 60) % (w + 60) - 30;
+      const y = m.y + Math.sin(t * 2.4 + m.ph) * 24 * geo.u + Math.sin(windRun * 0.01 + m.ph) * 30 * geo.u;
+      const r = (3 + m.r * 1.6) * (geo.u + 0.3);
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(t * (2 + m.sp * 0.3) + m.ph);
+      ctx.globalAlpha = 0.85 * rainLeft;
+      ctx.fillStyle = LEAVES[i % LEAVES.length];
+      ctx.beginPath();
+      ctx.ellipse(0, 0, r, r * 0.5, 0, 0, TAU);
+      ctx.fill();
+      ctx.strokeStyle = mix(LEAVES[i % LEAVES.length], CANDY.chocolate, 0.4);
+      ctx.lineWidth = Math.max(0.8, r * 0.18);
+      ctx.beginPath();
+      ctx.moveTo(-r, 0);
+      ctx.lineTo(r, 0);
+      ctx.stroke();
+      ctx.restore();
+    });
+  }
+
   /** Fireflies blinking over the night field. */
   function drawFireflies(ctx, w, h, t) {
     for (const m of motes) {
@@ -1456,7 +1613,9 @@ export function createScene(makeCanvas, opts = {}) {
     update, draw, onEvent, hitTest, setWeather,
     get weather() { return weather; },
     /** Forget the last round's effects (call when a new round starts). */
-    reset() { parts.length = 0; texts.length = 0; popped.clear(); hover = null; farmerAct = -1e9; prints.length = 0; stepAt.clear(); },
+    reset() { parts.length = 0; texts.length = 0; popped.clear(); hover = null; farmerAct = -1e9; prints.length = 0; stepAt.clear(); breathAt.clear(); },
+    /** Windy rounds: how hard the wind is gusting right now (0..1). */
+    get gustNow() { return gust(); },
     set hover(h) { hover = h; },
     get camX() { return camX; },
     set camX(v) { camX = v; },
