@@ -4,7 +4,7 @@
 // Style (PRD §8.0): palette colours only, light from the top-left, darker
 // outlines, soft shadows.
 import { CANDY, EARTH } from './palette.js';
-import { shadow, litFill, shade, mix, hash, sparkle } from './kit.js';
+import { shadow, shade, mix, hash, sparkle } from './kit.js';
 
 const TAU = Math.PI * 2;
 
@@ -16,10 +16,44 @@ export const MOFLIN_FUR = Object.freeze({
   blue: mix(CANDY.sky, '#ffffff', 0.3),
 });
 
+/** Points along a quadratic curve. */
+function curve(x0, y0, cx, cy, x1, y1, n) {
+  const pts = [];
+  for (let i = 0; i <= n; i++) {
+    const u = i / n, v = 1 - u;
+    pts.push([v * v * x0 + 2 * v * u * cx + u * u * x1, v * v * y0 + 2 * v * u * cy + u * u * y1]);
+  }
+  return pts;
+}
+
+/** One silky strand: thick at the root, tapering to a fine tip. */
+function strand(ctx, pts, w, color) {
+  const n = pts.length - 1;
+  const left = [], right = [];
+  for (let i = 0; i <= n; i++) {
+    const [ax, ay] = pts[Math.max(0, i - 1)], [bx, by] = pts[Math.min(n, i + 1)];
+    const dx = bx - ax, dy = by - ay, len = Math.hypot(dx, dy) || 1;
+    const half = (w / 2) * (1 - (i / n) * 0.9);
+    const nx = -dy / len * half, ny = dx / len * half;
+    left.push([pts[i][0] + nx, pts[i][1] + ny]);
+    right.push([pts[i][0] - nx, pts[i][1] - ny]);
+  }
+  ctx.beginPath();
+  ctx.moveTo(left[0][0], left[0][1]);
+  for (const [x, y] of left) ctx.lineTo(x, y);
+  for (let i = n; i >= 0; i--) ctx.lineTo(right[i][0], right[i][1]);
+  ctx.closePath();
+  ctx.fillStyle = color;
+  ctx.fill();
+}
+
 /**
  * A moflin sitting at (x, y) (its ground point) at scale s. opts: { color
  * (silver, gold, pink or blue), hop 0..1 (mid-shuffle), dir (1 right, -1 left),
  * phase (so a few don't all breathe together) }.
+ * Built up like real fur: a soft under-coat, then three layers of long silky
+ * strands (darker at the back, lit at the front) parted round the face, a
+ * sky-bounce rim light, and glassy eyes peeking out.
  */
 export function drawMoflin(ctx, x, y, s, t, opts = {}) {
   const fur = MOFLIN_FUR[opts.color] ?? MOFLIN_FUR.silver;
@@ -27,114 +61,160 @@ export function drawMoflin(ctx, x, y, s, t, opts = {}) {
   const hop = opts.hop ?? 0;
   const dir = opts.dir ?? 1;
   const lift = Math.sin(hop * Math.PI) * 7;
-  shadow(ctx, x, y, 17 * s * (1 - hop * 0.2), 5 * s, 0.24);
+  // A soft contact shadow, tinted by the fur, that shrinks as it hops.
+  shadow(ctx, x, y, 19 * s * (1 - hop * 0.25), 5.5 * s, 0.28 * (1 - hop * 0.4));
   ctx.save();
   ctx.translate(x, y - lift * s);
   ctx.scale(s * dir, s);
   // Breathing (a slow squash), and now and then a curious head tilt.
-  const breath = Math.sin(t * 2.2 + ph) * 0.04;
+  const breath = Math.sin(t * 2.2 + ph) * 0.035;
   const tq = ((t + ph * 3) % 6) / 6;
-  const tilt = tq < 0.12 ? Math.sin((tq / 0.12) * Math.PI) * 0.22 : 0;
+  const tilt = tq < 0.12 ? Math.sin((tq / 0.12) * Math.PI) * 0.18 : 0;
   ctx.rotate(tilt);
   ctx.scale(1 + breath, 1 - breath);
-  const rx = 19, ry = 15, cy = -14;
-  // Fur: a soft cloud of fluff, a darker rim first (the outline), then the
-  // fur itself, so the edge is bumpy and soft rather than spiky.
-  const puffs = [];
-  const N = 22;
-  for (let i = 0; i < N; i++) {
-    const a = (i / N) * TAU;
-    const wob = Math.sin(t * 2.4 + i * 1.7 + ph) * 0.5;
-    const r = 4.2 + hash(i, 3) * 1.6;
-    let py = cy + Math.sin(a) * (ry - 2.5);
-    py = Math.min(py, -r * 0.55); // the bottom sits flat on the ground
-    puffs.push([Math.cos(a) * (rx - 2.5) + wob, py, r]);
-  }
-  const blob = (grow) => {
-    ctx.beginPath();
-    ctx.ellipse(0, cy, rx - 2, ry - 2 + grow * 0.5, 0, 0, TAU);
-    for (const [px, py, r] of puffs) { ctx.moveTo(px + r + grow, py); ctx.arc(px, py, r + grow, 0, TAU); }
-  };
-  blob(1.4);
-  ctx.fillStyle = shade(fur, 0.32);
+  const rx = 19, ry = 16, cy = -15;
+  const sway = (i) => Math.sin(t * 1.6 + i * 0.9 + ph) * 0.7 + hop * 2.5;
+
+  // Under-coat: a rounded mound, lit from the top-left, darker underneath.
+  ctx.beginPath();
+  ctx.moveTo(-rx - 1, -1);
+  ctx.bezierCurveTo(-rx - 3, cy - ry * 0.9, -rx * 0.55, cy - ry - 2, 0, cy - ry - 1);
+  ctx.bezierCurveTo(rx * 0.55, cy - ry - 2, rx + 3, cy - ry * 0.9, rx + 1, -1);
+  ctx.quadraticCurveTo(0, 1.5, -rx - 1, -1);
+  ctx.closePath();
+  const body = ctx.createRadialGradient(-7, cy - 8, 2, 0, cy + 2, rx * 1.5);
+  body.addColorStop(0, shade(fur, -0.35));
+  body.addColorStop(0.45, fur);
+  body.addColorStop(1, shade(fur, 0.38));
+  ctx.fillStyle = body;
   ctx.fill();
-  blob(0);
-  ctx.fillStyle = litFill(ctx, -2, cy - 2, rx + 2, fur);
-  ctx.fill();
-  // Long silky strands, parted at the crown and draping down the sides.
+
+  // Three layers of strands from the crown, falling round the body.
+  const crownX = 1, crownY = cy - ry + 1;
+  const LAYERS = [
+    { n: 30, spread: 1.12, tone: 0.3, w: 3.2, skipFace: false },
+    { n: 26, spread: 1.04, tone: 0.1, w: 2.8, skipFace: true },
+    { n: 20, spread: 0.96, tone: -0.12, w: 2.3, skipFace: true },
+  ];
+  LAYERS.forEach((L, li) => {
+    for (let i = 0; i < L.n; i++) {
+      const j = hash(i + li * 40, 11);
+      let u = -1 + (2 * (i + j * 0.8)) / L.n; // -1 (left) .. 1 (right)
+      u = Math.max(-1, Math.min(1, u));
+      // The face peeks out through a parting in the front layers.
+      if (L.skipFace && u > -0.32 && u < 0.62) continue;
+      const au = Math.abs(u);
+      const rootX = crownX + u * 7;
+      const rootY = crownY + au * au * 5 + j * 2;
+      const tipX = u * (rx + 2) * L.spread + sway(i + li * 7) + (j - 0.5) * 2;
+      const tipY = -0.5 - (1 - au) * (li === 0 ? 1 : 2.5) + (j - 0.5) * 1.5;
+      const ctlX = u * (rx + 5) * L.spread;
+      const ctlY = cy - ry * 0.35 + au * 5;
+      const pts = curve(rootX, rootY, ctlX, ctlY, tipX, tipY, 9);
+      // Light from the top-left: strands on the left and front are brighter.
+      const lit = (1 - u) / 2; // 1 on the left
+      const tone = L.tone + 0.28 * (0.5 - lit) + (j - 0.5) * 0.12;
+      strand(ctx, pts, L.w + j * 0.9, shade(fur, tone));
+    }
+  });
+
+  // Fine glossy hairs on top, catching the light.
   ctx.lineCap = 'round';
-  const crownX = 1, crownY = cy - ry + 3;
-  for (let i = 0; i < 16; i++) {
-    const side = i % 2 ? 1 : -1;
-    const k = (Math.floor(i / 2) + 0.5) / 8; // 0 (front) .. 1 (round the side)
-    const sway = Math.sin(t * 1.8 + i + ph) * 0.8;
-    const ex = side * (4 + k * (rx - 2)) + sway;
-    const ey = -2 - (1 - k) * 4;
-    const mx = side * (3 + k * rx * 1.05);
-    const my = cy - ry * 0.3 + k * 4;
-    const lit = side < 0;
-    ctx.strokeStyle = lit ? shade(fur, -0.3) : shade(fur, 0.16 + 0.08 * hash(i, 5));
+  ctx.lineWidth = 0.7;
+  for (let i = 0; i < 14; i++) {
+    const j = hash(i, 19);
+    const u = -0.95 + (i / 13) * 0.8 + (j - 0.5) * 0.1; // the lit, left side
+    ctx.strokeStyle = shade(fur, -0.55);
     ctx.globalAlpha = 0.55;
-    ctx.lineWidth = 1.6 + hash(i, 7) * 0.8;
     ctx.beginPath();
-    ctx.moveTo(crownX + side * 0.5, crownY);
-    ctx.quadraticCurveTo(mx, my, ex, ey);
+    ctx.moveTo(crownX + u * 5, crownY + 1 + Math.abs(u) * 3);
+    ctx.quadraticCurveTo(u * (rx + 3), cy - ry * 0.4 + Math.abs(u) * 4, u * (rx - 2) + sway(i), cy + 4 + j * 6);
     ctx.stroke();
   }
   ctx.globalAlpha = 1;
-  // A soft sheen on the top-left of the fur.
-  ctx.fillStyle = 'rgba(255,255,255,0.35)';
+
+  // A soft sheen on the top-left, and a cool rim of sky light on the right.
+  const sheen = ctx.createRadialGradient(-6, cy - 9, 0, -6, cy - 9, 11);
+  sheen.addColorStop(0, 'rgba(255,255,255,0.45)');
+  sheen.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = sheen;
   ctx.beginPath();
-  ctx.ellipse(-7, cy - 6, 6.5, 3.2, -0.6, 0, TAU);
+  ctx.ellipse(-6, cy - 9, 11, 7, -0.5, 0, TAU);
   ctx.fill();
-  // A little tuft on the crown.
-  ctx.strokeStyle = shade(fur, -0.2);
-  ctx.lineWidth = 2;
+  ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+  ctx.lineWidth = 1.2;
   ctx.beginPath();
-  ctx.moveTo(crownX, crownY + 1);
-  ctx.quadraticCurveTo(crownX - 1 + Math.sin(t * 2 + ph), crownY - 6, crownX + 4, crownY - 5);
+  ctx.ellipse(1, cy + 1, rx + 1, ry, 0, -0.5, 0.75);
   ctx.stroke();
-  // Two little shiny eyes, peeking out (they blink now and then).
+
+  // The face, in the parting: a soft shadow under the fringe, then the eyes.
+  const shy = ctx.createRadialGradient(5, cy - 3, 1, 5, cy - 1, 11);
+  shy.addColorStop(0, shade(fur, 0.12));
+  shy.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = shy;
+  ctx.globalAlpha = 0.6;
+  ctx.beginPath();
+  ctx.ellipse(5, cy - 1, 11, 7, 0, 0, TAU);
+  ctx.fill();
+  ctx.globalAlpha = 1;
   const blink = ((t + ph * 2) % 4.5) > 4.35;
-  for (const ex of [0, 9]) {
+  const look = Math.sin(t * 0.7 + ph) * 0.6;
+  for (const ex of [0.5, 9.5]) {
+    const ey = cy;
     if (blink) {
       ctx.strokeStyle = CANDY.licorice;
-      ctx.lineWidth = 1.6;
+      ctx.lineWidth = 1.5;
+      ctx.lineCap = 'round';
       ctx.beginPath();
-      ctx.moveTo(ex - 2.4, cy - 1);
-      ctx.lineTo(ex + 2.4, cy - 1);
+      ctx.moveTo(ex - 2.6, ey);
+      ctx.quadraticCurveTo(ex, ey + 1.4, ex + 2.6, ey);
       ctx.stroke();
       continue;
     }
-    ctx.fillStyle = CANDY.licorice;
+    // Glassy: dark on top, glowing up from below, with two catch-lights.
+    const g = ctx.createLinearGradient(ex, ey - 3.6, ex, ey + 3.6);
+    g.addColorStop(0, CANDY.licorice);
+    g.addColorStop(0.6, CANDY.licorice);
+    g.addColorStop(1, mix(CANDY.licorice, fur, 0.55));
+    ctx.fillStyle = g;
     ctx.beginPath();
-    ctx.ellipse(ex, cy - 1, 2.6, 3, 0, 0, TAU);
+    ctx.ellipse(ex + look * 0.4, ey, 2.9, 3.5, 0, 0, TAU);
     ctx.fill();
     ctx.fillStyle = '#ffffff';
     ctx.beginPath();
-    ctx.arc(ex - 0.8, cy - 2.2, 1, 0, TAU);
+    ctx.arc(ex - 0.9 + look * 0.4, ey - 1.4, 1.15, 0, TAU);
     ctx.fill();
+    ctx.globalAlpha = 0.8;
+    ctx.beginPath();
+    ctx.arc(ex + 1.1 + look * 0.4, ey + 1.5, 0.55, 0, TAU);
+    ctx.fill();
+    ctx.globalAlpha = 1;
   }
   // Rosy cheeks.
-  ctx.fillStyle = 'rgba(255,111,156,0.25)';
-  ctx.beginPath();
-  ctx.ellipse(13, cy + 3, 3.5, 2, 0, 0, TAU);
-  ctx.ellipse(-4, cy + 3, 3.5, 2, 0, 0, TAU);
-  ctx.fill();
-  // A few wisps of fringe falling over the eyes.
-  ctx.globalAlpha = 0.7;
-  ctx.lineWidth = 1.4;
-  for (const [fx, d] of [[-3, -1], [4.5, 1], [11, 1]]) {
-    ctx.strokeStyle = shade(fur, 0.12);
+  for (const cx of [-4, 14]) {
+    const c = ctx.createRadialGradient(cx, cy + 4, 0, cx, cy + 4, 4);
+    c.addColorStop(0, 'rgba(255,111,156,0.4)');
+    c.addColorStop(1, 'rgba(255,111,156,0)');
+    ctx.fillStyle = c;
     ctx.beginPath();
-    ctx.moveTo(fx - d, cy - 10);
-    ctx.quadraticCurveTo(fx + d * 2, cy - 6, fx + d, cy - 3);
-    ctx.stroke();
+    ctx.ellipse(cx, cy + 4, 4, 2.6, 0, 0, TAU);
+    ctx.fill();
   }
-  ctx.globalAlpha = 1;
+  // A few wisps of fringe falling over the eyes.
+  for (const [fx, d, k] of [[-2.5, -1, 0], [5, 0.6, 1], [12, 1, 2]]) {
+    const pts = curve(fx - d * 2, cy - 12, fx + d * 3, cy - 7, fx + d * 1.5 + sway(k) * 0.4, cy - 2.5, 7);
+    strand(ctx, pts, 2.2, shade(fur, -0.15 + k * 0.06));
+  }
+  // A little curl on the crown.
+  ctx.strokeStyle = shade(fur, -0.25);
+  ctx.lineWidth = 1.8;
+  ctx.beginPath();
+  ctx.moveTo(crownX, crownY + 1);
+  ctx.quadraticCurveTo(crownX - 2 + Math.sin(t * 2 + ph), crownY - 7, crownX + 4, crownY - 6);
+  ctx.stroke();
   ctx.restore();
   // A happy sparkle now and then.
-  if (((t * 0.7 + ph) % 3) < 0.35) sparkle(ctx, x + 14 * s, y - 32 * s, 5 * s, t * 6, CANDY.cream);
+  if (((t * 0.7 + ph) % 3) < 0.35) sparkle(ctx, x + 15 * s, y - 34 * s, 5 * s, t * 6, CANDY.cream);
 }
 
 /** The glow on the ground round a moflin: where crops are worth more. (r: radius in px.) */
