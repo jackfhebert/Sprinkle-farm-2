@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import * as G from '../js/game/rules.js';
 import * as F from '../js/game/factory.js';
 import * as Save from '../js/game/save.js';
-import { guidePath } from '../js/game/factoryui.js';
+import { guidePath, cellSize } from '../js/game/factoryui.js';
 import { hasFactory } from '../js/game/strikefarm.js';
 
 const T0 = new Date(2026, 0, 5, 9).getTime();
@@ -237,4 +237,122 @@ test('the factory saves and loads (rocks stay put, tools follow orders done); br
   // Farms without a factory don't save one; old saves load with a fresh one.
   assert.equal(JSON.parse(Save.serialize(G.newGame(), T0)).factory, undefined);
   assert.deepEqual(Save.deserialize(Save.serialize(G.newGame(), T0)).factory, F.newFactory());
+});
+
+// ---- Floors ------------------------------------------------------------------------------
+
+/** A farm whose factory is on order i's floor, with every tool. */
+function onOrder(i) {
+  const s = farm();
+  const f = F.readFactory({ on: true, done: i, floor: F.ORDERS[i].floor }, G.CROP_ORDER);
+  return { ...s, factory: { ...f, unlocked: [...F.TOOLS] } };
+}
+const E = 0, S = 1, N = 3;
+function build(s, list) {
+  for (const [k, x, y, d] of list) {
+    const next = k === 'B' ? F.placeBelt(s, x, y, d) : F.placeMachine(s, x, y, k, d);
+    assert.notEqual(next, s, `${k} at ${x},${y}`);
+    s = next;
+  }
+  return s;
+}
+const wrapAt = (list, x, y, d) => list.map((p) => (p[1] === x && p[2] === y ? ['wrap', x, y, d] : p));
+function playOrder(s, secs) {
+  s = F.startOrder(s);
+  assert.ok(s.factory.order, 'the order starts');
+  return play(s, secs);
+}
+// Big hall: chute on row 4, shop on row 1; a wall at x = 4 with a gap at the bottom.
+const hallRoute = [['B', 4, 4, E], ['B', 5, 4, N], ['B', 5, 3, N], ['B', 5, 2, N], ['B', 5, 1, E], ['B', 6, 1, E], ['B', 7, 1, E], ['B', 8, 1, E]];
+const hallPlain = [['B', 0, 4, E], ['B', 1, 4, E], ['B', 2, 4, E], ['B', 3, 4, E], ...hallRoute];
+const hallOne = [['B', 0, 4, E], ['glaze', 1, 4, E], ['B', 2, 4, E], ['B', 3, 4, E], ...hallRoute];
+const hallTwin = [['B', 0, 4, E], ['split', 1, 4, E], ['glaze', 1, 3, E], ['B', 2, 3, S], ['glaze', 1, 5, E], ['B', 2, 5, N], ['B', 2, 4, E], ['B', 3, 4, E], ...hallRoute];
+// Crystal cave: chute on row 3, shop on row 0 (the top).
+const caveRoute = [['B', 4, 4, E], ['B', 5, 4, E], ['B', 6, 4, N], ['B', 6, 3, N], ['B', 6, 2, N], ['B', 6, 1, N], ['B', 6, 0, E], ['B', 7, 0, E], ['B', 8, 0, E], ['B', 9, 0, E]];
+const caveTop = [['B', 0, 3, E], ['split', 1, 3, E], ['glaze', 1, 2, E], ['B', 2, 2, E], ['B', 3, 2, E], ['B', 4, 2, S], ['B', 4, 3, S]];
+const caveTwo = [...caveTop, ['glaze', 1, 4, E], ['B', 2, 4, S], ['B', 2, 5, E], ['B', 3, 5, E], ['B', 4, 5, N], ...caveRoute];
+const caveThree = [...caveTop, ['split', 1, 4, S], ['glaze', 2, 4, S], ['B', 2, 5, E], ['B', 3, 5, E], ['B', 4, 5, N],
+  ['glaze', 0, 4, S], ['B', 0, 5, S], ['B', 0, 6, E], ['B', 1, 6, E], ['B', 2, 6, E], ['B', 3, 6, E], ['B', 4, 6, N], ...caveRoute];
+
+test('floors: each is bigger than the last, with a way from the chute to the shop, and fits the panel', () => {
+  assert.ok(F.FLOORS.length >= 3);
+  F.FLOORS.forEach((L, i) => {
+    if (i) assert.ok(L.w * L.h > F.FLOORS[i - 1].w * F.FLOORS[i - 1].h, `floor ${i} is bigger`);
+    const path = guidePath(L);
+    assert.deepEqual([path[0].x, path[0].y], [0, L.chute], `floor ${i} route starts at the chute`);
+    assert.deepEqual(path.at(-1), { x: L.w - 1, y: L.shop, d: 0 });
+    assert.ok((L.w + 2) * cellSize(L) <= 360, 'fits the panel');
+    assert.ok(cellSize(L) >= 28, 'squares stay big enough to tap');
+  });
+  assert.notDeepEqual(F.FLOORS[1].rocks, F.FLOORS[0].rocks);
+  // Orders go floor by floor, and every floor has some.
+  F.ORDERS.forEach((o, i) => { if (i) assert.ok(o.floor >= F.ORDERS[i - 1].floor); });
+  F.FLOORS.forEach((_, i) => assert.ok(F.ORDERS.some((o) => o.floor === i)));
+});
+
+test('moving up a floor: only once its orders are next; machines are paid back; the chute candy comes along', () => {
+  let s = line(farm(1e9, { ...all, done: 5 }), { 1: 'glaze', 6: 'wrap' });
+  assert.equal(F.floorReady(s.factory), false);
+  assert.equal(F.moveUp(s), s, 'not yet');
+  s = { ...s, factory: { ...s.factory, done: 6, chute: [candy(7)] } };
+  assert.equal(F.floorReady(s.factory), true);
+  assert.equal(F.startOrder(s), s, 'the next order is on the next floor');
+  const g0 = s.gold;
+  const up = F.moveUp(s);
+  assert.equal(up.factory.floor, 1);
+  assert.equal(up.gold, g0 + 2 * F.machineCost(s), 'both machines paid back');
+  assert.equal(up.factory.cells.length, F.FLOORS[1].w * F.FLOORS[1].h);
+  assert.deepEqual(up.factory.cells.filter(Boolean).length, F.FLOORS[1].rocks.length, 'just the new boulders');
+  assert.equal(up.factory.chute.length, 1);
+  assert.ok(up.events.some((e) => e.type === 'newFloor' && e.floor === 1));
+  assert.equal(F.floorReady(up.factory), false);
+  assert.ok(F.startOrder(up).factory.order, 'now the order can start');
+});
+
+test('the last order on a floor says the next floor is open', () => {
+  let s = F.startOrder(twinGlazers({ ...farm(), factory: { ...farm().factory, done: 5, unlocked: [...F.TOOLS] } }, true));
+  const r = play(s, 80);
+  const done = r.events.find((e) => e.type === 'orderDone');
+  assert.equal(done.floorDone, true);
+  assert.equal(done.last, false);
+});
+
+test('the big hall: a route over the wall; the timed orders need a Splitter and two Glazers', () => {
+  let r = playOrder(build(onOrder(6), hallPlain), 30);
+  assert.ok(r.events.some((e) => e.type === 'orderDone'), 'Over the wall');
+  for (const [i, wrap] of [[7, false], [8, true]]) {
+    const o = F.ORDERS[i];
+    r = playOrder(build(onOrder(i), wrap ? wrapAt(hallOne, 5, 1, E) : hallOne), o.secs + 1);
+    assert.ok(r.events.some((e) => e.type === 'orderFail'), `${o.title}: one Glazer is too slow`);
+    r = playOrder(build(onOrder(i), wrap ? wrapAt(hallTwin, 5, 1, E) : hallTwin), o.secs + 1);
+    assert.ok(r.events.some((e) => e.type === 'orderDone'), `${o.title}: two Glazers make it`);
+  }
+});
+
+test('the crystal cave: the timed orders need three Glazers (two Splitters)', () => {
+  let r = playOrder(build(onOrder(9), [['B', 0, 3, E], ['glaze', 1, 3, E], ['B', 2, 3, E], ['B', 3, 3, E], ['B', 4, 3, S], ...caveRoute]), 40);
+  assert.ok(r.events.some((e) => e.type === 'orderDone'), 'Into the cave');
+  for (const [i, wrap] of [[10, false], [11, true]]) {
+    const o = F.ORDERS[i];
+    r = playOrder(build(onOrder(i), wrap ? wrapAt(caveTwo, 6, 1, N) : caveTwo), o.secs + 1);
+    assert.ok(r.events.some((e) => e.type === 'orderFail'), `${o.title}: two Glazers are too slow`);
+    r = playOrder(build(onOrder(i), wrap ? wrapAt(caveThree, 6, 1, N) : caveThree), o.secs + 1);
+    const done = r.events.find((e) => e.type === 'orderDone');
+    assert.ok(done, `${o.title}: three Glazers make it`);
+    assert.equal(done.last, i === F.ORDERS.length - 1);
+  }
+});
+
+test('the floor saves and loads, but never ahead of the orders', () => {
+  let s = F.moveUp({ ...farm(1e9, { ...all, done: 6 }), events: [] });
+  s = F.placeBelt(s, 0, F.FLOORS[1].chute, 0);
+  const back = Save.deserialize(Save.serialize(s, T0));
+  assert.equal(back.factory.floor, 1);
+  assert.deepEqual(back.factory.cells, s.factory.cells);
+  assert.equal(F.readFactory({ done: 2, floor: 2 }, G.CROP_ORDER).floor, 0, 'floor 1 orders not done yet');
+  assert.equal(F.readFactory({ done: 99, floor: 99 }, G.CROP_ORDER).floor, F.FLOORS.length - 1);
+  // An old save that finished the first floor stays there, ready to go up.
+  const old = F.readFactory({ on: true, done: 6 }, G.CROP_ORDER);
+  assert.equal(old.floor, 0);
+  assert.equal(F.floorReady(old), true);
 });

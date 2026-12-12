@@ -4,25 +4,30 @@
 // machine turns it. Above the floor is the current order (the puzzle), with
 // Start and Hint; "?" opens How it works. For the first order, Hint also
 // shows dotted arrows where to lay the belt (only then: drawn from the start,
-// they looked like belts already laid).
+// they looked like belts already laid). When a floor's orders are all done,
+// the Start button becomes "Go to <next floor>". Bigger floors get smaller
+// squares, so the panel stays the same width.
 // Rules live in factory.js; this file only draws and turns taps into actions.
 import * as F from './factory.js';
 import { CANDY, EARTH, SPRINKLES } from '../art/palette.js';
 import { ball, mix, rrect, sparkle } from '../art/kit.js';
 import { CROP_BY_ID } from '../art/crops.js';
 
-const C = 36;            // cell size (CSS px)
-const COLS = F.FW + 2;   // chute + grid + shop
+const MAX_C = 36;        // cell size (CSS px) on the first floor
+const FLOOR_PX = 360;    // how wide the floor is drawn (chute + grid + shop)
 const TAU = Math.PI * 2;
 const OPEN_KEY = 'sprinkle-factory-open';
 const HELP_KEY = 'sprinkle-factory-help-seen';
 const NAMES = { belt: 'Belt', glaze: 'Glazer', wrap: 'Wrapper', split: 'Splitter', erase: 'Eraser' };
 
+/** Square size (CSS px) for a floor, so wider floors still fit the panel. */
+export const cellSize = (L) => Math.min(MAX_C, Math.floor(FLOOR_PX / (L.w + 2)));
+
 /** The shortest belt route from the chute to the shop, around the rocks: [{ x, y, d }]. */
-export function guidePath() {
-  const start = [0, F.CHUTE_Y], goal = [F.FW - 1, F.SHOP_Y];
-  const k = (x, y) => y * F.FW + x;
-  const rock = new Set(F.ROCKS.map(([x, y]) => k(x, y)));
+export function guidePath(L = F.FLOORS[0]) {
+  const start = [0, L.chute], goal = [L.w - 1, L.shop];
+  const k = (x, y) => y * L.w + x;
+  const rock = new Set(L.rocks.map(([x, y]) => k(x, y)));
   const prev = new Map([[k(...start), null]]);
   const queue = [start];
   while (queue.length) {
@@ -30,7 +35,7 @@ export function guidePath() {
     if (x === goal[0] && y === goal[1]) break;
     for (const d of [0, 1, 3, 2]) {
       const nx = x + F.DX[d], ny = y + F.DY[d];
-      if (nx < 0 || ny < 0 || nx >= F.FW || ny >= F.FH || rock.has(k(nx, ny)) || prev.has(k(nx, ny))) continue;
+      if (nx < 0 || ny < 0 || nx >= L.w || ny >= L.h || rock.has(k(nx, ny)) || prev.has(k(nx, ny))) continue;
       prev.set(k(nx, ny), [x, y, d]);
       queue.push([nx, ny]);
     }
@@ -59,10 +64,20 @@ export function createFactoryPanel({ els, get, set, fmt, sound, banner = () => {
   try { open = localStorage.getItem(OPEN_KEY) !== 'closed'; } catch { /* private mode */ }
 
   const dpr = Math.min(2, window.devicePixelRatio || 1);
-  canvas.width = COLS * C * dpr;
-  canvas.height = F.FH * C * dpr;
-  canvas.style.width = `${COLS * C}px`;
-  canvas.style.height = `${F.FH * C}px`;
+  // The floor being shown: its layout, square size and columns (chute + grid + shop).
+  let L = null, C = MAX_C, COLS = 10;
+  function fitFloor(f) {
+    const next = F.floorOf(f);
+    if (next === L) return;
+    L = next;
+    C = cellSize(L);
+    COLS = L.w + 2;
+    canvas.width = COLS * C * dpr;
+    canvas.height = L.h * C * dpr;
+    canvas.style.width = `${COLS * C}px`;
+    canvas.style.height = `${L.h * C}px`;
+  }
+  fitFloor(get().factory);
 
   function showOpen() {
     els.box.classList.toggle('closed', !open);
@@ -81,7 +96,12 @@ export function createFactoryPanel({ els, get, set, fmt, sound, banner = () => {
 
   // The order card.
   const O = els.order;
-  O.start.onclick = () => { failed = null; O.hintText.hidden = true; if (apply(F.startOrder)) refresh(); };
+  O.start.onclick = () => {
+    failed = null;
+    O.hintText.hidden = true;
+    if (F.floorReady(get().factory)) { if (apply(F.moveUp)) { sound.play('buy'); refresh(); } return; }
+    if (apply(F.startOrder)) refresh();
+  };
   O.hintBtn.onclick = () => { O.hintText.hidden = !O.hintText.hidden; };
 
   // How it works: opens by itself the first time, and from the "?" button.
@@ -99,8 +119,8 @@ export function createFactoryPanel({ els, get, set, fmt, sound, banner = () => {
   const cellOf = (e) => {
     const r = canvas.getBoundingClientRect();
     const x = Math.floor(((e.clientX - r.left) / r.width) * COLS) - 1;
-    const y = Math.floor(((e.clientY - r.top) / r.height) * F.FH);
-    return { x, y, ok: x >= 0 && x < F.FW && y >= 0 && y < F.FH };
+    const y = Math.floor(((e.clientY - r.top) / r.height) * L.h);
+    return { x, y, ok: x >= 0 && x < L.w && y >= 0 && y < L.h };
   };
   const apply = (fn) => {
     const s = get();
@@ -130,7 +150,7 @@ export function createFactoryPanel({ els, get, set, fmt, sound, banner = () => {
     if (!drag) return;
     const c = cellOf(e);
     // Dragged on into the shop: the last belt turns to feed it.
-    if (tool === 'belt' && c.x === F.FW && c.y === F.SHOP_Y && drag.last.x === F.FW - 1 && drag.last.y === F.SHOP_Y) {
+    if (tool === 'belt' && c.x === L.w && c.y === L.shop && drag.last.x === L.w - 1 && drag.last.y === L.shop) {
       if (F.cellAt(get().factory, drag.last.x, drag.last.y)?.k === 'belt') apply((s) => F.placeBelt(s, drag.last.x, drag.last.y, 0));
       drag.moved = true;
       return;
@@ -154,7 +174,7 @@ export function createFactoryPanel({ els, get, set, fmt, sound, banner = () => {
     if (!drag) return;
     const { start, moved, had, last } = drag;
     // A belt line that ends right next to the shop feeds into it.
-    if (moved && tool === 'belt' && last.x === F.FW - 1 && last.y === F.SHOP_Y && F.cellAt(get().factory, last.x, last.y)?.k === 'belt') {
+    if (moved && tool === 'belt' && last.x === L.w - 1 && last.y === L.shop && F.cellAt(get().factory, last.x, last.y)?.k === 'belt') {
       apply((s) => F.placeBelt(s, last.x, last.y, 0));
     }
     // A tap (no drag) on something already there turns it.
@@ -174,16 +194,22 @@ export function createFactoryPanel({ els, get, set, fmt, sound, banner = () => {
   // ---- Events from the game ---------------------------------------------------------
 
   function onEvent(e) {
-    if (e.type === 'ship') pops.push({ kind: 'coin', text: `+${fmt(e.gold)}`, x: COLS - 0.5, y: F.SHOP_Y + 0.5, born: performance.now(), box: e.kind === 'box' });
+    if (e.type === 'ship') pops.push({ kind: 'coin', text: `+${fmt(e.gold)}`, x: COLS - 0.5, y: L.shop + 0.5, born: performance.now(), box: e.kind === 'box' });
     if (e.type === 'made') pops.push({ kind: 'spark', x: e.x + 1.5, y: e.y + 0.5, born: performance.now() });
     if (e.type === 'orderDone') {
       const o = F.ORDERS[e.i];
-      banner(e.last ? 'All factory orders done!' : `Order done: ${o.title}!`, `+${fmt(e.gold)} gold${e.unlock ? ` · New: ${NAMES[e.unlock]}!` : ''}`);
+      const next = F.ORDERS[e.i + 1];
+      const sub = e.unlock ? ` · New: ${NAMES[e.unlock]}!` : e.floorDone ? ` · ${F.FLOORS[next.floor].name} is open!` : '';
+      banner(e.last ? 'All factory orders done!' : e.floorDone ? 'Floor finished!' : `Order done: ${o.title}!`, `+${fmt(e.gold)} gold${sub}`);
       if (e.unlock) tool = e.unlock;
       O.hintText.hidden = true;
       refresh();
     }
     if (e.type === 'orderFail') { failed = { i: e.i, got: e.got }; refresh(); }
+    if (e.type === 'newFloor') {
+      banner(`Welcome to ${F.FLOORS[e.floor].name}!`, e.gold > 0 ? `Your machines were paid back: +${fmt(e.gold)} gold` : 'A bigger floor, with new boulders');
+      refresh();
+    }
   }
   function ticked() { tickAt = performance.now(); }
 
@@ -195,6 +221,7 @@ export function createFactoryPanel({ els, get, set, fmt, sound, banner = () => {
     els.box.hidden = !openNow;
     if (!openNow) return;
     const f = s.factory;
+    fitFloor(f);
     if (!helpChecked) {
       helpChecked = true;
       let seen = false;
@@ -224,8 +251,21 @@ export function createFactoryPanel({ els, get, set, fmt, sound, banner = () => {
       O.start.hidden = true;
       O.hintBtn.hidden = true;
       O.hintText.hidden = true;
+    } else if (F.floorReady(f)) {
+      const up = F.FLOORS[o.floor];
+      O.title.textContent = `Next: ${up.name}`;
+      O.clock.textContent = '';
+      O.ask.textContent = 'A bigger floor with new rock-candy boulders. Everything here gets packed up, and your machines are paid back.';
+      O.bar.style.width = '100%';
+      O.start.hidden = false;
+      O.start.disabled = false;
+      O.start.textContent = 'Go up!';
+      O.hintBtn.hidden = true;
+      O.hintText.hidden = true;
     } else {
-      O.title.textContent = `Order ${f.done + 1} of ${F.ORDERS.length}: ${o.title}`;
+      const onFloor = F.ORDERS.filter((q) => q.floor === o.floor);
+      const n = onFloor.indexOf(o) + 1;
+      O.title.textContent = `${F.FLOORS.length > 1 ? `Floor ${o.floor + 1} · ` : ''}Order ${n} of ${onFloor.length}: ${o.title}`;
       O.ask.textContent = failed && failed.i === f.done ? `Out of time! You sent ${failed.got} of ${o.n}. Try again?` : o.ask;
       O.hintText.textContent = o.hint;
       const got = ord ? ord.got : 0;
@@ -255,9 +295,9 @@ export function createFactoryPanel({ els, get, set, fmt, sound, banner = () => {
     const t = now / 1000;
     const since = Math.min(0.1, (now - tickAt) / 1000);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.clearRect(0, 0, COLS * C, F.FH * C);
+    ctx.clearRect(0, 0, COLS * C, L.h * C);
     // Factory floor: a checkerboard of pale tiles.
-    for (let y = 0; y < F.FH; y++) for (let x = 0; x < F.FW; x++) {
+    for (let y = 0; y < L.h; y++) for (let x = 0; x < L.w; x++) {
       ctx.fillStyle = (x + y) % 2 ? mix(EARTH.stone, '#ffffff', 0.55) : mix(EARTH.stone, '#ffffff', 0.7);
       ctx.fillRect((x + 1) * C, y * C, C, C);
     }
@@ -272,17 +312,17 @@ export function createFactoryPanel({ els, get, set, fmt, sound, banner = () => {
       }
     }
     // Belts first, then machines, then the items riding on top.
-    for (let y = 0; y < F.FH; y++) for (let x = 0; x < F.FW; x++) {
+    for (let y = 0; y < L.h; y++) for (let x = 0; x < L.w; x++) {
       const c = F.cellAt(f, x, y);
       if (c?.k === 'belt') drawBelt((x + 1) * C, y * C, c.d, t);
     }
-    for (let y = 0; y < F.FH; y++) for (let x = 0; x < F.FW; x++) {
+    for (let y = 0; y < L.h; y++) for (let x = 0; x < L.w; x++) {
       const c = F.cellAt(f, x, y);
       if (c?.k === 'rock') drawRock((x + 1) * C, y * C, x * 7 + y);
       else if (c?.k === 'split') drawSplitter((x + 1) * C, y * C, c);
       else if (c && c.k !== 'belt') drawMachine((x + 1) * C, y * C, c, t);
     }
-    for (let y = 0; y < F.FH; y++) for (let x = 0; x < F.FW; x++) {
+    for (let y = 0; y < L.h; y++) for (let x = 0; x < L.w; x++) {
       const c = F.cellAt(f, x, y);
       if (c?.k !== 'belt' || !c.item) continue;
       // Slide smoothly between game ticks.
@@ -393,7 +433,7 @@ export function createFactoryPanel({ els, get, set, fmt, sound, banner = () => {
   }
 
   function drawChute(f, t) {
-    const x = 0, y = F.CHUTE_Y * C;
+    const x = 0, y = L.chute * C;
     // A candy-striped pipe coming down from above into the first square.
     ctx.fillStyle = mix(CANDY.strawberry, '#ffffff', 0.15);
     rrect(ctx, x + 8, 0, C - 16, y + C * 0.55, 6);
@@ -431,7 +471,7 @@ export function createFactoryPanel({ els, get, set, fmt, sound, banner = () => {
   }
 
   function drawShop(t) {
-    const x = (COLS - 1) * C, y = F.SHOP_Y * C;
+    const x = (COLS - 1) * C, y = L.shop * C;
     // A little stall with a striped awning and a coin sign.
     ctx.fillStyle = CANDY.cookie;
     rrect(ctx, x + 2, y + C * 0.35, C - 6, C * 0.62, 5);
@@ -448,11 +488,12 @@ export function createFactoryPanel({ els, get, set, fmt, sound, banner = () => {
       ctx.arc(x + (k + 0.5) * (C / 4), y + C * 0.36, C / 8, 0, Math.PI);
       ctx.fill();
     }
-    ball(ctx, x + C * 0.62, y - 4 + Math.sin(t * 3) * 2, 8, CANDY.gold, { line: 1.2 });
+    const sy = Math.max(9, y - 4); // (on the top row, the coin sign sits lower so it isn't cut off)
+    ball(ctx, x + C * 0.62, sy + Math.sin(t * 3) * 2, 8, CANDY.gold, { line: 1.2 });
     ctx.fillStyle = '#b45309';
     ctx.font = '800 11px "Baloo 2", system-ui, sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText('$', x + C * 0.62, y);
+    ctx.fillText('$', x + C * 0.62, sy + 4);
   }
 
   function drawBelt(x, y, d, t) {
