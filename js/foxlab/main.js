@@ -5,7 +5,7 @@ import { createSound } from '../game/sound.js';
 import { drawFox } from '../art/characters.js';
 import { APP_VERSION } from '../version.js';
 import { PAGES, drawDemo } from './howto.js';
-import { pickWeather, END_TITLE } from './weather.js';
+import { pickWeather, END_TITLE, HINTS } from './weather.js';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('field');
@@ -95,14 +95,13 @@ resize();
 const roundOpts = embedded && params.has('foxes') ? { foxes: Number(params.get('foxes')) } : {};
 // At night, skunks and opossums hide in the crops too. Don't catch them!
 const optsFor = (weather) => ({ ...roundOpts, critters: weather === 'night' });
-const HINT_DAY = 'Click a rustle to look · Click a fox you can see to whistle!';
-const HINT_NIGHT = 'Skunks and opossums are out tonight. Look before you grab: only catch the foxes!';
 let playing = false;   // false until the first round starts
 let paused = false;    // true while How to play is open mid-round
 let endShownAt = 0;
 
 // Each round's weather: moonlit when it's dark outside (by your clock),
-// otherwise usually golden hour and sometimes rain or snow. ?weather=rain|snow|night|golden
+// otherwise usually golden hour and sometimes rain, snow, wind or fog.
+// ?weather=rain|snow|wind|fog|night|golden
 // picks one (for trying them out).
 const newWeather = () => pickWeather(new Date(), Math.random, params.get('weather'));
 scene.setWeather(newWeather());
@@ -114,7 +113,7 @@ function start() {
   paused = false;
   if (rounds++) scene.setWeather(newWeather()); // each new round, maybe new weather
   round = R.newRound(Math.random, optsFor(scene.weather));
-  $('hint').textContent = scene.weather === 'night' ? HINT_NIGHT : HINT_DAY;
+  $('hint').textContent = HINTS[scene.weather];
   $('endTitle').textContent = END_TITLE[scene.weather];
   scene.reset();
   playing = true;
