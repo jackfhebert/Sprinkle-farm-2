@@ -80,13 +80,25 @@ export function choosePlayer(storage = globalThis.localStorage) {
       add.innerHTML = '<span class="plus">+</span><b>Add a farmer</b>';
       add.onclick = () => showForm(null);
       list.append(add);
+      fitColumns();
     }
+
+    // More farmers, more columns: the box grows sideways (up to the screen) instead of off the bottom.
+    function fitColumns() {
+      const box = modal.querySelector('.who');
+      if (list.hidden) { box.style.removeProperty('width'); return; }
+      const cols = P.pickerColumns(list.children.length, window.innerWidth);
+      list.style.setProperty('--cols', String(cols));
+      box.style.width = `${cols * 170 + (cols - 1) * P.CARD_GAP + 64}px`;
+    }
+    window.addEventListener('resize', () => { if (!modal.hidden) fitColumns(); });
 
     function showForm(p) {
       editing = p;
       const first = !p && !P.listPlayers(storage).length;
       list.hidden = true;
       form.hidden = false;
+      fitColumns();
       $('playersTitle').textContent = p ? `Change ${p.name}` : first ? 'Welcome, farmer!' : 'New farmer';
       $('farmerName').value = p ? p.name : '';
       $('farmerName').placeholder = first ? 'Your name' : 'Name';

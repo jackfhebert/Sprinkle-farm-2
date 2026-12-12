@@ -91,3 +91,25 @@ test('broken player lists and blocked storage never crash', () => {
   assert.equal(P.addPlayer(blocked, 'Ava', null, 1).name, 'Ava');
   assert.deepEqual(P.listPlayers(undefined), [], "no storage at all");
 });
+
+test('the "Who\'s farming?" screen adds columns as farmers are added, but never more than fit', () => {
+  const wide = 2560;
+  assert.equal(P.pickerColumns(1, wide), 1, 'just "Add a farmer"');
+  assert.equal(P.pickerColumns(3, wide), 3);
+  let last = 0;
+  for (let n = 1; n <= 60; n++) {
+    const cols = P.pickerColumns(n, wide);
+    assert.ok(cols >= last, `never fewer columns for more farmers (${n})`);
+    assert.ok(Math.ceil(n / cols) <= cols + 1, `${n} cards: about as wide as it is tall (${cols} columns)`);
+    last = cols;
+  }
+  assert.ok(P.pickerColumns(30, wide) >= 6, 'no cap at three');
+  // A phone: only as many as fit, always at least one.
+  for (const w of [320, 390, 768, 1280]) {
+    const cols = P.pickerColumns(40, w);
+    assert.ok(cols >= 1);
+    assert.ok(cols * P.CARD_MIN + (cols - 1) * P.CARD_GAP + 96 <= Math.max(w, P.CARD_MIN + 96), `${w}px: ${cols} columns fit`);
+  }
+  assert.equal(P.pickerColumns(40, 100), 1);
+  assert.equal(P.pickerColumns(NaN, 1280), 1);
+});
