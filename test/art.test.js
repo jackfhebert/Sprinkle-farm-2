@@ -122,3 +122,26 @@ test('Big Table props and music notes draw cleanly, tapped or not', async () => 
   drawProp(ctx, 0, 0, 1, 0, 'nope');
   assert.deepEqual(ctx.__bad, []);
 });
+
+test('the sea and its visitors (ship, whale, octopus) draw cleanly, either way round', async () => {
+  const { drawSea, drawVisitor, drawFoam, VISITOR_KINDS, VISITOR_NAMES } = await import('../js/art/sea.js');
+  const S = await import('../js/game/seavisitors.js');
+  assert.deepEqual([...VISITOR_KINDS], [...S.VISITOR_KINDS], 'the art and the schedule know the same visitors');
+  for (const t of [0, 0.7, 1.9, 3.3, 99.9]) {
+    const ctx = fakeCtx();
+    drawSea(ctx, 800, 500, t, -123, 45, 48);
+    drawSea(ctx, 800, 500, t, 0, 0, 6);
+    for (const kind of VISITOR_KINDS) {
+      assert.ok(VISITOR_NAMES[kind]);
+      for (const dir of [1, -1]) drawVisitor(ctx, kind, 300, 200, 1.2, t, dir);
+      drawVisitor(ctx, kind, 300, 200, 0.2, t, 1);
+    }
+    drawVisitor(ctx, 'submarine', 0, 0, 1, t);
+    assert.deepEqual(ctx.__bad, [], `t=${t}`);
+  }
+  const ctx = fakeCtx();
+  const { makeView } = await import('../js/art/tiles.js');
+  const v = makeView(48, 0, 0);
+  drawFoam(ctx, v, v.rect(2, 3));
+  assert.deepEqual(ctx.__bad, []);
+});

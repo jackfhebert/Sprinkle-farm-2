@@ -239,3 +239,20 @@ test('zoomed out, brambles get a marker that stays a readable size; up close the
   for (const b of [4, 8, 14]) assert.ok(radii(b).some((r) => r >= 9), `marker at tile ${b}`);
   assert.ok(!radii(60).some((r) => r >= 9 && r < 12), 'no marker up close');
 });
+
+test('the sea is drawn under the islands, and a passing visitor draws cleanly over it', () => {
+  const s = G.newGame();
+  const cam = { cx: 1, cy: 1, b: 48 };
+  const now = 5e6;
+  for (const kind of ['ship', 'whale', 'octopus']) {
+    const ui = { pops: new Map(), confetti: [], sea: { next: 0, visitor: { kind, dir: -1, x0: 20, x1: -20, y: 0, start: now - 5000, dur: 20000 } } };
+    const ctx = fakeCtx();
+    drawWorld(ctx, s, cam, 1280, 720, now, ui);
+    assert.deepEqual(ctx.__bad, [], kind);
+    assert.equal(ui.sea.visitor.kind, kind, 'still crossing');
+  }
+  // Without a schedule, one is made.
+  const ui = { pops: new Map(), confetti: [] };
+  drawWorld(fakeCtx(), s, cam, 1280, 720, now, ui);
+  assert.ok(ui.sea && ui.sea.next > now);
+});
