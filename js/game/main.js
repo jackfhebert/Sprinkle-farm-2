@@ -11,6 +11,7 @@ import { fmt } from './format.js';
 import { ISLANDS } from '../farmgrowth.js';
 import { CROP_BY_ID, drawCrop, setCropSkin } from '../art/crops.js';
 import { drawFox, drawHelper } from '../art/characters.js';
+import { PROP_NAMES } from '../art/bigtable.js';
 import { APP_VERSION } from '../version.js';
 import { saveKeyFor } from './players.js';
 import { choosePlayer, candyIcon } from './picker.js';
@@ -234,7 +235,12 @@ function handleEvent(e) {
         showBanner('Back to work!', `Everyone got a raise of ${e.raise}. Try the Big Table next time for a better deal!`);
         sound.play('buy');
       } else if (e.kind === 'deal') {
-        showBanner(fired >= 2 ? 'Deal! The crew is fired up!' : 'Deal! Back to work', e.cost ? `Hats and bonuses: −${fmt(e.cost)} gold` : 'The crew is back at work');
+        // What the deal brought: a new thing on the farm, a strike-free spell, or the bill.
+        const built = (e.props ?? []).map((p) => PROP_NAMES[p]).filter(Boolean).map((n, i) => (i ? n[0].toLowerCase() + n.slice(1) : n));
+        const sub = built.length ? `${built.join(' and ')} on the farm!${e.cost ? ` −${fmt(e.cost)} gold` : ''}`
+          : e.noStrike ? `No strikes for a while.${e.cost ? ` −${fmt(e.cost)} gold` : ''}`
+            : e.cost ? `Up-front costs: −${fmt(e.cost)} gold` : 'The crew is back at work';
+        showBanner(fired >= 2 ? 'Deal! The crew is fired up!' : 'Deal! Back to work', sub);
         if (fired) burstConfetti(ui.confetti, W, H, now, reduced ? 40 : 100);
         sound.play('fanfare');
       } else if (e.kind === 'noDeal') {
@@ -414,7 +420,9 @@ function openTable() {
   persist();
   strikeOpen = true;
   rFrame.title = 'The Big Table';
-  rFrame.src = `strike-lab.html?embed=1&level=${G.strikeLevel(game)}&crew=${G.STRIKE_CREW}`;
+  // The Big Table needs to know what the farm has already (one Snack Shack; no silly thing twice).
+  const has = `&shack=${G.hasProp(game, 'shack') ? 1 : 0}&owned=${G.ownedWilds(game).join(',')}`;
+  rFrame.src = `strike-lab.html?embed=1&level=${G.strikeLevel(game)}&crew=${G.STRIKE_CREW}${has}`;
   rFrame.hidden = false;
   rFrame.focus();
 }

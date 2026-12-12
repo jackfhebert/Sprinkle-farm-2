@@ -56,7 +56,7 @@ export const DY = [0, 1, 0, -1];
 export const ORDERS = Object.freeze([
   { id: 'first', title: 'First delivery', want: 'candy', n: 5, supply: 6, reward: 40, unlock: 'glaze',
     ask: 'Send 5 candies to the shop.',
-    hint: 'Pick Belt. Start on the square next to the candy chute and drag along the dotted arrows: right, down past the rocks, right again, then up and over to the shop. Then press Start.' },
+    hint: 'Follow the dotted arrows: pick Belt, start on the square next to the candy chute and drag right, down past the rocks, right again, then up and over to the shop. Then press Start.' },
   { id: 'shiny', title: 'Shiny candy', want: 'glazed', n: 5, supply: 6, reward: 60, unlock: 'wrap',
     ask: 'Send 5 glazed candies to the shop.',
     hint: 'Put a Glazer on your belt line (it replaces that bit of belt). Its little arrow shows where glazed candy comes out: tap it to turn it so the arrow points along the belt.' },

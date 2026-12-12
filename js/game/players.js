@@ -21,6 +21,24 @@ export const LEGACY_ID = 'first';
 /** Where a player's farm is saved (the adopted first farm keeps the old key). */
 export const saveKeyFor = (id) => (id === LEGACY_ID ? SAVE_KEY : `${SAVE_KEY}:${id}`);
 
+/** A farmer's card on the "Who's farming?" screen: its smallest width, and the gap between cards. */
+export const CARD_MIN = 150;
+export const CARD_GAP = 14;
+/** The box's padding, both sides, plus the modal's margin. */
+const PICKER_EDGE = 64 + 32;
+
+/**
+ * How many columns the "Who's farming?" screen uses for this many cards
+ * (every farmer, plus "Add a farmer") on a screen this wide: more farmers,
+ * more columns (about as wide as it's tall), but never more than fit.
+ */
+export function pickerColumns(cards, screenWidth) {
+  const n = Math.max(1, Math.floor(cards) || 1);
+  const want = n <= 3 ? n : Math.ceil(Math.sqrt(n * 1.5));
+  const fit = Math.floor((screenWidth - PICKER_EDGE + CARD_GAP) / (CARD_MIN + CARD_GAP));
+  return Math.max(1, Math.min(want, fit));
+}
+
 export const cleanName = (name) => String(name ?? '').replace(/\s+/g, ' ').trim().slice(0, NAME_MAX);
 
 function read(storage) {

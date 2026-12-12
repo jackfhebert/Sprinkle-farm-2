@@ -6,6 +6,7 @@ import { CROPS, PLANTS, BRAMBLE, CROP_BY_ID, drawCrop } from './art/crops.js';
 import { drawFarmer, drawBurglar, drawFox, drawHelper } from './art/characters.js';
 import { PALETTE_GROUPS, SPRINKLES, EARTH } from './art/palette.js';
 import { sprinkle } from './art/kit.js';
+import { PROPS, PROP_NAMES, drawProp, drawNote } from './art/bigtable.js';
 import { APP_VERSION } from './version.js';
 
 {
@@ -426,15 +427,21 @@ import { APP_VERSION } from './version.js';
 
   // ── Character line-up ──────────────────────────────────────────────────
   const cast = setup(document.getElementById('cast'));
-  const CAST = [
+  const CAST_LIST = [
     ['Farmer', (ctx, x, y, s, t) => drawFarmer(ctx, x, y, s, t)],
     ['Helper', (ctx, x, y, s, t) => drawHelper(ctx, x, y, s, t)],
     ['Fox', (ctx, x, y, s, t) => drawFox(ctx, x, y, s, t)],
     ['Baby fox', (ctx, x, y, s, t) => drawFox(ctx, x, y, s, t, { baby: true })],
     ['Burglar', (ctx, x, y, s, t) => drawBurglar(ctx, x, y, s, t, { dir: -1 })],
   ];
-  function drawCast(t) {
-    const { ctx, size } = cast;
+  // ── Big Table things ────────────────────────────────────────────────────
+  const propBoard = setup(document.getElementById('props'));
+  const PROP_LIST = [
+    ['Singing', (ctx, x, y, s, t) => { drawHelper(ctx, x, y, s, t, { hat: true }); drawNote(ctx, x + 12 * s, y - 48 * s, s, t); }],
+    ...PROPS.map((p) => [PROP_NAMES[p].replace(/^A /, ''), (ctx, x, y, s, t) => drawProp(ctx, x, y, s, t, p, { text: 'Biscuit', wobble: (t % 4) < 0.7 ? 1 - (t % 4) / 0.7 : 0 })]),
+  ];
+  function drawCast(t, board = cast, CAST = CAST_LIST) {
+    const { ctx, size } = board;
     const { w, h } = size;
     ctx.clearRect(0, 0, w, h);
     const n = CAST.length;
@@ -496,6 +503,7 @@ import { APP_VERSION } from './version.js';
     drawGallery(t);
     drawStages(t);
     drawCast(t);
+    drawCast(t, propBoard, PROP_LIST);
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);

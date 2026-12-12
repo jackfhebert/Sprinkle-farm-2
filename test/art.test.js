@@ -103,3 +103,22 @@ test('tiles draw for every type and edge case, and picking inverts centre', () =
     assert.deepEqual(v.pick(c.x, c.y), { x, y });
   }
 });
+
+test('Big Table props and music notes draw cleanly, tapped or not', async () => {
+  const { PROPS, drawProp, drawNote } = await import('../js/art/bigtable.js');
+  assert.equal(PROPS.length, 7);
+  for (const prop of PROPS) {
+    for (const t of [0, 0.5, 3.3, 99.9]) {
+      for (const wobble of [0, 0.4, 1]) {
+        const ctx = fakeCtx();
+        drawProp(ctx, 50, 50, 1, t, prop, { wobble, text: prop === 'rename' ? 'Biscuit' : undefined });
+        drawProp(ctx, 50, 50, 0.2, t, prop, {});
+        assert.deepEqual(ctx.__bad, [], `${prop} t=${t}`);
+      }
+    }
+  }
+  const ctx = fakeCtx();
+  for (const t of [0, 0.4, 1.7, 50]) drawNote(ctx, 10, 10, 1, t);
+  drawProp(ctx, 0, 0, 1, 0, 'nope');
+  assert.deepEqual(ctx.__bad, []);
+});

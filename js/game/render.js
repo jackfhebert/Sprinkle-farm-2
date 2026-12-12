@@ -13,6 +13,7 @@ import {
   TORNADO_HITS, SNAIL_FULL, VOLCANO_WIN, ROBOT_BUTTONS, ROBOT_BLINK, DINO_CATCHES, DINO_HATCH, disasterTargets,
 } from './rules.js';
 import { drawUfo, drawCrack, drawMonster, drawStatue } from '../art/disasters.js';
+import { drawProp, drawNote } from '../art/bigtable.js';
 import {
   drawTornado, drawMessGround, drawMessPile, PILE_MESSES, drawMeteor, drawSnail, drawLettuce, drawVolcano, drawBubble,
   drawRobot, drawCloud, drawBolt, drawEgg, drawDino, PET_COLORS, TAPS,
@@ -116,7 +117,15 @@ export function drawWorld(ctx, game, cam, w, h, now, ui) {
       items.push({ gy: hp.y + 0.55, draw: () => drawRobot(ctx, c.x, c.y, view.s, t + hashId(hp.id), { friendly: true, dir: hp.dir || 1, pressed: ROBOT_BUTTONS, glow: -1 }) });
       continue;
     }
-    items.push({ gy: hp.y + 0.55, draw: () => drawHelper(ctx, c.x, c.y, view.s, t + hashId(hp.id), { dir: hp.dir || 1, sign: hp.striking, hat: hp.hat, boss: hp.boss, sleep: hp.asleep && !hp.striking, phase: hashId(hp.id) }) });
+    const singing = hp.sing && !hp.asleep && !hp.striking;
+    items.push({
+      gy: hp.y + 0.55,
+      draw: () => {
+        drawHelper(ctx, c.x, c.y, view.s, t + hashId(hp.id), { dir: hp.dir || 1, sign: hp.striking, hat: hp.hat, boss: hp.boss, sleep: hp.asleep && !hp.striking, phase: hashId(hp.id) });
+        // Singing while they work (a Big Table deal): a note floats up now and then.
+        if (singing) drawNote(ctx, c.x + 12 * view.s * (hp.dir || 1), c.y - 48 * view.s, view.s, t + hashId(hp.id) * 3);
+      },
+    });
   }
   for (const f of game.foxes) {
     if (!on(f.x, f.y)) continue;
@@ -135,11 +144,15 @@ export function drawWorld(ctx, game, cam, w, h, now, ui) {
     const pos = farmerPos(f, now);
     const c = at(pos.x, pos.y);
     const act = (now - f.actAt) / 350;
-    // Pet dinos trot along behind the farmer.
-    for (let i = 0; i < (game.pets || 0); i++) {
-      const behind = (i + 1) * 0.55;
+    // Pet dinos trot along behind the farmer: in single file, or for a big
+    // herd, a parade three abreast (so 25 of them don't stretch off-screen).
+    const pets = game.pets || 0;
+    const abreast = pets > 3 ? 3 : 1;
+    for (let i = 0; i < pets; i++) {
+      const row = Math.floor(i / abreast), col = i % abreast;
+      const behind = (row + 1) * (abreast > 1 ? 0.45 : 0.55);
       const px = pos.x - (pos.dir || 1) * behind;
-      const py = pos.y + 0.18 * (i % 2 ? -1 : 1);
+      const py = pos.y + (abreast > 1 ? (col - 1) * 0.3 : 0.18 * (i % 2 ? -1 : 1));
       const pc = at(px, py);
       items.push({ gy: py + 0.6, draw: () => drawDino(ctx, pc.x, pc.y + view.D * 0.12, view.s, t + i * 0.7, { pet: true, dir: pos.dir || 1, color: PET_COLORS[i % PET_COLORS.length], still: !pos.hop }) });
     }
@@ -155,7 +168,9 @@ export function drawWorld(ctx, game, cam, w, h, now, ui) {
     const c = at(tile.x, tile.y);
     const b = ui.boing?.get(key(tile.x, tile.y));
     const wob = b ? Math.max(0, 1 - (now - b) / 700) : 0;
-    items.push({ gy: tile.y + 0.55, draw: () => drawStatue(ctx, c.x, c.y, view.s, t, wob) });
+    // Big Table props (a Snack Shack, a gold tractor...) stand on tiles the same way.
+    if (tile.prop) items.push({ gy: tile.y + 0.55, draw: () => drawProp(ctx, c.x, c.y, view.s, t, tile.prop, { wobble: wob, text: tile.text }) });
+    else items.push({ gy: tile.y + 0.55, draw: () => drawStatue(ctx, c.x, c.y, view.s, t, wob) });
   }
   const d = game.disaster;
   if (d?.kind === 'monster') {

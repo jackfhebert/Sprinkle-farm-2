@@ -23,7 +23,7 @@ import { disasterTick, newDisasters } from './disasters.js';
 import { newFactory, offerHarvest, factoryTick } from './factory.js';
 // Disasters live in disasters.js; the game reaches them through this module too.
 export * from './disasters.js';
-import { HAT_COST, FOREMAN_PAY, BREAK_LOSS } from '../strikelab/talk.js';
+import { HAT_COST, FOREMAN_PAY, BREAK_LOSS, SHACK_COST, WILDS, ASKS, INCOME } from '../strikelab/haggle.js';
 
 export const TILE = Object.freeze({ GRASS: 'GRASS', PLOWED: 'PLOWED', PLANTED: 'PLANTED', BRAMBLE: 'BRAMBLE' });
 
@@ -851,8 +851,12 @@ export function tick(s, now, rng = Math.random) {
 // With STRIKE_CREW or more helpers, every so often a crew of them goes on
 // strike: they stop working until the player sits down at the Big Table
 // (strike-lab) with them. The deal sets each one's pace (how hard they work),
-// wage (paid every payday), and maybe a fancy hat or a Foreman's star. With
-// no deal some quit; if the candle burns out, the whole crew leaves.
+// wage (paid every payday), and maybe a fancy hat or a Foreman's star.
+// Things the farm asked for: a no-strike promise puts the next strike off by
+// NO_STRIKE_TICKS, Festival Saturdays and singing make them work a bit harder
+// (singers get music notes). A Snack Shack, or a silly thing they talked you
+// into (a gold tractor...), stands on a tile like a statue. With no deal some
+// quit; if the candle burns out, the whole crew leaves.
 //
 // The Big Table counts in its own gold (INCOME 100 for a crew of 4). On the
 // farm one Big Table gold is WAGE_UNIT harvests of your current crop, so
@@ -864,6 +868,32 @@ export const FIRST_STRIKE_TICKS = 5 * MIN;
 export const STRIKE_EVERY_TICKS = [6 * MIN, 10 * MIN];
 export const PAYDAY_TICKS = MIN;
 export const WAGE_UNIT = 0.2;
+/** A promise of no strikes for 10 paydays. */
+export const NO_STRIKE_TICKS = 10 * PAYDAY_TICKS;
+
+/** Things a Big Table deal can leave standing on the farm: the Snack Shack and the silly demands. */
+export const PROP_IDS = ['shack', ...Object.keys(WILDS)];
+/** The farm has this one already. */
+export const hasProp = (s, prop) => Object.values(s.tiles).some((t) => t.prop === prop);
+/** Silly things the farm has already (the crew demands something else). */
+export const ownedWilds = (s) => Object.values(s.tiles).map((t) => t.prop).filter((p) => p && p !== 'shack');
+
+/**
+ * Put a prop on the farm, statue-style: on a free tile near the start,
+ * grass first, then plowed, then over a crop. Returns the new tiles.
+ */
+function placeProp(tiles, prop, text) {
+  const [cx, cy] = ISLANDS[0].tiles.reduce(([a, b], [x, y], _, l) => [a + x / l.length, b + y / l.length], [0, 0]);
+  const rank = (t) => (t.type === TILE.GRASS ? 0 : t.type === TILE.PLOWED ? 1 : 2);
+  const spot = Object.values(tiles).filter((t) => !blocked(t) && !isBramble(t))
+    .sort((a, b) => rank(a) - rank(b) || Math.hypot(a.x - cx, a.y - cy) - Math.hypot(b.x - cx, b.y - cy) || a.x - b.x || a.y - b.y)[0];
+  if (!spot) return tiles;
+  const t = { x: spot.x, y: spot.y, type: TILE.GRASS, statue: true, prop };
+  if (text) t.text = text;
+  return { ...tiles, [key(spot.x, spot.y)]: t };
+}
+/** A helper's name for a sign: letters only, short. */
+const signName = (v) => String(v ?? '').replace(/[^A-Za-z]/g, '').slice(0, 12);
 
 /**
  * on: strikes happen on this farm. byDefault: they're part of the farm from
@@ -928,8 +958,10 @@ const clampNum = (v, lo, hi, d) => (typeof v === 'number' && Number.isFinite(v) 
 /**
  * Back from the Big Table. result: { kind: 'deal'|'noDeal'|'walkout',
  * crew: [{ speed, stays, mood }] (one per seat, in strikes.crew order),
- * offer: { raise, breaks, hats, foreman (seat or null), bonus } }.
- * Adds { type: 'strikeOver', kind, quit, cost, moods, skipped, raise }.
+ * offer: { raise, breaks, hats, foreman (seat or null), bonus, shack,
+ * noStrike, festival, sing, wild (a WILDS id or null) }, repName (for a
+ * renamed-farm sign) }.
+ * Adds { type: 'strikeOver', kind, quit, cost, moods, skipped, raise, props, noStrike }.
  */
 /** How tough the Big Table is: a bigger farm (more land) means a tougher crew (2 to 5). */
 export const STRIKE_LEVEL_TILES = [80, 250, 600];
@@ -947,7 +979,13 @@ export function settleStrike(s, result, rng = Math.random) {
     raise: clampNum(o.raise, 0, 10, 0), breaks: clampNum(o.breaks, 0, 2, 0), hats: Boolean(o.hats),
     foreman: Number.isInteger(o.foreman) && o.foreman >= 0 && o.foreman < st.crew.length ? o.foreman : null,
     bonus: clampNum(o.bonus, 0, 100, 0),
+    shack: o.shack === true && !hasProp(s, 'shack'),
+    noStrike: o.noStrike === true, festival: o.festival === true, sing: o.sing === true,
+    wild: typeof o.wild === 'string' && Object.hasOwn(WILDS, o.wild) ? o.wild : null,
   };
+  const deal = kind === 'deal';
+  // Asks the crew agreed to: a bit more work (worth this much of INCOME).
+  const extra = deal ? 1 + ((offer.festival ? ASKS.festival.gain : 0) + (offer.sing ? ASKS.sing.gain : 0)) / INCOME : 1;
   const seats = Array.isArray(result.crew) ? result.crew : [];
   // Breaks cost less work in some weeks (a rainy week): the Big Table says how much.
   const breakLoss = clampNum(result.breakLoss, 0, BREAK_LOSS, BREAK_LOSS);
@@ -963,25 +1001,41 @@ export function settleStrike(s, result, rng = Math.random) {
     if (!stays) { quit++; continue; }
     const speed = clampNum(c.speed, 0.4, 1.6, 1);
     moods.push(String(c.mood ?? 'okay'));
-    helpers.push({
+    const nh = {
       ...h,
       striking: false,
-      pace: kind === 'deal' ? speed * (1 - breakLoss * offer.breaks) : speed,
-      wage: kind === 'deal' ? offer.raise + (offer.foreman === seat ? FOREMAN_PAY : 0) : 0,
+      pace: deal ? speed * (1 - breakLoss * offer.breaks) * extra : speed,
+      wage: deal ? offer.raise + (offer.foreman === seat ? FOREMAN_PAY : 0) : 0,
       hat: h.hat || (kind === 'deal' && offer.hats),
       boss: kind === 'deal' && offer.foreman === seat,
       mood: String(c.mood ?? 'okay'),
       dealAt: s.clock,
-    });
+    };
+    // Singing comes with the deal: a new deal without it, and they stop.
+    if (deal && offer.sing) nh.sing = true;
+    else delete nh.sing;
+    helpers.push(nh);
   }
-  const cost = kind === 'deal' ? Math.round(((offer.hats ? HAT_COST : 0) + offer.bonus * st.crew.length) * unit) : 0;
+  const once = deal ? (offer.hats ? HAT_COST : 0) + (offer.shack ? SHACK_COST : 0) + (offer.wild ? WILDS[offer.wild].cost : 0) + offer.bonus * st.crew.length : 0;
+  const cost = Math.round(once * unit);
+  // The Snack Shack and any silly thing go up on the farm.
+  let tiles = s.tiles;
+  const props = [];
+  const put = (prop, text) => {
+    const next = placeProp(tiles, prop, text);
+    if (next !== tiles) { tiles = next; props.push(prop); } // (no free tile: nowhere to put it)
+  };
+  if (deal && offer.shack) put('shack');
+  if (deal && offer.wild && !hasProp(s, offer.wild)) put(offer.wild, offer.wild === 'rename' ? signName(result.repName) || 'Helper' : null);
   const [lo, hi] = STRIKE_EVERY_TICKS;
+  const calm = deal && offer.noStrike ? NO_STRIKE_TICKS : 0;
   return {
     ...s,
+    tiles,
     helpers,
     gold: Math.max(0, s.gold - cost),
-    strikes: { ...st, crew: null, wait: Math.round(lo + (hi - lo) * rng()) },
-    events: [...s.events, { type: 'strikeOver', kind, quit, cost, moods, skipped: result.skipped === true, raise: offer.raise }],
+    strikes: { ...st, crew: null, wait: calm + Math.round(lo + (hi - lo) * rng()) },
+    events: [...s.events, { type: 'strikeOver', kind, quit, cost, moods, skipped: result.skipped === true, raise: offer.raise, props, noStrike: calm > 0 }],
   };
 }
 

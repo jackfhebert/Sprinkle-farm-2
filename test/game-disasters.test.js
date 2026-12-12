@@ -233,6 +233,11 @@ test('all thirteen disasters have names and beaten counts, and the new ones are 
   const back = deserialize(serialize(s, T0));
   assert.equal(back.disasters.beaten.dino, 2);
   assert.equal(back.pets, 1);
+  // A big herd saves too (but never more than MAX_PETS).
+  assert.equal(deserialize(serialize({ ...s, pets: 25 }, T0)).pets, 25);
+  const data = JSON.parse(serialize({ ...s, pets: 25 }, T0));
+  data.pets = 999;
+  assert.equal(deserialize(JSON.stringify(data)).pets, G.MAX_PETS);
 });
 
 test('every new disaster ends by itself within a minute, with nothing lost but crops', () => {

@@ -57,26 +57,37 @@ Live at **https://jackfhebert.github.io/Sprinkle-farm-2/**, published from
   ("Ta-da! Just kidding!"); while the farmer stands there puzzled, the
   nearest fox tiptoes off with a candy. Critters waddle to new clumps now
   and then. The end card says how many times you got skunked.
-- **The Big Table prototype** (`strike-lab.html`): a try-out of helper
-  strikes. The crew is on strike, and it's a negotiation, Monkey Island
-  style: pick what to say from a short list of lines (never more than 4;
-  some open a smaller list, and new lines appear as the talk goes on, and
-  you can tap a helper to talk to them). The spokes-helper shouts a big
-  demand, but each helper secretly wants something different (gold, breaks,
-  fancy hats or being Foreman, or just fairness). Ask questions to find out
-  (it all goes in your notebook), build trust with kind words and jokes,
-  and watch the patience candle: every line burns it, and if it burns out
-  they all go home. Then build a deal while their faces show what they
-  think; most of them must say yes (if they say no, they make their own
-  offer, which you can use). Pay well and they work extra hard; a stingy
-  deal makes them slow; no deal and some quit.
+- **The Big Table** (`strike-lab.html`): helper strikes, as a haggle,
+  Monkey Island style. Pick what to say from a short list of lines (never
+  more than 4; some open a smaller list, and you can tap a helper to talk to
+  them). The spokes-helper opens with a big demand plus one silly thing (a
+  solid gold tractor, a pet dragon, a chocolate river, a trampoline on the
+  roof...). Then it's offers and counter-offers: every "no" comes with
+  their own offer, a bit lower. Give a little and they give more; don't
+  budge and they barely move (and get cross); give a lot at once and they
+  slow right down; go backwards and they won't move at all. "That's our
+  LAST offer!" is sometimes true (they all nod) and sometimes a bluff
+  (someone looks away). The silly demand can be traded away (which wastes
+  a round) or laughed off with the right comeback; comebacks that worked
+  get a star next time.
+  Deals mix things that cost the farm differently (a raise every payday, a
+  bonus or a Snack Shack once, breaks in lost work, fancy hats, a Foreman),
+  and the farm can ask for things back (no strikes for 10 paydays, Festival
+  Saturdays, singing at work). A ledger shows every line in gold per
+  payday, and their faces show who'd vote yes (most must). Each helper
+  secretly cares about different things and has a hidden bottom line: ask
+  them (it all goes in the notebook, with the haggle round by round), build
+  trust with kind words and jokes (friends settle for less), and watch the
+  patience candle: every line burns it, and if it burns out they all go
+  home. The end card shows the best deal they'd have taken and the gold
+  per payday left on the table, which sets the stars.
   Every game is different: a crew of 3 to 5 from a big cast (any of them
   can be the spokes-helper), each with their own tastes, maybe a quirk
-  (hates hats, loves bad jokes, a chatterbox, holds a grudge...) or
-  something they can't stand, a week that changes things (a heatwave, a
-  rainy week, a tight budget, a rival farm hiring...), three of nine jokes,
-  and a surprise partway through. Five levels, from Easy Crew to The
-  Toughest Crew in Candy Land: 3 stars opens the next one.
+  (hates hats, loves bad jokes, a chatterbox, holds a grudge...), a week
+  that changes things (a heatwave, a rainy week, a tight budget, a rival
+  farm hiring, the Harvest Festival...), three of nine jokes, and a
+  surprise partway through. On its own the page has five levels, from Easy
+  Crew to The Toughest Crew in Candy Land: 3 stars opens the next one.
   On the farm, strikes are part of every farm started from 0.13.0 on
   (including "Start over"). Farms already in progress stay as they were:
   only one farmer's older farm has them, matched by farm name
@@ -88,7 +99,13 @@ Live at **https://jackfhebert.github.io/Sprinkle-farm-2/**, published from
   fair raise" sends everyone back to work at normal speed with a raise of
   4. A bigger farm brings a tougher crew. The deal sets each helper's pace and wage (paid every minute,
   shown under Gold, growing with the farm), and gives top hats and a
-  Foreman's star. Helpers who quit leave the farm.
+  Foreman's star. What the farm asked for counts too: a no-strike promise
+  puts the next strike off by 10 minutes, and Festival Saturdays and
+  singing make the crew work a bit harder (singers get music notes). A
+  Snack Shack, or any silly thing you agreed to, goes up on the farm on a
+  tile of its own, like a gummy statue (tap it and it wobbles); a farm only
+  ever gets one of each, so the next crew demands something else. Helpers
+  who quit leave the farm.
 - **Bedtime**: helpers sleep from 8 pm to 6 am by the player's own clock.
   They nap where they stand, tucked in with a nightcap: no farm work, no
   chasing raiders, no wages and no strikes. The farmer's own taps still
@@ -105,8 +122,9 @@ Live at **https://jackfhebert.github.io/Sprinkle-farm-2/**, published from
   the puzzles: each brings its own candy down the chute, pays a reward and
   unlocks the next tool; the last two are against the clock and need a
   Splitter and two Glazers (one is too slow: the bottleneck). Every order
-  has a Hint, "?" opens How it works (shown the first time), and dotted
-  arrows show the first belt route. Every 4th harvest also rides the belts
+  has a Hint, "?" opens How it works (shown the first time), and on the
+  first order the Hint also shows dotted arrows along the belt route (the
+  floor starts empty apart from the rocks). Every 4th harvest also rides the belts
   while one is connected to the chute; a jammed chute sends harvests
   straight to gold, so nothing is lost.
 - **Disasters** (in the farm's menu, for every farmer): silly candy
@@ -127,7 +145,7 @@ Live at **https://jackfhebert.github.io/Sprinkle-farm-2/**, published from
   Blizzard** (shovel the snow for snow candy), **Lollipop Lightning** (tap
   the clouds into rain clouds that ripen crops; a zap sometimes turns a
   crop golden) and a **Dino Egg** (catch the baby dino 3 times and it
-  follows the farmer around as a pet, up to 3). Helpers help clean up
+  follows the farmer around as a pet, up to 25; a big herd parades three abreast). Helpers help clean up
   floods, snow, gum and goo. Each lasts under a minute and only
   costs some crops: never land, helpers or gold. Beating one pays a bonus
   and counts on the menu. "Surprise disasters" (off by default) brings one
@@ -164,7 +182,7 @@ play.html            the game
 v1.html              the original v1, rebuilt
 art-lab.html         art lab
 fox-lab.html         Fox Round-Up prototype
-strike-lab.html      The Big Table prototype (helper strike negotiation)
+strike-lab.html      The Big Table (helper strike haggling; the farm opens it too)
 js/version.js        APP_VERSION, shown on screen
 js/game/             the game: rules.js (pure rules), save.js (autosave),
                      camera.js (pan/zoom maths), render.js (2.5D drawing
@@ -182,8 +200,9 @@ js/farmgrowth.js     island farm layout and growth (pure): 100 islands
 js/foxlab/           the Fox Round-Up prototype: round.js (pure rules),
                      scene.js (golden-hour diorama drawing), howto.js
                      (How to play pages and demos), main.js
-js/strikelab/        the Big Table prototype: talk.js (pure rules: dialog
-                     tree, deals, votes), scene.js (the barn), main.js
+js/strikelab/        the Big Table: haggle.js (pure rules: dialog, offers
+                     and counter-offers, votes, the ledger), scene.js (the
+                     barn), haggle-main.js (the page)
 js/art/              all art, drawn in code
 test/                unit tests
 docs/PRD-v1.md       what v1 was (retrospective)
