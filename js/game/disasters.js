@@ -341,7 +341,7 @@ export const DINO_SPEED = 0.1;
 export const DINO_CATCHES = 3;
 export const DINO_NIBBLE = 8;
 export const DINO_STAY = 380;
-export const MAX_PETS = 3;
+export const MAX_PETS = 25;
 export const DISASTER_MAX = 600;   // a minute, tops
 
 let nextId = 1;

@@ -144,11 +144,15 @@ export function drawWorld(ctx, game, cam, w, h, now, ui) {
     const pos = farmerPos(f, now);
     const c = at(pos.x, pos.y);
     const act = (now - f.actAt) / 350;
-    // Pet dinos trot along behind the farmer.
-    for (let i = 0; i < (game.pets || 0); i++) {
-      const behind = (i + 1) * 0.55;
+    // Pet dinos trot along behind the farmer: in single file, or for a big
+    // herd, a parade three abreast (so 25 of them don't stretch off-screen).
+    const pets = game.pets || 0;
+    const abreast = pets > 3 ? 3 : 1;
+    for (let i = 0; i < pets; i++) {
+      const row = Math.floor(i / abreast), col = i % abreast;
+      const behind = (row + 1) * (abreast > 1 ? 0.45 : 0.55);
       const px = pos.x - (pos.dir || 1) * behind;
-      const py = pos.y + 0.18 * (i % 2 ? -1 : 1);
+      const py = pos.y + (abreast > 1 ? (col - 1) * 0.3 : 0.18 * (i % 2 ? -1 : 1));
       const pc = at(px, py);
       items.push({ gy: py + 0.6, draw: () => drawDino(ctx, pc.x, pc.y + view.D * 0.12, view.s, t + i * 0.7, { pet: true, dir: pos.dir || 1, color: PET_COLORS[i % PET_COLORS.length], still: !pos.hop }) });
     }

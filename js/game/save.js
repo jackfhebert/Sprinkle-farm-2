@@ -4,7 +4,7 @@
 // so they carry on growing while the game is closed. Version 1 saves from
 // before M5 load fine: the newer fields (collection, crop pick, sound,
 // brambles, golden crops) just take their defaults.
-import { newGame, makeHelper, TILE, ISLAND_OF, CROP_ORDER, GROW_MS, DISASTERS, PROP_IDS, key } from './rules.js';
+import { newGame, makeHelper, TILE, ISLAND_OF, CROP_ORDER, GROW_MS, DISASTERS, PROP_IDS, MAX_PETS, key } from './rules.js';
 import { ISLANDS, LAYOUT, newFarm, grow } from '../farmgrowth.js';
 import { readFactory } from './factory.js';
 
@@ -180,7 +180,7 @@ export function deserialize(text) {
     }
     return h;
   });
-  s.pets = Math.min(3, Math.floor(num(data.pets, 0, 0)));
+  s.pets = Math.min(MAX_PETS, Math.floor(num(data.pets, 0, 0)));
   s.factory = readFactory(data.factory, CROP_ORDER);
   const dz = data.disasters;
   if (dz && typeof dz === 'object') {

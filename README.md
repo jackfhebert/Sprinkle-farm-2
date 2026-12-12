@@ -144,7 +144,7 @@ Live at **https://jackfhebert.github.io/Sprinkle-farm-2/**, published from
   Blizzard** (shovel the snow for snow candy), **Lollipop Lightning** (tap
   the clouds into rain clouds that ripen crops; a zap sometimes turns a
   crop golden) and a **Dino Egg** (catch the baby dino 3 times and it
-  follows the farmer around as a pet, up to 3). Helpers help clean up
+  follows the farmer around as a pet, up to 25; a big herd parades three abreast). Helpers help clean up
   floods, snow, gum and goo. Each lasts under a minute and only
   costs some crops: never land, helpers or gold. Beating one pays a bonus
   and counts on the menu. "Surprise disasters" (off by default) brings one

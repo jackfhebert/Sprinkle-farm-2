@@ -123,6 +123,9 @@ test('2.5D world: brambles, smothered and golden crops, every effect, ground cac
     const ctx = fakeCtx();
     drawWorld(ctx, s, { cx: 0, cy: 0, b }, 1280, 720, now, ui);
     assert.deepEqual(ctx.__bad, [], `tile ${b}px`);
+    // A whole herd of pet dinos (up to MAX_PETS) parading behind the farmer.
+    for (const pets of [1, 3, 4, G.MAX_PETS]) drawWorld(ctx, { ...s, pets }, { cx: 0, cy: 0, b }, 1280, 720, now, ui);
+    assert.deepEqual(ctx.__bad, [], `tile ${b}px with pets`);
   }
   // Ground cache: drawn once, reused until tiles or camera change.
   const gctx = fakeCtx();
