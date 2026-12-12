@@ -1,6 +1,9 @@
 # Sprinkle Farm — v2 PRD
 
-**Status:** Draft for review.
+**Status:** Milestones M0–M5 are built and live (version 0.22.2, December
+2026). Features added after the original plan are in §12, and what's next is
+in §13. The sections below were the plan; where the build differs, a
+**Built:** note says how.
 **Baseline:** [PRD-v1.md](PRD-v1.md) describes the shipped game. Anything not
 changed here keeps its v1 behaviour.
 
@@ -56,7 +59,9 @@ Design principles, in priority order:
 - Real 3D / WebGL engine, 3D models, free camera rotation.
 - Accounts, cloud saves, leaderboards, multiplayer, ads or purchases.
 - Mobile-first design (it should *work* on a tablet, but isn't optimised for one).
-- Day/night cycles, weather, seasons.
+- Day/night cycles, weather, seasons. (**Built anyway, in small ways:**
+  helpers sleep at night and the Fox Round-Up has night and rainy rounds;
+  see §12.)
 
 ---
 
@@ -72,6 +77,9 @@ Design principles, in priority order:
   `CLAUDE.md` (agent rules: never push to `main`, bump `APP_VERSION`, keep
   changes scoped, same as Memory-game), `.gitignore`, `LICENSE` (choice in
   §11), `docs/` (PRDs, design notes).
+- **Built:** the layout ended up as `js/game/` (rules, save, render, HUD),
+  `js/art/`, `js/farmgrowth.js` and one folder per side game; see the
+  README's Project layout. No `LICENSE` file yet (§11).
 - Suggested layout:
 
   ```
@@ -98,7 +106,8 @@ Design principles, in priority order:
 
 `APP_VERSION` in `js/version.js`, shown small on screen (e.g. on the title
 card or in a corner), bumped with every behaviour change: patch for fixes,
-minor for features. v2 launches as **2.0.0**.
+minor for features. v2 launches as **2.0.0**. **Built:** shown on the
+"Who's farming?" screen; still 0.x, as the 2.0.0 launch hasn't been called.
 
 ### A3. Testing
 
@@ -242,6 +251,9 @@ over your crops. Click one to rip it out."**
 - Spread and arrival rates are tuning knobs. The art lab runs them faster
   (spreading every 4.5 s) so the behaviour is visible during review.
 
+**Built:** crop picker (the Planting bar), golden crops and the Candy
+Collection book. Watering can and named helpers were not built.
+
 ### 6.6 Unchanged from v1
 
 Core loop (§4 of v1), crop values and the prime-number unlock rule, Plow and
@@ -283,8 +295,14 @@ in budget, and give kids a collection to show off.
 | 9 | Rocket | 138 |
 | 10 | Dinosaur | 219 |
 | 11 | USA (kept from v1) | 275 |
-| 12 | Candy Castle (finale) | 442 |
-| | **Total** | **1,900** (plus 51 bridge tiles) |
+| 12 | Candy Castle | 442 |
+| 13–99 | 87 more shapes: Moon, Cloud, Mushroom, Candy Cane, Cat, Bunny, Whale, Turtle… | 72–236 each |
+| 100 | "100" (finale) | |
+| | **Total** | **14,908** (the first 12: 1,900) |
+
+**Built:** islands 13–100 were added in 0.21.0 (decided: the younger kid
+wanted many more islands, with 100 as the goal). Sizes grow from about 80
+tiles to about 240 toward the end. The first 12 are unchanged.
 
 v1's circle, triangle and globe are dropped. Star and USA stay.
 
@@ -313,20 +331,31 @@ v1's circle, triangle and globe are dropped. Star and USA stay.
   meaningful as early ones.
 - Cost scales per tile owned (for example `25 × 1.07^tilesOwned` per chunk;
   to be tuned so the pace is roughly like v1's level costs).
+  **Built** (`landCost` in `js/game/rules.js`): a chunk costs
+  `LAND_CYCLES` (0.5) × tiles owned × "par", the value of one harvest of
+  the crop and Plow level a player usually has at that size. Par climbs the
+  crop ladder over the first 12 islands. Past the Candy Castle there are no
+  new crops, so income levels off: land there costs `NEW_ISLAND_PRICE`
+  (15%) of the castle's price, and chunks stop growing (22 tiles).
+  Simulated time to island 100: about 4 hours for a perfect player and about
+  8 for a kid (the castle takes about 1–2 of those). The knobs were halved
+  twice in 0.22.x after play-testing felt too slow.
 - New tiles **pop in** with a small rise-and-bounce animation and a puff of
   grass.
 - An **island progress meter** in the HUD: island icon, name and percent
   ("Heart island: 60%").
 - **Completing an island** plays a celebration (confetti, a banner such as
-  "You grew a Heart island!") and pays a one-time bonus. The next island's
+  "You grew a Heart island!") and pays a one-time bonus. **Built:** 3
+  chunks' worth on the first 12 islands, 1 after that (with 3, small late
+  islands paid for themselves). The next island's
   shape appears as a faint dotted outline in the sky as soon as its bridge is
   laid.
 
 ### 7.4 End state
 
-After the Candy Castle the farm stops growing (the button reads "Farm
-complete!"). About 1,900 farmable tiles is the upper bound, which keeps
-rendering and the simulation cheap. Possible future: more islands.
+After the last island the farm stops growing (the button reads "Farm
+complete!"). **Built:** the last island is now island 100, the "100" island,
+so the farm tops out at 14,908 farmable tiles.
 
 ### 7.5 Camera
 
@@ -486,7 +515,10 @@ Chunky, candy-coloured, rounded buttons with icons. Minimum 14 px text.
 ### 8.7 Performance
 
 Target 60 fps on a typical home laptop at the maximum farm size
-(about 1,950 tiles including bridges, plus 30 sprites). Techniques: pre-render static tile
+(about 1,950 tiles including bridges, plus 30 sprites). **Built:** with 100
+islands the whole-farm view draws tiles under 8 px as flat squares
+(`FLAT_T` in `js/art/tiles.js`), which keeps it about as fast as the
+12-island farm was. Techniques: pre-render static tile
 geometry to an offscreen canvas, redrawn only when tiles change; cull
 off-screen objects; cap particle counts. Respect `prefers-reduced-motion` by
 reducing sway, shake and particles.
@@ -529,6 +561,8 @@ Sound effects are **in v2** (decided). No background music in v2.
 
 Each milestone is shippable and bumps `APP_VERSION`.
 
+All six are done.
+
 | # | Milestone | Contents | Acceptance |
 |---|---|---|---|
 | M0 | **Repo foundation** | README, CLAUDE.md, .gitignore, LICENSE, package.json, CI running `npm test`, deploy pipeline | CI green on an empty test; deploy serves a placeholder |
@@ -551,16 +585,51 @@ M3 and M4 are independent and can be done in either order.
 | Farm shapes | A chain of shaped islands joined by candy-cane bridges: heart → … → Candy Castle (§7) |
 | Repo visibility | Public, for free GitHub Pages (§A4) |
 | Blackberry Bramble | Added: a wild plant that spreads until ripped out, including over crops, which pause underneath until freed; worth little gold (§6.5) |
+| Small mechanics | Crop picker, golden crops, Candy Collection book (§6.4) |
+| Projection | Oblique ¾ top-down (§8.1) |
+| After the Candy Castle | 88 more islands, to island 100 (§7.2) |
+| Land prices | Cheaper than first built: about 8 hours of kid play to island 100 (§7.3) |
+| Players | Several farms, one per player, chosen on "Who's farming?" (§12) |
+| Kid names | Never written in code, commits or docs; per-player features match a hash of the farm name (`js/game/strikefarm.js`) |
 
 ## 11. Open questions
 
 1. **License:** MIT, all rights reserved, or none for now? (More relevant now
    the repo is public: with no license, others can view but not reuse the
-   code.)
-2. **Which §6.4 mechanics** are in v2? Recommended: crop picker, golden crops,
-   collection book.
-3. **Projection:** oblique ¾ top-down (recommended; keeps the grid and shape
-   bitmaps readable) or true isometric diamonds?
-4. **v1 saves:** v1 had no saves, so nothing to migrate. Does anyone want a
+   code.) Still no `LICENSE` file.
+2. **v1 saves:** v1 had no saves, so nothing to migrate. Does anyone want a
    "start with a head start" option to skip the early game?
-5. **After the Candy Castle:** stop (current plan), or add more islands later?
+3. **The 2.0.0 launch:** when does 0.x become 2.0.0?
+
+(Answered and moved to §10: which §6.4 mechanics, the projection, and what
+comes after the Candy Castle.)
+
+---
+
+## 12. Added after the plan
+
+Each came from a family request, and the README describes each one in more
+detail. All follow §2: nothing wipes progress.
+
+| Feature | Version | Where | In short |
+|---|---|---|---|
+| **Players** | before 0.9 | `js/game/players.js`, `picker.js` | "Who's farming?": one farm per player, with a name and a favourite-candy picture; rename, remove or start over. |
+| **Fox Round-Up** | 0.9–0.19 | `fox-lab.html`, `js/foxlab/` | A bonus hide-and-seek game: spot hidden foxes in a candy field and catch them. Offered on the farm by some fox groups once a farm reaches its 2nd island; pays gold. Golden-hour, rainy and night rounds; at night, skunks and opossums hide too and shouldn't be caught. |
+| **The Big Table** (helper strikes) | 0.10–0.13 | `strike-lab.html`, `js/strikelab/` | Monkey Island–style negotiation: pick lines (4 at most), find out what each helper wants, then build a deal most of them vote for. On the farm, a crew of 4 goes on strike now and then once a farm has 4+ helpers; a "Skip: fair raise" button avoids the talking. Five difficulty levels. |
+| **Bedtime** | 0.16–0.17 | `js/game/rules.js` | Helpers sleep 8 pm–6 am by the player's clock: no work, wages or strikes. |
+| **Disasters** | 0.14–0.18 | `js/game/disasters.js` | 13 silly disasters set off on purpose from the menu (UFO, Sugarquake, Gummy Monster, tornado, flood, meteors, snail, volcano, blob, robot, blizzard, lightning, dino egg). Each is beaten by tapping, costs a few crops at most, and pays a bonus. Optional surprise disasters. |
+| **Candy Factory** | 0.20–0.22 | `js/game/factory.js`, `factoryui.js` | A tiny Factorio-like puzzle beside the farm, for one player (matched by name hash). Every 4th harvest drops down a chute; lay belts around rocks to the shop, and use Glazers, Wrappers and a Splitter. Six orders teach it, the last two timed. |
+| **100 islands** | 0.21–0.22 | `js/farmgrowth.js` | §7.2–7.4. |
+
+## 13. Next / parked
+
+- **Big Table diplomacy redesign** (parked, waiting on a decision): the crew
+  gets best friends (who vote together) and rivals (who hate agreeing),
+  you can privately promise a helper their favourite thing for their vote
+  (kept promises build trust, broken ones the whole crew hears about), hats
+  only win over show-offs, and the end card gives reputation stars. A
+  first cut of the rules and tests exists but isn't on any branch yet.
+- **Candy Factory:** more orders or a bigger floor once the first six are
+  done.
+- **Land price tuning:** revisit after more play (§7.3).
+- Open questions in §11.
