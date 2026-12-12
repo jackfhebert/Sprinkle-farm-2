@@ -302,7 +302,7 @@ test('tapping a clump\'s own bushes picks that clump, even in the back row', () 
   }
 });
 
-test('weather: night by the local clock (before 7am, from 5pm), otherwise golden hour or sometimes rain', async () => {
+test('weather: night by the local clock (before 7am, from 5pm), otherwise golden hour or sometimes rain or snow', async () => {
   const W8 = await import('../js/foxlab/weather.js');
   const at = (h, m = 0) => new Date(2026, 11, 10, h, m);
   for (const h of [0, 3, 6]) assert.equal(W8.pickWeather(at(h, 59), () => 0.9), 'night', `${h}:59`);
@@ -310,18 +310,25 @@ test('weather: night by the local clock (before 7am, from 5pm), otherwise golden
   for (const h of [7, 12, 16]) {
     assert.equal(W8.pickWeather(at(h), () => 0.9), 'golden', `${h}:00`);
     assert.equal(W8.pickWeather(at(h), () => 0.1), 'rain', `${h}:00 rain`);
+    assert.equal(W8.pickWeather(at(h), () => 0.25), 'snow', `${h}:00 snow`);
   }
   assert.equal(W8.pickWeather(at(23), () => 0.9, 'rain'), 'rain', '?weather= wins');
-  assert.equal(W8.pickWeather(at(12), () => 0.9, 'snow'), 'golden', 'unknown ?weather= is ignored');
+  assert.equal(W8.pickWeather(at(12), () => 0.9, 'snow'), 'snow', '?weather=snow works');
+  assert.equal(W8.pickWeather(at(12), () => 0.9, 'hail'), 'golden', 'unknown ?weather= is ignored');
   const rng = seeded(9);
-  let rain = 0;
-  for (let i = 0; i < 3000; i++) rain += W8.pickWeather(at(12), rng) === 'rain';
-  assert.ok(rain > 800 && rain < 1200, `about a third rainy (${rain})`);
+  let rain = 0, snow = 0;
+  for (let i = 0; i < 3000; i++) {
+    const w = W8.pickWeather(at(12), rng);
+    rain += w === 'rain';
+    snow += w === 'snow';
+  }
+  assert.ok(rain > 380 && rain < 620, `about a sixth rainy (${rain})`);
+  assert.ok(snow > 380 && snow < 620, `about a sixth snowy (${snow})`);
   for (const w of W8.WEATHERS) assert.ok(W8.END_TITLE[w]);
 });
 
-test('rainy and night rounds draw every phase cleanly (rainbow, moon, lantern, fireflies)', () => {
-  for (const weather of ['rain', 'night', 'golden']) {
+test('rainy, snowy and night rounds draw every phase cleanly (rainbow, snow, moon, lantern, fireflies)', () => {
+  for (const weather of ['rain', 'snow', 'night', 'golden']) {
     const made = [];
     const scene = createScene((w, h) => { const c = { width: w, height: h, ctx: fakeCtx(), getContext() { return this.ctx; } }; made.push(c); return c; }, { weather });
     assert.equal(scene.weather, weather);
@@ -337,6 +344,10 @@ test('rainy and night rounds draw every phase cleanly (rainbow, moon, lantern, f
       scene.draw(ctx, s, 900, 600, now);
     }
     assert.equal(s.phase, 'end');
+    if (weather === 'snow') {
+      const n = scene.printCounts;
+      assert.ok(n.paw + n.babypaw > 0, 'foxes leave paw prints in the snow');
+    } else assert.deepEqual(scene.printCounts, { paw: 0, babypaw: 0, boot: 0 }, 'prints only in snow');
     assert.deepEqual(ctx.__bad, [], weather);
     for (const m of made) assert.deepEqual(m.ctx.__bad, [], `${weather} sprites`);
   }
@@ -347,6 +358,30 @@ test('rainy and night rounds draw every phase cleanly (rainbow, moon, lantern, f
   assert.equal(scene.weather, 'night');
   scene.setWeather('hail');
   assert.equal(scene.weather, 'golden');
+});
+
+test('snow: the farmer leaves boot prints, and a new round starts with fresh snow', () => {
+  const scene = createScene((w, h) => ({ width: w, height: h, getContext: () => fakeCtx() }), { weather: 'snow' });
+  const ctx = fakeCtx();
+  const rng = seeded(5);
+  const s = R.newRound(rng);
+  const run = (secs) => {
+    for (let t = 0; t < secs; t += 1 / 10) {
+      R.step(s, 1 / 10, rng);
+      R.takeEvents(s);
+      scene.update(s, 1 / 10, 900, 600);
+    }
+  };
+  run(R.INTRO_SECS + 0.5);
+  assert.equal(scene.printCounts.boot, 0);
+  R.tapGround(s, s.farmer.x + 400, s.farmer.z);
+  run(2);
+  assert.ok(scene.printCounts.boot >= 4, `boot prints (${scene.printCounts.boot})`);
+  scene.draw(ctx, s, 900, 600, 5000);
+  assert.deepEqual(ctx.__bad, []);
+  run(0.2);
+  scene.update(R.newRound(rng), 1 / 10, 900, 600);
+  assert.deepEqual(scene.printCounts, { paw: 0, babypaw: 0, boot: 0 });
 });
 
 // ---- Night critters ---------------------------------------------------------------------

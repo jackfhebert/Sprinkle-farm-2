@@ -45,9 +45,12 @@ Live at **https://jackfhebert.github.io/Sprinkle-farm-2/**, published from
   morning or from 5 in the evening (by the player's own clock) it's a
   moonlit **night** Round-Up: stars, fireflies, and the farmer carries a
   lantern. In the daytime it's usually golden hour, and about one round
-  in three is **rainy**: grey clouds, puddles, and a rainbow when the rain
-  stops at the end. `fox-lab.html?weather=rain` (or `night`, `golden`)
-  picks one to try out.
+  in three is wet: half of those are **rainy** (grey clouds, puddles, and
+  a rainbow when the rain stops at the end) and half are **snowy** (falling
+  snow, frosted crops, and footprints: paw prints where the foxes ran,
+  which lead to where they hid, and the farmer's boot prints, all slowly
+  filling in with snow). `fox-lab.html?weather=snow` (or `rain`, `night`,
+  `golden`) picks one to try out.
   At night, two **skunks** and two **opossums** (`js/art/critters.js`) hide
   in the crops too, so grabbing every rustle doesn't pay: look first, and
   only catch the foxes. Bump into a skunk and it sprays (PEE-YOO!): the

@@ -102,7 +102,7 @@ let paused = false;    // true while How to play is open mid-round
 let endShownAt = 0;
 
 // Each round's weather: moonlit when it's dark outside (by your clock),
-// otherwise usually golden hour and sometimes rain. ?weather=rain|night|golden
+// otherwise usually golden hour and sometimes rain or snow. ?weather=rain|snow|night|golden
 // picks one (for trying them out).
 const newWeather = () => pickWeather(new Date(), Math.random, params.get('weather'));
 scene.setWeather(newWeather());

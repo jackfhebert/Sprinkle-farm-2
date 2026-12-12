@@ -23,7 +23,7 @@ const TAU = Math.PI * 2;
  * be huge, towering over the farm like a proper movie monster.
  */
 export const SIZE = Object.freeze({
-  tornado: 4.2, meteor: 5, snail: 6, volcano: 6.4, bubble: 3.5, robot: 7.2, cloud: 4, egg: 6.5, dino: 6.5,
+  tornado: 4.2, meteor: 5, snail: 6, volcano: 6.4, bubble: 5, robot: 7.2, cloud: 4, egg: 6.5, dino: 6.5,
 });
 const CLOUD_UP = 330;
 const tap = (kind, up, r) => ({ up: up * (SIZE[kind] ?? 1), r: r * (SIZE[kind] ?? 1) });

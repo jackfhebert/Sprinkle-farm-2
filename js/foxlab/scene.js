@@ -31,9 +31,10 @@ const rgba = (hex, a) => {
 function theme(o) {
   return {
     ...o,
-    FIELD_FAR: mix(mix(EARTH.grassLight, o.TINT, 0.35), o.SKY_HORIZON, 0.35),
+    FIELD_FAR: o.FIELD_FAR ?? mix(mix(EARTH.grassLight, o.TINT, 0.35), o.SKY_HORIZON, 0.35),
   };
 }
+const SNOW = mix('#ffffff', CANDY.sky, 0.1);
 const THEMES = {
   golden: theme({
     SKY_TOP: mix(CANDY.blueberry, CANDY.grape, 0.55),
@@ -66,6 +67,23 @@ const THEMES = {
     CLOUD: [mix(CANDY.blueberry, CANDY.licorice, 0.35), mix(CANDY.grape, CANDY.licorice, 0.3), mix(CANDY.sky, CANDY.cream, 0.3)],
     GRADE: [[CANDY.sky, 0.35], [CANDY.grape, 0.2], [CANDY.blueberry, 0.35]],
     VIGNETTE: 0.32,
+  }),
+  snow: theme({
+    SKY_TOP: mix(CANDY.blueberry, CANDY.sky, 0.45),
+    SKY_MID: mix(CANDY.sky, CANDY.cream, 0.45),
+    SKY_LOW: mix(CANDY.cream, CANDY.sky, 0.3),
+    SKY_HORIZON: mix(CANDY.cream, '#ffffff', 0.5),
+    SUN: mix(CANDY.cream, '#ffffff', 0.5),
+    WARM: mix(CANDY.cream, CANDY.bubblegum, 0.2),
+    SHADOW: mix(CANDY.blueberry, CANDY.grape, 0.3),
+    TINT: CANDY.sky,
+    FIELD_FAR: mix(SNOW, CANDY.sky, 0.2),
+    FIELD_NEAR: SNOW,
+    SOIL: mix(CANDY.sky, CANDY.blueberry, 0.3),
+    RIM: '#ffffff',
+    CLOUD: [mix(CANDY.sky, CANDY.grape, 0.25), mix(CANDY.cream, CANDY.sky, 0.35), mix(CANDY.cream, '#ffffff', 0.5)],
+    GRADE: [[CANDY.sky, 0.3], [CANDY.bubblegum, 0.12], [CANDY.blueberry, 0.3]],
+    VIGNETTE: 0.26,
   }),
   night: theme({
     SKY_TOP: mix(CANDY.licorice, CANDY.blueberry, 0.25),
@@ -120,7 +138,11 @@ export function createScene(makeCanvas, opts = {}) {
   let lastNow = 0;
   let hover = null;      // what the mouse is over (desktop): { kind, id | i }
   let farmerAt = null;   // farmer's screen spot (for the night lantern)
-  let rainLeft = 1;      // 1 while it rains, down to 0 when it stops
+  let rainLeft = 1;      // 1 while it rains (or snows), down to 0 when it stops
+  const prints = [];     // footprints in the snow: { x, z, dir, kind, side, born }
+  const stepAt = new Map(); // where each walker last left a print
+  let clock = 0;         // seconds, for footprints fading
+  let lastRound = null;
   setWeather(opts.weather);
 
   // ---- Sprites -------------------------------------------------------------------
@@ -153,6 +175,15 @@ export function createScene(makeCanvas, opts = {}) {
     low.addColorStop(1, rgba(SHADOW, 0.35));
     x.fillStyle = low;
     x.fillRect(0, 0, W * R, H * R);
+    if (weather === 'snow') {
+      // A dusting of snow on top of everything.
+      const frost = x.createLinearGradient(0, 0, 0, OY * R);
+      frost.addColorStop(0, rgba(SNOW, 0.55));
+      frost.addColorStop(0.45, rgba(SNOW, 0.2));
+      frost.addColorStop(1, rgba(SNOW, 0));
+      x.fillStyle = frost;
+      x.fillRect(0, 0, W * R, H * R);
+    }
     if (blur) {
       x.fillStyle = rgba(SHADOW, 0.35);
       x.fillRect(0, 0, W * R, H * R);
@@ -183,7 +214,7 @@ export function createScene(makeCanvas, opts = {}) {
     geo.fg = makeForeground();
     geo.filler = makeFiller();
     motes.length = 0;
-    for (let i = 0; i < (weather === 'rain' ? 140 : weather === 'night' ? 26 : 70); i++) {
+    for (let i = 0; i < (weather === 'rain' ? 140 : weather === 'snow' ? 160 : weather === 'night' ? 26 : 70); i++) {
       motes.push({ x: hash(i, 1) * w, y: hash(i, 2) * h, r: 0.8 + hash(i, 3) * 2.2, sp: 4 + hash(i, 4) * 10, ph: hash(i, 5) * TAU });
     }
     return geo;
@@ -253,6 +284,8 @@ export function createScene(makeCanvas, opts = {}) {
     const target = clamp(fm.x + fm.dir * 50, half, FIELD_W - half);
     camX += (target - camX) * Math.min(1, dt * 2.6);
     if (fm.walking) walkPhase += dt * 9;
+    clock += dt;
+    if (weather === 'snow') leavePrints(s);
     // Dust behind running foxes.
     for (const f of s.foxes) {
       if ((f.state === 'dash' || f.state === 'flee') && Math.random() < dt * 14) {
@@ -290,6 +323,66 @@ export function createScene(makeCanvas, opts = {}) {
       }
     }
     for (let i = flies.length - 1; i >= 0; i--) if (flies[i].leaving && flies[i].life > 4) flies.splice(i, 1);
+  }
+
+  // ---- Footprints in the snow ----------------------------------------------------------
+  // Everyone who walks leaves tracks: paw prints for foxes (and critters),
+  // boot prints for the farmer. A fox's tracks lead to where it hid, so
+  // they're a clue. Falling snow slowly fills them in.
+
+  const PRINT_LIFE = 30;    // seconds until the snow has filled a print in
+  const MAX_PRINTS = 400;
+
+  function leavePrints(s) {
+    if (s !== lastRound) { lastRound = s; prints.length = 0; stepAt.clear(); }
+    const walk = (id, x, z, dir, kind, stride) => {
+      const last = stepAt.get(id);
+      if (!last) { stepAt.set(id, { x, z, side: 1 }); return; }
+      if (Math.hypot(x - last.x, (z - last.z) * 400) < stride) return;
+      last.side = -last.side;
+      prints.push({ x, z, dir, kind, side: last.side, born: clock });
+      last.x = x; last.z = z;
+    };
+    for (const f of s.foxes) {
+      if (f.state === 'dash' || f.state === 'flee') walk(`f${f.id}`, f.x, f.z, f.dir, f.type === 'baby' ? 'babypaw' : 'paw', f.type === 'baby' ? 14 : 20);
+      else stepAt.delete(`f${f.id}`);
+    }
+    for (const c of s.critters ?? []) {
+      if (c.state === 'walk') walk(`c${c.id}`, c.x, c.z, c.dir, 'babypaw', 14);
+      else stepAt.delete(`c${c.id}`);
+    }
+    const fm = s.farmer;
+    if (fm.walking && s.phase !== 'intro') walk('farmer', fm.x, fm.z, fm.dir, 'boot', 26);
+    else stepAt.delete('farmer');
+    while (prints.length && (prints.length > MAX_PRINTS || clock - prints[0].born > PRINT_LIFE)) prints.shift();
+  }
+
+  function drawPrints(ctx, w) {
+    ctx.save();
+    for (const q of prints) {
+      const a = 1 - (clock - q.born) / PRINT_LIFE;
+      if (a <= 0) continue;
+      const z = q.z + q.side * 0.008;
+      const k = sc(z), sx = sxOf(q.x, z), sy = syOf(z);
+      if (sx < -20 || sx > w + 20) continue;
+      ctx.fillStyle = rgba(SOIL, 0.45 * a);
+      ctx.beginPath();
+      if (q.kind === 'boot') {
+        ctx.ellipse(sx, sy, 8 * k, 2.8 * k, 0, 0, TAU);
+        ctx.moveTo(sx - q.dir * 9 * k + 3.4 * k, sy);
+        ctx.ellipse(sx - q.dir * 9 * k, sy, 3.4 * k, 2.4 * k, 0, 0, TAU);
+      } else {
+        const m = q.kind === 'babypaw' ? 0.65 : 1;
+        ctx.ellipse(sx, sy, 3.6 * k * m, 1.6 * k * m, 0, 0, TAU);
+        for (let i = -1; i <= 1; i++) {
+          const tx = sx + q.dir * 4.6 * k * m, ty = sy + i * 1.5 * k * m;
+          ctx.moveTo(tx + 1.4 * k * m, ty);
+          ctx.ellipse(tx, ty, 1.4 * k * m, 0.8 * k * m, 0, 0, TAU);
+        }
+      }
+      ctx.fill();
+    }
+    ctx.restore();
   }
 
   // ---- Reacting to round events -------------------------------------------------------
@@ -394,6 +487,7 @@ export function createScene(makeCanvas, opts = {}) {
     drawFarRows(ctx, w, p);
     drawGround(ctx, w, h, t, p);
     if (weather === 'rain') drawPuddles(ctx, w, t);
+    if (weather === 'snow') drawPrints(ctx, w);
     drawField(ctx, s, t);
     drawParticles(ctx, t);
     drawForeground(ctx, s, t);
@@ -507,14 +601,14 @@ export function createScene(makeCanvas, opts = {}) {
 
   /** Streaky clouds: pink and gold at sunset, big and grey in the rain, dark wisps at night. */
   function drawClouds(ctx, w, h, t, lift) {
-    const n = weather === 'rain' ? 9 : weather === 'night' ? 4 : 6;
-    const big = weather === 'rain' ? 1.6 : 1;
+    const n = weather === 'rain' ? 9 : weather === 'snow' ? 8 : weather === 'night' ? 4 : 6;
+    const big = weather === 'rain' ? 1.6 : weather === 'snow' ? 1.4 : 1;
     const alpha = weather === 'night' ? 0.6 : 1;
     for (let i = 0; i < n; i++) {
       const cw = (160 + hash(i, 1) * 220) * geo.u * big;
       const span = w + cw * 2;
       const cx = ((hash(i, 2) * span + t * (4 + i * 1.5) - (camX - FIELD_W / 2) * 0.03 * geo.u) % span + span) % span - cw;
-      const cy = lift + h * (weather === 'rain' ? 0.02 + hash(i, 3) * 0.3 : 0.06 + hash(i, 3) * 0.26);
+      const cy = lift + h * (weather === 'rain' || weather === 'snow' ? 0.02 + hash(i, 3) * 0.3 : 0.06 + hash(i, 3) * 0.26);
       const ch = (12 + hash(i, 4) * 10) * geo.u * big;
       const cg = ctx.createLinearGradient(0, cy - ch, 0, cy + ch);
       cg.addColorStop(0, rgba(TH.CLOUD[0], 0.55 * alpha));
@@ -622,7 +716,7 @@ export function createScene(makeCanvas, opts = {}) {
       ctx.fillRect(0, y - 3 * sc(z), w, 2 * sc(z));
     }
     // Grass tufts, stable in the world (so they slide with the camera).
-    for (let i = 0; i < 260; i++) {
+    for (let i = 0; i < (weather === 'snow' ? 70 : 260); i++) {
       const z = hash(i, 11) * 1.1;
       const x = hash(i, 12) * FIELD_W;
       const sx = sxOf(x, z);
@@ -1028,7 +1122,7 @@ export function createScene(makeCanvas, opts = {}) {
         case 'dust': {
           const r = p.size * k * (1 + p.life * 1.5);
           ctx.globalAlpha = fade * 0.45;
-          ctx.fillStyle = mix(CANDY.cookie, SUN, 0.4);
+          ctx.fillStyle = weather === 'snow' ? SNOW : mix(CANDY.cookie, SUN, 0.4);
           ctx.beginPath();
           ctx.arc(0, 0, r, 0, TAU);
           ctx.fill();
@@ -1177,6 +1271,7 @@ export function createScene(makeCanvas, opts = {}) {
       ctx.fill();
     }
     if (weather === 'rain') drawRain(ctx, w, h, t);
+    if (weather === 'snow') drawSnow(ctx, w, h, t);
     // Pollen drifting in the light.
     for (const m of weather === 'golden' ? motes : []) {
       m.y -= m.sp * 0.016;
@@ -1258,6 +1353,21 @@ export function createScene(makeCanvas, opts = {}) {
       ctx.lineTo(x + len * 0.18, y - len);
     }
     ctx.stroke();
+  }
+
+  /** Big soft snowflakes drifting down (screen space), stopping as the round ends. */
+  function drawSnow(ctx, w, h, t) {
+    if (rainLeft <= 0) return;
+    ctx.fillStyle = rgba('#ffffff', 0.85 * rainLeft);
+    ctx.beginPath();
+    for (const m of motes) {
+      const r = (1.2 + m.r * 1.1) * (geo.u + 0.3);
+      const y = ((m.y + t * (26 + m.sp * 5) * (geo.u + 0.4)) % (h + 20)) - 10;
+      const x = ((m.x + Math.sin(t * 0.8 + m.ph) * 14 * geo.u + t * 6) % (w + 20) + w + 20) % (w + 20) - 10;
+      ctx.moveTo(x + r, y);
+      ctx.arc(x, y, r, 0, TAU);
+    }
+    ctx.fill();
   }
 
   /** Fireflies blinking over the night field. */
@@ -1346,11 +1456,13 @@ export function createScene(makeCanvas, opts = {}) {
     update, draw, onEvent, hitTest, setWeather,
     get weather() { return weather; },
     /** Forget the last round's effects (call when a new round starts). */
-    reset() { parts.length = 0; texts.length = 0; popped.clear(); hover = null; farmerAct = -1e9; },
+    reset() { parts.length = 0; texts.length = 0; popped.clear(); hover = null; farmerAct = -1e9; prints.length = 0; stepAt.clear(); },
     set hover(h) { hover = h; },
     get camX() { return camX; },
     set camX(v) { camX = v; },
     get particleCount() { return parts.length; },
+    /** Footprints in the snow, by kind: { paw, babypaw, boot }. */
+    get printCounts() { const n = { paw: 0, babypaw: 0, boot: 0 }; for (const q of prints) n[q.kind]++; return n; },
   };
 }
 
