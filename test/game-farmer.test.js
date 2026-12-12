@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { walkTo, farmerPos, ONE_STEP_MS, MAX_WALK_MS } from '../js/game/farmer.js';
+import { walkTo, farmerPos, herdSpots, landTest, ONE_STEP_MS, MAX_WALK_MS } from '../js/game/farmer.js';
 
 // Two 2x2 islands, (0..1, 0..1) and (5..6, 0..1), joined by a bridge along
 // y = 1 at x = 2..4. Straight across from (1,0) to (5,0) is over the sky.
@@ -63,4 +63,32 @@ test('with no route he still gets there (straight line fallback)', () => {
   let f = walkTo(game, null, 9, 9, 0); // off the farm, e.g. after New Farm
   f = walkTo(game, f, 0, 0, 0);
   assert.deepEqual(f.pts, [[9, 9], [0, 0]]);
+});
+
+test('pet dinos: any number trot behind the farmer, and none float off the edge of an island', () => {
+  // Wide open land: everyone in formation behind him (he faces right, so they're to his left).
+  const open = () => true;
+  const few = herdSpots({ x: 10, y: 10, dir: 1 }, 3, open);
+  assert.equal(few.length, 3);
+  for (const p of few) assert.ok(p.x < 10, 'behind him');
+  const herd = herdSpots({ x: 10, y: 10, dir: 1 }, 200, open);
+  assert.equal(herd.length, 200);
+  const width = Math.max(...herd.map((p) => p.y)) - Math.min(...herd.map((p) => p.y));
+  const length = 10 - Math.min(...herd.map((p) => p.x));
+  assert.ok(length < 10, `a big herd stays close (${length.toFixed(1)} tiles long, ${width.toFixed(1)} wide)`);
+  // A small island (3×3 around 10,10) with the farmer on its left edge facing
+  // right: formation spots behind him would be over the sky.
+  const tile = (x, y) => Math.abs(x - 10) <= 1 && Math.abs(y - 10) <= 1;
+  const island = landTest(tile);
+  assert.equal(island(9, 10), true);
+  assert.equal(island(8.6, 10), false, 'hanging over the left edge');
+  assert.equal(island(9.5, 10), true, 'between two land tiles is fine');
+  for (const n of [1, 5, 25, 80]) {
+    const spots = herdSpots({ x: 9, y: 10, dir: 1 }, n, island);
+    assert.equal(spots.length, n);
+    for (const p of spots) assert.ok(island(p.x, p.y), `${n} pets: ${p.x.toFixed(2)},${p.y.toFixed(2)} is on land`);
+  }
+  // On a roomy enough island they don't pile up on one spot.
+  const spots = herdSpots({ x: 9, y: 10, dir: 1 }, 25, island);
+  assert.equal(new Set(spots.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`)).size, 25);
 });

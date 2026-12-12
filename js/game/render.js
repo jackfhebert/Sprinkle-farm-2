@@ -6,10 +6,10 @@
 //
 // Static ground is cached in an offscreen canvas (ui.ground) and redrawn
 // only when the tiles or the camera change (§8.7).
-import { farmerPos } from './farmer.js';
+import { farmerPos, herdSpots, landTest } from './farmer.js';
 import { ISLANDS } from '../farmgrowth.js';
 import {
-  TILE, GROW_MS, growth, isReady, isBramble, key, shownIsland, farmComplete, UFO_HITS, UFO_BEAM, MONSTER_FEED, CRACK_WORK,
+  TILE, GROW_MS, growth, isReady, isBramble, key, walkable, shownIsland, farmComplete, UFO_HITS, UFO_BEAM, MONSTER_FEED, CRACK_WORK,
   TORNADO_HITS, SNAIL_FULL, VOLCANO_WIN, ROBOT_BUTTONS, ROBOT_BLINK, DINO_CATCHES, DINO_HATCH, disasterTargets,
 } from './rules.js';
 import { drawUfo, drawCrack, drawMonster, drawStatue } from '../art/disasters.js';
@@ -145,17 +145,14 @@ export function drawWorld(ctx, game, cam, w, h, now, ui) {
     const c = at(pos.x, pos.y);
     const act = (now - f.actAt) / 350;
     // Pet dinos trot along behind the farmer: in single file, or for a big
-    // herd, a parade three abreast (so 25 of them don't stretch off-screen).
+    // herd, a parade that widens as it grows. Near an island's edge they
+    // gather on the land around him rather than float over the sky.
     const pets = game.pets || 0;
-    const abreast = pets > 3 ? 3 : 1;
-    for (let i = 0; i < pets; i++) {
-      const row = Math.floor(i / abreast), col = i % abreast;
-      const behind = (row + 1) * (abreast > 1 ? 0.45 : 0.55);
-      const px = pos.x - (pos.dir || 1) * behind;
-      const py = pos.y + (abreast > 1 ? (col - 1) * 0.3 : 0.18 * (i % 2 ? -1 : 1));
-      const pc = at(px, py);
-      items.push({ gy: py + 0.6, draw: () => drawDino(ctx, pc.x, pc.y + view.D * 0.12, view.s, t + i * 0.7, { pet: true, dir: pos.dir || 1, color: PET_COLORS[i % PET_COLORS.length], still: !pos.hop }) });
-    }
+    const onLand = landTest((x, y) => walkable(game, x, y));
+    herdSpots(pos, pets, onLand).forEach((p, i) => {
+      const pc = at(p.x, p.y);
+      items.push({ gy: p.y + 0.6, draw: () => drawDino(ctx, pc.x, pc.y + view.D * 0.12, view.s, t + i * 0.7, { pet: true, dir: pos.dir || 1, color: PET_COLORS[i % PET_COLORS.length], still: !pos.hop }) });
+    });
     items.push({
       gy: pos.y + 0.62,
       draw: () => drawFarmer(ctx, c.x, c.y + view.D * 0.12, view.s, t, {

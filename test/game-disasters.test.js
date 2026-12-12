@@ -233,11 +233,11 @@ test('all thirteen disasters have names and beaten counts, and the new ones are 
   const back = deserialize(serialize(s, T0));
   assert.equal(back.disasters.beaten.dino, 2);
   assert.equal(back.pets, 1);
-  // A big herd saves too (but never more than MAX_PETS).
-  assert.equal(deserialize(serialize({ ...s, pets: 25 }, T0)).pets, 25);
+  // A big herd saves too (there's no limit); a broken count loads as none.
+  assert.equal(deserialize(serialize({ ...s, pets: 300 }, T0)).pets, 300);
   const data = JSON.parse(serialize({ ...s, pets: 25 }, T0));
-  data.pets = 999;
-  assert.equal(deserialize(JSON.stringify(data)).pets, G.MAX_PETS);
+  data.pets = -4;
+  assert.equal(deserialize(JSON.stringify(data)).pets, 0);
 });
 
 test('every new disaster ends by itself within a minute, with nothing lost but crops', () => {
@@ -392,6 +392,8 @@ test('the dino egg hatches; catch the baby three times and it becomes a pet', ()
   [ev, s] = G.takeEvents(s);
   assert.equal(over(ev).beaten, true);
   assert.equal(s.pets, 1);
-  // At most MAX_PETS pets.
-  assert.equal(G.tapDisaster({ ...G.startDisaster(s0, 'dino', T0), pets: G.MAX_PETS, disaster: { ...G.startDisaster(s0, 'dino', T0).disaster, phase: 'run', catches: 2 } }, 'dino', T0).pets, G.MAX_PETS);
+  // No limit: the 26th (and 101st) pet joins the herd too.
+  for (const n of [25, 100]) {
+    assert.equal(G.tapDisaster({ ...G.startDisaster(s0, 'dino', T0), pets: n, disaster: { ...G.startDisaster(s0, 'dino', T0).disaster, phase: 'run', catches: 2 } }, 'dino', T0).pets, n + 1);
+  }
 });

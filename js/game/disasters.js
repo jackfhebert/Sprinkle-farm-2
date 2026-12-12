@@ -341,7 +341,6 @@ export const DINO_SPEED = 0.1;
 export const DINO_CATCHES = 3;
 export const DINO_NIBBLE = 8;
 export const DINO_STAY = 380;
-export const MAX_PETS = 25;
 export const DISASTER_MAX = 600;   // a minute, tops
 
 let nextId = 1;
@@ -784,9 +783,9 @@ export function tapDisaster(s, tid, now, rng = Math.random) {
       if (d.phase !== 'run') return s;
       const catches = d.catches + 1;
       if (catches >= DINO_CATCHES) {
-        const pets = Math.min(MAX_PETS, (s.pets || 0) + 1);
+        const pets = (s.pets || 0) + 1;
         const gold = chestValue(s);
-        return endDisaster({ ...s, pets, gold: s.gold + gold, disaster: { ...d, catches } }, true, { gold, pet: pets > (s.pets || 0) });
+        return endDisaster({ ...s, pets, gold: s.gold + gold, disaster: { ...d, catches } }, true, { gold, pet: true });
       }
       // It giggles and hops away to another spot.
       const spots = Object.values(s.tiles).filter((t) => ISLAND_OF.get(key(t.x, t.y)) === d.island && dist(t, d) >= 2);
