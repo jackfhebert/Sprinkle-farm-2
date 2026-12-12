@@ -18,7 +18,10 @@ Live at **https://jackfhebert.github.io/Sprinkle-farm-2/**, published from
 
 - **Play** (`play.html`): the game, in an angled 2.5D view. The islands
   sit in a candy-blue sea, and every minute or so a pirate ship, a whale
-  or a friendly octopus passes by between them (just scenery). It opens on
+  or a friendly octopus passes by between them, or more rarely a sea
+  legend made friendly: a smiling Kraken with a toy boat, Scylla's six
+  silly sea-dragon heads, or Charybdis the whirlpool, burping bubbles
+  (just scenery). It opens on
   "Who's farming?": each player has their own farm, a name and a
   favourite-candy picture, and can be renamed, removed or started over
   without touching anyone else's farm. Each farm grows island by island (Grow Farm), saves by itself, and keeps crops

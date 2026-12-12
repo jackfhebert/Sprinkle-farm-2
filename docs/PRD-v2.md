@@ -275,7 +275,9 @@ island grows a few tiles at a time. When an island is complete, a
 Tiles, and the crops on them, are never removed.
 **Built (0.28.0):** the islands now sit in a candy-blue **sea** instead
 of the sky, with foam where they meet the water. Now and then a candy
-pirate ship, a whale or a friendly octopus passes by between them
+pirate ship, a whale or a friendly octopus passes by between them, or
+more rarely a friendly sea legend (a smiling Kraken, Scylla's six silly
+heads, Charybdis the burping whirlpool)
 (`js/art/sea.js`, scheduled by `js/game/seavisitors.js`): scenery only,
 never saved and never touching the farm.
 

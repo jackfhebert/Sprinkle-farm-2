@@ -434,7 +434,7 @@ import { drawSea, drawVisitor, VISITOR_KINDS, VISITOR_NAMES } from './art/sea.js
     const { w, h } = size;
     drawSea(ctx, w, h, t, 0, 0, 40);
     const n = VISITOR_KINDS.length;
-    const s = Math.min(w / n / 170, h / 190);
+    const s = Math.min(w / n / 230, h / 200);
     VISITOR_KINDS.forEach((kind, i) => {
       const x = (w / n) * (i + 0.5), y = h - 50;
       drawVisitor(ctx, kind, x, y, s, t + i, i === 1 ? -1 : 1);

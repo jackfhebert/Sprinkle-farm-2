@@ -1,15 +1,19 @@
 // Now and then something passes by on the sea between the islands: a candy
-// pirate ship, a whale or a friendly octopus (art: js/art/sea.js). Pure
+// pirate ship, a whale or a friendly octopus, and now and then (more rarely)
+// a sea legend, made friendly: the Kraken, Scylla or Charybdis (art:
+// js/art/sea.js). Pure
 // scenery: they're not part of the game state, nothing saves them, and they
 // never touch the farm. The renderer keeps one { next, visitor } schedule.
 
-export const VISITOR_KINDS = Object.freeze(['ship', 'whale', 'octopus']);
+export const VISITOR_KINDS = Object.freeze(['ship', 'whale', 'octopus', 'kraken', 'scylla', 'charybdis']);
+/** How often each turns up, relative to the others (the legends are rarer). */
+export const VISITOR_WEIGHTS = Object.freeze({ ship: 2, whale: 2, octopus: 2, kraken: 1, scylla: 1, charybdis: 1 });
 /** Seconds between one leaving and the next appearing. */
 export const VISIT_GAP = Object.freeze([35, 80]);
 /** The first one comes along sooner. */
 export const FIRST_VISIT = Object.freeze([8, 20]);
 /** How long each takes to cross the screen, seconds. */
-export const CROSS_SECS = Object.freeze({ ship: 30, whale: 24, octopus: 20 });
+export const CROSS_SECS = Object.freeze({ ship: 30, whale: 24, octopus: 20, kraken: 30, scylla: 28, charybdis: 36 });
 
 const between = ([a, b], rng) => a + (b - a) * rng();
 
@@ -23,7 +27,9 @@ export function newSchedule(now, rng = Math.random) {
  * just off the other, at a height in the middle of the view.
  */
 export function newVisitor(now, box, rng = Math.random) {
-  const kind = VISITOR_KINDS[Math.floor(rng() * VISITOR_KINDS.length) % VISITOR_KINDS.length];
+  const total = VISITOR_KINDS.reduce((n, k) => n + VISITOR_WEIGHTS[k], 0);
+  let r = rng() * total, kind = VISITOR_KINDS[0];
+  for (const k of VISITOR_KINDS) { if (r < VISITOR_WEIGHTS[k]) { kind = k; break; } r -= VISITOR_WEIGHTS[k]; }
   const dir = rng() < 0.5 ? 1 : -1;
   const pad = 4;
   const y = box.y0 + (box.y1 - box.y0) * (0.25 + 0.5 * rng());

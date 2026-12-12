@@ -244,7 +244,7 @@ test('the sea is drawn under the islands, and a passing visitor draws cleanly ov
   const s = G.newGame();
   const cam = { cx: 1, cy: 1, b: 48 };
   const now = 5e6;
-  for (const kind of ['ship', 'whale', 'octopus']) {
+  for (const kind of ['ship', 'whale', 'octopus', 'kraken', 'scylla', 'charybdis']) {
     const ui = { pops: new Map(), confetti: [], sea: { next: 0, visitor: { kind, dir: -1, x0: 20, x1: -20, y: 0, start: now - 5000, dur: 20000 } } };
     const ctx = fakeCtx();
     drawWorld(ctx, s, cam, 1280, 720, now, ui);
