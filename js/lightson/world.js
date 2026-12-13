@@ -85,6 +85,42 @@ function roundBox(w, h, d, r = 0.08) {
   return g;
 }
 
+/**
+ * A tuft of grass: three curved blades, each a smooth tapering strip, darker
+ * at the root. Normals point up, so blades shade softly from either side.
+ */
+function grassTuft() {
+  const pos = [], nor = [], col = [], idx = [];
+  const SEG = 5;
+  [[0, 0.36, 0.05], [2.1, 0.3, 0.045], [4.2, 0.27, 0.042]].forEach(([a, h, w], j) => {
+    const dx = Math.cos(a), dz = Math.sin(a); // the way this blade bends
+    const sx = -dz, sz = dx;                   // across the blade
+    const base = pos.length / 3;
+    const off = (j - 1) * 0.04;
+    for (let i = 0; i <= SEG; i++) {
+      const t = i / SEG, half = w * (1 - t * t * 0.95) * 0.5;
+      const bend = 0.12 * t * t, y = h * (t - 0.12 * t * t);
+      for (const side of [-1, 1]) {
+        pos.push(off * sx + dx * bend + sx * half * side, y, off * sz + dz * bend + sz * half * side);
+        nor.push(dx * 0.25, 1, dz * 0.25);
+        const k = 0.5 + t * 0.6;
+        col.push(k, k, k);
+      }
+      if (i < SEG) {
+        const v = base + i * 2;
+        idx.push(v, v + 1, v + 2, v + 1, v + 3, v + 2);
+      }
+    }
+  });
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.setIndex(idx);
+  g.normalizeNormals();
+  return g;
+}
+
 /** A soft round glow texture (for sprites: moon halo, fireflies, bulbs). */
 function glowTexture(inner = 'rgba(255,255,255,1)', size = 128) {
   const c = document.createElement('canvas');
@@ -198,15 +234,15 @@ function buildBarn() {
   for (const r of [0.86, -0.86]) g.add(mesh(new THREE.BoxGeometry(0.14, 2.7, 0.06), white, { y: 1.1, z: 1.83, rz: r }));
   g.add(mesh(new THREE.BoxGeometry(2.0, 0.14, 0.06), white, { y: 2.2, z: 1.83 }));
   // A glowing hay-loft window.
-  g.add(mesh(new THREE.CircleGeometry(0.42, 20), mat(NIGHT.window, { emissive: NIGHT.window, ei: 1.1 }), { y: 3.75, z: 1.87, cast: false }));
+  g.add(mesh(new THREE.CircleGeometry(0.42, 40), mat(NIGHT.window, { emissive: NIGHT.window, ei: 1.1 }), { y: 3.75, z: 1.87, cast: false }));
   return { group: g, top: 4.6, lamp: [0, 2.55, 1.95], post: false };
 }
 
 function buildHaystack() {
   const g = new THREE.Group();
   const hay = mat(mix(CANDY.lemon, CANDY.caramel, 0.3), { rough: 0.9 });
-  g.add(mesh(new THREE.SphereGeometry(1, 28, 18), hay, { y: 0.55, sx: 1.55, sy: 1.05, sz: 1.3 }));
-  g.add(mesh(new THREE.SphereGeometry(1, 20, 14), hay, { x: 0.5, y: 1.05, sx: 0.8, sy: 0.6, sz: 0.7 }));
+  g.add(mesh(new THREE.SphereGeometry(1, 36, 26), hay, { y: 0.55, sx: 1.55, sy: 1.05, sz: 1.3 }));
+  g.add(mesh(new THREE.SphereGeometry(1, 36, 26), hay, { x: 0.5, y: 1.05, sx: 0.8, sy: 0.6, sz: 0.7 }));
   // Straw sticking out.
   const straw = new THREE.CylinderGeometry(0.018, 0.018, 0.5, 4);
   const strawMat = mat(mix(CANDY.lemon, CANDY.vanilla, 0.4), { rough: 0.8 });
@@ -241,12 +277,12 @@ function buildCart() {
   const wood = mat(CANDY.cookie, { rough: 0.75 });
   g.add(mesh(roundBox(2.3, 0.6, 1.4, 0.06), wood, { y: 0.8 }));
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
-    g.add(mesh(new THREE.TorusGeometry(0.42, 0.08, 10, 24), mat(CANDY.chocolate), { x: sx * 0.75, y: 0.45, z: sz * 0.74 }));
+    g.add(mesh(new THREE.TorusGeometry(0.42, 0.08, 16, 40), mat(CANDY.chocolate), { x: sx * 0.75, y: 0.45, z: sz * 0.74 }));
     g.add(mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.1, 10), mat(CANDY.gold, { metal: 0.5, rough: 0.35 }), { x: sx * 0.75, y: 0.45, z: sz * 0.76, rx: Math.PI / 2 }));
   }
   // A pile of candy pumpkins and gumdrops.
   const cols = [CANDY.tangerine, CANDY.strawberry, CANDY.lemon, CANDY.grape, CANDY.mint, CANDY.tangerine];
-  cols.forEach((c, i) => g.add(mesh(new THREE.SphereGeometry(0.32, 18, 12), mat(c, { rough: 0.35 }), { x: -0.7 + i * 0.28, y: 1.2 + (i % 2) * 0.18, z: ((i * 37) % 5) * 0.12 - 0.25, sy: 0.85 })));
+  cols.forEach((c, i) => g.add(mesh(new THREE.SphereGeometry(0.32, 36, 26), mat(c, { rough: 0.35 }), { x: -0.7 + i * 0.28, y: 1.2 + (i % 2) * 0.18, z: ((i * 37) % 5) * 0.12 - 0.25, sy: 0.85 })));
   g.add(mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.6, 8), wood, { x: -1.6, y: 0.75, rz: 1.25 }));
   return { group: g, top: 1.5, lamp: [-1.55, 2.6, 0.75], post: true };
 }
@@ -255,7 +291,7 @@ function buildBush() {
   const g = new THREE.Group();
   const greens = [mix(EARTH.leaf, CANDY.mint, 0.3), EARTH.leafDark, mix(EARTH.leaf, CANDY.lime, 0.3), CANDY.pistachio];
   const blobs = [[0, 0.65, 0, 0.9], [-0.75, 0.5, 0.1, 0.7], [0.8, 0.5, -0.1, 0.72], [0.3, 1.1, -0.2, 0.62], [-0.4, 1.05, 0.15, 0.55], [0.1, 0.45, 0.55, 0.6]];
-  blobs.forEach(([x, y, z, r], i) => g.add(mesh(new THREE.SphereGeometry(r, 22, 16), mat(greens[i % greens.length], { rough: 0.7 }), { x, y, z })));
+  blobs.forEach(([x, y, z, r], i) => g.add(mesh(new THREE.SphereGeometry(r, 36, 26), mat(greens[i % greens.length], { rough: 0.7 }), { x, y, z })));
   // Gumdrop berries.
   const berries = [CANDY.cherry, CANDY.grape, CANDY.lemon, CANDY.bubblegum];
   for (let i = 0; i < 9; i++) {
@@ -268,13 +304,13 @@ function buildBush() {
 function buildWell() {
   const g = new THREE.Group();
   const stone = mat(EARTH.stone, { rough: 0.85 });
-  g.add(mesh(new THREE.CylinderGeometry(0.85, 0.9, 0.85, 24), stone, { y: 0.42 }));
-  g.add(mesh(new THREE.TorusGeometry(0.85, 0.1, 10, 28), mat(mix(EARTH.stone, CANDY.cream, 0.3)), { y: 0.86, rx: Math.PI / 2 }));
-  g.add(mesh(new THREE.CircleGeometry(0.76, 24), mat(mix(CANDY.blueberry, CANDY.licorice, 0.6), { rough: 0.1 }), { y: 0.8, rx: -Math.PI / 2, cast: false }));
+  g.add(mesh(new THREE.CylinderGeometry(0.85, 0.9, 0.85, 40), stone, { y: 0.42 }));
+  g.add(mesh(new THREE.TorusGeometry(0.85, 0.1, 16, 56), mat(mix(EARTH.stone, CANDY.cream, 0.3)), { y: 0.86, rx: Math.PI / 2 }));
+  g.add(mesh(new THREE.CircleGeometry(0.76, 48), mat(mix(CANDY.blueberry, CANDY.licorice, 0.6), { rough: 0.1 }), { y: 0.8, rx: -Math.PI / 2, cast: false }));
   for (const sx of [-1, 1]) g.add(mesh(new THREE.CylinderGeometry(0.07, 0.07, 1.5, 8), mat(EARTH.bark), { x: sx * 0.75, y: 1.5 }));
   g.add(mesh(new THREE.ConeGeometry(1.25, 0.7, 4, 1), mat(CANDY.strawberry, { rough: 0.5 }), { y: 2.45, ry: Math.PI / 4 }));
   g.add(mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.5, 8), mat(EARTH.bark), { y: 1.85, rz: Math.PI / 2 }));
-  g.add(mesh(new THREE.CylinderGeometry(0.16, 0.13, 0.25, 12), mat(CANDY.sky, { metal: 0.3 }), { x: 0.2, y: 1.45 }));
+  g.add(mesh(new THREE.CylinderGeometry(0.16, 0.13, 0.25, 40), mat(CANDY.sky, { metal: 0.3 }), { x: 0.2, y: 1.45 }));
   return { group: g, top: 1.0, lamp: [0, 2.0, 0.0], post: false };
 }
 
@@ -291,7 +327,7 @@ function buildCrates() {
   box(0, 0.92, 0, 0.8, 0.3);
   // A lollipop poking out of the top crate.
   g.add(mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.8, 6), mat(CANDY.cream), { x: 0.1, y: 2.0, z: 0.05, rz: 0.2 }));
-  g.add(mesh(new THREE.CylinderGeometry(0.26, 0.26, 0.08, 24), mat(CANDY.bubblegum, { rough: 0.3 }), { x: 0.02, y: 2.4, z: 0.05, rx: Math.PI / 2, rz: 0.2 }));
+  g.add(mesh(new THREE.CylinderGeometry(0.26, 0.26, 0.08, 40), mat(CANDY.bubblegum, { rough: 0.3 }), { x: 0.02, y: 2.4, z: 0.05, rx: Math.PI / 2, rz: 0.2 }));
   return { group: g, top: 1.75, lamp: [-1.35, 2.5, 0.6], post: true };
 }
 
@@ -305,9 +341,9 @@ function buildTractor() {
   g.add(mesh(new THREE.BoxGeometry(0.8, 0.55, 1.24), mat(mix(CANDY.sky, CANDY.licorice, 0.3), { rough: 0.1, metal: 0.2 }), { x: 0.55, y: 1.55, cast: false }));
   g.add(mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.6, 10), black, { x: -0.9, y: 1.65 }));
   for (const sz of [-1, 1]) {
-    g.add(mesh(new THREE.CylinderGeometry(0.62, 0.62, 0.35, 24), black, { x: 0.65, y: 0.62, z: sz * 0.72, rx: Math.PI / 2 }));
-    g.add(mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.37, 16), mat(CANDY.lemon), { x: 0.65, y: 0.62, z: sz * 0.72, rx: Math.PI / 2 }));
-    g.add(mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.28, 18), black, { x: -0.85, y: 0.38, z: sz * 0.6, rx: Math.PI / 2 }));
+    g.add(mesh(new THREE.CylinderGeometry(0.62, 0.62, 0.35, 40), black, { x: 0.65, y: 0.62, z: sz * 0.72, rx: Math.PI / 2 }));
+    g.add(mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.37, 40), mat(CANDY.lemon), { x: 0.65, y: 0.62, z: sz * 0.72, rx: Math.PI / 2 }));
+    g.add(mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.28, 40), black, { x: -0.85, y: 0.38, z: sz * 0.6, rx: Math.PI / 2 }));
   }
   for (const sz of [-1, 1]) g.add(mesh(new THREE.SphereGeometry(0.11, 12, 10), mat(CANDY.cream, { emissive: CANDY.cream, ei: 0.6 }), { x: -1.25, y: 1.05, z: sz * 0.35, cast: false }));
   return { group: g, top: 2.1, lamp: [1.35, 2.5, 0.65], post: true };
@@ -329,19 +365,19 @@ function buildBurglar() {
   body.scale.setScalar(1);
   root.add(body);
   root.scale.setScalar(BURGLAR_SIZE);
-  const torso = mesh(new THREE.CapsuleGeometry(0.36, 0.5, 6, 14), ink, { y: 0.98, sx: 1, sz: 0.85 });
+  const torso = mesh(new THREE.CapsuleGeometry(0.36, 0.5, 10, 28), ink, { y: 0.98, sx: 1, sz: 0.85 });
   body.add(torso);
   const head = new THREE.Group();
   head.position.y = 1.62;
   body.add(head);
-  head.add(mesh(new THREE.SphereGeometry(0.3, 20, 16), ink));
-  head.add(mesh(new THREE.CylinderGeometry(0.305, 0.305, 0.09, 24, 1, true), band, { y: 0.02 }));
-  head.add(mesh(new THREE.CylinderGeometry(0.44, 0.44, 0.04, 24), ink, { y: 0.2 }));
-  head.add(mesh(new THREE.CylinderGeometry(0.24, 0.27, 0.3, 20), ink, { y: 0.36 }));
-  head.add(mesh(new THREE.CylinderGeometry(0.275, 0.275, 0.06, 20), band, { y: 0.25 }));
+  head.add(mesh(new THREE.SphereGeometry(0.3, 36, 26), ink));
+  head.add(mesh(new THREE.CylinderGeometry(0.305, 0.305, 0.09, 40, 1, true), band, { y: 0.02 }));
+  head.add(mesh(new THREE.CylinderGeometry(0.44, 0.44, 0.04, 40), ink, { y: 0.2 }));
+  head.add(mesh(new THREE.CylinderGeometry(0.24, 0.27, 0.3, 40), ink, { y: 0.36 }));
+  head.add(mesh(new THREE.CylinderGeometry(0.275, 0.275, 0.06, 40), band, { y: 0.25 }));
   const limb = (len) => {
     const pivot = new THREE.Group();
-    pivot.add(mesh(new THREE.CapsuleGeometry(0.1, len, 4, 10), ink, { y: -len / 2 - 0.05 }));
+    pivot.add(mesh(new THREE.CapsuleGeometry(0.1, len, 6, 16), ink, { y: -len / 2 - 0.05 }));
     return pivot;
   };
   const legL = limb(0.5), legR = limb(0.5);
@@ -355,8 +391,8 @@ function buildBurglar() {
   // The sack (a separate group, so it can be dropped).
   const sack = new THREE.Group();
   const cloth = mat(mix(CANDY.peanut, CANDY.cream, 0.2), { rough: 0.9 });
-  sack.add(mesh(new THREE.SphereGeometry(0.42, 18, 14), cloth, { sy: 1.1 }));
-  sack.add(mesh(new THREE.SphereGeometry(0.2, 12, 10), cloth, { x: 0.18, y: 0.28, z: 0.12 }));
+  sack.add(mesh(new THREE.SphereGeometry(0.42, 36, 26), cloth, { sy: 1.1 }));
+  sack.add(mesh(new THREE.SphereGeometry(0.2, 36, 26), cloth, { x: 0.18, y: 0.28, z: 0.12 }));
   sack.add(mesh(new THREE.CylinderGeometry(0.08, 0.12, 0.22, 10), mat(CANDY.caramel), { y: 0.5 }));
   sack.add(mesh(new THREE.TorusGeometry(0.1, 0.03, 6, 14), mat(CANDY.strawberry), { y: 0.45, rx: Math.PI / 2 }));
   sack.add(mesh(new THREE.CircleGeometry(0.13, 12), mat(CANDY.bubblegum), { x: 0.1, y: -0.05, z: 0.42, cast: false }));
@@ -387,8 +423,8 @@ function buildBurglar() {
 function buildCat() {
   const g = new THREE.Group();
   const fur = mat(CANDY.tangerine, { rough: 0.7 });
-  g.add(mesh(new THREE.SphereGeometry(0.32, 16, 12), fur, { y: 0.32, sx: 1.3, sz: 0.9 }));
-  g.add(mesh(new THREE.SphereGeometry(0.24, 16, 12), fur, { x: 0.35, y: 0.62 }));
+  g.add(mesh(new THREE.SphereGeometry(0.32, 36, 26), fur, { y: 0.32, sx: 1.3, sz: 0.9 }));
+  g.add(mesh(new THREE.SphereGeometry(0.24, 36, 26), fur, { x: 0.35, y: 0.62 }));
   for (const sz of [-1, 1]) g.add(mesh(new THREE.ConeGeometry(0.08, 0.16, 8), fur, { x: 0.35, y: 0.86, z: sz * 0.12 }));
   for (const sz of [-1, 1]) g.add(mesh(new THREE.SphereGeometry(0.045, 8, 6), mat(CANDY.licorice), { x: 0.56, y: 0.66, z: sz * 0.09, cast: false }));
   g.add(mesh(new THREE.CapsuleGeometry(0.05, 0.4, 4, 8), fur, { x: -0.45, y: 0.55, rz: 0.5 }));
@@ -397,7 +433,7 @@ function buildCat() {
 function buildOwl() {
   const g = new THREE.Group();
   const f = mat(mix(CANDY.caramel, CANDY.chocolate, 0.25), { rough: 0.7 });
-  g.add(mesh(new THREE.SphereGeometry(0.34, 16, 12), f, { y: 0.4, sy: 1.2 }));
+  g.add(mesh(new THREE.SphereGeometry(0.34, 36, 26), f, { y: 0.4, sy: 1.2 }));
   for (const sz of [-1, 1]) {
     g.add(mesh(new THREE.SphereGeometry(0.12, 12, 10), mat(CANDY.cream), { x: 0.24, y: 0.55, z: sz * 0.13, cast: false }));
     g.add(mesh(new THREE.SphereGeometry(0.06, 10, 8), mat(CANDY.licorice), { x: 0.33, y: 0.55, z: sz * 0.13, cast: false }));
@@ -409,7 +445,7 @@ function buildOwl() {
 function buildFrog() {
   const g = new THREE.Group();
   const f = mat(CANDY.lime, { rough: 0.35 });
-  g.add(mesh(new THREE.SphereGeometry(0.3, 16, 12), f, { y: 0.24, sy: 0.75, sx: 1.2 }));
+  g.add(mesh(new THREE.SphereGeometry(0.3, 36, 26), f, { y: 0.24, sy: 0.75, sx: 1.2 }));
   for (const sz of [-1, 1]) {
     g.add(mesh(new THREE.SphereGeometry(0.1, 12, 10), f, { x: 0.15, y: 0.46, z: sz * 0.14 }));
     g.add(mesh(new THREE.SphereGeometry(0.055, 10, 8), mat(CANDY.licorice), { x: 0.21, y: 0.49, z: sz * 0.14, cast: false }));
@@ -446,7 +482,7 @@ export function createWorld(canvas, { level = 1 } = {}) {
 
   // -- Sky: a gradient dome that warms up at dawn.
   const skyU = { top: { value: C(NIGHT.skyTop) }, mid: { value: C(NIGHT.skyMid) }, low: { value: C(NIGHT.skyLow) }, dawn: { value: 0 }, dLow: { value: C(NIGHT.dawnLow) }, dMid: { value: C(NIGHT.dawnMid) }, haze: { value: 0 }, hazeCol: { value: C(NIGHT.fogLit) } };
-  const sky = new THREE.Mesh(new THREE.SphereGeometry(200, 32, 16), new THREE.ShaderMaterial({
+  const sky = new THREE.Mesh(new THREE.SphereGeometry(200, 36, 26), new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false, uniforms: skyU,
     vertexShader: 'varying vec3 vp; void main(){ vp = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
     fragmentShader: `uniform vec3 top, mid, low, dLow, dMid, hazeCol; uniform float dawn, haze; varying vec3 vp;
@@ -487,7 +523,7 @@ export function createWorld(canvas, { level = 1 } = {}) {
   }
 
   // -- The moon, with a halo.
-  const moon = new THREE.Mesh(new THREE.SphereGeometry(6, 32, 20), new THREE.MeshBasicMaterial({ color: C(NIGHT.moon).multiplyScalar(1.6), fog: false }));
+  const moon = new THREE.Mesh(new THREE.SphereGeometry(6, 36, 26), new THREE.MeshBasicMaterial({ color: C(NIGHT.moon).multiplyScalar(1.6), fog: false }));
   moon.position.set(-48, 46, -120);
   scene.add(moon);
   const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), color: C(NIGHT.moon), transparent: true, opacity: 0.55, depthWrite: false, fog: false, blending: THREE.AdditiveBlending }));
@@ -501,7 +537,7 @@ export function createWorld(canvas, { level = 1 } = {}) {
   const moonLight = new THREE.DirectionalLight(C(NIGHT.moon), 1.1);
   moonLight.position.set(-14, 22, -16);
   moonLight.castShadow = true;
-  moonLight.shadow.mapSize.set(2048, 2048);
+  moonLight.shadow.mapSize.set(4096, 4096);
   Object.assign(moonLight.shadow.camera, { left: -20, right: 20, top: 16, bottom: -16, near: 1, far: 70 });
   moonLight.shadow.bias = -0.0006;
   moonLight.shadow.radius = 4;
@@ -544,15 +580,14 @@ export function createWorld(canvas, { level = 1 } = {}) {
   const hills = [[-40, -42, 22, mix(CANDY.grape, CANDY.blackberry, 0.5)], [10, -50, 30, mix(CANDY.blueberry, CANDY.blackberry, 0.55)], [52, -40, 20, mix(CANDY.bubblegum, CANDY.blackberry, 0.6)]];
   if (BIG) hills.push([-75, -46, 26, mix(CANDY.mint, CANDY.blackberry, 0.6)], [85, -48, 28, mix(CANDY.grape, CANDY.blackberry, 0.55)]);
   hills.forEach(([x, z, r, col]) => {
-    scene.add(mesh(new THREE.SphereGeometry(r, 32, 16), mat(col, { rough: 1 }), { x, y: -r * 0.55, z, sy: 0.55, cast: false }));
+    scene.add(mesh(new THREE.SphereGeometry(r, 36, 26), mat(col, { rough: 1 }), { x, y: -r * 0.55, z, sy: 0.55, cast: false }));
   });
 
   // -- Grass tufts that sway in the breeze (instanced).
   {
     const n = Math.round(2600 * (FX * 2 + 2) / 32);
-    const blade = new THREE.ConeGeometry(0.07, 0.3, 4);
-    blade.translate(0, 0.15, 0);
-    const bladeMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 });
+    const blade = grassTuft();
+    const bladeMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85, side: THREE.DoubleSide, vertexColors: true });
     bladeMat.onBeforeCompile = (sh) => {
       sh.uniforms.uTime = time;
       sh.vertexShader = 'uniform float uTime;\n' + sh.vertexShader.replace('#include <begin_vertex>',
@@ -585,7 +620,7 @@ export function createWorld(canvas, { level = 1 } = {}) {
     const heads = [CANDY.bubblegum, CANDY.lemon, CANDY.mint, CANDY.grape, CANDY.tangerine, CANDY.sky];
     const stemGeo = new THREE.CylinderGeometry(0.04, 0.05, 1, 6);
     stemGeo.translate(0, 0.5, 0);
-    const headGeo = new THREE.SphereGeometry(0.28, 14, 10);
+    const headGeo = new THREE.SphereGeometry(0.28, 22, 16);
     const n = 5 * Math.round((FX * 2 + 2) / 32 * 30);
     const stems = new THREE.InstancedMesh(stemGeo, mat(mix(EARTH.leafDark, CANDY.blueberry, 0.2)), n);
     const tops = new THREE.InstancedMesh(headGeo, new THREE.MeshStandardMaterial({ roughness: 0.35 }), n);
@@ -795,9 +830,9 @@ export function createWorld(canvas, { level = 1 } = {}) {
       trees.push([x, z, 0.8 + Math.random() * 0.7]);
     }
     for (const sx of [-1, 1]) for (let i = 0; i < 10; i++) trees.push([sx * (FX + 3 + Math.random() * 10), -6 + Math.random() * 16, 0.8 + Math.random() * 0.6]);
-    const trunkGeo = new THREE.CylinderGeometry(0.16, 0.24, 2.2, 8);
+    const trunkGeo = new THREE.CylinderGeometry(0.16, 0.24, 2.2, 40);
     trunkGeo.translate(0, 1.1, 0);
-    const crownGeo = new THREE.SphereGeometry(1.4, 16, 12);
+    const crownGeo = new THREE.SphereGeometry(1.4, 30, 22);
     const trunks = new THREE.InstancedMesh(trunkGeo, mat(mix(CANDY.chocolate, CANDY.licorice, 0.3), { rough: 0.9 }), trees.length);
     const crowns = new THREE.InstancedMesh(crownGeo, new THREE.MeshStandardMaterial({ roughness: 0.8 }), trees.length);
     const tops = [CANDY.mint, CANDY.bubblegum, CANDY.lime, CANDY.grape, CANDY.sky].map((h) => mix(h, CANDY.blackberry, 0.5));
@@ -815,7 +850,7 @@ export function createWorld(canvas, { level = 1 } = {}) {
     const n = Math.round(FX * 2 * 1.4);
     const stemGeo = new THREE.CylinderGeometry(0.025, 0.03, 1, 5);
     stemGeo.translate(0, 0.5, 0);
-    const headGeo = new THREE.SphereGeometry(0.08, 10, 8);
+    const headGeo = new THREE.SphereGeometry(0.08, 12, 9);
     const stems = new THREE.InstancedMesh(stemGeo, mat(mix(EARTH.leafDark, CANDY.blueberry, 0.2)), n);
     const heads = new THREE.InstancedMesh(headGeo, new THREE.MeshStandardMaterial({ roughness: 0.4 }), n);
     const cols = [CANDY.bubblegum, CANDY.lemon, CANDY.sky, CANDY.tangerine, CANDY.grape, CANDY.cream];
@@ -874,7 +909,7 @@ export function createWorld(canvas, { level = 1 } = {}) {
   const arrowEdge = mat(mix(CANDY.lemon, CANDY.tangerine, 0.55), { emissive: CANDY.tangerine, ei: 0.25 });
   const arrow = new THREE.Group();
   arrow.add(mesh(new THREE.ConeGeometry(0.55, 0.9, 24), arrowMat, { y: 0, rx: Math.PI, cast: false }));
-  arrow.add(mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.75, 16), arrowMat, { y: 0.8, cast: false }));
+  arrow.add(mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.75, 40), arrowMat, { y: 0.8, cast: false }));
   arrow.add(mesh(new THREE.TorusGeometry(0.55, 0.06, 8, 24), arrowEdge, { y: 0.45, rx: Math.PI / 2, cast: false }));
   guide.add(arrow);
   const arrowGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: C(CANDY.lemon), transparent: true, opacity: 0.35, depthWrite: false, blending: THREE.AdditiveBlending }));
@@ -937,7 +972,9 @@ export function createWorld(canvas, { level = 1 } = {}) {
 
   // -- Size and camera.
   let W = 1, H = 1;
-  const composer = new THREE.EffectComposer(renderer);
+  // The glow pass draws into an off-screen image, which skips the canvas's own
+  // edge smoothing: give that image 4x multisampling so edges stay smooth.
+  const composer = new THREE.EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 }));
   composer.addPass(new THREE.RenderPass(scene, camera));
   const bloom = new THREE.UnrealBloomPass(new THREE.Vector2(256, 256), 0.7, 0.5, 0.88);
   composer.addPass(bloom);
