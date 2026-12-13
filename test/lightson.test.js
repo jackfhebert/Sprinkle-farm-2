@@ -310,3 +310,81 @@ test('any night: the guide only comes when nobody has been caught for a while', 
   const h = s.burglars.find((x) => x.state === 'hide' && x.spot === s.guide);
   assert.ok(h, 'points at someone hiding');
 });
+
+test('level 2, the big farm: a long strip of 16 spots, a longer night, 5 sacks and two burglars at once', () => {
+  const L = R.LEVELS[2];
+  assert.equal(L.spots.length, 16);
+  for (const p of L.spots) {
+    assert.ok(Math.abs(p.x) < L.yardW && Math.abs(p.z) < R.YARD_D, `${p.kind} at ${p.x} on the farm`);
+    assert.ok(p.hide[1] < p.z, `${p.kind}: hides behind`);
+    assert.ok(Math.abs(p.out[0]) < L.yardW && p.out[1] > p.hide[1], `${p.kind}: leaps out in front`);
+  }
+  // No two spots on top of each other.
+  for (const a of L.spots) for (const b of L.spots) if (a !== b) assert.ok(Math.hypot(a.x - b.x, a.z - b.z) > 3.5, `${a.i} and ${b.i}`);
+  const rng = seeded(81);
+  const s = playing(rng, { level: 2 });
+  assert.equal(s.level, 2);
+  assert.equal(s.total, 5);
+  assert.equal(s.lamps.length, 16);
+  run(s, 12, rng);
+  assert.equal(s.burglars.length, 2, 'two about at once');
+  // They creep in from the fields at the back, not the sides.
+  for (const b of s.burglars) assert.ok(b.state !== 'enter' || b.z < 0);
+  assert.equal(R.newRound(rng, { level: 7 }).level, 1, 'an unknown level is the little yard');
+});
+
+test('level 2: the view strolls end to end and back; the little yard stays put', () => {
+  const s = R.newRound(seeded(1), { level: 2 });
+  s.t = 0;
+  assert.equal(R.walkerX(s), -R.WALK_X);
+  s.t = R.WALK_LOOP / 2;
+  assert.ok(Math.abs(R.walkerX(s) - R.WALK_X) < 1e-9);
+  s.t = R.WALK_LOOP;
+  assert.ok(Math.abs(R.walkerX(s) + R.WALK_X) < 1e-9);
+  // A gentle stroll: never more than 1.5 units a second.
+  for (let t = 0; t < 120; t += 0.5) {
+    s.t = t; const a = R.walkerX(s); s.t = t + 0.5;
+    assert.ok(Math.abs(R.walkerX(s) - a) <= 0.75);
+  }
+  const small = R.newRound(seeded(1));
+  small.t = 30;
+  assert.equal(R.walkerX(small), 0);
+});
+
+test('level 2: catching them all ends the night; at dawn the rest run off to the back', () => {
+  const rng = seeded(82);
+  const s = playing(rng, { level: 2 });
+  let end = null;
+  for (let i = 0; i < 300 / DT && !end; i++) {
+    R.step(s, DT, rng);
+    for (const b of s.burglars) if (b.state === 'hide') R.tapSpot(s, b.spot);
+    end = R.takeEvents(s).find((e) => e.type === 'end') ?? null;
+  }
+  assert.deepEqual([end.caught, end.total], [5, 5]);
+  const s2 = playing(seeded(83), { level: 2 });
+  let end2 = null;
+  for (let i = 0; i < 200 / DT && !end2; i++) {
+    R.step(s2, DT, rng);
+    end2 = R.takeEvents(s2).find((e) => e.type === 'end') ?? null;
+  }
+  assert.equal(end2.caught, 0);
+  assert.ok(s2.t >= 120 - 1e-6, 'a longer night');
+  for (const b of s2.burglars) assert.ok(b.z < -R.YARD_D, 'ran off to the back');
+});
+
+test('farm: a night with every sack back opens the big farm (level 2) for good, and it is saved', async () => {
+  const G = await import('../js/game/rules.js');
+  const { serialize, deserialize } = await import('../js/game/save.js');
+  const T = new Date(2026, 0, 5, 9).getTime();
+  let s = { ...G.newGame(), gold: 0, events: [] };
+  assert.equal(G.lightsOnLevel(s), 1);
+  s = G.finishLightsOn(s, { caught: 2, total: 3 }, T);
+  assert.equal(G.lightsOnLevel(s), 1, 'not all back yet');
+  s = G.finishLightsOn(s, { caught: 0, total: 0 }, T);
+  assert.equal(G.lightsOnLevel(s), 1, 'an empty night is no clear');
+  s = G.finishLightsOn(s, { caught: 3, total: 3 }, T);
+  assert.equal(G.lightsOnLevel(s), 2);
+  s = G.finishLightsOn(s, { caught: 1, total: 5 }, T);
+  assert.equal(G.lightsOnLevel(s), 2, 'stays open');
+  assert.equal(G.lightsOnLevel(deserialize(serialize(s, T))), 2, 'saved');
+});
