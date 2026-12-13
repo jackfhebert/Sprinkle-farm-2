@@ -15,6 +15,11 @@
 // and nothing is lost: at dawn any burglar still hiding runs off, and the
 // farm pays for the sacks you got back.
 //
+// Level 2 (the big farm, once a night ends with every sack back): a farm
+// eight times as wide with 23 spots and banks of thick fog. The view strolls along the path in
+// front by itself (walkerX), so only part of the farm is in sight at a time,
+// and burglars creep in from the fields at the back.
+//
 // World units: the farmyard is a flat 3D ground, x left to right
 // (-YARD_W..YARD_W) and z back to front (-YARD_D..YARD_D, the camera looks
 // from +z). State is mutated in place by step()/tap*() for a 60 fps loop;
@@ -37,7 +42,7 @@ export const TRAIL_EVERY = 0.22;   // seconds between sprinkles dropped
 export const TRAIL_LIFE = 11;      // seconds a sprinkle stays on the ground
 export const SACKS = 4;            // burglars (one sack each) in a night
 export const FIRST_SACKS = 3;      // a farm's first night has fewer
-const EDGE_X = YARD_W + 2.5;       // where burglars come in and run off
+const BACK_Z = YARD_D + 5;         // big farm: where burglars come in and run off, at the back
 const SPAWN_GAP = [3, 6];          // seconds before the next burglar comes in
 
 /**
@@ -56,6 +61,86 @@ export const SPOTS = Object.freeze([
   { kind: 'crates', x: 3.6, z: 2.2, hide: [3.6, 1.2], peek: 1.5, out: [3.6, 3.9] },
   { kind: 'tractor', x: 8.4, z: 3.0, hide: [8.4, 2.0], peek: 1.4, out: [8.4, 4.6] },
 ].map((s, i) => Object.freeze({ ...s, i })));
+
+// Where a burglar hides, peeks and leaps out, relative to each kind of spot
+// (the same as the little yard's).
+const KIND = {
+  barn: { hide: [0, -2.3], peek: 0, out: [2.8, 2.2], via: [2.8, -2.3] },
+  haystack: { hide: [0, -1.3], peek: 1.5, out: [-1.4, 1.9] },
+  shed: { hide: [0, -1.4], peek: 2.2, out: [0, 1.8] },
+  cart: { hide: [0, -1.1], peek: 1.3, out: [0, 1.7] },
+  bush: { hide: [0, -1.1], peek: 1.3, out: [0, 1.7] },
+  well: { hide: [0, -1.1], peek: 1.0, out: [0, 1.7] },
+  crates: { hide: [0, -1.0], peek: 1.5, out: [0, 1.7] },
+  tractor: { hide: [0, -1.0], peek: 1.4, out: [0, 1.6] },
+};
+const at = (kind, x, z) => {
+  const k = KIND[kind];
+  const o = { kind, x, z, hide: [x + k.hide[0], z + k.hide[1]], peek: k.peek, out: [x + k.out[0], z + k.out[1]] };
+  if (k.via) o.via = [x + k.via[0], z + k.via[1]];
+  return o;
+};
+
+/**
+ * The big farm (level 2): a long strip with a back row of buildings and a
+ * front row in its gaps (so nothing hides another for long).
+ */
+const BACK_ROW = [['barn', -2.6], ['haystack', -2.2], ['shed', -3.0], ['cart', -1.0]];
+const FRONT_ROW = [['bush', 2.6], ['well', 1.8], ['crates', 2.4], ['tractor', 3.0]];
+const BIG_GAP = 7.6;
+export const BIG_SPOTS = Object.freeze([
+  ...Array.from({ length: 12 }, (_, i) => at(BACK_ROW[i % 4][0], -41.8 + i * BIG_GAP, BACK_ROW[i % 4][1])),
+  ...Array.from({ length: 11 }, (_, i) => at(FRONT_ROW[i % 4][0], -41.8 + BIG_GAP / 2 + i * BIG_GAP, FRONT_ROW[i % 4][1])),
+].map((s, i) => Object.freeze({ ...s, i })));
+
+/**
+ * Banks of thick fog on the big farm, that the walk goes in and out of:
+ * [centre x, half width]. Everywhere else is a little misty.
+ */
+export const FOG_BANKS = Object.freeze([[-30, 9], [-4, 8], [24, 10]]);
+const FOG_BASE = 0.25;
+const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+/** How thick the fog is at x on a level: 0 (clear) to 1 (thick). */
+export function fogAt(level, x) {
+  if (!LEVELS[level]?.fog) return 0;
+  let k = FOG_BASE;
+  for (const [c, w] of FOG_BANKS) k = Math.max(k, 1 - smooth(0.35, 1, Math.abs(x - c) / w));
+  return k;
+}
+
+/** Each level: its spots, how wide the farm is, how long the night, how many sacks. */
+export const LEVELS = Object.freeze({
+  1: Object.freeze({ spots: SPOTS, yardW: YARD_W, secs: ROUND_SECS, sacks: SACKS, walk: false }),
+  2: Object.freeze({ spots: BIG_SPOTS, yardW: 46, secs: 140, sacks: 5, walk: true, fog: true }),
+});
+/** The level-2 walk: the view strolls from one end to the other and back, this far each way... */
+export const WALK_X = 38;
+/** ...at this speed (units a second), slowing to turn round at each end. */
+export const WALK_SPEED = 1.5;
+/** Where the stroll has got to (x), or 0 on the little yard. */
+export const walkerX = (s) => s.wx ?? 0;
+
+// The stroll. When the guide shows a spot, we walk over to it and wait there,
+// so the arrow is always in sight.
+function stepWalk(s, dt) {
+  if (!LEVELS[s.level]?.walk) return;
+  const target = s.guide !== null ? Math.max(-WALK_X, Math.min(WALK_X, s.spots[s.guide].x)) : null;
+  let v;
+  if (target !== null) {
+    const d = target - s.wx;
+    v = Math.abs(d) < 0.3 ? 0 : Math.sign(d) * Math.min(WALK_SPEED * 1.5, Math.abs(d) * 1.2 + 0.4);
+    if (v) s.wdir = Math.sign(v);
+  } else {
+    if (s.wx >= WALK_X) s.wdir = -1;
+    if (s.wx <= -WALK_X) s.wdir = 1;
+    // Slow down near the end we're heading for.
+    const left = WALK_X - s.wx * s.wdir;
+    v = s.wdir * WALK_SPEED * Math.max(0.2, Math.min(1, left / 3));
+  }
+  // Ease into the new speed (no sudden lurches).
+  s.wv += (v - s.wv) * Math.min(1, dt * 2);
+  s.wx = Math.max(-WALK_X - 0.5, Math.min(WALK_X + 0.5, s.wx + s.wv * dt));
+}
 
 /**
  * The kinds of burglar.
@@ -88,9 +173,16 @@ const dist = (ax, az, bx, bz) => Math.hypot(ax - bx, az - bz);
  * firstNight: the guide points out the first burglar soon after he hides.
  * easy: burglars don't hear lamps next door (for a farm's first few nights).
  */
-export function newRound(rng = Math.random, { sacks = SACKS, firstNight = false, easy = false, guide = true } = {}) {
-  const total = Math.max(1, Math.min(6, Math.floor(sacks) || SACKS));
+export function newRound(rng = Math.random, { sacks = null, firstNight = false, easy = false, guide = true, level = 1 } = {}) {
+  const lv = LEVELS[level] ? Number(level) : 1;
+  const L = LEVELS[lv];
+  const total = Math.max(1, Math.min(6, Math.floor(sacks) || L.sacks));
   return {
+    level: lv,
+    spots: L.spots,
+    secs: L.secs,
+    edge: L.yardW + 2.5,  // where burglars come in and run off
+    wx: L.walk ? -WALK_X : 0, wv: 0, wdir: 1, // the stroll (level 2)
     firstNight: Boolean(firstNight),
     easy: Boolean(easy),
     guideOn: Boolean(guide),
@@ -103,7 +195,7 @@ export function newRound(rng = Math.random, { sacks = SACKS, firstNight = false,
     got: 0,
     queue: Array.from({ length: total }, (_, i) => ORDER[i % ORDER.length]),
     burglars: [],
-    lamps: SPOTS.map(() => ({ on: 0, cool: 0, found: null })),
+    lamps: L.spots.map(() => ({ on: 0, cool: 0, found: null })),
     trail: [],
     spawnIn: 0.6,
     nextId: 1,
@@ -114,14 +206,14 @@ export function newRound(rng = Math.random, { sacks = SACKS, firstNight = false,
 /** Burglars still about (not caught, not gone). */
 const active = (s) => s.burglars.filter((b) => b.state !== 'gone');
 /** At most this many burglars about at once. */
-const maxActive = (s) => (s.got + s.burglars.filter((b) => b.state === 'gone').length >= 2 ? 2 : 1);
+const maxActive = (s) => (s.level >= 2 ? 2 : s.got + s.burglars.filter((b) => b.state === 'gone').length >= 2 ? 2 : 1);
 const spotTaken = (s, i) => s.burglars.some((b) => b.state !== 'gone' && (b.spot === i || b.goal === i));
 
 function freeSpot(s, rng, from = null) {
-  let options = SPOTS.filter((p) => !spotTaken(s, p.i) && p.i !== from);
+  let options = s.spots.filter((p) => !spotTaken(s, p.i) && p.i !== from);
   if (from !== null) {
     // Prefer somewhere not too far, so he's not crossing the whole yard.
-    const near = options.filter((p) => dist(p.x, p.z, SPOTS[from].x, SPOTS[from].z) < 11);
+    const near = options.filter((p) => dist(p.x, p.z, s.spots[from].x, s.spots[from].z) < 11);
     if (near.length) options = near;
   }
   return options.length ? options[Math.floor(rng() * options.length)] : null;
@@ -132,9 +224,13 @@ function spawn(s, rng) {
   const spot = freeSpot(s, rng);
   if (!type || !spot) return;
   const side = spot.x < 0 ? -1 : 1;
+  // On the big farm he creeps in from the fields at the back, near his spot.
+  const big = s.level >= 2;
   const b = {
     id: s.nextId++, type, state: 'enter',
-    x: side * EDGE_X, z: between([-3, 2], rng), dir: -side,
+    x: big ? spot.x + between([-3, 3], rng) : side * s.edge,
+    z: big ? -BACK_Z : between([-3, 2], rng),
+    dir: -side,
     spot: null, goal: spot.i, hideFor: 0, tell: null, tellIn: 0, timer: 0, dropAt: 0,
   };
   s.burglars.push(b);
@@ -150,7 +246,7 @@ export function tapSpot(s, i) {
   lamp.on = LIGHT_SECS;
   lamp.found = null;
   s.events.push({ type: 'light', i });
-  const p = SPOTS[i];
+  const p = s.spots[i];
   const there = s.burglars.find((b) => b.state === 'hide' && b.spot === i);
   if (there) {
     catchBurglar(s, there, i);
@@ -169,7 +265,7 @@ export function tapSpot(s, i) {
   for (const b of s.burglars) {
     if (s.easy) break;
     if (b.state !== 'hide' || b.spot === i) continue;
-    const q = SPOTS[b.spot];
+    const q = s.spots[b.spot];
     if (dist(q.x, q.z, p.x, p.z) < HEAR_DIST) {
       b.hideFor = Math.min(b.hideFor, 0.45);
       b.heard = true;
@@ -192,7 +288,7 @@ function catchBurglar(s, b, spot) {
   b.state = 'caught';
   // He leaps out into the light (the 3D view animates the jump).
   b.fromX = b.x; b.fromZ = b.z;
-  if (spot !== null) [b.x, b.z] = SPOTS[spot].out;
+  if (spot !== null) [b.x, b.z] = s.spots[spot].out;
   b.timer = CAUGHT_SECS;
   b.tell = null;
   b.caughtAt = spot;
@@ -225,7 +321,7 @@ export function step(s, dt, rng = Math.random) {
   s.trail = s.trail.filter((p) => s.t - p.t < TRAIL_LIFE);
 
   // Dawn: everyone still about runs off home with their sack.
-  if (s.phase === 'play' && (s.t >= ROUND_SECS || s.allBack)) {
+  if (s.phase === 'play' && (s.t >= s.secs || s.allBack)) {
     s.phase = 'dawn';
     s.events.push({ type: s.allBack ? 'allBack' : 'dawn' });
     for (const b of s.burglars) {
@@ -249,6 +345,7 @@ export function step(s, dt, rng = Math.random) {
   }
 
   for (const b of s.burglars) stepBurglar(s, b, dt, rng);
+  if (s.phase === 'play') stepWalk(s, dt);
   if (s.phase === 'play' && s.guideOn) stepGuide(s, dt);
   else if (s.guide !== null) { s.guide = null; s.events.push({ type: 'guideOff' }); }
 
@@ -274,7 +371,7 @@ function stepGuide(s, dt) {
   if (pick && ready) pick.hideFor = Math.max(pick.hideFor, 3);
   if (spot !== s.guide) {
     s.guide = spot;
-    s.events.push(spot === null ? { type: 'guideOff' } : { type: 'guide', spot, where: SPOT_WHERE[SPOTS[spot].kind] });
+    s.events.push(spot === null ? { type: 'guideOff' } : { type: 'guide', spot, where: SPOT_WHERE[s.spots[spot].kind] });
   }
 }
 
@@ -295,7 +392,7 @@ function stepBurglar(s, b, dt, rng) {
   switch (b.state) {
     case 'enter':
     case 'sneak': {
-      const g = SPOTS[b.goal];
+      const g = s.spots[b.goal];
       // The sack leaks a sprinkle trail as he goes.
       b.dropAt -= dt;
       if (b.dropAt <= 0) {
@@ -359,7 +456,7 @@ function stepBurglar(s, b, dt, rng) {
       break;
     case 'flee':
     case 'escape':
-      if (walkTo(b, b.dir * (EDGE_X + 1), b.z, b.state === 'flee' ? 6.5 : 5, dt)) {
+      if (s.level >= 2 ? walkTo(b, b.x, -BACK_Z - 1, b.state === 'flee' ? 6.5 : 5, dt) : walkTo(b, b.dir * (s.edge + 1), b.z, b.state === 'flee' ? 6.5 : 5, dt)) {
         b.state = 'gone';
       }
       break;
@@ -379,7 +476,7 @@ export function takeEvents(s) {
 export const summary = (s) => ({ caught: s.got, total: s.total });
 
 /** Night left, 1 (just dark) .. 0 (dawn). */
-export const nightLeft = (s) => Math.max(0, 1 - s.t / ROUND_SECS);
+export const nightLeft = (s) => Math.max(0, 1 - s.t / s.secs);
 
 /** Is burglar b out in the open (so a tap on him counts)? */
 export const inTheOpen = (b) => b.state === 'sneak' || b.state === 'enter';

@@ -310,3 +310,100 @@ test('any night: the guide only comes when nobody has been caught for a while', 
   const h = s.burglars.find((x) => x.state === 'hide' && x.spot === s.guide);
   assert.ok(h, 'points at someone hiding');
 });
+
+test('level 2, the big farm: a long strip of 23 spots, a longer night, 5 sacks and two burglars at once', () => {
+  const L = R.LEVELS[2];
+  assert.equal(L.spots.length, 23);
+  for (const p of L.spots) {
+    assert.ok(Math.abs(p.x) < L.yardW && Math.abs(p.z) < R.YARD_D, `${p.kind} at ${p.x} on the farm`);
+    assert.ok(p.hide[1] < p.z, `${p.kind}: hides behind`);
+    assert.ok(Math.abs(p.out[0]) < L.yardW && p.out[1] > p.hide[1], `${p.kind}: leaps out in front`);
+  }
+  // No two spots on top of each other.
+  for (const a of L.spots) for (const b of L.spots) if (a !== b) assert.ok(Math.hypot(a.x - b.x, a.z - b.z) > 3.5, `${a.i} and ${b.i}`);
+  const rng = seeded(81);
+  const s = playing(rng, { level: 2 });
+  assert.equal(s.level, 2);
+  assert.equal(s.total, 5);
+  assert.equal(s.lamps.length, 23);
+  run(s, 12, rng);
+  assert.equal(s.burglars.length, 2, 'two about at once');
+  // They creep in from the fields at the back, not the sides.
+  for (const b of s.burglars) assert.ok(b.state !== 'enter' || b.z < 0);
+  assert.equal(R.newRound(rng, { level: 7 }).level, 1, 'an unknown level is the little yard');
+});
+
+test('level 2: the view strolls end to end and back; the little yard stays put', () => {
+  const rng = seeded(1);
+  const s = playing(rng, { level: 2, guide: false });
+  assert.ok(Math.abs(R.walkerX(s) + R.WALK_X) < 0.1, "starts at one end");
+  let min = 0, max = -Infinity, prev = R.walkerX(s), turns = 0, dir = 1;
+  for (let i = 0; i < 150 / DT; i++) {
+    R.step(s, DT, rng);
+    const x = R.walkerX(s);
+    assert.ok(Math.abs(x - prev) <= R.WALK_SPEED * 1.5 * DT + 1e-9, 'a gentle stroll');
+    if (Math.sign(x - prev) && Math.sign(x - prev) !== dir) { turns++; dir = -dir; }
+    min = Math.min(min, x); max = Math.max(max, x); prev = x;
+  }
+  assert.ok(max > R.WALK_X - 0.5, 'got to the far end');
+  assert.ok(turns >= 1, 'and turned back');
+  const small = run(R.newRound(rng), 30, rng);
+  assert.equal(R.walkerX(small), 0);
+});
+
+test('level 2: when the guide shows a spot, the walk goes there and waits', () => {
+  const rng = seeded(84);
+  const s = playing(rng, { level: 2 });
+  for (let i = 0; i < 60 / DT && s.guide === null; i++) R.step(s, DT, rng);
+  assert.notEqual(s.guide, null);
+  run(s, 30, rng);
+  const want = Math.max(-R.WALK_X, Math.min(R.WALK_X, s.spots[s.guide].x));
+  assert.ok(Math.abs(R.walkerX(s) - want) < 0.6, `at ${R.walkerX(s)}, spot at ${want}`);
+});
+
+test('level 2: catching them all ends the night; at dawn the rest run off to the back', () => {
+  const rng = seeded(82);
+  const s = playing(rng, { level: 2 });
+  let end = null;
+  for (let i = 0; i < 300 / DT && !end; i++) {
+    R.step(s, DT, rng);
+    for (const b of s.burglars) if (b.state === 'hide') R.tapSpot(s, b.spot);
+    end = R.takeEvents(s).find((e) => e.type === 'end') ?? null;
+  }
+  assert.deepEqual([end.caught, end.total], [5, 5]);
+  const s2 = playing(seeded(83), { level: 2 });
+  let end2 = null;
+  for (let i = 0; i < 200 / DT && !end2; i++) {
+    R.step(s2, DT, rng);
+    end2 = R.takeEvents(s2).find((e) => e.type === 'end') ?? null;
+  }
+  assert.equal(end2.caught, 0);
+  assert.ok(s2.t >= R.LEVELS[2].secs - 1e-6, 'a longer night');
+  for (const b of s2.burglars) assert.ok(b.z < -R.YARD_D, 'ran off to the back');
+});
+
+test('farm: a night with every sack back opens the big farm (level 2) for good, and it is saved', async () => {
+  const G = await import('../js/game/rules.js');
+  const { serialize, deserialize } = await import('../js/game/save.js');
+  const T = new Date(2026, 0, 5, 9).getTime();
+  let s = { ...G.newGame(), gold: 0, events: [] };
+  assert.equal(G.lightsOnLevel(s), 1);
+  s = G.finishLightsOn(s, { caught: 2, total: 3 }, T);
+  assert.equal(G.lightsOnLevel(s), 1, 'not all back yet');
+  s = G.finishLightsOn(s, { caught: 0, total: 0 }, T);
+  assert.equal(G.lightsOnLevel(s), 1, 'an empty night is no clear');
+  s = G.finishLightsOn(s, { caught: 3, total: 3 }, T);
+  assert.equal(G.lightsOnLevel(s), 2);
+  s = G.finishLightsOn(s, { caught: 1, total: 5 }, T);
+  assert.equal(G.lightsOnLevel(s), 2, 'stays open');
+  assert.equal(G.lightsOnLevel(deserialize(serialize(s, T))), 2, 'saved');
+});
+
+test('level 2: banks of thick fog along the walk, a little mist between, none on the little yard', () => {
+  for (const [c] of R.FOG_BANKS) assert.equal(R.fogAt(2, c), 1);
+  const between = (R.FOG_BANKS[0][0] + R.FOG_BANKS[1][0]) / 2;
+  assert.ok(R.fogAt(2, between) < 0.5 && R.fogAt(2, between) > 0);
+  assert.equal(R.fogAt(1, R.FOG_BANKS[0][0]), 0);
+  // The walk goes through every bank.
+  for (const [c] of R.FOG_BANKS) assert.ok(Math.abs(c) < R.WALK_X);
+});

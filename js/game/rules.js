@@ -1154,8 +1154,11 @@ export const LIGHTSON_PER_SACK = 15;
 export const FIRST_LIGHTSON_SACKS = 3;
 
 export function newLightsOn() {
-  return { burglars: 0, every: LIGHTSON_EVERY[0], restUntil: 0, played: 0, offer: null };
+  return { burglars: 0, every: LIGHTSON_EVERY[0], restUntil: 0, played: 0, cleared: false, offer: null };
 }
+
+/** Which Lights On! level a farm plays: the big farm (2) once a night ended with every sack back. */
+export const lightsOnLevel = (s) => (s.lightson?.cleared ? 2 : 1);
 
 /** Lights On! starts once the farm has reached its second island (like Round-Ups). */
 export const lightsOnUnlocked = (s) => roundupUnlocked(s);
@@ -1209,7 +1212,10 @@ export function finishLightsOn(s, result, now) {
   return {
     ...s,
     gold: s.gold + gold,
-    lightson: { ...(s.lightson ?? newLightsOn()), offer: null, playing: null, played: (s.lightson?.played ?? 0) + 1, restUntil: now + LIGHTSON_REST_MS },
+    lightson: {
+      ...(s.lightson ?? newLightsOn()), offer: null, playing: null, played: (s.lightson?.played ?? 0) + 1, restUntil: now + LIGHTSON_REST_MS,
+      cleared: Boolean(s.lightson?.cleared) || ((result?.total ?? 0) > 0 && (result?.caught ?? 0) >= result.total),
+    },
     events: [...s.events, { type: 'lightsonReward', gold, caught: result?.caught ?? 0, total: result?.total ?? 0 }],
   };
 }

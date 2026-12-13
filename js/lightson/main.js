@@ -65,7 +65,7 @@ let round = null;
 let playing = false;
 let paused = false;
 let endAt = 0;
-const sacks = embedded && params.has('sacks') ? Number(params.get('sacks')) : R.SACKS;
+const sacks = embedded && params.has('sacks') ? Number(params.get('sacks')) : null;
 
 // Gentle first nights: the farm says which night this is (first=1, easy=1);
 // played on its own, the page counts nights in localStorage.
@@ -77,10 +77,21 @@ function countNight() {
   try { localStorage.setItem(NIGHTS_KEY, String(nightsPlayed() + 1)); } catch { /* private mode: fine */ }
 }
 let nightsHere = 0; // nights started on this page (so "again" isn't another first night)
+// Level 2, the big farm: opens once a night ends with every sack back. The
+// farm says (level=2); played on its own, the page remembers.
+const BIG_KEY = 'lightson-big';
+function bigOpen() {
+  try { return localStorage.getItem(BIG_KEY) === '1'; } catch { return false; }
+}
+const level = params.has('level') ? (params.get('level') === '2' ? 2 : 1) : embedded ? 1 : bigOpen() ? 2 : 1;
+if (level === 2) {
+  $('introTitle').textContent = 'The big farm!';
+  $('introLine').textContent = "We're walking all round the big farm tonight. Watch out for burglars as we go!";
+}
 function roundOptions() {
   const before = embedded ? (params.has('first') ? 0 : params.has('easy') ? 1 : 3) : nightsPlayed();
   const n = before + nightsHere;
-  return { sacks, firstNight: n === 0, easy: n < 3 };
+  return { sacks: embedded && params.has('sacks') ? sacks : null, firstNight: n === 0 && level === 1, easy: n < 3, level };
 }
 
 let W = 0, H = 0;
@@ -93,7 +104,7 @@ window.addEventListener('resize', resize);
 
 try {
   const { createWorld } = await import('./world.js');
-  world = createWorld(canvas);
+  world = createWorld(canvas, { level });
   resize();
 } catch (err) {
   console.error(err);
@@ -126,7 +137,11 @@ $('start').onclick = () => {
   if (playing && paused) { paused = false; $('intro').hidden = true; $('start').textContent = "Let's go!"; return; }
   start();
 };
-$('again').onclick = start;
+let bigNext = false; // "Play again" goes to the big farm (a fresh page, a new world)
+$('again').onclick = () => {
+  if (bigNext) { const u = new URL(location.href); u.searchParams.set('level', '2'); location.href = u.href; return; }
+  start();
+};
 $('toFarm').onclick = () => backToFarm(R.summary(round));
 $('helpBtn').onclick = () => {
   $('helpBtn').blur();
@@ -168,6 +183,14 @@ function handle(e) {
     $('endTitle').textContent = e.caught === e.total ? 'All the candy is back!' : 'Good morning!';
     $('endLine').textContent = e.caught === e.total ? 'You caught every single burglar!'
       : e.caught ? 'The sun is up and the burglars ran home.' : 'Those burglars are sneaky! Look for wobbles and sprinkle trails.';
+    // Every sack back on the little yard opens the big farm.
+    if (level === 1 && e.total > 0 && e.caught >= e.total) {
+      $('endLine').textContent = embedded ? 'You caught them all! Next time: the big farm!' : 'You caught them all! The big farm is open!';
+      if (!embedded) {
+        try { localStorage.setItem(BIG_KEY, '1'); } catch { /* private mode */ }
+        bigNext = true;
+      }
+    }
   }
 }
 

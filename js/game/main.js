@@ -457,7 +457,8 @@ function answerLights(yes) {
   rFrame.style.background = '#1d1433';
   const nights = game.lightson?.played ?? 0; // first nights are gentler, with a guide
   const gentle = nights === 0 ? '&first=1&easy=1' : nights < 3 ? '&easy=1' : '';
-  rFrame.src = `lights-on.html?embed=1&island=${encodeURIComponent(card.dataset.island)}${sacks ? `&sacks=${sacks}` : ''}${gentle}`;
+  const level = G.lightsOnLevel(game) === 2 ? '&level=2' : ''; // the big farm, once a night ended with every sack back
+  rFrame.src = `lights-on.html?embed=1&island=${encodeURIComponent(card.dataset.island)}${sacks ? `&sacks=${sacks}` : ''}${gentle}${level}`;
   rFrame.hidden = false;
   rFrame.focus();
 }
