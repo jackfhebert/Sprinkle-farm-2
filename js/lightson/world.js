@@ -291,12 +291,16 @@ const BUILD = { barn: buildBarn, haystack: buildHaystack, shed: buildShed, cart:
 // The shadow man: an all-black silhouette (no face), with his mask band and
 // hat, tiptoeing with a lumpy sack of candy over his shoulder.
 
+const BURGLAR_SIZE = 1.2;
+
 function buildBurglar() {
   const ink = mat(CHARACTER.shadowMan, { rough: 0.45 });
   const band = mat(CHARACTER.shadowBand, { rough: 0.5 });
   const root = new THREE.Group();     // on the ground, turns to face where he goes
   const body = new THREE.Group();     // bobs and leans
+  body.scale.setScalar(1);
   root.add(body);
+  root.scale.setScalar(BURGLAR_SIZE);
   const torso = mesh(new THREE.CapsuleGeometry(0.36, 0.5, 6, 14), ink, { y: 0.98, sx: 1, sz: 0.85 });
   body.add(torso);
   const head = new THREE.Group();
@@ -765,14 +769,20 @@ export function createWorld(canvas) {
   }
 
   // Back far enough that the yard fits across, however narrow the screen.
+  // On a tall (portrait) screen: a wider lens and a steeper, more top-down
+  // view, so the yard fills the height instead of floating in fog.
   function cameraFor(introP, now) {
-    const vfov = (camera.fov * Math.PI) / 180;
+    const tall = camera.aspect < 1;
+    const fov = tall ? 52 : 38;
+    if (camera.fov !== fov) { camera.fov = fov; camera.updateProjectionMatrix(); }
+    const vfov = (fov * Math.PI) / 180;
     const hfov = 2 * Math.atan(Math.tan(vfov / 2) * camera.aspect);
-    const dist = Math.max(17, 12.5 / Math.tan(hfov / 2));
+    const dist = Math.max(17, (tall ? 10.2 : 12.5) / Math.tan(hfov / 2));
     const k = ease(introP);
     const sway = Math.sin(now * 0.00012) * 0.5;
-    camera.position.set(sway + (1 - k) * -6, mix0(30, dist * 0.52, k), mix0(40, dist * 0.92 + 1, k));
-    camera.lookAt(0, mix0(2, 0.4, k), -1.4);
+    const up = tall ? 0.82 : 0.52, back = tall ? 0.6 : 0.92;
+    camera.position.set(sway + (1 - k) * -6, mix0(30, dist * up, k), mix0(40, dist * back + 1, k));
+    camera.lookAt(0, mix0(2, 0.4, k), tall ? -0.6 : -1.4);
   }
 
   // ---- Per frame ----------------------------------------------------------------------
@@ -952,14 +962,24 @@ export function createWorld(canvas) {
       holdHat = b.state === 'flee' ? 1 : 0;
       if (Math.random() < dt * (b.state === 'flee' ? 10 : 2)) puff(b.x, b.z);
     }
+    let sy = 1;
     if (b.state === 'hide' && sp) {
+      // Crouch down low enough to be hidden behind the spot...
+      const tall = 1.95 * BURGLAR_SIZE;
+      const hidden = sp.peek > 0 ? clamp((sp.peek - 0.2) / tall, 0.42, 0.74) : 0.74;
+      sy = hidden;
       crouch = 1;
       faceCam = true;
       const tell = b.tell?.kind;
       if (tell === 'peek') {
+        // ...and pop up so the hat (and the top of his head) shows over it.
         const k = Math.sin(clamp(1 - b.tell.left / 1.4, 0, 1) * Math.PI);
-        if (sp.peek > 0) { y = Math.max(0, sp.peek + 0.32 - 1.95) * k; crouch = 1 - k; }
-        else { x += 2.45 * ease(k); crouch = 0.4; }
+        if (sp.peek > 0) {
+          const want = sp.peek + 0.5;
+          const up = clamp(want / tall, hidden, 1);
+          sy = hidden + (up - hidden) * k;
+          y = Math.max(0, (want - tall) / BURGLAR_SIZE) * k;
+        } else { x += 2.45 * ease(k); sy = 0.85; }
       }
       if (tell === 'wobble' || tell === 'crunch') spots[sp.i].shake = 1;
     }
@@ -1013,8 +1033,7 @@ export function createWorld(canvas) {
     v.legL.rotation.x = sw * 0.7;
     v.legR.rotation.x = -sw * 0.7;
     v.body.rotation.x = lean;
-    const cs = 1 - crouch * 0.28;
-    v.body.scale.set(1 + crouch * 0.06, cs, 1 + crouch * 0.06);
+    v.body.scale.set(1 + crouch * 0.08, sy, 1 + crouch * 0.08);
     v.armL.rotation.x = armsUp ? Math.PI * 0.9 + Math.sin(t * 20) * 0.1 : -sw * 0.8 - 0.3;
     v.armR.rotation.x = armsUp ? Math.PI * 0.9 - Math.sin(t * 20) * 0.1 : holdHat ? Math.PI * 0.95 : sw * 0.8 - 0.6;
     v.armL.rotation.z = armsUp ? 0.35 : 0;
