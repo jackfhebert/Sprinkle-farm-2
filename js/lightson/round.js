@@ -42,7 +42,11 @@ export const TRAIL_EVERY = 0.22;   // seconds between sprinkles dropped
 export const TRAIL_LIFE = 11;      // seconds a sprinkle stays on the ground
 export const SACKS = 4;            // burglars (one sack each) in a night
 export const FIRST_SACKS = 3;      // a farm's first night has fewer
-const BACK_Z = YARD_D + 5;         // big farm: where burglars come in and run off, at the back
+/** A burglar won't step into a lit lamp's pool of light this big... */
+export const LIT_R = 2.6;
+/** ...or this close to the spot it's lighting; and he gives up waiting after this long. */
+const LIT_HIDE_R = 1.6;
+const LIT_GIVE_UP = 2.2;
 const SPAWN_GAP = [3, 6];          // seconds before the next burglar comes in
 
 /**
@@ -74,24 +78,97 @@ const KIND = {
   crates: { hide: [0, -1.0], peek: 1.5, out: [0, 1.7] },
   tractor: { hide: [0, -1.0], peek: 1.4, out: [0, 1.6] },
 };
-const at = (kind, x, z) => {
+/**
+ * A spot of a kind at (x, z), turned by ry (radians round the up axis) so
+ * that its front (local +z) faces where we look from: hide, out and via
+ * turn with it.
+ */
+const at = (kind, x, z, ry = 0) => {
   const k = KIND[kind];
-  const o = { kind, x, z, hide: [x + k.hide[0], z + k.hide[1]], peek: k.peek, out: [x + k.out[0], z + k.out[1]] };
-  if (k.via) o.via = [x + k.via[0], z + k.via[1]];
+  const c = Math.cos(ry), sn = Math.sin(ry);
+  const turn = ([lx, lz]) => [x + lx * c + lz * sn, z - lx * sn + lz * c];
+  const o = { kind, x, z, ry, hide: turn(k.hide), peek: k.peek, out: turn(k.out) };
+  if (k.via) o.via = turn(k.via);
   return o;
 };
 
-/**
- * The big farm (level 2): a long strip with a back row of buildings and a
- * front row in its gaps (so nothing hides another for long).
- */
-const BACK_ROW = [['barn', -2.6], ['haystack', -2.2], ['shed', -3.0], ['cart', -1.0]];
-const FRONT_ROW = [['bush', 2.6], ['well', 1.8], ['crates', 2.4], ['tractor', 3.0]];
-const BIG_GAP = 7.6;
-export const BIG_SPOTS = Object.freeze([
-  ...Array.from({ length: 12 }, (_, i) => at(BACK_ROW[i % 4][0], -41.8 + i * BIG_GAP, BACK_ROW[i % 4][1])),
-  ...Array.from({ length: 11 }, (_, i) => at(FRONT_ROW[i % 4][0], -41.8 + BIG_GAP / 2 + i * BIG_GAP, FRONT_ROW[i % 4][1])),
-].map((s, i) => Object.freeze({ ...s, i })));
+// ---- The big farm (level 2): a walk round a winding loop path ----------------------
+//
+// We walk the path at eye height, like sneaking round a farm at night, with
+// hiding spots along both sides facing the path (so a burglar hides on the
+// far side of each from us). Inside the loop is a candy field; round it all
+// is a fence, then trees.
+
+/** The loop path's corners (a closed curve is drawn smoothly through them). */
+const LOOP = [[-38, 9], [-20, 10.5], [-4, 8], [12, 10], [30, 8.5], [41, 4], [42, -5], [33, -12], [16, -13.5], [0, -11], [-15, -13.5], [-32, -12], [-42, -5], [-42, 3]];
+/** The big farm's fence. */
+export const BIG_BOUNDS = Object.freeze({ x0: -55, x1: 55, z0: -25, z1: 22 });
+const PATH_STEP = 0.5;
+/** The loop, as points every PATH_STEP along it: { x, z, tx, tz } (t: the way forward). */
+export const PATH = (() => {
+  const n = LOOP.length, fine = [];
+  for (let i = 0; i < n; i++) {
+    const [p0, p1, p2, p3] = [LOOP[(i + n - 1) % n], LOOP[i], LOOP[(i + 1) % n], LOOP[(i + 2) % n]];
+    for (let k = 0; k < 60; k++) {
+      const t = k / 60, t2 = t * t, t3 = t2 * t;
+      const f = (a, b, c, d) => 0.5 * (2 * b + (-a + c) * t + (2 * a - 5 * b + 4 * c - d) * t2 + (-a + 3 * b - 3 * c + d) * t3);
+      fine.push([f(p0[0], p1[0], p2[0], p3[0]), f(p0[1], p1[1], p2[1], p3[1])]);
+    }
+  }
+  fine.push(fine[0]);
+  // Even steps along it.
+  const out = [];
+  let acc = 0, next = 0;
+  for (let i = 1; i < fine.length; i++) {
+    const [ax, az] = fine[i - 1], [bx, bz] = fine[i];
+    const seg = Math.hypot(bx - ax, bz - az);
+    while (next <= acc + seg) {
+      const u = (next - acc) / seg;
+      out.push({ x: ax + (bx - ax) * u, z: az + (bz - az) * u, tx: (bx - ax) / seg, tz: (bz - az) / seg });
+      next += PATH_STEP;
+    }
+    acc += seg;
+  }
+  return Object.freeze(out.map(Object.freeze));
+})();
+export const PATH_LEN = PATH.length * PATH_STEP;
+/** Where on the loop we are d along it (wraps round): { x, z, tx, tz }. */
+export function pathAt(d) {
+  const L = PATH_LEN;
+  const u = (((d % L) + L) % L) / PATH_STEP;
+  const i = Math.floor(u), f = u - i;
+  const a = PATH[i % PATH.length], b = PATH[(i + 1) % PATH.length];
+  const tx = a.tx + (b.tx - a.tx) * f, tz = a.tz + (b.tz - a.tz) * f, tl = Math.hypot(tx, tz) || 1;
+  return { x: a.x + (b.x - a.x) * f, z: a.z + (b.z - a.z) * f, tx: tx / tl, tz: tz / tl };
+}
+/** How far (x, z) is from the path, and how far along the loop that nearest point is. */
+export function nearestOnPath(x, z) {
+  let best = Infinity, at = 0;
+  PATH.forEach((p, i) => { const d = (p.x - x) ** 2 + (p.z - z) ** 2; if (d < best) { best = d; at = i; } });
+  return { dist: Math.sqrt(best), d: at * PATH_STEP };
+}
+
+// Spots round the loop, every so often, taking turns outside and inside it.
+const OUTSIDE = ['barn', 'shed', 'haystack', 'tractor', 'cart'];
+const INSIDE = ['bush', 'well', 'crates', 'haystack', 'cart', 'bush'];
+const BIG_COUNT = 22;
+const BIG_SET_BACK = 4.8;
+export const BIG_SPOTS = Object.freeze(Array.from({ length: BIG_COUNT }, (_, i) => {
+  const d = (i + 0.5) * (PATH_LEN / BIG_COUNT);
+  const p = pathAt(d);
+  // Left of the way forward is (tz, -tx)... which side is inside? Towards the middle.
+  let nx = p.tz, nz = -p.tx;
+  if (nx * (0 - p.x) + nz * (-1.5 - p.z) < 0) { nx = -nx; nz = -nz; } // n points inside
+  const inside = i % 2 === 1;
+  const side = inside ? 1 : -1;
+  const kind = inside ? INSIDE[(i >> 1) % INSIDE.length] : OUTSIDE[(i >> 1) % OUTSIDE.length];
+  const back = BIG_SET_BACK + (kind === 'barn' ? 1.2 : 0);
+  const x = p.x + nx * side * back, z = p.z + nz * side * back;
+  // Face the path: local +z points back at it.
+  const fx = -nx * side, fz = -nz * side;
+  const spot = at(kind, x, z, Math.atan2(fx, fz));
+  return Object.freeze({ ...spot, pathD: d, i });
+}));
 
 /**
  * Banks of thick fog on the big farm, that the walk goes in and out of:
@@ -111,35 +188,33 @@ export function fogAt(level, x) {
 /** Each level: its spots, how wide the farm is, how long the night, how many sacks. */
 export const LEVELS = Object.freeze({
   1: Object.freeze({ spots: SPOTS, yardW: YARD_W, secs: ROUND_SECS, sacks: SACKS, walk: false }),
-  2: Object.freeze({ spots: BIG_SPOTS, yardW: 46, secs: 140, sacks: 5, walk: true, fog: true }),
+  2: Object.freeze({ spots: BIG_SPOTS, yardW: BIG_BOUNDS.x1, secs: 140, sacks: 5, walk: true, fog: true }),
 });
-/** The level-2 walk: the view strolls from one end to the other and back, this far each way... */
-export const WALK_X = 38;
-/** ...at this speed (units a second), slowing to turn round at each end. */
+/** The level-2 walk goes round the loop at this speed (units a second)... */
 export const WALK_SPEED = 1.5;
-/** Where the stroll has got to (x), or 0 on the little yard. */
-export const walkerX = (s) => s.wx ?? 0;
+/** Where the walk has got to: { x, z, tx, tz } (t: the way we're facing as we go). */
+export function walkerPos(s) {
+  if (!LEVELS[s.level]?.walk) return { x: 0, z: 0, tx: 0, tz: -1 };
+  const p = pathAt(s.wd);
+  return { ...p, tx: p.tx * s.wdir, tz: p.tz * s.wdir };
+}
+/** Just the x of it (0 on the little yard). */
+export const walkerX = (s) => walkerPos(s).x;
 
-// The stroll. When the guide shows a spot, we walk over to it and wait there,
-// so the arrow is always in sight.
+// The walk. Round and round the loop; when the guide shows a spot, we walk
+// to the bit of path by it (the short way) and wait there.
 function stepWalk(s, dt) {
   if (!LEVELS[s.level]?.walk) return;
-  const target = s.guide !== null ? Math.max(-WALK_X, Math.min(WALK_X, s.spots[s.guide].x)) : null;
   let v;
-  if (target !== null) {
-    const d = target - s.wx;
-    v = Math.abs(d) < 0.3 ? 0 : Math.sign(d) * Math.min(WALK_SPEED * 1.5, Math.abs(d) * 1.2 + 0.4);
+  if (s.guide !== null) {
+    let d = s.spots[s.guide].pathD - s.wd;
+    d = ((d % PATH_LEN) + PATH_LEN * 1.5) % PATH_LEN - PATH_LEN / 2; // the short way round
+    v = Math.abs(d) < 0.4 ? 0 : Math.sign(d) * Math.min(WALK_SPEED * 1.5, Math.abs(d) * 1.2 + 0.4);
     if (v) s.wdir = Math.sign(v);
-  } else {
-    if (s.wx >= WALK_X) s.wdir = -1;
-    if (s.wx <= -WALK_X) s.wdir = 1;
-    // Slow down near the end we're heading for.
-    const left = WALK_X - s.wx * s.wdir;
-    v = s.wdir * WALK_SPEED * Math.max(0.2, Math.min(1, left / 3));
-  }
+  } else v = s.wdir * WALK_SPEED;
   // Ease into the new speed (no sudden lurches).
   s.wv += (v - s.wv) * Math.min(1, dt * 2);
-  s.wx = Math.max(-WALK_X - 0.5, Math.min(WALK_X + 0.5, s.wx + s.wv * dt));
+  s.wd = (((s.wd + s.wv * dt) % PATH_LEN) + PATH_LEN) % PATH_LEN;
 }
 
 /**
@@ -182,7 +257,7 @@ export function newRound(rng = Math.random, { sacks = null, firstNight = false, 
     spots: L.spots,
     secs: L.secs,
     edge: L.yardW + 2.5,  // where burglars come in and run off
-    wx: L.walk ? -WALK_X : 0, wv: 0, wdir: 1, // the stroll (level 2)
+    wd: 0, wv: 0, wdir: 1, // the walk round the loop (level 2)
     firstNight: Boolean(firstNight),
     easy: Boolean(easy),
     guideOn: Boolean(guide),
@@ -210,7 +285,7 @@ const maxActive = (s) => (s.level >= 2 ? 2 : s.got + s.burglars.filter((b) => b.
 const spotTaken = (s, i) => s.burglars.some((b) => b.state !== 'gone' && (b.spot === i || b.goal === i));
 
 function freeSpot(s, rng, from = null) {
-  let options = s.spots.filter((p) => !spotTaken(s, p.i) && p.i !== from);
+  let options = s.spots.filter((p) => !spotTaken(s, p.i) && p.i !== from && !(s.lamps[p.i].on > 0));
   if (from !== null) {
     // Prefer somewhere not too far, so he's not crossing the whole yard.
     const near = options.filter((p) => dist(p.x, p.z, s.spots[from].x, s.spots[from].z) < 11);
@@ -224,12 +299,13 @@ function spawn(s, rng) {
   const spot = freeSpot(s, rng);
   if (!type || !spot) return;
   const side = spot.x < 0 ? -1 : 1;
-  // On the big farm he creeps in from the fields at the back, near his spot.
+  // On the big farm he creeps in over the nearest edge of the farm.
   const big = s.level >= 2;
+  const from = big ? edgeNear(spot.x + between([-3, 3], rng), spot.z) : null;
   const b = {
     id: s.nextId++, type, state: 'enter',
-    x: big ? spot.x + between([-3, 3], rng) : side * s.edge,
-    z: big ? -BACK_Z : between([-3, 2], rng),
+    x: big ? from[0] : side * s.edge,
+    z: big ? from[1] : between([-3, 2], rng),
     dir: -side,
     spot: null, goal: spot.i, hideFor: 0, tell: null, tellIn: 0, timer: 0, dropAt: 0,
   };
@@ -380,6 +456,28 @@ function stepGuide(s, dt) {
   }
 }
 
+/** Just over the nearest edge of the big farm from (x, z). */
+function edgeNear(x, z) {
+  const B = BIG_BOUNDS, out = 4;
+  const d = [[x - B.x0, [B.x0 - out, z]], [B.x1 - x, [B.x1 + out, z]], [z - B.z0, [x, B.z0 - out]], [B.z1 - z, [x, B.z1 + out]]];
+  d.sort((a, b) => a[0] - b[0]);
+  return d[0][1];
+}
+
+/**
+ * How far into lamplight (x, z) is: > 0 inside a lit lamp's pool of light
+ * (or right by the spot it lights), the deeper the bigger.
+ */
+export function lightAt(s, x, z) {
+  let deep = -Infinity;
+  s.lamps.forEach((l, i) => {
+    if (!(l.on > 0)) return;
+    const p = s.spots[i];
+    deep = Math.max(deep, LIT_R - dist(x, z, p.out[0], p.out[1]), LIT_HIDE_R - dist(x, z, p.hide[0], p.hide[1]));
+  });
+  return deep;
+}
+
 function walkTo(b, tx, tz, speed, dt) {
   const dx = tx - b.x, dz = tz - b.z;
   const d = Math.hypot(dx, dz);
@@ -403,6 +501,28 @@ function stepBurglar(s, b, dt, rng) {
       if (b.dropAt <= 0) {
         b.dropAt = TRAIL_EVERY;
         s.trail.push({ x: b.x, z: b.z, t: s.t, c: Math.floor(rng() * 6) });
+      }
+      // Not daft: never head for a lit spot, and never step into the light.
+      if (s.lamps[g.i].on > 0) {
+        const next = freeSpot(s, rng, g.i);
+        if (next) { b.goal = next.i; b.waitT = 0; break; }
+      }
+      {
+        const dx = g.hide[0] - b.x, dz = g.hide[1] - b.z, dd = Math.hypot(dx, dz);
+        const stepLen = Math.min(dd, type.speed * dt);
+        const nx = dd > 1e-6 ? b.x + (dx / dd) * stepLen : b.x, nz = dd > 1e-6 ? b.z + (dz / dd) * stepLen : b.z;
+        const here = lightAt(s, b.x, b.z), there = lightAt(s, nx, nz);
+        if (there > 0 && there >= here) {
+          // Wait at the edge of the light for it to go out (or go elsewhere).
+          b.waitT = (b.waitT ?? 0) + dt;
+          if (b.waitT > LIT_GIVE_UP) {
+            const next = freeSpot(s, rng, g.i);
+            if (next) b.goal = next.i;
+            b.waitT = 0;
+          }
+          break;
+        }
+        b.waitT = 0;
       }
       if (walkTo(b, g.hide[0], g.hide[1], type.speed, dt)) {
         // Somebody else might have got there first (or a lamp is on): pick again.
@@ -461,7 +581,8 @@ function stepBurglar(s, b, dt, rng) {
       break;
     case 'flee':
     case 'escape':
-      if (s.level >= 2 ? walkTo(b, b.x, -BACK_Z - 1, b.state === 'flee' ? 6.5 : 5, dt) : walkTo(b, b.dir * (s.edge + 1), b.z, b.state === 'flee' ? 6.5 : 5, dt)) {
+      if (s.level >= 2) b.away ??= edgeNear(b.x, b.z);
+      if (s.level >= 2 ? walkTo(b, b.away[0], b.away[1], b.state === 'flee' ? 6.5 : 5, dt) : walkTo(b, b.dir * (s.edge + 1), b.z, b.state === 'flee' ? 6.5 : 5, dt)) {
         b.state = 'gone';
       }
       break;
