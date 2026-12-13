@@ -412,7 +412,7 @@ export function createWorld(canvas) {
   renderer.toneMappingExposure = 1.0;
 
   const scene = new THREE.Scene();
-  scene.fog = new THREE.FogExp2(C(NIGHT.fog), 0.03);
+  scene.fog = new THREE.FogExp2(C(NIGHT.fog), 0.024);
   const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 400);
 
   const time = { value: 0 };
@@ -708,12 +708,12 @@ export function createWorld(canvas) {
   const mists = [];
   {
     const tex = mistTexture();
-    [[0.25, 0.5, 0.02], [0.7, 0.42, -0.03], [1.3, 0.3, 0.045], [2.1, 0.18, -0.02]].forEach(([y, opacity, speed], li) => {
+    [[0.18, 0.3, 0.02], [0.5, 0.22, -0.03], [0.95, 0.12, 0.04]].forEach(([y, opacity, speed], li) => {
       const m = new THREE.Mesh(new THREE.PlaneGeometry(60, 40), new THREE.ShaderMaterial({
         transparent: true, depthWrite: false, fog: false,
         uniforms: {
           map: { value: tex }, time, speed: { value: speed }, seed: { value: li * 0.37 }, opacity: { value: opacity },
-          base: { value: C(mix(mix(CANDY.sky, CANDY.grape, 0.35), CANDY.cream, 0.15)) },
+          base: { value: C(mix(NIGHT.fog, CANDY.sky, 0.35)) },
           lampColor: { value: C(NIGHT.lamp).multiplyScalar(1.3) },
           lamps: { value: fogLamps }, levels: { value: fogLevels },
         },
