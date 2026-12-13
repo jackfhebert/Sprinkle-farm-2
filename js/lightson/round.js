@@ -243,6 +243,11 @@ export function tapSpot(s, i) {
   const lamp = s.lamps[i];
   if (!lamp) return;
   if (lamp.on > 0 || lamp.cool > 0) { s.events.push({ type: 'fizz', i }); return; }
+  // One lamp at a time: switching this one on switches any other off
+  // (straight off, so it can be tapped again at once).
+  s.lamps.forEach((o, j) => {
+    if (j !== i && o.on > 0) { o.on = 0; o.cool = 0; o.found = null; }
+  });
   lamp.on = LIGHT_SECS;
   lamp.found = null;
   s.events.push({ type: 'light', i });
