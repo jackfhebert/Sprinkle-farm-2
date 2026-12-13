@@ -18,7 +18,7 @@
 import * as THREE from '../vendor/three.min.js';
 import { CANDY, EARTH, CHARACTER, SPRINKLES } from '../art/palette.js';
 import { mix } from '../art/kit.js';
-import { LEVELS, LIGHT_SECS, CAUGHT_SECS, INTRO_SECS, WALK_SPEED, inTheOpen, walkerX } from './round.js';
+import { LEVELS, LIGHT_SECS, CAUGHT_SECS, INTRO_SECS, WALK_SPEED, FOG_BANKS, inTheOpen, walkerX, fogAt } from './round.js';
 
 const TAU = Math.PI * 2;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -33,6 +33,8 @@ const NIGHT = {
   dawnLow: mix(CANDY.tangerine, CANDY.bubblegum, 0.4),
   dawnMid: mix(CANDY.sky, CANDY.grape, 0.35),
   fog: mix(mix(CANDY.blueberry, CANDY.grape, 0.25), CANDY.licorice, 0.62),
+  // Thick fog on the big farm: moonlit, a little lighter, never white.
+  fogLit: mix(mix(mix(CANDY.blueberry, CANDY.grape, 0.25), CANDY.licorice, 0.62), mix(CANDY.sky, CANDY.grape, 0.45), 0.38),
   grass: mix(EARTH.grassDark, CANDY.blueberry, 0.3),
   grassLit: mix(EARTH.grass, CANDY.sky, 0.15),
   path: mix(EARTH.soil, CANDY.blueberry, 0.3),
@@ -119,6 +121,26 @@ function mistTexture() {
   }
   const t = new THREE.CanvasTexture(c);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  return t;
+}
+
+/** A soft, lumpy cloud (for fog banks you walk through). */
+function puffTexture() {
+  const N = 128;
+  const c = document.createElement('canvas');
+  c.width = c.height = N;
+  const g = c.getContext('2d');
+  for (let i = 0; i < 14; i++) {
+    const a = Math.random() * Math.PI * 2, d = Math.random() * N * 0.18;
+    const x = N / 2 + Math.cos(a) * d, y = N / 2 + Math.sin(a) * d, r = N * (0.2 + Math.random() * 0.22);
+    const grd = g.createRadialGradient(x, y, 0, x, y, r);
+    grd.addColorStop(0, 'rgba(255,255,255,0.28)');
+    grd.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = grd;
+    g.fillRect(0, 0, N, N);
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
   return t;
 }
 
@@ -423,14 +445,15 @@ export function createWorld(canvas, { level = 1 } = {}) {
   const time = { value: 0 };
 
   // -- Sky: a gradient dome that warms up at dawn.
-  const skyU = { top: { value: C(NIGHT.skyTop) }, mid: { value: C(NIGHT.skyMid) }, low: { value: C(NIGHT.skyLow) }, dawn: { value: 0 }, dLow: { value: C(NIGHT.dawnLow) }, dMid: { value: C(NIGHT.dawnMid) } };
+  const skyU = { top: { value: C(NIGHT.skyTop) }, mid: { value: C(NIGHT.skyMid) }, low: { value: C(NIGHT.skyLow) }, dawn: { value: 0 }, dLow: { value: C(NIGHT.dawnLow) }, dMid: { value: C(NIGHT.dawnMid) }, haze: { value: 0 }, hazeCol: { value: C(NIGHT.fogLit) } };
   const sky = new THREE.Mesh(new THREE.SphereGeometry(200, 32, 16), new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false, uniforms: skyU,
     vertexShader: 'varying vec3 vp; void main(){ vp = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
-    fragmentShader: `uniform vec3 top, mid, low, dLow, dMid; uniform float dawn; varying vec3 vp;
+    fragmentShader: `uniform vec3 top, mid, low, dLow, dMid, hazeCol; uniform float dawn, haze; varying vec3 vp;
       void main(){ float h = clamp(vp.y, -0.1, 1.0);
         vec3 lo = mix(low, dLow, dawn), mi = mix(mid, dMid, dawn * 0.8), tp = mix(top, dMid * 0.6, dawn * 0.6);
         vec3 c = h < 0.18 ? mix(lo, mi, smoothstep(-0.05, 0.18, h)) : mix(mi, tp, smoothstep(0.18, 0.7, h));
+        c = mix(c, hazeCol, haze * (1.0 - smoothstep(0.0, 0.6, h) * 0.45));
         gl_FragColor = vec4(c, 1.0); }`,
   }));
   scene.add(sky);
@@ -642,7 +665,7 @@ export function createWorld(canvas, { level = 1 } = {}) {
       const a = (k / 4) * TAU + Math.PI / 4;
       housing.add(mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.28, 4), iron, { x: Math.cos(a) * 0.16, z: Math.sin(a) * 0.16, cast: false }));
     }
-    const bulbGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: C(NIGHT.lamp), transparent: true, opacity: 0.25, depthWrite: false, blending: THREE.AdditiveBlending }));
+    const bulbGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: C(NIGHT.lamp), transparent: true, opacity: 0.25, depthWrite: false, fog: false, blending: THREE.AdditiveBlending }));
     bulbGlow.scale.set(0.9, 0.9, 1);
     housing.add(bulbGlow);
     // The beam: a soft cone of light down to the ground.
@@ -761,6 +784,90 @@ export function createWorld(canvas, { level = 1 } = {}) {
   // -- Candy bursting out of a dropped sack, and little dust puffs.
   const particles = [];
 
+  // ---- The big farm: trees beyond the fields, flowers by the path, and fog banks --------
+  const puffs = [];
+  let fogK = 0;
+  if (BIG) {
+    // Gumdrop trees in the dark beyond the crops and past the fence ends.
+    const trees = [];
+    for (let i = 0; i < 90; i++) {
+      const x = (Math.random() - 0.5) * (FX * 2 + 30), z = -12.5 - Math.random() * 14;
+      trees.push([x, z, 0.8 + Math.random() * 0.7]);
+    }
+    for (const sx of [-1, 1]) for (let i = 0; i < 10; i++) trees.push([sx * (FX + 3 + Math.random() * 10), -6 + Math.random() * 16, 0.8 + Math.random() * 0.6]);
+    const trunkGeo = new THREE.CylinderGeometry(0.16, 0.24, 2.2, 8);
+    trunkGeo.translate(0, 1.1, 0);
+    const crownGeo = new THREE.SphereGeometry(1.4, 16, 12);
+    const trunks = new THREE.InstancedMesh(trunkGeo, mat(mix(CANDY.chocolate, CANDY.licorice, 0.3), { rough: 0.9 }), trees.length);
+    const crowns = new THREE.InstancedMesh(crownGeo, new THREE.MeshStandardMaterial({ roughness: 0.8 }), trees.length);
+    const tops = [CANDY.mint, CANDY.bubblegum, CANDY.lime, CANDY.grape, CANDY.sky].map((h) => mix(h, CANDY.blackberry, 0.5));
+    const m4 = new THREE.Matrix4(), c = new THREE.Color();
+    trees.forEach(([x, z, k], i) => {
+      m4.makeScale(k, k, k).setPosition(x, 0, z);
+      trunks.setMatrixAt(i, m4);
+      m4.makeScale(k, k * 0.9, k).setPosition(x, 2.9 * k, z);
+      crowns.setMatrixAt(i, m4);
+      crowns.setColorAt(i, c.set(tops[i % tops.length]));
+    });
+    trunks.castShadow = crowns.castShadow = true;
+    scene.add(trunks, crowns);
+    // Candy flowers along the path edge (they slide by as we walk).
+    const n = Math.round(FX * 2 * 3.5);
+    const stemGeo = new THREE.CylinderGeometry(0.025, 0.03, 1, 5);
+    stemGeo.translate(0, 0.5, 0);
+    const headGeo = new THREE.SphereGeometry(0.13, 10, 8);
+    const stems = new THREE.InstancedMesh(stemGeo, mat(mix(EARTH.leafDark, CANDY.blueberry, 0.2)), n);
+    const heads = new THREE.InstancedMesh(headGeo, new THREE.MeshStandardMaterial({ roughness: 0.4 }), n);
+    const cols = [CANDY.bubblegum, CANDY.lemon, CANDY.sky, CANDY.tangerine, CANDY.grape, CANDY.cream];
+    for (let i = 0; i < n; i++) {
+      const x = -FX + Math.random() * FX * 2, z = 5.3 + Math.random() * 1.6, h = 0.3 + Math.random() * 0.35;
+      m4.makeScale(1, h, 1).setPosition(x, 0, z);
+      stems.setMatrixAt(i, m4);
+      m4.makeScale(1, 1, 1).setPosition(x, h + 0.08, z);
+      heads.setMatrixAt(i, m4);
+      heads.setColorAt(i, c.set(cols[i % cols.length]));
+    }
+    scene.add(stems, heads);
+    // Fog banks: big soft clouds hanging in the air, thickest in each bank,
+    // drifting slowly. We walk right through them.
+    const tex = puffTexture();
+    const add = (x, z) => {
+      const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, color: C(NIGHT.fogLit), transparent: true, opacity: 0, depthWrite: false }));
+      const size = 5 + Math.random() * 6;
+      m.scale.set(size, size * 0.6, 1);
+      m.renderOrder = 6;
+      scene.add(m);
+      puffs.push({ m, x, z, y: 0.6 + Math.random() * 2.6, ph: Math.random() * TAU, k: fogAt(level, x) });
+    };
+    for (const [cx, w] of FOG_BANKS) {
+      for (let i = 0; i < 50; i++) {
+        const x = cx + (Math.random() - 0.5) * w * 1.9;
+        add(x, i % 2 ? 3 + Math.random() * 9 : -7 + Math.random() * 10); // half by the path, half in the yard
+      }
+    }
+    for (let i = 0; i < 40; i++) add(-FX + Math.random() * FX * 2, -7 + Math.random() * 18); // a little everywhere
+  }
+  function stepFog(round, t, dt) {
+    if (!BIG) return;
+    // How foggy it is where we're standing (eased, so it rolls in and out).
+    fogK += (fogAt(level, camX) - fogK) * Math.min(1, dt * 1.5);
+    const dawn = skyU.dawn.value;
+    const k = fogK * (1 - dawn * 0.6);
+    scene.fog.near = mix0(16, 3.5, k);
+    scene.fog.far = mix0(56, 24, k);
+    scene.fog.color.copy(C(NIGHT.fog)).lerp(C(NIGHT.fogLit), k * 0.75).lerp(C(NIGHT.dawnMid), dawn * 0.5);
+    skyU.haze.value = k * 0.9;
+    starFade.value *= 1 - k * 0.85;
+    halo.material.opacity *= 1 - k * 0.5;
+    for (const p of puffs) {
+      const x = p.x + Math.sin(t * 0.07 + p.ph) * 1.6;
+      p.m.position.set(x, p.y + Math.sin(t * 0.3 + p.ph) * 0.15, p.z);
+      const d = camera.position.distanceTo(p.m.position);
+      // Fade out right in front of our face (no flat cardboard), and at dawn.
+      p.m.material.opacity = 0.26 * p.k * clamp((d - 1.2) / 3.5, 0, 1) * (1 - dawn * 0.8);
+    }
+  }
+
   // ---- The guide: a bouncing lemon arrow and a pulsing ring on the spot to tap ----------
   const guide = new THREE.Group();
   const arrowMat = mat(CANDY.lemon, { emissive: CANDY.lemon, ei: 0.55, rough: 0.4 });
@@ -878,7 +985,7 @@ export function createWorld(canvas, { level = 1 } = {}) {
     const walking = Math.min(1, Math.abs(speed) / WALK_SPEED);
     const bob = Math.sin(now * 0.0062) * 0.07 * walking;
     const k = ease(introP);
-    const ey = tall ? 5.4 : 3.8, ez = tall ? 11.8 : 10.8;
+    const ey = tall ? 4.8 : 3.1, ez = tall ? 11.4 : 10.2;
     camera.position.set(mix0(x - 6, x, k), mix0(30, ey + bob, k), mix0(40, ez, k));
     camera.lookAt(x + speed * 2.2, mix0(2, tall ? 0 : 0.5, k), tall ? -5.5 : -2.6);
     camX = x;
@@ -916,8 +1023,8 @@ export function createWorld(canvas, { level = 1 } = {}) {
       const lv = sp.level * flick;
       sp.bulbMat.emissiveIntensity = 0.25 + lv * 7 + sp.hover * 0.6 + (lamp.cool > 0 ? 0 : Math.sin(t * 3 + sp.p.i) * 0.08);
       sp.bulbGlow.material.opacity = 0.22 + lv * 0.85 + sp.hover * 0.25;
-      sp.bulbGlow.scale.setScalar(1.1 + lv * 2.6);
-      sp.beamMat.uniforms.level.value = lv;
+      sp.bulbGlow.scale.setScalar((1.1 + lv * 2.6) * (1 + fogK * 1.3)); // lamps bloom out in the fog
+      sp.beamMat.uniforms.level.value = lv * (1 + fogK * 0.8);
       sp.pool.material.opacity = lv * 0.28;
       sp.moths.forEach((m, k) => {
         m.material.opacity = lv * 0.9;
@@ -1013,6 +1120,7 @@ export function createWorld(canvas, { level = 1 } = {}) {
     }
 
     stepGuideArrow(round, t, dt);
+    stepFog(round, t, dt);
 
     // Particles and words.
     for (let i = particles.length - 1; i >= 0; i--) {

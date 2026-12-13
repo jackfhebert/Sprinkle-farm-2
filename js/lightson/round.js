@@ -16,7 +16,7 @@
 // farm pays for the sacks you got back.
 //
 // Level 2 (the big farm, once a night ends with every sack back): a farm
-// five times as wide with 16 spots. The view strolls along the path in
+// eight times as wide with 23 spots and banks of thick fog. The view strolls along the path in
 // front by itself (walkerX), so only part of the farm is in sight at a time,
 // and burglars creep in from the fields at the back.
 //
@@ -81,25 +81,42 @@ const at = (kind, x, z) => {
   return o;
 };
 
-/** The big farm (level 2): a long strip, a back row and a front row. */
+/**
+ * The big farm (level 2): a long strip with a back row of buildings and a
+ * front row in its gaps (so nothing hides another for long).
+ */
+const BACK_ROW = [['barn', -2.6], ['haystack', -2.2], ['shed', -3.0], ['cart', -1.0]];
+const FRONT_ROW = [['bush', 2.6], ['well', 1.8], ['crates', 2.4], ['tractor', 3.0]];
+const BIG_GAP = 7.6;
 export const BIG_SPOTS = Object.freeze([
-  // Back row (the front row sits in the gaps, so nothing hides another for long).
-  at('barn', -25, -2.6), at('haystack', -17, -2.2), at('shed', -9.5, -3.0), at('cart', -2, -1.0),
-  at('haystack', 5, -2.2), at('barn', 12.5, -2.6), at('shed', 20, -3.0), at('cart', 27, -1.0),
-  // Front row.
-  at('bush', -28, 2.6), at('well', -21, 1.8), at('crates', -13.5, 2.4), at('tractor', -6, 3.0),
-  at('bush', 1.5, 2.6), at('well', 8.5, 2.0), at('crates', 16, 2.4), at('tractor', 23.5, 3.0),
+  ...Array.from({ length: 12 }, (_, i) => at(BACK_ROW[i % 4][0], -41.8 + i * BIG_GAP, BACK_ROW[i % 4][1])),
+  ...Array.from({ length: 11 }, (_, i) => at(FRONT_ROW[i % 4][0], -41.8 + BIG_GAP / 2 + i * BIG_GAP, FRONT_ROW[i % 4][1])),
 ].map((s, i) => Object.freeze({ ...s, i })));
+
+/**
+ * Banks of thick fog on the big farm, that the walk goes in and out of:
+ * [centre x, half width]. Everywhere else is a little misty.
+ */
+export const FOG_BANKS = Object.freeze([[-30, 9], [-4, 8], [24, 10]]);
+const FOG_BASE = 0.25;
+const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+/** How thick the fog is at x on a level: 0 (clear) to 1 (thick). */
+export function fogAt(level, x) {
+  if (!LEVELS[level]?.fog) return 0;
+  let k = FOG_BASE;
+  for (const [c, w] of FOG_BANKS) k = Math.max(k, 1 - smooth(0.35, 1, Math.abs(x - c) / w));
+  return k;
+}
 
 /** Each level: its spots, how wide the farm is, how long the night, how many sacks. */
 export const LEVELS = Object.freeze({
   1: Object.freeze({ spots: SPOTS, yardW: YARD_W, secs: ROUND_SECS, sacks: SACKS, walk: false }),
-  2: Object.freeze({ spots: BIG_SPOTS, yardW: 30, secs: 120, sacks: 5, walk: true }),
+  2: Object.freeze({ spots: BIG_SPOTS, yardW: 46, secs: 140, sacks: 5, walk: true, fog: true }),
 });
 /** The level-2 walk: the view strolls from one end to the other and back, this far each way... */
-export const WALK_X = 22;
+export const WALK_X = 38;
 /** ...at this speed (units a second), slowing to turn round at each end. */
-export const WALK_SPEED = 1.3;
+export const WALK_SPEED = 1.5;
 /** Where the stroll has got to (x), or 0 on the little yard. */
 export const walkerX = (s) => s.wx ?? 0;
 
