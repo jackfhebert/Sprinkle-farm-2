@@ -29,10 +29,10 @@ const C = (hex) => new THREE.Color(hex);
 const NIGHT = {
   skyTop: mix(CANDY.licorice, CANDY.blueberry, 0.18),
   skyMid: mix(CANDY.blackberry, CANDY.blueberry, 0.5),
-  skyLow: mix(CANDY.grape, CANDY.bubblegum, 0.35),
+  skyLow: mix(mix(mix(CANDY.blueberry, CANDY.grape, 0.35), CANDY.licorice, 0.5), CANDY.bubblegum, 0.15),
   dawnLow: mix(CANDY.tangerine, CANDY.bubblegum, 0.4),
   dawnMid: mix(CANDY.sky, CANDY.grape, 0.35),
-  fog: mix(CANDY.blackberry, CANDY.blueberry, 0.3),
+  fog: mix(mix(CANDY.blueberry, CANDY.grape, 0.35), CANDY.licorice, 0.5),
   grass: mix(EARTH.grassDark, CANDY.blueberry, 0.42),
   grassLit: mix(EARTH.grass, CANDY.sky, 0.15),
   path: mix(EARTH.soil, CANDY.blueberry, 0.3),
@@ -99,21 +99,26 @@ function glowTexture(inner = 'rgba(255,255,255,1)', size = 128) {
   return t;
 }
 
-/** Soft cloudy texture for the ground mist. */
+/** Soft cloudy texture for the ground fog (tiles seamlessly). */
 function mistTexture() {
+  const N = 256;
   const c = document.createElement('canvas');
-  c.width = 256; c.height = 128;
+  c.width = c.height = N;
   const g = c.getContext('2d');
-  for (let i = 0; i < 26; i++) {
-    const x = 30 + Math.random() * 196, y = 40 + Math.random() * 48, r = 20 + Math.random() * 36;
-    const grd = g.createRadialGradient(x, y, 0, x, y, r);
-    grd.addColorStop(0, 'rgba(255,255,255,0.22)');
-    grd.addColorStop(1, 'rgba(255,255,255,0)');
-    g.fillStyle = grd;
-    g.fillRect(0, 0, 256, 128);
+  g.fillStyle = '#000';
+  g.fillRect(0, 0, N, N);
+  for (let i = 0; i < 70; i++) {
+    const x = Math.random() * N, y = Math.random() * N, r = 18 + Math.random() * 46;
+    for (const dx of [-N, 0, N]) for (const dy of [-N, 0, N]) {
+      const grd = g.createRadialGradient(x + dx, y + dy, 0, x + dx, y + dy, r);
+      grd.addColorStop(0, 'rgba(255,255,255,0.32)');
+      grd.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = grd;
+      g.fillRect(x + dx - r, y + dy - r, r * 2, r * 2);
+    }
   }
   const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
   return t;
 }
 
@@ -407,7 +412,7 @@ export function createWorld(canvas) {
   renderer.toneMappingExposure = 1.0;
 
   const scene = new THREE.Scene();
-  scene.fog = new THREE.FogExp2(C(NIGHT.fog), 0.011);
+  scene.fog = new THREE.FogExp2(C(NIGHT.fog), 0.03);
   const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 400);
 
   const time = { value: 0 };
@@ -640,7 +645,7 @@ export function createWorld(canvas) {
       transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false,
       uniforms: { color: { value: C(NIGHT.lamp) }, level: { value: 0 }, len: { value: len } },
       vertexShader: 'varying float vy; varying vec3 vn; varying vec3 vv; void main(){ vy = position.y; vn = normalize(normalMatrix * normal); vec4 mv = modelViewMatrix * vec4(position,1.0); vv = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }',
-      fragmentShader: 'uniform vec3 color; uniform float level, len; varying float vy; varying vec3 vn; varying vec3 vv; void main(){ float d = clamp(-vy / len, 0.0, 1.0); float edge = pow(abs(dot(vn, vv)), 1.5); gl_FragColor = vec4(color, level * 0.16 * (1.0 - d) * edge); }',
+      fragmentShader: 'uniform vec3 color; uniform float level, len; varying float vy; varying vec3 vn; varying vec3 vv; void main(){ float d = clamp(-vy / len, 0.0, 1.0); float edge = pow(abs(dot(vn, vv)), 1.5); gl_FragColor = vec4(color, level * 0.3 * (1.0 - d * 0.8) * edge); }',
     });
     const beam = new THREE.Mesh(beamGeo, beamMat);
     beam.position.copy(from);
@@ -696,16 +701,42 @@ export function createWorld(canvas) {
       fireflies.push(f);
     }
   }
+  // Ground fog: a few layers of drifting cloud just above the grass. Lamps
+  // that are on light up the fog round them (a warm glow in the mist).
+  const fogLamps = SPOTS.map(() => new THREE.Vector3());
+  const fogLevels = SPOTS.map(() => 0);
   const mists = [];
   {
     const tex = mistTexture();
-    for (let i = 0; i < 9; i++) {
-      const m = new THREE.Mesh(new THREE.PlaneGeometry(12, 1.6), new THREE.MeshBasicMaterial({ map: tex, color: C(mix(CANDY.sky, CANDY.grape, 0.3)), transparent: true, opacity: 0.12, depthWrite: false }));
-      m.position.set((Math.random() - 0.5) * 34, 0.35 + Math.random() * 0.3, -8 + i * 1.6);
-      m.renderOrder = 4;
+    [[0.25, 0.5, 0.02], [0.7, 0.42, -0.03], [1.3, 0.3, 0.045], [2.1, 0.18, -0.02]].forEach(([y, opacity, speed], li) => {
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(60, 40), new THREE.ShaderMaterial({
+        transparent: true, depthWrite: false, fog: false,
+        uniforms: {
+          map: { value: tex }, time, speed: { value: speed }, seed: { value: li * 0.37 }, opacity: { value: opacity },
+          base: { value: C(mix(mix(CANDY.sky, CANDY.grape, 0.35), CANDY.cream, 0.15)) },
+          lampColor: { value: C(NIGHT.lamp).multiplyScalar(1.3) },
+          lamps: { value: fogLamps }, levels: { value: fogLevels },
+        },
+        vertexShader: 'varying vec3 vw; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vw = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
+        fragmentShader: `uniform sampler2D map; uniform float time, speed, seed, opacity; uniform vec3 base, lampColor;
+          uniform vec3 lamps[${SPOTS.length}]; uniform float levels[${SPOTS.length}]; varying vec3 vw;
+          void main(){
+            vec2 uv = vw.xz * 0.045 + vec2(time * speed, seed);
+            float n = texture2D(map, uv).r * 1.4 + texture2D(map, uv * 2.3 + vec2(-time * speed * 0.7, seed * 2.0)).r * 0.8;
+            float edge = smoothstep(30.0, 14.0, abs(vw.x)) * smoothstep(-22.0, -9.0, vw.z) * smoothstep(20.0, 9.0, vw.z);
+            float glow = 0.0;
+            for (int i = 0; i < ${SPOTS.length}; i++) { vec2 d = vw.xz - lamps[i].xz; glow += levels[i] * exp(-dot(d, d) / 7.0); }
+            glow = clamp(glow, 0.0, 1.0);
+            vec3 col = mix(base, lampColor, glow);
+            gl_FragColor = vec4(col, clamp(n * opacity * edge + glow * 0.28, 0.0, 0.9));
+          }`,
+      }));
+      m.rotation.x = -Math.PI / 2;
+      m.position.set(0, y, -1);
+      m.renderOrder = 4 + li;
       scene.add(m);
-      mists.push({ m, speed: 0.15 + Math.random() * 0.25 });
-    }
+      mists.push(m);
+    });
   }
 
   // -- Sprinkle trail (instanced, glowing a little so you can see it at night).
@@ -798,7 +829,7 @@ export function createWorld(canvas) {
     const night = round.t / ROUND_SECS;
     const dawn = round.phase === 'end' || round.phase === 'dawn' ? Math.min(1, (skyU.dawn.value || 0) + dt * 0.35) : clamp((night - 0.8) / 0.2, 0, 1) * 0.55;
     skyU.dawn.value = dawn;
-    starFade.value = 1 - dawn;
+    starFade.value = 0.6 * (1 - dawn);
     halo.material.opacity = 0.55 * (1 - dawn * 0.7);
     hemi.intensity = 0.5 + dawn * 1.4;
     renderer.toneMappingExposure = 1.0 + dawn * 0.3;
@@ -815,7 +846,7 @@ export function createWorld(canvas) {
       const lv = sp.level * flick;
       sp.bulbMat.emissiveIntensity = 0.25 + lv * 7 + sp.hover * 0.6 + (lamp.cool > 0 ? 0 : Math.sin(t * 3 + sp.p.i) * 0.08);
       sp.bulbGlow.material.opacity = 0.22 + lv * 0.85 + sp.hover * 0.25;
-      sp.bulbGlow.scale.setScalar(0.9 + lv * 1.6);
+      sp.bulbGlow.scale.setScalar(1.1 + lv * 2.6);
       sp.beamMat.uniforms.level.value = lv;
       sp.pool.material.opacity = lv * 0.28;
       sp.moths.forEach((m, k) => {
@@ -943,11 +974,12 @@ export function createWorld(canvas) {
       f.s.position.set(f.x + Math.sin(a) * 1.4, f.y + Math.sin(a * 1.7) * 0.4, f.z + Math.cos(a * 0.8) * 1.1);
       f.s.material.opacity = (0.35 + 0.65 * Math.max(0, Math.sin(a * 3.3))) * (1 - dawn);
     }
-    for (const m of mists) {
-      m.m.position.x += m.speed * dt;
-      if (m.m.position.x > 22) m.m.position.x = -22;
-      m.m.lookAt(camera.position.x, m.m.position.y, camera.position.z);
-    }
+    // The fog glows round lamps that are on.
+    spots.forEach((sp, i) => {
+      fogLamps[i].set(sp.p.out[0] * 0.6 + sp.from.x * 0.4, 0, sp.p.out[1] * 0.6 + sp.from.z * 0.4);
+      fogLevels[i] = sp.level;
+    });
+    void mists;
   }
 
   function poseBurglar(v, b, dt, t) {
