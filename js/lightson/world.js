@@ -33,7 +33,7 @@ const NIGHT = {
   dawnLow: mix(CANDY.tangerine, CANDY.bubblegum, 0.4),
   dawnMid: mix(CANDY.sky, CANDY.grape, 0.35),
   fog: mix(mix(CANDY.blueberry, CANDY.grape, 0.35), CANDY.licorice, 0.5),
-  grass: mix(EARTH.grassDark, CANDY.blueberry, 0.42),
+  grass: mix(EARTH.grassDark, CANDY.blueberry, 0.3),
   grassLit: mix(EARTH.grass, CANDY.sky, 0.15),
   path: mix(EARTH.soil, CANDY.blueberry, 0.3),
   moon: mix(CANDY.cream, CANDY.sky, 0.2),
@@ -412,7 +412,7 @@ export function createWorld(canvas) {
   renderer.toneMappingExposure = 1.0;
 
   const scene = new THREE.Scene();
-  scene.fog = new THREE.FogExp2(C(NIGHT.fog), 0.024);
+  scene.fog = new THREE.Fog(C(NIGHT.fog), 22, 62);
   const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 400);
 
   const time = { value: 0 };
@@ -530,7 +530,7 @@ export function createWorld(canvas) {
     };
     const inst = new THREE.InstancedMesh(blade, bladeMat, n);
     const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), c = new THREE.Color();
-    const greens = [mix(EARTH.grass, CANDY.blueberry, 0.25), mix(EARTH.grassLight, CANDY.blueberry, 0.3), mix(EARTH.grassLight, CANDY.sky, 0.25)];
+    const greens = [mix(EARTH.grassDark, CANDY.blueberry, 0.25), mix(EARTH.grass, CANDY.blueberry, 0.3), mix(EARTH.leaf, CANDY.blueberry, 0.3)];
     let k = 0;
     for (let tries = 0; k < n && tries < n * 4; tries++) {
       const x = (Math.random() - 0.5) * 32, z = -8 + Math.random() * 18;
@@ -708,12 +708,12 @@ export function createWorld(canvas) {
   const mists = [];
   {
     const tex = mistTexture();
-    [[0.18, 0.3, 0.02], [0.5, 0.22, -0.03], [0.95, 0.12, 0.04]].forEach(([y, opacity, speed], li) => {
+    [[0.2, 0.42, 0.02], [0.55, 0.3, -0.03]].forEach(([y, opacity, speed], li) => {
       const m = new THREE.Mesh(new THREE.PlaneGeometry(60, 40), new THREE.ShaderMaterial({
         transparent: true, depthWrite: false, fog: false,
         uniforms: {
           map: { value: tex }, time, speed: { value: speed }, seed: { value: li * 0.37 }, opacity: { value: opacity },
-          base: { value: C(mix(NIGHT.fog, CANDY.sky, 0.35)) },
+          base: { value: C(mix(NIGHT.fog, CANDY.sky, 0.2)) },
           lampColor: { value: C(NIGHT.lamp).multiplyScalar(1.3) },
           lamps: { value: fogLamps }, levels: { value: fogLevels },
         },
@@ -723,6 +723,7 @@ export function createWorld(canvas) {
           void main(){
             vec2 uv = vw.xz * 0.045 + vec2(time * speed, seed);
             float n = texture2D(map, uv).r * 1.4 + texture2D(map, uv * 2.3 + vec2(-time * speed * 0.7, seed * 2.0)).r * 0.8;
+            n = smoothstep(0.32, 0.95, n); // wisps, with grass showing between
             float edge = smoothstep(30.0, 14.0, abs(vw.x)) * smoothstep(-22.0, -9.0, vw.z) * smoothstep(20.0, 9.0, vw.z);
             float glow = 0.0;
             for (int i = 0; i < ${SPOTS.length}; i++) { vec2 d = vw.xz - lamps[i].xz; glow += levels[i] * exp(-dot(d, d) / 7.0); }
