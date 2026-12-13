@@ -22,8 +22,9 @@ Live at **https://jackfhebert.github.io/Sprinkle-farm-2/**, published from
   legend made friendly: a smiling Kraken with a toy boat, Scylla's six
   silly sea-dragon heads, or Charybdis the whirlpool, burping bubbles
   (just scenery). Fluffy **moflins** (silver, gold, pink and blue; one
-  joins at islands 2, 4, 6 and 8) shuffle about the farm, and any crop
-  picked within 2 tiles of one is worth double. It opens on
+  joins a new farm straight away and one more with each new island, eight
+  in all, two of each colour) shuffle slowly about the farm, and any crop picked within 3 tiles
+  of one is worth double. It opens on
   "Who's farming?": each player has their own farm, a name and a
   favourite-candy picture, and can be renamed, removed or started over
   without touching anyone else's farm. Each farm grows island by island (Grow Farm), saves by itself, and keeps crops

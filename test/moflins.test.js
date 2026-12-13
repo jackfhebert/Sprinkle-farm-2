@@ -11,10 +11,12 @@ function seeded(n) {
 }
 const square = (n) => new Set(Array.from({ length: n * n }, (_, i) => `${i % n},${Math.floor(i / n)}`));
 
-test('a farm earns one moflin per milestone island, four colours in all', () => {
-  assert.deepEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 20].map(M.moflinsEarned), [0, 1, 1, 2, 2, 3, 3, 4, 4, 4]);
+test('a farm gets a moflin straight away and one per island after, two of each colour', () => {
+  assert.deepEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 20].map(M.moflinsEarned), [0, 1, 2, 3, 4, 5, 6, 7, 8, 8]);
   assert.equal(M.MOFLIN_COLORS.length, 4);
   assert.equal(new Set(M.MOFLIN_COLORS).size, 4);
+  assert.equal(M.MOFLIN_PER_COLOR, 2);
+  assert.deepEqual([0, 1, 4, 7].map(M.moflinColor), ['silver', 'gold', 'silver', 'blue']);
 });
 
 test('a crop counts as near a moflin within its range', () => {
@@ -31,18 +33,18 @@ test('moflins arrive once each, then shuffle about, one tile at a time, never of
   const land = square(4);
   const rng = seeded(7);
   let ms = [];
-  let r = M.moveMoflins(ms, land, 3, 0, T0, rng);
+  let r = M.moveMoflins(ms, land, 2, 0, T0, rng);
   assert.deepEqual(r.arrived, ['silver', 'gold']);
   ms = r.moflins;
-  r = M.moveMoflins(ms, land, 3, 1, T0, rng);
+  r = M.moveMoflins(ms, land, 2, 1, T0, rng);
   assert.deepEqual(r.arrived, [], 'no one arrives twice');
-  r = M.moveMoflins(ms, land, 7, 1, T0, rng);
+  r = M.moveMoflins(ms, land, 4, 1, T0, rng);
   assert.deepEqual(r.arrived, ['pink', 'blue']);
   ms = r.moflins;
   const moves = new Map();
   for (let clock = 2; clock < 2000; clock++) {
     const before = ms;
-    ({ moflins: ms } = M.moveMoflins(ms, land, 7, clock, T0 + clock * 100, rng));
+    ({ moflins: ms } = M.moveMoflins(ms, land, 4, clock, T0 + clock * 100, rng));
     assert.equal(ms.length, 4);
     ms.forEach((m, i) => {
       assert.ok(land.has(`${m.x},${m.y}`), 'on land');
@@ -53,7 +55,7 @@ test('moflins arrive once each, then shuffle about, one tile at a time, never of
   }
   for (const c of M.MOFLIN_COLORS) {
     const n = moves.get(c);
-    assert.ok(n > 2000 / M.MOFLIN_STEP[1] - 10 && n <= 2000 / M.MOFLIN_STEP[0] + 1, `${c} moved ${n} times`);
+    assert.ok(n > 2000 / M.MOFLIN_STEP[1] - 5 && n <= 2000 / M.MOFLIN_STEP[0] + 1, `${c} moved ${n} times`);
   }
   // Stuck on a single tile: stays put.
   const one = M.moveMoflins([{ color: 'gold', x: 0, y: 0, next: 0 }], new Set(['0,0']), 3, 5, T0, rng);
@@ -87,12 +89,14 @@ test('crops near a moflin are worth ×2, for the player and helpers alike', () =
   assert.ok(run({ ...h, moflins: [pinned] }) > 0, 'helpers got the bonus');
 });
 
-test('reaching island 2 brings a moflin (with an event), only once; loading a save brings no repeat', () => {
-  let s = { ...G.newGame(), gold: 1e300 };
+test('a new farm gets a moflin, and reaching island 2 another (with an event), only once; loading a save brings no repeat', () => {
+  let s = G.tick({ ...G.newGame(), events: [] }, T0, () => 0.99);
+  assert.deepEqual(s.events.filter((e) => e.type === 'moflin'), [{ type: 'moflin', colors: ['silver'] }]);
+  s = { ...s, gold: 1e300 };
   while (G.islandIndex(s) < 2) s = G.buyLand({ ...s, gold: 1e300 });
   s = G.tick({ ...s, events: [] }, T0, () => 0.99);
-  assert.equal(s.moflins.length, 1);
-  assert.deepEqual(s.events.filter((e) => e.type === 'moflin'), [{ type: 'moflin', colors: ['silver'] }]);
+  assert.equal(s.moflins.length, 2);
+  assert.deepEqual(s.events.filter((e) => e.type === 'moflin'), [{ type: 'moflin', colors: ['gold'] }]);
   s = G.tick({ ...s, events: [] }, T0 + G.TICK_MS, () => 0.99);
   assert.equal(s.events.filter((e) => e.type === 'moflin').length, 0);
   const back = deserialize(serialize(s, T0));
@@ -101,7 +105,7 @@ test('reaching island 2 brings a moflin (with an event), only once; loading a sa
   assert.equal(after.events.filter((e) => e.type === 'moflin').length, 0, 'no second welcome');
 });
 
-test('a far-along farm from before moflins gets all four at once', () => {
+test('a far-along farm from before moflins gets all eight at once', () => {
   let s = { ...G.newGame(), gold: 1e300 };
   while (G.islandIndex(s) < 8 && !G.farmComplete(s)) s = G.buyLand({ ...s, gold: 1e300 });
   const old = JSON.parse(serialize(s, T0));
@@ -109,13 +113,16 @@ test('a far-along farm from before moflins gets all four at once', () => {
   const back = deserialize(JSON.stringify(old));
   assert.deepEqual(back.moflins, []);
   const t = G.tick({ ...back, events: [] }, T0, () => 0.5);
-  assert.deepEqual(t.events.find((e) => e.type === 'moflin').colors, [...M.MOFLIN_COLORS]);
+  assert.deepEqual(t.events.find((e) => e.type === 'moflin').colors, [...M.MOFLIN_COLORS, ...M.MOFLIN_COLORS]);
+  // An old farm that already had its four gets the other four.
+  const four = G.tick({ ...back, moflins: t.moflins.slice(0, 4), events: [] }, T0, () => 0.5);
+  assert.deepEqual(four.events.find((e) => e.type === 'moflin').colors, [...M.MOFLIN_COLORS]);
 });
 
 test('a bad save never brings back junk moflins', () => {
   const s = G.newGame();
   const data = JSON.parse(serialize(s, T0));
-  data.moflins = [['pink', 0, 0], ['pink', 1, 1], ['purple', 1, 1], ['gold', 99, 99], ['blue', 0.5, 0], 'x', null];
+  data.moflins = [['pink', 0, 0], ['pink', 1, 1], ['pink', 1, 0], ['purple', 1, 1], ['gold', 99, 99], ['blue', 0.5, 0], 'x', null];
   const back = deserialize(JSON.stringify(data));
-  assert.deepEqual(back.moflins.map((m) => [m.color, m.x, m.y]), [['pink', 0, 0]]);
+  assert.deepEqual(back.moflins.map((m) => [m.color, m.x, m.y]), [['pink', 0, 0], ['pink', 1, 1]], 'two of a colour at most');
 });
