@@ -18,7 +18,7 @@
 import * as THREE from '../vendor/three.min.js';
 import { CANDY, EARTH, CHARACTER, SPRINKLES } from '../art/palette.js';
 import { mix } from '../art/kit.js';
-import { LEVELS, LIGHT_SECS, CAUGHT_SECS, INTRO_SECS, WALK_SPEED, FOG_BANKS, BIG_BOUNDS, PATH, inTheOpen, walkerPos, fogAt } from './round.js';
+import { LEVELS, LIGHT_SECS, CAUGHT_SECS, INTRO_SECS, WALK_SPEED, FOG_BANKS, BIG_BOUNDS, PATH, inTheOpen, walkerPos, fogAt, crittersAbout } from './round.js';
 
 const TAU = Math.PI * 2;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -466,8 +466,117 @@ function buildFrog() {
   g.add(mesh(new THREE.SphereGeometry(0.06, 8, 6), mat(CANDY.bubblegum), { x: 0.36, y: 0.25, sx: 0.4, cast: false }));
   return g;
 }
-const SURPRISE_BUILD = { cat: buildCat, owl: buildOwl, frog: buildFrog };
-const SURPRISE_SAY = { cat: 'meow!', owl: 'hoo!', frog: 'ribbit!' };
+function buildHedgehog() {
+  const g = new THREE.Group();
+  const prickles = mat(mix(CANDY.chocolate, CANDY.caramel, 0.35), { rough: 0.8 });
+  const face = mat(mix(CANDY.cookie, CANDY.cream, 0.4), { rough: 0.7 });
+  g.add(mesh(new THREE.SphereGeometry(0.34, 36, 26), prickles, { y: 0.24, sx: 1.25, sy: 0.72 }));
+  // Soft little prickles all over his back.
+  const spike = new THREE.ConeGeometry(0.045, 0.16, 8);
+  for (let i = 0; i < 46; i++) {
+    const a = (i * 2.399) % TAU, h = (i / 46) * 0.85;
+    const nx = Math.cos(a) * Math.sqrt(1 - h * h), nz = Math.sin(a) * Math.sqrt(1 - h * h);
+    if (nx > 0.55) continue; // not on his face
+    const m = mesh(spike, prickles, { x: nx * 0.4, y: 0.22 + h * 0.26, z: nz * 0.3, cast: false });
+    m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(nx * 0.8, h + 0.3, nz).normalize());
+    g.add(m);
+  }
+  g.add(mesh(new THREE.SphereGeometry(0.17, 24, 18), face, { x: 0.36, y: 0.2, sx: 1.3 }));
+  g.add(mesh(new THREE.SphereGeometry(0.05, 10, 8), mat(CANDY.licorice), { x: 0.58, y: 0.2, cast: false }));
+  for (const sz of [-1, 1]) g.add(mesh(new THREE.SphereGeometry(0.035, 8, 6), mat(CANDY.licorice), { x: 0.44, y: 0.29, z: sz * 0.08, cast: false }));
+  return g;
+}
+
+// Night creatures that wander the big farm (they face +x, like the others).
+function buildRaccoon() {
+  const g = new THREE.Group();
+  const fur = mat(mix(CANDY.licorice, CANDY.cream, 0.42), { rough: 0.75 });
+  const dark = mat(mix(CANDY.licorice, CANDY.blueberry, 0.15), { rough: 0.6 });
+  const pale = mat(mix(CANDY.cream, CANDY.sky, 0.15), { rough: 0.7 });
+  g.add(mesh(new THREE.SphereGeometry(0.36, 36, 26), fur, { y: 0.42, sx: 1.35, sz: 0.85 }));
+  const head = new THREE.Group();
+  head.position.set(0.48, 0.62, 0);
+  g.add(head);
+  head.add(mesh(new THREE.SphereGeometry(0.24, 36, 26), fur, { sx: 1.05 }));
+  head.add(mesh(new THREE.SphereGeometry(0.12, 20, 14), pale, { x: 0.2, y: -0.05, sx: 1.2 }));
+  head.add(mesh(new THREE.SphereGeometry(0.04, 10, 8), dark, { x: 0.33, y: -0.03, cast: false }));
+  // The mask: just like a burglar's!
+  head.add(mesh(new THREE.SphereGeometry(0.245, 32, 12, 0, TAU, 1.25, 0.45), dark, { x: 0.02, y: 0.02, cast: false }));
+  for (const sz of [-1, 1]) {
+    head.add(mesh(new THREE.SphereGeometry(0.05, 12, 10), pale, { x: 0.225, y: 0.05, z: sz * 0.095, cast: false }));
+    head.add(mesh(new THREE.ConeGeometry(0.08, 0.14, 12), fur, { x: -0.04, y: 0.24, z: sz * 0.13 }));
+  }
+  // A big stripy tail.
+  for (let i = 0; i < 5; i++) {
+    g.add(mesh(new THREE.SphereGeometry(0.13 - i * 0.01, 20, 14), i % 2 ? dark : fur, { x: -0.48 - i * 0.14, y: 0.45 + i * 0.08, sx: 0.8 }));
+  }
+  for (const [lx, lz] of [[0.3, 0.17], [0.3, -0.17], [-0.3, 0.17], [-0.3, -0.17]]) g.add(mesh(new THREE.CapsuleGeometry(0.06, 0.18, 4, 10), dark, { x: lx, y: 0.14, z: lz }));
+  g.scale.setScalar(1.2);
+  return g;
+}
+function buildSheep() {
+  const g = new THREE.Group();
+  const wool = mat(mix(CANDY.cream, CANDY.sky, 0.12), { rough: 0.95 });
+  const face = mat(mix(CANDY.licorice, CANDY.grape, 0.2), { rough: 0.7 });
+  for (const [x, y, z, r] of [[0, 0.75, 0, 0.42], [0.3, 0.78, 0.15, 0.32], [0.3, 0.78, -0.15, 0.32], [-0.3, 0.76, 0.16, 0.33], [-0.3, 0.76, -0.16, 0.33], [0, 0.98, 0, 0.32], [0.05, 0.62, 0.22, 0.3], [0.05, 0.62, -0.22, 0.3], [-0.45, 0.8, 0, 0.28]]) {
+    g.add(mesh(new THREE.SphereGeometry(r, 24, 18), wool, { x, y, z }));
+  }
+  const head = new THREE.Group();
+  head.position.set(0.62, 0.92, 0);
+  g.add(head);
+  head.add(mesh(new THREE.SphereGeometry(0.2, 24, 18), face, { sx: 1.25, sy: 0.95 }));
+  head.add(mesh(new THREE.SphereGeometry(0.16, 20, 14), wool, { x: -0.05, y: 0.15 }));
+  for (const sz of [-1, 1]) {
+    head.add(mesh(new THREE.SphereGeometry(0.035, 10, 8), mat(CANDY.cream), { x: 0.16, y: 0.05, z: sz * 0.1, cast: false }));
+    head.add(mesh(new THREE.CapsuleGeometry(0.05, 0.14, 4, 10), face, { x: -0.04, y: 0.04, z: sz * 0.22, rx: sz * 1.2 }));
+  }
+  for (const [lx, lz] of [[0.28, 0.17], [0.28, -0.17], [-0.28, 0.17], [-0.28, -0.17]]) g.add(mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.5, 10), face, { x: lx, y: 0.25, z: lz }));
+  return g;
+}
+function buildBunny() {
+  const g = new THREE.Group();
+  const fur = mat(mix(CANDY.cream, CANDY.cookie, 0.35), { rough: 0.8 });
+  const pink = mat(CANDY.bubblegum, { rough: 0.6 });
+  g.add(mesh(new THREE.SphereGeometry(0.26, 32, 22), fur, { y: 0.26, sx: 1.2 }));
+  g.add(mesh(new THREE.SphereGeometry(0.17, 28, 20), fur, { x: 0.27, y: 0.45 }));
+  for (const sz of [-1, 1]) {
+    g.add(mesh(new THREE.CapsuleGeometry(0.05, 0.28, 4, 10), fur, { x: 0.22, y: 0.74, z: sz * 0.07, rz: 0.25, rx: sz * 0.15 }));
+    g.add(mesh(new THREE.CapsuleGeometry(0.025, 0.22, 4, 8), pink, { x: 0.24, y: 0.74, z: sz * 0.1, rz: 0.25, rx: sz * 0.15, cast: false }));
+    g.add(mesh(new THREE.SphereGeometry(0.03, 8, 6), mat(CANDY.licorice), { x: 0.4, y: 0.5, z: sz * 0.08, cast: false }));
+  }
+  g.add(mesh(new THREE.SphereGeometry(0.03, 8, 6), pink, { x: 0.44, y: 0.44, cast: false }));
+  g.add(mesh(new THREE.SphereGeometry(0.09, 16, 12), mat(CANDY.cream), { x: -0.32, y: 0.3 }));
+  return g;
+}
+const CRITTER_BUILD = { raccoon: buildRaccoon, sheep: buildSheep, bunny: buildBunny };
+
+/** A little bat: a round body and two flappy wings. */
+function buildBat() {
+  const g = new THREE.Group();
+  const m = mat(mix(CANDY.licorice, CANDY.grape, 0.3), { rough: 0.6 });
+  g.add(mesh(new THREE.SphereGeometry(0.13, 20, 14), m, { cast: false }));
+  for (const sz of [-1, 1]) g.add(mesh(new THREE.ConeGeometry(0.04, 0.09, 8), m, { y: 0.13, z: sz * 0.06, cast: false }));
+  const shape = new THREE.Shape();
+  shape.moveTo(0, 0); shape.quadraticCurveTo(0.2, 0.25, 0.55, 0.12); shape.lineTo(0.42, 0.02); shape.lineTo(0.5, -0.08); shape.lineTo(0.32, -0.04); shape.lineTo(0.2, -0.12); shape.lineTo(0, -0.04);
+  const wingGeo = new THREE.ShapeGeometry(shape, 8);
+  const wm = m.clone();
+  wm.side = THREE.DoubleSide;
+  const wings = [];
+  for (const sz of [-1, 1]) {
+    const pivot = new THREE.Group();
+    pivot.position.z = sz * 0.08;
+    const w = new THREE.Mesh(wingGeo, wm);
+    w.rotation.y = sz > 0 ? -Math.PI / 2 : Math.PI / 2;
+    pivot.add(w);
+    g.add(pivot);
+    wings.push(pivot);
+  }
+  g.userData.wings = wings;
+  return g;
+}
+
+const SURPRISE_BUILD = { cat: buildCat, owl: buildOwl, frog: buildFrog, hedgehog: buildHedgehog };
+const SURPRISE_SAY = { cat: 'meow!', owl: 'hoo!', frog: 'ribbit!', hedgehog: 'snuffle!' };
 
 // ---- The world -----------------------------------------------------------------------
 
@@ -1025,6 +1134,127 @@ export function createWorld(canvas, { level = 1 } = {}) {
     }
   }
 
+  // ---- Night creatures (the big farm): raccoon, sheep and bunnies (from the
+  // round), and just for looks, bats overhead and glowing eyes in the dark.
+  const critters = new Map();
+  const bats = [];
+  const eyes = [];
+  if (BIG) {
+    for (let i = 0; i < 6; i++) {
+      const g = buildBat();
+      g.scale.setScalar(1.3);
+      scene.add(g);
+      bats.push({ g, ph: Math.random() * TAU, r: 2 + Math.random() * 3, h: 6 + Math.random() * 4, sp: 0.5 + Math.random() * 0.4, ax: 0, az: 0, swoop: null });
+    }
+    const eyeGeo = new THREE.SphereGeometry(0.07, 14, 10);
+    const eyeCols = [mix(CANDY.lemon, CANDY.lime, 0.3), mix(CANDY.mint, CANDY.lime, 0.4), mix(CANDY.lemon, CANDY.tangerine, 0.2)];
+    for (let i = 0; i < 5; i++) {
+      const g = new THREE.Group();
+      const m = new THREE.MeshBasicMaterial({ color: C(eyeCols[i % eyeCols.length]).multiplyScalar(1.4), fog: false, transparent: true, opacity: 0 });
+      for (const sx of [-1, 1]) g.add(new THREE.Mesh(eyeGeo, m));
+      g.children[0].position.x = -0.13; g.children[1].position.x = 0.13;
+      g.visible = false;
+      scene.add(g);
+      eyes.push({ g, m, life: 0, age: 0, wait: 1 + Math.random() * 5 });
+    }
+  }
+  let batSwoopIn = 6;
+  function stepCreatures(round, t, dt) {
+    if (!BIG) return;
+    const fx = Math.sin(camYaw ?? 0), fz = Math.cos(camYaw ?? 0), rx = fz, rz = -fx;
+    const cp = camera.position;
+    // Critters from the round.
+    const seen = new Set();
+    for (const c of crittersAbout(round)) {
+      seen.add(c.id);
+      let v = critters.get(c.id);
+      if (!v) {
+        const g = CRITTER_BUILD[c.kind]();
+        const hit = new THREE.Mesh(new THREE.SphereGeometry(c.kind === 'bunny' ? 0.7 : 0.95, 10, 8), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, colorWrite: false }));
+        hit.position.y = 0.5;
+        hit.userData.critter = c.id;
+        g.add(hit);
+        scene.add(g);
+        v = { g, hit, lastX: c.x, lastZ: c.z, heading: 0, walk: Math.random() * 10 };
+        critters.set(c.id, v);
+      }
+      const dx = c.x - v.lastX, dz = c.z - v.lastZ, moved = Math.hypot(dx, dz);
+      if (moved > 1e-4) {
+        const want = Math.atan2(-dz, dx);
+        let d = want - v.heading;
+        while (d > Math.PI) d -= TAU;
+        while (d < -Math.PI) d += TAU;
+        v.heading += d * Math.min(1, dt * 6);
+      }
+      v.walk += moved * (c.kind === 'bunny' ? 2.2 : 6);
+      const hop = c.kind === 'bunny' ? Math.abs(Math.sin(v.walk)) * 0.35 : moved > 1e-4 ? Math.abs(Math.sin(v.walk)) * 0.04 : 0;
+      v.g.position.set(c.x, hop, c.z);
+      v.g.rotation.y = v.heading;
+      v.lastX = c.x; v.lastZ = c.z;
+    }
+    for (const [id, v] of critters) if (!seen.has(id)) { scene.remove(v.g); critters.delete(id); }
+    // A hedgehog rustling in a spot makes it wobble, just like a burglar.
+    const hh = round.critters?.hedgehog;
+    if (hh?.tell) spots[hh.spot].shake = 1;
+    // Bats: circling high up ahead of us, and now and then one swoops across.
+    batSwoopIn -= dt;
+    bats.forEach((b, k) => {
+      b.ax += (cp.x + fx * 14 + rx * (k - 2.5) * 3 - b.ax) * Math.min(1, dt * 0.5);
+      b.az += (cp.z + fz * 14 + rz * (k - 2.5) * 3 - b.az) * Math.min(1, dt * 0.5);
+      let x, y, z;
+      if (b.swoop) {
+        b.swoop.age += dt;
+        const u = b.swoop.age / 1.8;
+        const sx = b.swoop.from, ex = b.swoop.to;
+        x = sx[0] + (ex[0] - sx[0]) * u; z = sx[1] + (ex[1] - sx[1]) * u;
+        y = 3.2 - Math.sin(u * Math.PI) * 1.2;
+        if (u >= 1) b.swoop = null;
+      } else {
+        const a = t * b.sp + b.ph;
+        x = b.ax + Math.cos(a) * b.r; z = b.az + Math.sin(a) * b.r; y = b.h + Math.sin(a * 2) * 0.6;
+      }
+      const dxb = x - b.g.position.x, dzb = z - b.g.position.z;
+      if (Math.hypot(dxb, dzb) > 1e-4) b.g.rotation.y = Math.atan2(-dzb, dxb);
+      b.g.position.set(x, y, z);
+      const flap = Math.sin(t * 18 + b.ph) * 0.9;
+      b.g.userData.wings[0].rotation.x = flap;
+      b.g.userData.wings[1].rotation.x = -flap;
+      b.g.visible = skyU.dawn.value < 0.6;
+    });
+    if (batSwoopIn <= 0) {
+      batSwoopIn = 7 + Math.random() * 8;
+      const b = bats[Math.floor(Math.random() * bats.length)];
+      const ahead = 6 + Math.random() * 3, side = Math.random() < 0.5 ? -1 : 1;
+      b.swoop = { age: 0, from: [cp.x + fx * ahead - rx * side * 9, cp.z + fz * ahead - rz * side * 9], to: [cp.x + fx * ahead + rx * side * 9, cp.z + fz * ahead + rz * side * 9] };
+    }
+    // Glowing eyes peeping from the dark, blinking, then gone.
+    for (const e of eyes) {
+      if (e.life <= 0) {
+        e.wait -= dt;
+        e.g.visible = false;
+        if (e.wait <= 0) {
+          const ang = (Math.random() - 0.5) * 1.6, far = 8 + Math.random() * 10;
+          const dx = Math.sin((camYaw ?? 0) + ang), dz = Math.cos((camYaw ?? 0) + ang);
+          const x = cp.x + dx * far, z = cp.z + dz * far;
+          // Not on the path or the open field, and not right in a spot.
+          if (pathDist(x, z) < 2.5 || nearSpot(x, z, 1.5)) { e.wait = 0.3; continue; }
+          e.g.position.set(x, 0.45 + Math.random() * 0.6, z);
+          e.g.rotation.y = Math.atan2(cp.x - x, cp.z - z);
+          e.life = 3 + Math.random() * 3; e.age = 0;
+        }
+        continue;
+      }
+      e.age += dt;
+      e.g.visible = true;
+      const fade = Math.min(1, e.age / 0.4, (e.life - e.age) / 0.4);
+      e.m.opacity = Math.max(0, fade) * (1 - skyU.dawn.value);
+      // Blink now and then.
+      const blink = (e.age % 1.7) < 0.12 ? 0.1 : 1;
+      e.g.scale.set(1, blink, 1);
+      if (e.age >= e.life) { e.life = 0; e.wait = 2 + Math.random() * 5; }
+    }
+  }
+
   // ---- The guide: a bouncing lemon arrow and a pulsing ring on the spot to tap ----------
   const guide = new THREE.Group();
   const arrowMat = mat(CANDY.lemon, { emissive: CANDY.lemon, ei: 0.55, rough: 0.4 });
@@ -1302,6 +1532,7 @@ export function createWorld(canvas, { level = 1 } = {}) {
 
     stepGuideArrow(round, t, dt);
     stepFog(round, t, dt);
+    stepCreatures(round, t, dt);
 
     // Particles and words.
     for (let i = particles.length - 1; i >= 0; i--) {
@@ -1462,6 +1693,9 @@ export function createWorld(canvas, { level = 1 } = {}) {
       case 'catch':
         if (e.spot !== null) at(e.spot).shake = 1;
         break;
+      case 'critter':
+        say(e.say, e.x, e.kind === 'sheep' ? 1.8 : 1.4, e.z, { color: CANDY.grape, bg: CANDY.cream });
+        break;
       case 'torch':
         // The farmer's torch: a quick flash on him.
         torch.L.position.set(e.x, 2.2, e.z + 1.2);
@@ -1497,6 +1731,8 @@ export function createWorld(canvas, { level = 1 } = {}) {
     const open = round.burglars.filter(inTheOpen).map((b) => burglars.get(b.id)?.hit).filter(Boolean);
     const hb = ray.intersectObjects(open, false)[0];
     if (hb) return { kind: 'burglar', id: hb.object.userData.burglar };
+    const hc = ray.intersectObjects([...critters.values()].map((v) => v.hit), false)[0];
+    if (hc) return { kind: 'critter', id: hc.object.userData.critter };
     // A near miss on a burglar in the open still counts: little hands are wobbly.
     const reach = Math.max(70, Math.min(W, H) * 0.08);
     let best = null, bestD = reach;

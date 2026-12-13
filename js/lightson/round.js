@@ -248,7 +248,7 @@ const dist = (ax, az, bx, bz) => Math.hypot(ax - bx, az - bz);
  * firstNight: the guide points out the first burglar soon after he hides.
  * easy: burglars don't hear lamps next door (for a farm's first few nights).
  */
-export function newRound(rng = Math.random, { sacks = null, firstNight = false, easy = false, guide = true, level = 1 } = {}) {
+export function newRound(rng = Math.random, { sacks = null, firstNight = false, easy = false, guide = true, level = 1, critters = true } = {}) {
   const lv = LEVELS[level] ? Number(level) : 1;
   const L = LEVELS[lv];
   const total = Math.max(1, Math.min(6, Math.floor(sacks) || L.sacks));
@@ -275,6 +275,8 @@ export function newRound(rng = Math.random, { sacks = null, firstNight = false, 
     spawnIn: 0.6,
     nextId: 1,
     events: [],
+    // Night creatures that get in the way (the big farm only): see stepCritters.
+    critters: critters && L.walk ? newCritters(rng) : null,
   };
 }
 
@@ -282,7 +284,7 @@ export function newRound(rng = Math.random, { sacks = null, firstNight = false, 
 const active = (s) => s.burglars.filter((b) => b.state !== 'gone');
 /** At most this many burglars about at once. */
 const maxActive = (s) => (s.level >= 2 ? 2 : s.got + s.burglars.filter((b) => b.state === 'gone').length >= 2 ? 2 : 1);
-const spotTaken = (s, i) => s.burglars.some((b) => b.state !== 'gone' && (b.spot === i || b.goal === i));
+const spotTaken = (s, i) => s.burglars.some((b) => b.state !== 'gone' && (b.spot === i || b.goal === i)) || s.critters?.hedgehog?.spot === i;
 
 function freeSpot(s, rng, from = null) {
   let options = s.spots.filter((p) => !spotTaken(s, p.i) && p.i !== from && !(s.lamps[p.i].on > 0));
@@ -335,7 +337,13 @@ export function tapSpot(s, i) {
     // Anyone tiptoeing right past the lamp is caught too.
     const passing = s.burglars.find((b) => (b.state === 'sneak' || b.state === 'enter') && dist(b.x, b.z, p.hide[0], p.hide[1]) < TORCH_DIST);
     if (passing) catchBurglar(s, passing, i);
-    else if (s.rngNext < SURPRISE_CHANCE) {
+    else if (s.critters?.hedgehog?.spot === i) {
+      // It was only a hedgehog rustling about. He trundles off.
+      lamp.found = 'hedgehog';
+      s.events.push({ type: 'surprise', i, who: 'hedgehog' });
+      s.critters.hedgehog = null;
+      s.critters.hedgehogIn = HEDGEHOG_GAP[0];
+    } else if (s.rngNext < SURPRISE_CHANCE) {
       lamp.found = SURPRISES[Math.floor(s.rngPick * SURPRISES.length)];
       s.events.push({ type: 'surprise', i, who: lamp.found });
     } else {
@@ -426,6 +434,7 @@ export function step(s, dt, rng = Math.random) {
   }
 
   for (const b of s.burglars) stepBurglar(s, b, dt, rng);
+  if (s.critters && s.phase !== 'end') stepCritters(s, dt, rng);
   if (s.phase === 'play') stepWalk(s, dt);
   if (s.phase === 'play' && s.guideOn) stepGuide(s, dt);
   else if (s.guide !== null) { s.guide = null; s.events.push({ type: 'guideOff' }); }
@@ -589,6 +598,128 @@ function stepBurglar(s, b, dt, rng) {
     default:
       break;
   }
+}
+
+// ---- Night creatures (the big farm) ---------------------------------------------------
+//
+// Things that get in the way, for fun: a raccoon (with a mask, just like a
+// burglar) and sheep wandering about, a bunny that hops across the path in
+// front of us, and a hedgehog that makes a hiding spot rustle. Tapping one
+// costs nothing: they just say so ("Not me!"). Bats and glowing eyes are
+// only scenery (world.js).
+
+const RACCOON_SPEED = 1.3;
+const SHEEP_SPEED = 0.45;
+const BUNNY_SPEED = 3.2;
+const RACCOON_BACK = [10, 16];   // seconds before another raccoon, after one runs off
+const BUNNY_GAP = [10, 18];      // seconds between bunnies
+const HEDGEHOG_GAP = [8, 16];    // seconds between hedgehogs
+const HEDGEHOG_STAY = [18, 28];  // how long one rustles about in a spot
+/** What each says when you tap it. */
+export const CRITTER_SAY = { raccoon: 'Not me!', sheep: 'Baa!', bunny: 'Boing!' };
+
+function newCritters(rng) {
+  const c = { list: [], nextId: 1, raccoonIn: between([6, 10], rng), bunnyIn: between([5, 9], rng), hedgehog: null, hedgehogIn: between([10, 16], rng) };
+  // Two sheep in the middle field.
+  for (let k = 0; k < 2; k++) {
+    const [x, z] = fieldPoint(rng);
+    c.list.push({ id: c.nextId++, kind: 'sheep', state: 'roam', x, z, tx: x, tz: z, wait: between([1, 4], rng), dir: 1 });
+  }
+  return c;
+}
+
+/** Somewhere in the candy field in the middle of the loop. */
+const fieldPoint = (rng) => [between([-28, 28], rng), between([-4.5, 1.2], rng)];
+/** Somewhere on the farm, not on the path. */
+function roamPoint(rng) {
+  const B = BIG_BOUNDS;
+  for (let k = 0; k < 20; k++) {
+    const x = between([B.x0 + 4, B.x1 - 4], rng), z = between([B.z0 + 3, B.z1 - 3], rng);
+    if (nearestOnPath(x, z).dist > 2.2) return [x, z];
+  }
+  return fieldPoint(rng);
+}
+
+/** Tap a creature: it says what it is (nothing lost, nothing gained). */
+export function tapCritter(s, id) {
+  if (s.phase !== 'play' || !s.critters) return;
+  const c = s.critters.list.find((x) => x.id === id && x.state !== 'gone');
+  if (!c) return;
+  s.events.push({ type: 'critter', id, kind: c.kind, x: c.x, z: c.z, say: CRITTER_SAY[c.kind] });
+  if (c.kind === 'raccoon') { c.state = 'leave'; c.away = edgeNear(c.x, c.z); }
+  if (c.kind === 'bunny') c.speedUp = 1.8;
+}
+
+/** Creatures you can see and tap (not gone). */
+export const crittersAbout = (s) => (s.critters ? s.critters.list.filter((c) => c.state !== 'gone') : []);
+
+function stepCritters(s, dt, rng) {
+  const C = s.critters;
+  const play = s.phase === 'play';
+  // A raccoon now and then (one at a time).
+  if (play && !C.list.some((c) => c.kind === 'raccoon' && c.state !== 'gone')) {
+    C.raccoonIn -= dt;
+    if (C.raccoonIn <= 0) {
+      const [tx, tz] = roamPoint(rng);
+      const [x, z] = edgeNear(tx, tz);
+      C.list.push({ id: C.nextId++, kind: 'raccoon', state: 'roam', x, z, tx, tz, wait: 0, dir: 1 });
+      C.raccoonIn = between(RACCOON_BACK, rng);
+    }
+  }
+  // A bunny hops across the path ahead of us.
+  if (play) {
+    C.bunnyIn -= dt;
+    if (C.bunnyIn <= 0) {
+      C.bunnyIn = between(BUNNY_GAP, rng);
+      const p = pathAt(s.wd + s.wdir * between([8, 13], rng));
+      const side = rng() < 0.5 ? -1 : 1, nx = p.tz * side, nz = -p.tx * side;
+      C.list.push({ id: C.nextId++, kind: 'bunny', state: 'roam', x: p.x + nx * 4, z: p.z + nz * 4, tx: p.x - nx * 5, tz: p.z - nz * 5, wait: 0, dir: 1, cross: true });
+    }
+  }
+  // A hedgehog rustles about in a spot nobody's using.
+  if (C.hedgehog) {
+    const h = C.hedgehog;
+    h.stay -= dt;
+    if (h.tell) { h.tell.left -= dt; if (h.tell.left <= 0) h.tell = null; }
+    else {
+      h.tellIn -= dt;
+      if (h.tellIn <= 0) {
+        h.tell = { kind: 'wobble', left: 1.1 };
+        h.tellIn = between([2.2, 4.2], rng);
+        s.events.push({ type: 'tell', id: 0, kind: 'wobble', spot: h.spot, hedgehog: true });
+      }
+    }
+    if (h.stay <= 0 || !play) { C.hedgehog = null; C.hedgehogIn = between(HEDGEHOG_GAP, rng); }
+  } else if (play) {
+    C.hedgehogIn -= dt;
+    if (C.hedgehogIn <= 0) {
+      const free = s.spots.filter((p) => !spotTaken(s, p.i) && !(s.lamps[p.i].on > 0));
+      if (free.length) C.hedgehog = { spot: free[Math.floor(rng() * free.length)].i, stay: between(HEDGEHOG_STAY, rng), tellIn: between([0.5, 1.5], rng), tell: null };
+      C.hedgehogIn = between(HEDGEHOG_GAP, rng);
+    }
+  }
+  for (const c of C.list) {
+    if (c.state === 'gone') continue;
+    if (c.state === 'leave' || (!play && c.kind !== 'sheep')) {
+      c.away ??= edgeNear(c.x, c.z);
+      if (walkTo(c, c.away[0], c.away[1], (c.kind === 'raccoon' ? RACCOON_SPEED : BUNNY_SPEED) * 2, dt)) c.state = 'gone';
+      continue;
+    }
+    if (c.kind === 'bunny') {
+      if (walkTo(c, c.tx, c.tz, BUNNY_SPEED * (c.speedUp ?? 1), dt)) c.state = 'gone';
+      continue;
+    }
+    if (c.wait > 0) { c.wait -= dt; continue; }
+    const speed = c.kind === 'sheep' ? SHEEP_SPEED : RACCOON_SPEED;
+    if (walkTo(c, c.tx, c.tz, speed, dt)) {
+      c.wait = c.kind === 'sheep' ? between([3, 8], rng) : between([1, 3], rng);
+      // The next place: near by (sheep stay in the field).
+      const [nx, nz] = c.kind === 'sheep' ? fieldPoint(rng) : roamPoint(rng);
+      const k = c.kind === 'sheep' ? 0.35 : 0.5;
+      c.tx = c.x + (nx - c.x) * k; c.tz = c.z + (nz - c.z) * k;
+    }
+  }
+  C.list = C.list.filter((c) => c.state !== 'gone');
 }
 
 /** Events since the last call (for sounds and effects). */

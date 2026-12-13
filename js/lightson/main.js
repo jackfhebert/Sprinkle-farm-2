@@ -55,7 +55,7 @@ $('soundBtn').onclick = () => {
 };
 showSound();
 
-const SOUND_FOR = { light: 'tick', empty: 'rustle', surprise: 'giggle', arrive: 'sneak', torch: 'whistle', flee: 'pop', start: 'unlock', end: 'fanfare' };
+const SOUND_FOR = { critter: 'pop', light: 'tick', empty: 'rustle', surprise: 'giggle', arrive: 'sneak', torch: 'whistle', flee: 'pop', start: 'unlock', end: 'fanfare' };
 const TELL_SOUND = { wobble: 'rustle', crunch: 'crunch', giggle: 'giggle' };
 
 // ---- The 3D world (loaded after the page shows, so the panel comes up fast) -----------
@@ -207,6 +207,7 @@ canvas.addEventListener('pointerdown', (e) => {
   const hit = world.hitTest(round, e.clientX - r.left, e.clientY - r.top);
   if (!hit) return;
   if (hit.kind === 'burglar') R.tapBurglar(round, hit.id);
+  else if (hit.kind === 'critter') R.tapCritter(round, hit.id);
   else R.tapSpot(round, hit.i);
   if (!guiding) hint(false);
 });

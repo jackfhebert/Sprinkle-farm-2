@@ -454,3 +454,56 @@ test('one lamp at a time: switching one on switches the others off, ready to tap
   assert.equal(s.lamps[3].on, 0);
   assert.equal(s.lamps.filter((l) => l.on > 0).length, 1);
 });
+
+test('night creatures: only on the big farm; sheep, a raccoon and bunnies wander about, and tapping one costs nothing', () => {
+  assert.equal(R.newRound(seeded(1)).critters, null, 'none on the little yard');
+  const rng = seeded(120);
+  const s = playing(rng, { level: 2, guide: false });
+  const B = R.BIG_BOUNDS;
+  const seen = new Set();
+  let bunnyNearPath = false;
+  for (let i = 0; i < 60 / DT; i++) {
+    R.step(s, DT, rng);
+    for (const c of R.crittersAbout(s)) {
+      seen.add(c.kind);
+      if (c.kind === 'sheep') assert.ok(Math.abs(c.x) < 30 && c.z > -6 && c.z < 2, 'sheep stay in the field');
+      if (c.kind === 'bunny' && R.nearestOnPath(c.x, c.z).dist < 1) {
+        const w = R.walkerPos(s);
+        if (Math.hypot(c.x - w.x, c.z - w.z) < 16) bunnyNearPath = true;
+      }
+      if (c.kind === 'raccoon' && c.state === 'roam' && c.wait > 0) assert.ok(c.x > B.x0 && c.x < B.x1 && c.z > B.z0 && c.z < B.z1);
+    }
+    R.takeEvents(s);
+  }
+  assert.deepEqual([...seen].sort(), ['bunny', 'raccoon', 'sheep']);
+  assert.ok(bunnyNearPath, 'a bunny hopped across the path in front of us');
+  // Tap the raccoon: "Not me!", nothing caught, and off he goes.
+  const r = R.crittersAbout(s).find((c) => c.kind === 'raccoon') ?? (() => { run(s, 20, rng); return R.crittersAbout(s).find((c) => c.kind === 'raccoon'); })();
+  assert.ok(r);
+  R.takeEvents(s);
+  const got = s.got;
+  R.tapCritter(s, r.id);
+  const ev = R.takeEvents(s).find((e) => e.type === 'critter');
+  assert.deepEqual([ev.kind, ev.say], ['raccoon', 'Not me!']);
+  assert.equal(s.got, got);
+  assert.equal(r.state, 'leave');
+});
+
+test('night creatures: a hedgehog makes a free spot rustle like a burglar; the lamp finds him, and burglars keep out', () => {
+  const rng = seeded(121);
+  const s = playing(rng, { level: 2, guide: false });
+  let h = null, rustles = 0;
+  for (let i = 0; i < 60 / DT && rustles < 2; i++) {
+    R.step(s, DT, rng);
+    h = s.critters.hedgehog ?? h;
+    for (const e of R.takeEvents(s)) if (e.type === 'tell' && e.hedgehog) rustles++;
+    if (s.critters.hedgehog) for (const b of s.burglars) assert.ok(b.spot !== s.critters.hedgehog.spot && b.goal !== s.critters.hedgehog.spot || b.state === 'gone', 'burglars keep out');
+  }
+  assert.ok(rustles >= 2, 'rustled');
+  const spot = s.critters.hedgehog.spot;
+  R.tapSpot(s, spot);
+  const ev = R.takeEvents(s).find((e) => e.type === 'surprise');
+  assert.deepEqual([ev.i, ev.who], [spot, 'hedgehog']);
+  assert.equal(s.lamps[spot].found, 'hedgehog');
+  assert.equal(s.critters.hedgehog, null);
+});
