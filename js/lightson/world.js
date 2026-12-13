@@ -809,12 +809,13 @@ export function createWorld(canvas) {
     if (camera.fov !== fov) { camera.fov = fov; camera.updateProjectionMatrix(); }
     const vfov = (fov * Math.PI) / 180;
     const hfov = 2 * Math.atan(Math.tan(vfov / 2) * camera.aspect);
-    const dist = Math.max(17, (tall ? 11 : 12.5) / Math.tan(hfov / 2));
+    const dist = Math.max(17, (tall ? 9.6 : 12.5) / Math.tan(hfov / 2));
     const k = ease(introP);
     const sway = Math.sin(now * 0.00012) * 0.5;
-    const up = tall ? 0.82 : 0.52, back = tall ? 0.6 : 0.92;
+    const up = tall ? 0.85 : 0.52, back = tall ? 0.5 : 0.92;
     camera.position.set(sway + (1 - k) * -6, mix0(30, dist * up, k), mix0(40, dist * back + 1, k));
-    camera.lookAt(0, mix0(2, 0.4, k), tall ? -2.6 : -1.4);
+    // (tall: aim past the yard, so it sits in the lower half with the sky above)
+    camera.lookAt(0, mix0(2, 0.4, k), tall ? -8 : -1.4);
   }
 
   // ---- Per frame ----------------------------------------------------------------------
