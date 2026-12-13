@@ -4,7 +4,7 @@
 // so they carry on growing while the game is closed. Version 1 saves from
 // before M5 load fine: the newer fields (collection, crop pick, sound,
 // brambles, golden crops) just take their defaults.
-import { newGame, makeHelper, TILE, ISLAND_OF, CROP_ORDER, GROW_MS, DISASTERS, PROP_IDS, MOFLIN_COLORS, key } from './rules.js';
+import { newGame, makeHelper, TILE, ISLAND_OF, CROP_ORDER, GROW_MS, DISASTERS, PROP_IDS, MOFLIN_COLORS, MOFLIN_PER_COLOR, MOFLIN_ISLANDS, key } from './rules.js';
 import { ISLANDS, LAYOUT, newFarm, grow } from '../farmgrowth.js';
 import { readFactory } from './factory.js';
 
@@ -192,13 +192,14 @@ export function deserialize(text) {
     return h;
   });
   s.pets = Math.floor(num(data.pets, 0, 0));
-  // Moflins: where each was (one of each colour, on land); any missing turn up again.
+  // Moflins: where each was (up to two of each colour, on land); any missing turn up again.
   s.moflins = [];
   if (Array.isArray(data.moflins)) {
     for (const row of data.moflins) {
       if (!Array.isArray(row)) continue;
       const [color, x, y] = row;
-      if (!MOFLIN_COLORS.includes(color) || s.moflins.some((m) => m.color === color)) continue;
+      if (!MOFLIN_COLORS.includes(color) || s.moflins.filter((m) => m.color === color).length >= MOFLIN_PER_COLOR) continue;
+      if (s.moflins.length >= MOFLIN_ISLANDS.length) break;
       if (!Number.isInteger(x) || !Number.isInteger(y) || !s.farm.land.has(key(x, y))) continue;
       s.moflins.push({ color, x, y, px: x, py: y, movedAt: 0, next: 0 });
     }

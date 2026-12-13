@@ -302,7 +302,7 @@ function drawSteam(ctx, game, view, t, reduced) {
 }
 
 /** Where a moflin is drawn: sliding (with a little hop) from its last tile to its new one. */
-const MOFLIN_HOP_MS = 1100;
+const MOFLIN_HOP_MS = 1700;
 /** Moflins are drawn a bit bigger than the other little critters. */
 const MOFLIN_SIZE = 1.35;
 function moflinPos(m, now) {

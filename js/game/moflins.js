@@ -1,17 +1,23 @@
 // Moflins: little fluffy furballs (four colours) that shuffle about the
 // farm. Any crop harvested near one is worth MOFLIN_MULT times as much, by
 // the player or a helper. A farm gets one on reaching each island in
-// MOFLIN_ISLANDS. Where each one is gets saved. Pure functions (no DOM).
+// MOFLIN_ISLANDS (two of each colour in all). Where each one is gets saved.
+// Pure functions (no DOM).
 
 export const MOFLIN_COLORS = Object.freeze(['silver', 'gold', 'pink', 'blue']);
-/** The island (1-based) at which each colour arrives. */
-export const MOFLIN_ISLANDS = Object.freeze([2, 4, 6, 8]);
+/** The islands (1-based) at which a moflin arrives: one on a new farm (island 2 is the
+ *  first one it grows), then one per island. */
+export const MOFLIN_ISLANDS = Object.freeze([2, 3, 4, 5, 6, 7, 8, 9]);
+/** The colour of the nth moflin to arrive: round the colours, then round again. */
+export const moflinColor = (n) => MOFLIN_COLORS[n % MOFLIN_COLORS.length];
+/** At most this many of one colour. */
+export const MOFLIN_PER_COLOR = Math.ceil(MOFLIN_ISLANDS.length / MOFLIN_COLORS.length);
 /** Crops within this many tiles of a moflin... */
-export const MOFLIN_RANGE = 2;
+export const MOFLIN_RANGE = 3;
 /** ...are worth this many times as much when harvested. */
 export const MOFLIN_MULT = 2;
 /** Ticks between shuffles to a neighbouring tile (random in this range). */
-export const MOFLIN_STEP = Object.freeze([45, 110]);
+export const MOFLIN_STEP = Object.freeze([90, 220]);
 
 const key = (x, y) => `${x},${y}`;
 const between = ([a, b], rng) => a + Math.floor((b - a + 1) * rng());
@@ -38,7 +44,15 @@ export function moveMoflins(moflins0, land, islandIndex, clock, now, rng) {
   const want = moflinsEarned(islandIndex);
   if (moflins.length < want && land.size) {
     const spots = [...land];
-    const missing = MOFLIN_COLORS.filter((c) => !moflins.some((m) => m.color === c));
+    // The colours a farm this far along should have, less the ones it has.
+    const have = moflins.map((m) => m.color);
+    const missing = [];
+    for (let n = 0; n < want; n++) {
+      const c = moflinColor(n);
+      const i = have.indexOf(c);
+      if (i >= 0) have.splice(i, 1);
+      else missing.push(c);
+    }
     for (const color of missing.slice(0, want - moflins.length)) {
       const [x, y] = spots[Math.floor(rng() * spots.length)].split(',').map(Number);
       moflins.push({ color, x, y, px: x, py: y, movedAt: now, next: clock + between(MOFLIN_STEP, rng) });

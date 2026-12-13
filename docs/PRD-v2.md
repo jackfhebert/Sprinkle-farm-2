@@ -287,7 +287,10 @@ with a "A pink moflin joined your farm!" banner. Each shuffles to a
 neighbouring land tile every few seconds. A crop harvested within 2 tiles
 of a moflin, by the player or a helper, is worth ×2; a soft glow shows
 the area and "×2 moflin!" pops up. Where they are is saved
-(`js/game/moflins.js`, art in `js/art/moflin.js`).
+(`js/game/moflins.js`, art in `js/art/moflin.js`). 0.32 (kid feedback):
+more of them (one on a new farm, then one per island up to island 9, eight
+in all, two of each colour), slower (a shuffle every 9 to 22 seconds) and a bigger circle
+(3 tiles).
 
 Why islands: growing one blob that swallows each new shape doesn't work,
 because wide and tall silhouettes (butterfly, rocket, USA) only contain each
