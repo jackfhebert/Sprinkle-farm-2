@@ -114,6 +114,8 @@ Live at **https://jackfhebert.github.io/Sprinkle-farm-2/**, published from
   like a hiding burglar (the lamp finds him: "snuffle!"). Tapping one costs
   nothing ("Not me!", "Baa!", "Boing!"). Bats circle overhead and swoop
   across, and glowing eyes blink in the dark.
+  Far off, everything fades into the fog, and taps only reach what you
+  can see (about 20 away, less in a fog bank).
   Burglars aren't daft: they never head for a spot whose lamp is on, and
   never step into a lamp's light; they wait at the edge for it to go out
   (or go elsewhere). Switching a lamp on right by one still catches him.

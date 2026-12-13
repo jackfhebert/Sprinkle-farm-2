@@ -1119,8 +1119,9 @@ export function createWorld(canvas, { level = 1 } = {}) {
     fogK += (fogAt(level, camX) - fogK) * Math.min(1, dt * 1.5);
     const dawn = skyU.dawn.value;
     const k = fogK * (1 - dawn * 0.6);
-    scene.fog.near = mix0(16, 3.5, k);
-    scene.fog.far = mix0(56, 24, k);
+    // Far things fade right into the mist (thicker still in a bank).
+    scene.fog.near = mix0(12, 3, k);
+    scene.fog.far = mix0(36, 16, k);
     scene.fog.color.copy(C(NIGHT.fog)).lerp(C(NIGHT.fogLit), k * 0.75).lerp(C(NIGHT.dawnMid), dawn * 0.5);
     skyU.haze.value = k * 0.9;
     starFade.value *= 1 - k * 0.85;
@@ -1433,9 +1434,11 @@ export function createWorld(canvas, { level = 1 } = {}) {
       const flick = on && lamp.on > LIGHT_SECS - 0.25 ? 0.6 + 0.4 * Math.sin(t * 90) : 1;
       const lv = sp.level * flick;
       sp.bulbMat.emissiveIntensity = 0.25 + lv * 7 + sp.hover * 0.6 + (lamp.cool > 0 ? 0 : Math.sin(t * 3 + sp.p.i) * 0.08);
-      sp.bulbGlow.material.opacity = 0.22 + lv * 0.85 + sp.hover * 0.25;
+      // (on the big farm a far lamp's glow fades in the fog too; a lit one still shows a little)
+      const seen = BIG ? clamp((scene.fog.far - camera.position.distanceTo(sp.from)) / Math.max(1, scene.fog.far - scene.fog.near), 0, 1) : 1;
+      sp.bulbGlow.material.opacity = (0.22 + lv * 0.85 + sp.hover * 0.25) * Math.max(seen, lv * 0.45);
       sp.bulbGlow.scale.setScalar((1.1 + lv * 2.6) * (1 + fogK * 1.3)); // lamps bloom out in the fog
-      sp.beamMat.uniforms.level.value = lv * (1 + fogK * 0.8);
+      sp.beamMat.uniforms.level.value = lv * (1 + fogK * 0.8) * (BIG ? Math.max(0.35, seen) : 1);
       sp.pool.material.opacity = lv * 0.28;
       sp.moths.forEach((m, k) => {
         m.material.opacity = lv * 0.9;
@@ -1725,9 +1728,12 @@ export function createWorld(canvas, { level = 1 } = {}) {
   const tmpV = new THREE.Vector3();
   const ndc = new THREE.Vector2();
   /** What's under a tap at (px, py) in CSS pixels: a burglar in the open, or a spot. */
+  /** On the big farm, taps only reach what you can see through the fog. */
+  const tapReach = () => (BIG ? scene.fog.far * 0.7 : Infinity);
   function hitTest(round, px, py) {
     ndc.set((px / W) * 2 - 1, -(py / H) * 2 + 1);
     ray.setFromCamera(ndc, camera);
+    ray.far = tapReach();
     const open = round.burglars.filter(inTheOpen).map((b) => burglars.get(b.id)?.hit).filter(Boolean);
     const hb = ray.intersectObjects(open, false)[0];
     if (hb) return { kind: 'burglar', id: hb.object.userData.burglar };
@@ -1739,6 +1745,7 @@ export function createWorld(canvas, { level = 1 } = {}) {
     for (const b of round.burglars.filter(inTheOpen)) {
       const v = burglars.get(b.id);
       if (!v) continue;
+      if (Math.hypot(b.x - camera.position.x, b.z - camera.position.z) > ray.far) continue; // lost in the fog
       tmpV.set(b.x, 0.9, b.z).project(camera);
       if (tmpV.z > 1) continue; // behind us
       const d = Math.hypot((tmpV.x + 1) / 2 * W - px, (1 - tmpV.y) / 2 * H - py);
