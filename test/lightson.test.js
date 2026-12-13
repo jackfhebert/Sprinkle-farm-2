@@ -164,6 +164,7 @@ test('every spot sits on the yard, with its hiding place just behind or beside i
   for (const p of R.SPOTS) {
     assert.ok(Math.abs(p.x) < R.YARD_W && Math.abs(p.z) < R.YARD_D);
     assert.ok(p.hide[1] <= p.z && Math.hypot(p.hide[0] - p.x, p.hide[1] - p.z) < 3, `${p.kind}: hides close by`);
+    assert.ok(Math.abs(p.out[0]) < R.YARD_W && Math.abs(p.out[1]) < R.YARD_D && p.out[1] > p.hide[1], `${p.kind}: leaps out in front, on the yard`);
   }
 });
 

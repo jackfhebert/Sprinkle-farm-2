@@ -145,7 +145,8 @@ function textSprite(text, { color = CANDY.licorice, bg = CANDY.cream, size = 1 }
     textCache.set(k, { tex, aspect: w / 104 });
   }
   const { tex, aspect } = textCache.get(k);
-  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, fog: false }));
+  // (a little dimmer than white, so the glow doesn't wash the words out)
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, color: C('#ffffff').multiplyScalar(0.72), transparent: true, depthWrite: false, fog: false }));
   s.scale.set(0.62 * aspect * size, 0.62 * size, 1);
   s.renderOrder = 10;
   return s;
@@ -777,12 +778,12 @@ export function createWorld(canvas) {
     if (camera.fov !== fov) { camera.fov = fov; camera.updateProjectionMatrix(); }
     const vfov = (fov * Math.PI) / 180;
     const hfov = 2 * Math.atan(Math.tan(vfov / 2) * camera.aspect);
-    const dist = Math.max(17, (tall ? 10.2 : 12.5) / Math.tan(hfov / 2));
+    const dist = Math.max(17, (tall ? 11 : 12.5) / Math.tan(hfov / 2));
     const k = ease(introP);
     const sway = Math.sin(now * 0.00012) * 0.5;
     const up = tall ? 0.82 : 0.52, back = tall ? 0.6 : 0.92;
     camera.position.set(sway + (1 - k) * -6, mix0(30, dist * up, k), mix0(40, dist * back + 1, k));
-    camera.lookAt(0, mix0(2, 0.4, k), tall ? -0.6 : -1.4);
+    camera.lookAt(0, mix0(2, 0.4, k), tall ? -2.6 : -1.4);
   }
 
   // ---- Per frame ----------------------------------------------------------------------
@@ -958,7 +959,7 @@ export function createWorld(canvas) {
     const moving = b.state === 'enter' || b.state === 'sneak' || b.state === 'flee' || b.state === 'escape';
     if (moving) {
       walkSpeed = b.state === 'flee' ? 2.4 : b.state === 'escape' ? 2 : b.type === 'speedy' ? 1.7 : 1;
-      lean = b.state === 'flee' || b.state === 'escape' ? 0.25 : 0.15;
+      lean = b.state === 'flee' || b.state === 'escape' ? 0.14 : 0.1;
       holdHat = b.state === 'flee' ? 1 : 0;
       if (Math.random() < dt * (b.state === 'flee' ? 10 : 2)) puff(b.x, b.z);
     }

@@ -44,7 +44,7 @@ const SPAWN_GAP = [3, 6];          // seconds before the next burglar comes in
  */
 export const SPOTS = Object.freeze([
   { kind: 'barn', x: -7.2, z: -2.6, hide: [-7.2, -4.9], peek: 0, out: [-4.4, -0.4], via: [-4.4, -4.9] },
-  { kind: 'haystack', x: -2.6, z: -2.2, hide: [-2.6, -3.5], peek: 1.5, out: [-2.6, -0.2] },
+  { kind: 'haystack', x: -2.6, z: -2.2, hide: [-2.6, -3.5], peek: 1.5, out: [-4.0, -0.3] },
   { kind: 'shed', x: 3.2, z: -3.0, hide: [3.2, -4.4], peek: 2.2, out: [3.2, -1.2] },
   { kind: 'cart', x: 7.6, z: -1.0, hide: [7.6, -2.1], peek: 1.3, out: [7.6, 0.7] },
   { kind: 'bush', x: -6.8, z: 2.6, hide: [-6.8, 1.5], peek: 1.3, out: [-6.8, 4.3] },
