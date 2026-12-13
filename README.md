@@ -88,6 +88,13 @@ Live at **https://jackfhebert.github.io/Sprinkle-farm-2/**, published from
   Moonlight, real lamplight with shadows, glowing bulbs, fireflies, mist and
   twinkling stars; the sky warms up as morning comes. The night lasts
   90 seconds: at dawn any burglar still about runs home with his sack.
+  Made for small hands: burglars tiptoe slowly, a tap near one in the open
+  still catches him, and a lamp catches anyone walking close by. On the
+  first 3 nights they don't hear lamps next door. On a first night, a
+  bouncing arrow and "He's hiding behind the barn! Tap there!" show where
+  the first one hid a few seconds after he hides; on any night the arrow
+  comes back if nobody has been caught for 15 seconds, and the burglar it
+  points at stays put until he's caught.
   On the farm, once a farm has reached its second island, every 2nd or 3rd
   burglar asks "Catch him?" (at least 3 minutes apart, and never while a
   Round-Up offer is waiting). Yes opens Lights On! over the farm, which

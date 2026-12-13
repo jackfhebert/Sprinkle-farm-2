@@ -103,7 +103,7 @@ test('tapping a burglar out in the open catches him with the torch; a sprinkle t
 
 test('hiding burglars give themselves away now and then, and move about', () => {
   const rng = seeded(33);
-  const s = playing(rng);
+  const s = playing(rng, { guide: false });
   const kinds = new Set();
   let moves = 0;
   for (let i = 0; i < 60 / DT; i++) {
@@ -253,4 +253,60 @@ test('farm: no Lights On! offer while a Round-Up offer is waiting', () => {
     s = n;
     assert.ok(!ev.some((e) => e.type === 'lightson'));
   }
+});
+
+test('gentle: no hearing on easy nights, and a lamp catches a burglar walking close by', () => {
+  const tryNight = (easy) => {
+    const rng = seeded(62);
+    const s = playing(rng, { easy, guide: false });
+    const b = untilHiding(s, rng);
+    const me = R.SPOTS[b.spot];
+    let near = -1, best = Infinity;
+    R.SPOTS.forEach((p, i) => { const d = Math.hypot(p.x - me.x, p.z - me.z); if (i !== b.spot && d < best) { best = d; near = i; } });
+    assert.ok(best < R.HEAR_DIST);
+    const before = b.hideFor;
+    R.tapSpot(s, near);
+    return { b, before };
+  };
+  const hard = tryNight(false);
+  assert.ok(hard.b.heard);
+  const easy = tryNight(true);
+  assert.ok(!easy.b.heard);
+  assert.equal(easy.b.hideFor, easy.before);
+  assert.ok(R.TORCH_DIST >= 2.5);
+});
+
+test('first night: the guide points at the hiding burglar after a few seconds, keeps him there, and goes on a catch', () => {
+  const rng = seeded(72);
+  const s = playing(rng, { firstNight: true });
+  const b = untilHiding(s, rng);
+  assert.ok(b);
+  assert.equal(s.guide, null);
+  let ev = [];
+  for (let i = 0; i < (R.GUIDE_FIRST + 0.2) / DT; i++) { R.step(s, DT, rng); ev.push(...R.takeEvents(s)); }
+  assert.equal(b.state, 'hide');
+  assert.equal(s.guide, b.spot);
+  const g = ev.find((e) => e.type === 'guide');
+  assert.equal(g.spot, b.spot);
+  assert.match(g.where, /barn|haystack|shed|cart|bush|well|crates|tractor/);
+  // He stays put while the arrow shows him.
+  run(s, 10, rng);
+  assert.equal(b.state, 'hide');
+  assert.equal(s.guide, b.spot);
+  R.tapSpot(s, b.spot);
+  assert.equal(s.guide, null);
+  assert.ok(R.takeEvents(s).some((e) => e.type === 'guideOff'));
+});
+
+test('any night: the guide only comes when nobody has been caught for a while', () => {
+  const rng = seeded(73);
+  const s = playing(rng);
+  const b = untilHiding(s, rng);
+  assert.ok(b);
+  run(s, R.GUIDE_FIRST + 1, rng);
+  assert.equal(s.guide, null);
+  run(s, R.GUIDE_STUCK, rng);
+  assert.notEqual(s.guide, null);
+  const h = s.burglars.find((x) => x.state === 'hide' && x.spot === s.guide);
+  assert.ok(h, 'points at someone hiding');
 });

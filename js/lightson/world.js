@@ -345,7 +345,7 @@ function buildBurglar() {
   sack.position.set(-0.35, 1.45, -0.35);
   body.add(sack);
   // A big tappable shape round him (invisible).
-  const hit = new THREE.Mesh(new THREE.CapsuleGeometry(0.65, 1.2, 4, 8), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, colorWrite: false }));
+  const hit = new THREE.Mesh(new THREE.CapsuleGeometry(1.15, 1.2, 4, 8), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, colorWrite: false }));
   hit.position.y = 1.1;
   root.add(hit);
   root.traverse((o) => { if (o.isMesh && o !== hit) o.castShadow = true; });
@@ -750,6 +750,43 @@ export function createWorld(canvas) {
 
   // -- Candy bursting out of a dropped sack, and little dust puffs.
   const particles = [];
+
+  // ---- The guide: a bouncing lemon arrow and a pulsing ring on the spot to tap ----------
+  const guide = new THREE.Group();
+  const arrowMat = mat(CANDY.lemon, { emissive: CANDY.lemon, ei: 0.55, rough: 0.4 });
+  const arrowEdge = mat(mix(CANDY.lemon, CANDY.tangerine, 0.55), { emissive: CANDY.tangerine, ei: 0.25 });
+  const arrow = new THREE.Group();
+  arrow.add(mesh(new THREE.ConeGeometry(0.55, 0.9, 24), arrowMat, { y: 0, rx: Math.PI, cast: false }));
+  arrow.add(mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.75, 16), arrowMat, { y: 0.8, cast: false }));
+  arrow.add(mesh(new THREE.TorusGeometry(0.55, 0.06, 8, 24), arrowEdge, { y: 0.45, rx: Math.PI / 2, cast: false }));
+  guide.add(arrow);
+  const arrowGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: C(CANDY.lemon), transparent: true, opacity: 0.35, depthWrite: false, blending: THREE.AdditiveBlending }));
+  arrowGlow.scale.setScalar(2.6);
+  arrow.add(arrowGlow);
+  const ringMat = new THREE.MeshBasicMaterial({ color: C(CANDY.lemon), transparent: true, opacity: 0.6, depthWrite: false, fog: false });
+  const ring = new THREE.Mesh(new THREE.RingGeometry(1.1, 1.35, 48), ringMat);
+  ring.rotation.x = -Math.PI / 2;
+  guide.add(ring);
+  guide.visible = false;
+  scene.add(guide);
+  let guideLevel = 0;
+  function stepGuideArrow(round, t, dt) {
+    const want = round.guide ?? null;
+    guideLevel = clamp(guideLevel + (want !== null ? dt * 3 : -dt * 4), 0, 1);
+    if (want !== null) {
+      const sp = SPOTS[want];
+      const top = spots[want].built.top;
+      guide.position.set(sp.x, 0, sp.z + (sp.kind === 'barn' ? 1.6 : 0.4));
+      arrow.position.y = Math.min(top, 4.6) + 1.3 + Math.abs(Math.sin(t * 3.2)) * 0.55;
+    }
+    guide.visible = guideLevel > 0.01;
+    arrow.scale.setScalar(guideLevel);
+    arrow.rotation.y = t * 1.6;
+    const pulse = (t * 0.9) % 1;
+    ring.position.y = 0.08;
+    ring.scale.setScalar(0.8 + pulse * 0.9);
+    ringMat.opacity = 0.6 * (1 - pulse) * guideLevel;
+  }
   const candyGeo = new THREE.SphereGeometry(0.09, 10, 8);
   function burstCandy(x, y, z) {
     for (let i = 0; i < 26; i++) {
@@ -944,6 +981,8 @@ export function createWorld(canvas) {
       }
     }
 
+    stepGuideArrow(round, t, dt);
+
     // Particles and words.
     for (let i = particles.length - 1; i >= 0; i--) {
       const p = particles[i];
@@ -1125,6 +1164,7 @@ export function createWorld(canvas) {
   // ---- Taps ---------------------------------------------------------------------------
 
   const ray = new THREE.Raycaster();
+  const tmpV = new THREE.Vector3();
   const ndc = new THREE.Vector2();
   /** What's under a tap at (px, py) in CSS pixels: a burglar in the open, or a spot. */
   function hitTest(round, px, py) {
@@ -1133,6 +1173,17 @@ export function createWorld(canvas) {
     const open = round.burglars.filter(inTheOpen).map((b) => burglars.get(b.id)?.hit).filter(Boolean);
     const hb = ray.intersectObjects(open, false)[0];
     if (hb) return { kind: 'burglar', id: hb.object.userData.burglar };
+    // A near miss on a burglar in the open still counts: little hands are wobbly.
+    const reach = Math.max(70, Math.min(W, H) * 0.08);
+    let best = null, bestD = reach;
+    for (const b of round.burglars.filter(inTheOpen)) {
+      const v = burglars.get(b.id);
+      if (!v) continue;
+      tmpV.set(b.x, 0.9, b.z).project(camera);
+      const d = Math.hypot((tmpV.x + 1) / 2 * W - px, (1 - tmpV.y) / 2 * H - py);
+      if (d < bestD) { bestD = d; best = b; }
+    }
+    if (best) return { kind: 'burglar', id: best.id };
     const hs = ray.intersectObjects(spots.map((s) => s.hitBox), false)[0];
     if (hs) return { kind: 'spot', i: hs.object.userData.spot };
     return null;

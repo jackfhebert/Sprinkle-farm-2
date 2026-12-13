@@ -455,7 +455,9 @@ function answerLights(yes) {
   const sacks = G.lightsOnSacks(game);
   rFrame.title = 'Lights On!';
   rFrame.style.background = '#1d1433';
-  rFrame.src = `lights-on.html?embed=1&island=${encodeURIComponent(card.dataset.island)}${sacks ? `&sacks=${sacks}` : ''}`;
+  const nights = game.lightson?.played ?? 0; // first nights are gentler, with a guide
+  const gentle = nights === 0 ? '&first=1&easy=1' : nights < 3 ? '&easy=1' : '';
+  rFrame.src = `lights-on.html?embed=1&island=${encodeURIComponent(card.dataset.island)}${sacks ? `&sacks=${sacks}` : ''}${gentle}`;
   rFrame.hidden = false;
   rFrame.focus();
 }
