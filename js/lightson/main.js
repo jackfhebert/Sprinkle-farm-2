@@ -94,6 +94,18 @@ function roundOptions() {
   return { sacks: embedded && params.has('sacks') ? sacks : null, firstNight: n === 0 && level === 1, easy: n < 3, level };
 }
 
+// If anything goes wrong, say so on screen (a phone has no console to look at).
+let oopsShown = false;
+function oops(err) {
+  console.error(err);
+  if (oopsShown) return;
+  oopsShown = true;
+  $('oops').textContent = `Oops, something went wrong: ${err?.message ?? err}`;
+  $('oops').hidden = false;
+}
+window.addEventListener('error', (e) => oops(e.error ?? e.message));
+window.addEventListener('unhandledrejection', (e) => oops(e.reason));
+
 let W = 0, H = 0;
 function resize() {
   W = window.innerWidth;
@@ -102,16 +114,6 @@ function resize() {
 }
 window.addEventListener('resize', resize);
 
-try {
-  const { createWorld } = await import('./world.js');
-  world = createWorld(canvas, { level });
-  resize();
-} catch (err) {
-  console.error(err);
-  $('intro').hidden = true;
-  $('noGl').hidden = false;
-}
-$('loading').hidden = true;
 
 round = R.newRound(Math.random, roundOptions());
 hud();
@@ -133,7 +135,10 @@ function start() {
   const r = round;
   setTimeout(() => { if (round === r && !guiding) hint(false); }, 7000);
 }
+$('start').disabled = true;
+$('start').textContent = 'Getting ready…';
 $('start').onclick = () => {
+  if (!world) return;
   if (playing && paused) { paused = false; $('intro').hidden = true; $('start').textContent = "Let's go!"; return; }
   start();
 };
@@ -220,13 +225,17 @@ function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
   if (playing && !paused) {
-    R.step(round, dt);
-    for (const e of R.takeEvents(round)) handle(e);
-    hud();
+    try {
+      R.step(round, dt);
+      for (const e of R.takeEvents(round)) handle(e);
+      hud();
+    } catch (err) { oops(err); }
   }
   if (world) {
-    world.update(round, playing && !paused ? dt : 0, now);
-    world.render();
+    try {
+      world.update(round, playing && !paused ? dt : 0, now);
+      world.render();
+    } catch (err) { oops(err); }
   }
   if (endAt && now >= endAt) {
     endAt = 0;
@@ -267,3 +276,18 @@ document.addEventListener('visibilitychange', () => { last = performance.now(); 
     g.fill();
   }
 }
+
+// ---- Load the 3D world last, once every button already works -------------------------
+
+try {
+  const { createWorld } = await import('./world.js');
+  world = createWorld(canvas, { level });
+  resize();
+} catch (err) {
+  oops(err);
+  $('intro').hidden = true;
+  $('noGl').hidden = false;
+}
+$('loading').hidden = true;
+$('start').disabled = false;
+$('start').textContent = level === 2 ? "Let's walk!" : "Let's go!";
