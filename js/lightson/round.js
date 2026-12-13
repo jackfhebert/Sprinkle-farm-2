@@ -28,7 +28,11 @@ export const LIGHT_SECS = 2.6;     // a lamp stays on this long
 export const LAMP_COOL = 0.9;      // then needs this long before it can click on again
 export const CAUGHT_SECS = 1.7;    // frozen in the light, sack dropped
 export const HEAR_DIST = 4.6;      // a lamp this close makes a hiding burglar move
-export const TORCH_DIST = 1.4;     // a lit lamp also catches a burglar this close to it
+export const TORCH_DIST = 2.8;     // a lit lamp also catches a burglar walking this close to it
+/** The guide: on a first night, an arrow shows where the first burglar hid after this long... */
+export const GUIDE_FIRST = 4;
+/** ...and on any night, if nobody has been caught for this long. */
+export const GUIDE_STUCK = 15;
 export const TRAIL_EVERY = 0.22;   // seconds between sprinkles dropped
 export const TRAIL_LIFE = 11;      // seconds a sprinkle stays on the ground
 export const SACKS = 4;            // burglars (one sack each) in a night
@@ -60,11 +64,17 @@ export const SPOTS = Object.freeze([
  * - speedy: never stays long, and dashes between spots.
  */
 export const BURGLAR_TYPES = {
-  tiptoe: { hide: [4.5, 7.5], speed: 2.3, tells: ['wobble', 'peek', 'giggle'] },
-  snacker: { hide: [9, 13], speed: 1.9, tells: ['crunch', 'wobble', 'crunch'] },
-  speedy: { hide: [2.6, 4.4], speed: 4.2, tells: ['peek', 'giggle'] },
+  tiptoe: { hide: [6, 9.5], speed: 1.6, tells: ['wobble', 'peek', 'giggle'] },
+  snacker: { hide: [10, 14], speed: 1.4, tells: ['crunch', 'wobble', 'crunch'] },
+  speedy: { hide: [4, 6], speed: 2.8, tells: ['peek', 'giggle'] },
 };
 const ORDER = ['tiptoe', 'snacker', 'speedy', 'tiptoe', 'speedy'];
+
+/** Where each spot is, for the guide ("He's hiding behind the barn!"). */
+export const SPOT_WHERE = {
+  barn: 'behind the barn', haystack: 'by the haystack', shed: 'behind the shed', cart: 'behind the candy cart',
+  bush: 'in the bush', well: 'behind the well', crates: 'behind the crates', tractor: 'behind the tractor',
+};
 
 /** Who a lamp might find instead of a burglar. */
 export const SURPRISES = ['cat', 'owl', 'frog'];
@@ -73,10 +83,19 @@ const SURPRISE_CHANCE = 0.4;
 const between = ([a, b], rng) => a + (b - a) * rng();
 const dist = (ax, az, bx, bz) => Math.hypot(ax - bx, az - bz);
 
-/** A new night, starting with the camera swooping in (phase 'intro'). */
-export function newRound(rng = Math.random, { sacks = SACKS } = {}) {
+/**
+ * A new night, starting with the camera swooping in (phase 'intro').
+ * firstNight: the guide points out the first burglar soon after he hides.
+ * easy: burglars don't hear lamps next door (for a farm's first few nights).
+ */
+export function newRound(rng = Math.random, { sacks = SACKS, firstNight = false, easy = false, guide = true } = {}) {
   const total = Math.max(1, Math.min(6, Math.floor(sacks) || SACKS));
   return {
+    firstNight: Boolean(firstNight),
+    easy: Boolean(easy),
+    guideOn: Boolean(guide),
+    guide: null,        // the spot the guide arrow points at, or null
+    sinceCatch: 0,      // seconds since the last catch (or the start)
     phase: 'intro',
     t: 0,
     introT: 0,
@@ -146,8 +165,9 @@ export function tapSpot(s, i) {
       s.events.push({ type: 'empty', i });
     }
   }
-  // Burglars hiding nearby hear the click and tiptoe off.
+  // Burglars hiding nearby hear the click and tiptoe off (not on easy nights).
   for (const b of s.burglars) {
+    if (s.easy) break;
     if (b.state !== 'hide' || b.spot === i) continue;
     const q = SPOTS[b.spot];
     if (dist(q.x, q.z, p.x, p.z) < HEAR_DIST) {
@@ -177,6 +197,8 @@ function catchBurglar(s, b, spot) {
   b.tell = null;
   b.caughtAt = spot;
   s.got++;
+  s.sinceCatch = 0;
+  if (s.guide !== null) { s.guide = null; s.events.push({ type: 'guideOff' }); }
   s.events.push({ type: 'catch', id: b.id, x: b.x, z: b.z, spot, got: s.got, total: s.total });
   if (s.got >= s.total) s.allBack = true;
 }
@@ -227,10 +249,32 @@ export function step(s, dt, rng = Math.random) {
   }
 
   for (const b of s.burglars) stepBurglar(s, b, dt, rng);
+  if (s.phase === 'play' && s.guideOn) stepGuide(s, dt);
+  else if (s.guide !== null) { s.guide = null; s.events.push({ type: 'guideOff' }); }
 
   if (s.phase === 'dawn' && s.burglars.every((b) => b.state === 'gone')) {
     s.phase = 'end';
     s.events.push({ type: 'end', ...summary(s) });
+  }
+}
+
+// The guide: an arrow over a hiding burglar's spot, on a first night soon
+// after the first one hides, and on any night when nobody has been caught for
+// a while. He stays put while the arrow shows him.
+function stepGuide(s, dt) {
+  s.sinceCatch += dt;
+  const hiding = s.burglars.filter((b) => b.state === 'hide');
+  const wait = s.firstNight && s.got === 0 ? GUIDE_FIRST : GUIDE_STUCK;
+  // How long the longest-hiding burglar has been in his spot.
+  for (const b of hiding) b.hidFor = (b.hidFor ?? 0) + dt;
+  let pick = null;
+  for (const b of hiding) if (!pick || b.hidFor > pick.hidFor) pick = b;
+  const ready = pick && (s.firstNight && s.got === 0 ? pick.hidFor >= wait : s.sinceCatch >= wait);
+  const spot = ready ? pick.spot : null;
+  if (pick && ready) pick.hideFor = Math.max(pick.hideFor, 3);
+  if (spot !== s.guide) {
+    s.guide = spot;
+    s.events.push(spot === null ? { type: 'guideOff' } : { type: 'guide', spot, where: SPOT_WHERE[SPOTS[spot].kind] });
   }
 }
 
@@ -298,6 +342,7 @@ function stepBurglar(s, b, dt, rng) {
           b.goal = next.i;
           b.spot = null;
           b.tell = null;
+          b.hidFor = 0;
           b.dropAt = 0;
           s.events.push({ type: 'sneak', id: b.id, heard: Boolean(b.heard) });
         } else b.hideFor = 2;

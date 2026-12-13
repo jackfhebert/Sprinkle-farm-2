@@ -67,6 +67,22 @@ let paused = false;
 let endAt = 0;
 const sacks = embedded && params.has('sacks') ? Number(params.get('sacks')) : R.SACKS;
 
+// Gentle first nights: the farm says which night this is (first=1, easy=1);
+// played on its own, the page counts nights in localStorage.
+const NIGHTS_KEY = 'lightson-nights';
+function nightsPlayed() {
+  try { return Number(localStorage.getItem(NIGHTS_KEY)) || 0; } catch { return 0; }
+}
+function countNight() {
+  try { localStorage.setItem(NIGHTS_KEY, String(nightsPlayed() + 1)); } catch { /* private mode: fine */ }
+}
+let nightsHere = 0; // nights started on this page (so "again" isn't another first night)
+function roundOptions() {
+  const before = embedded ? (params.has('first') ? 0 : params.has('easy') ? 1 : 3) : nightsPlayed();
+  const n = before + nightsHere;
+  return { sacks, firstNight: n === 0, easy: n < 3 };
+}
+
 let W = 0, H = 0;
 function resize() {
   W = window.innerWidth;
@@ -86,21 +102,25 @@ try {
 }
 $('loading').hidden = true;
 
-round = R.newRound(Math.random, { sacks });
+round = R.newRound(Math.random, roundOptions());
 hud();
 // ?debug: lets a test script reach the round (for checking the art).
 if (params.has('debug')) window.__lightsOn = { R, get round() { return round; } };
 
 function start() {
-  round = R.newRound(Math.random, { sacks });
+  round = R.newRound(Math.random, roundOptions());
+  nightsHere++;
+  guiding = false;
+  if (!embedded) countNight();
   playing = true;
   paused = false;
   endAt = 0;
   $('intro').hidden = true;
   $('end').hidden = true;
   hud();
-  hint(true);
-  setTimeout(() => hint(false), 7000);
+  showHint(HINT_START);
+  const r = round;
+  setTimeout(() => { if (round === r && !guiding) hint(false); }, 7000);
 }
 $('start').onclick = () => {
   if (playing && paused) { paused = false; $('intro').hidden = true; $('start').textContent = "Let's go!"; return; }
@@ -116,7 +136,10 @@ $('helpBtn').onclick = () => {
   $('intro').hidden = false;
 };
 
+const HINT_START = 'Tap a hiding spot to switch its lamp on!';
+let guiding = false;
 function hint(on) { $('hint').classList.toggle('fade', !on); }
+function showHint(text) { $('hint').textContent = text; hint(true); }
 
 function hud() {
   $('got').textContent = round.got;
@@ -128,6 +151,11 @@ function handle(e) {
   world?.onEvent(e, round);
   const name = e.type === 'tell' ? TELL_SOUND[e.kind] : SOUND_FOR[e.type];
   if (name) sound.play(name);
+  if (e.type === 'guide') {
+    guiding = true;
+    showHint(`He's hiding ${e.where}! Tap there!`);
+  }
+  if (e.type === 'guideOff') { guiding = false; hint(false); }
   if (e.type === 'catch') {
     sound.play('blast');
     setTimeout(() => sound.play('golden'), 420);
@@ -152,7 +180,7 @@ canvas.addEventListener('pointerdown', (e) => {
   if (!hit) return;
   if (hit.kind === 'burglar') R.tapBurglar(round, hit.id);
   else R.tapSpot(round, hit.i);
-  hint(false);
+  if (!guiding) hint(false);
 });
 canvas.addEventListener('pointermove', (e) => {
   if (!world || e.pointerType !== 'mouse') return;
