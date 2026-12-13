@@ -29,10 +29,10 @@ const C = (hex) => new THREE.Color(hex);
 const NIGHT = {
   skyTop: mix(CANDY.licorice, CANDY.blueberry, 0.18),
   skyMid: mix(CANDY.blackberry, CANDY.blueberry, 0.5),
-  skyLow: mix(mix(mix(CANDY.blueberry, CANDY.grape, 0.35), CANDY.licorice, 0.5), CANDY.bubblegum, 0.15),
+  skyLow: mix(mix(mix(CANDY.blueberry, CANDY.grape, 0.25), CANDY.licorice, 0.62), CANDY.bubblegum, 0.12),
   dawnLow: mix(CANDY.tangerine, CANDY.bubblegum, 0.4),
   dawnMid: mix(CANDY.sky, CANDY.grape, 0.35),
-  fog: mix(mix(CANDY.blueberry, CANDY.grape, 0.35), CANDY.licorice, 0.5),
+  fog: mix(mix(CANDY.blueberry, CANDY.grape, 0.25), CANDY.licorice, 0.62),
   grass: mix(EARTH.grassDark, CANDY.blueberry, 0.3),
   grassLit: mix(EARTH.grass, CANDY.sky, 0.15),
   path: mix(EARTH.soil, CANDY.blueberry, 0.3),
@@ -412,7 +412,7 @@ export function createWorld(canvas) {
   renderer.toneMappingExposure = 1.0;
 
   const scene = new THREE.Scene();
-  scene.fog = new THREE.Fog(C(NIGHT.fog), 22, 62);
+  scene.fog = new THREE.Fog(C(NIGHT.fog), 16, 52);
   const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 400);
 
   const time = { value: 0 };
@@ -708,12 +708,12 @@ export function createWorld(canvas) {
   const mists = [];
   {
     const tex = mistTexture();
-    [[0.2, 0.42, 0.02], [0.55, 0.3, -0.03]].forEach(([y, opacity, speed], li) => {
+    [[0.25, 0.2, 0.02], [0.6, 0.14, -0.03]].forEach(([y, opacity, speed], li) => {
       const m = new THREE.Mesh(new THREE.PlaneGeometry(60, 40), new THREE.ShaderMaterial({
         transparent: true, depthWrite: false, fog: false,
         uniforms: {
           map: { value: tex }, time, speed: { value: speed }, seed: { value: li * 0.37 }, opacity: { value: opacity },
-          base: { value: C(mix(NIGHT.fog, CANDY.sky, 0.2)) },
+          base: { value: C(mix(NIGHT.fog, CANDY.sky, 0.25)) },
           lampColor: { value: C(NIGHT.lamp).multiplyScalar(1.3) },
           lamps: { value: fogLamps }, levels: { value: fogLevels },
         },
@@ -723,7 +723,7 @@ export function createWorld(canvas) {
           void main(){
             vec2 uv = vw.xz * 0.045 + vec2(time * speed, seed);
             float n = texture2D(map, uv).r * 1.4 + texture2D(map, uv * 2.3 + vec2(-time * speed * 0.7, seed * 2.0)).r * 0.8;
-            n = smoothstep(0.32, 0.95, n); // wisps, with grass showing between
+            n = smoothstep(0.55, 1.15, n); // thin wisps, with grass showing between
             float edge = smoothstep(30.0, 14.0, abs(vw.x)) * smoothstep(-22.0, -9.0, vw.z) * smoothstep(20.0, 9.0, vw.z);
             float glow = 0.0;
             for (int i = 0; i < ${SPOTS.length}; i++) { vec2 d = vw.xz - lamps[i].xz; glow += levels[i] * exp(-dot(d, d) / 7.0); }
