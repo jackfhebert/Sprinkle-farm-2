@@ -1,0 +1,256 @@
+// Lights On!: catching sneaky burglars by switching on the farmyard lamps.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import * as R from '../js/lightson/round.js';
+
+function seeded(n) {
+  return () => { n = (n * 16807) % 2147483647; return n / 2147483647; };
+}
+const DT = 1 / 30;
+const run = (s, secs, rng) => { for (let i = 0; i < secs / DT; i++) R.step(s, DT, rng); return s; };
+const playing = (rng, opts) => run(R.newRound(rng, opts), R.INTRO_SECS + 0.05, rng);
+const untilHiding = (s, rng, max = 30) => {
+  for (let i = 0; i < max / DT; i++) {
+    const b = s.burglars.find((x) => x.state === 'hide');
+    if (b) return b;
+    R.step(s, DT, rng);
+  }
+  return null;
+};
+
+test('a night starts with the swoop in, then a burglar tiptoes in from the side to a hiding spot', () => {
+  const rng = seeded(5);
+  const s = R.newRound(rng);
+  assert.equal(s.phase, 'intro');
+  assert.equal(s.total, R.SACKS);
+  run(s, R.INTRO_SECS + 0.05, rng);
+  assert.equal(s.phase, 'play');
+  run(s, 1, rng);
+  assert.equal(s.burglars.length, 1);
+  const b = s.burglars[0];
+  assert.equal(b.state, 'enter');
+  assert.ok(Math.abs(b.x) > R.YARD_W, 'starts off the yard');
+  const hid = untilHiding(s, rng);
+  assert.ok(hid, 'gets to a spot');
+  const p = R.SPOTS[hid.spot];
+  assert.deepEqual([hid.x, hid.z], [...p.hide]);
+});
+
+test('lighting his spot catches him: he drops the sack, freezes, then runs off; the lamp goes off and recharges', () => {
+  const rng = seeded(9);
+  const s = playing(rng);
+  const b = untilHiding(s, rng);
+  R.takeEvents(s);
+  R.tapSpot(s, b.spot);
+  const ev = R.takeEvents(s);
+  assert.ok(ev.some((e) => e.type === 'light' && e.i === b.spot));
+  assert.ok(ev.some((e) => e.type === 'catch' && e.id === b.id && e.got === 1));
+  assert.equal(b.state, 'caught');
+  assert.equal(s.got, 1);
+  assert.equal(R.summary(s).caught, 1);
+  run(s, R.CAUGHT_SECS + 0.1, rng);
+  assert.equal(b.state, 'flee');
+  run(s, 6, rng);
+  assert.equal(b.state, 'gone');
+  // Lamp: on, then a short rest, then ready again.
+  const lamp = s.lamps[b.spot];
+  assert.equal(lamp.on, 0);
+  R.tapSpot(s, b.spot);
+  assert.equal(lamp.on, R.LIGHT_SECS, 'ready again after its rest');
+  R.tapSpot(s, b.spot);
+  assert.ok(R.takeEvents(s).some((e) => e.type === 'fizz'), 'tapping a lit lamp just fizzes');
+});
+
+test('an empty spot: nobody there (or a cat, owl or frog); burglars hiding nearby hear the click and move', () => {
+  let surprises = 0, empties = 0, heard = 0;
+  for (let seed = 1; seed < 40; seed++) {
+    const rng = seeded(seed);
+    const s = playing(rng);
+    const b = untilHiding(s, rng);
+    const here = R.SPOTS[b.spot];
+    const near = R.SPOTS.find((p) => p.i !== b.spot && Math.hypot(p.x - here.x, p.z - here.z) < R.HEAR_DIST);
+    if (!near) continue;
+    R.takeEvents(s);
+    R.tapSpot(s, near.i);
+    const ev = R.takeEvents(s);
+    assert.ok(!ev.some((e) => e.type === 'catch'));
+    const sur = ev.find((e) => e.type === 'surprise');
+    if (sur) { surprises++; assert.ok(R.SURPRISES.includes(sur.who)); } else { empties++; assert.ok(ev.some((e) => e.type === 'empty')); }
+    run(s, 0.6, rng);
+    if (b.state === 'sneak') heard++;
+  }
+  assert.ok(surprises > 0 && empties > 0, `surprises ${surprises}, empties ${empties}`);
+  assert.ok(heard > 5, `burglars that heard the lamp: ${heard}`);
+});
+
+test('tapping a burglar out in the open catches him with the torch; a sprinkle trail shows where he went', () => {
+  const rng = seeded(21);
+  const s = playing(rng);
+  run(s, 1, rng);
+  const b = s.burglars[0];
+  assert.ok(R.inTheOpen(b));
+  run(s, 0.8, rng);
+  assert.ok(s.trail.length > 2, 'sprinkles dropped');
+  R.takeEvents(s);
+  R.tapBurglar(s, b.id);
+  const ev = R.takeEvents(s);
+  assert.ok(ev.some((e) => e.type === 'torch'));
+  assert.ok(ev.some((e) => e.type === 'catch'));
+  assert.equal(b.state, 'caught');
+  run(s, R.TRAIL_LIFE + 1, rng);
+  assert.ok(s.trail.every((p) => s.t - p.t < R.TRAIL_LIFE), 'old sprinkles fade away');
+});
+
+test('hiding burglars give themselves away now and then, and move about', () => {
+  const rng = seeded(33);
+  const s = playing(rng);
+  const kinds = new Set();
+  let moves = 0;
+  for (let i = 0; i < 60 / DT; i++) {
+    R.step(s, DT, rng);
+    for (const e of R.takeEvents(s)) {
+      if (e.type === 'tell') kinds.add(e.kind);
+      if (e.type === 'sneak') moves++;
+    }
+  }
+  assert.ok(kinds.size >= 2, [...kinds].join());
+  assert.ok(moves >= 2, `moved ${moves} times`);
+  for (const b of s.burglars) if (b.state === 'hide') assert.ok(R.SPOTS[b.spot]);
+  // Never two burglars in one spot.
+  const spots = s.burglars.filter((b) => b.state === 'hide').map((b) => b.spot);
+  assert.equal(new Set(spots).size, spots.length);
+});
+
+test('catch them all and the night ends early: all the candy is back', () => {
+  const rng = seeded(44);
+  const s = playing(rng, { sacks: 3 });
+  assert.equal(s.total, 3);
+  let ends = null;
+  for (let i = 0; i < 200 / DT && !ends; i++) {
+    R.step(s, DT, rng);
+    for (const b of s.burglars) if (b.state === 'hide') R.tapSpot(s, b.spot);
+    ends = R.takeEvents(s).find((e) => e.type === 'end') ?? null;
+  }
+  assert.ok(ends, 'ended');
+  assert.equal(ends.caught, 3);
+  assert.equal(ends.total, 3);
+  assert.ok(s.t < R.ROUND_SECS, 'before dawn');
+  assert.equal(s.phase, 'end');
+});
+
+test('at dawn anyone still about runs off home; nothing else is lost', () => {
+  const rng = seeded(55);
+  const s = playing(rng);
+  let end = null, escaped = 0;
+  for (let i = 0; i < (R.ROUND_SECS + 20) / DT && !end; i++) {
+    R.step(s, DT, rng);
+    for (const e of R.takeEvents(s)) {
+      if (e.type === 'escape') escaped++;
+      if (e.type === 'end') end = e;
+    }
+  }
+  assert.ok(end);
+  assert.equal(end.caught, 0);
+  assert.ok(escaped >= 1);
+  assert.ok(s.burglars.every((b) => b.state === 'gone'));
+  assert.equal(R.nightLeft(s), 0);
+  // Taps after the night are ignored.
+  R.tapSpot(s, 0);
+  assert.equal(s.lamps[0].on, 0);
+});
+
+test('every spot sits on the yard, with its hiding place just behind or beside it', () => {
+  assert.equal(new Set(R.SPOTS.map((p) => p.kind)).size, R.SPOTS.length);
+  for (const p of R.SPOTS) {
+    assert.ok(Math.abs(p.x) < R.YARD_W && Math.abs(p.z) < R.YARD_D);
+    assert.ok(p.hide[1] <= p.z && Math.hypot(p.hide[0] - p.x, p.hide[1] - p.z) < 3, `${p.kind}: hides close by`);
+    assert.ok(Math.abs(p.out[0]) < R.YARD_W && Math.abs(p.out[1]) < R.YARD_D && p.out[1] > p.hide[1], `${p.kind}: leaps out in front, on the yard`);
+  }
+});
+
+// ---- On the farm: the offer, the reward, saving --------------------------------------
+
+import * as G from '../js/game/rules.js';
+import { serialize, deserialize } from '../js/game/save.js';
+
+const T0 = new Date(2026, 0, 5, 9).getTime();
+function farm(islands = 2) {
+  let s = { ...G.newGame(), gold: 1e30 };
+  while (islands >= 2 && s.farm.bridges.size === 0) s = { ...G.buyLand(s), gold: 1e30 };
+  const tiles = {};
+  for (const [k, t] of Object.entries(s.tiles)) tiles[k] = { x: t.x, y: t.y, type: G.TILE.PLANTED, cropType: 'SPRINKLE_TREE', plantedAt: T0 };
+  // Keep Round-Up offers out of the way.
+  return { ...s, tiles, events: [], roundup: { ...s.roundup, restUntil: Infinity } };
+}
+/** One burglar sneaks in (the farm is cleared first so one can come). */
+function burglar(s, now) {
+  const next = G.tick({ ...s, burglars: [], foxes: [] }, now, () => 0.001);
+  return G.takeEvents(next);
+}
+
+test('farm: no Lights On! before the second island; after it, every 2nd or 3rd burglar asks', () => {
+  let s = farm(1);
+  for (let i = 0; i < 5; i++) {
+    const [ev, n] = burglar(s, T0 + i * 1000);
+    s = n;
+    assert.ok(ev.some((e) => e.type === 'arrive' && e.kind === 'burglar'));
+    assert.ok(!ev.some((e) => e.type === 'lightson'));
+  }
+  s = farm();
+  const offersAt = [];
+  let now = T0;
+  for (let i = 1; i <= 12; i++) {
+    const [ev, n] = burglar(s, (now += 1000));
+    s = n;
+    if (ev.some((e) => e.type === 'lightson')) {
+      offersAt.push(i);
+      s = G.declineLightsOn(s, now);
+      s = { ...s, lightson: { ...s.lightson, restUntil: 0 } };
+    }
+  }
+  const gaps = offersAt.map((n, i) => n - (offersAt[i - 1] ?? 0));
+  assert.ok(gaps.length >= 4, gaps.join());
+  for (const g of gaps) assert.ok(g === 2 || g === 3, `gap ${g}`);
+});
+
+test('farm: yes takes that burglar off the farm; coming back pays per sack, and the next night waits', () => {
+  let s = farm();
+  let now = T0, offer = null;
+  for (let i = 0; !offer; i++) {
+    assert.ok(i < 20);
+    const [ev, n] = burglar(s, (now += 1000));
+    s = n;
+    offer = ev.find((e) => e.type === 'lightson');
+  }
+  assert.equal(s.burglars.length, 1);
+  assert.equal(G.lightsOnSacks(s), G.FIRST_LIGHTSON_SACKS, 'a first night has fewer sacks');
+  s = G.acceptLightsOn(s, now);
+  assert.equal(s.burglars.length, 0, 'he went to Lights On!');
+  s = { ...s, gold: 0 };
+  const gold0 = s.gold;
+  s = G.finishLightsOn({ ...s, events: [] }, { caught: 2, total: 3 }, now + 60e3);
+  const paid = s.gold - gold0;
+  assert.equal(paid, G.lightsOnReward(s, { caught: 2 }));
+  assert.ok(paid > 0);
+  assert.equal(G.lightsOnReward(s, { caught: 0 }), 0);
+  assert.ok(s.events.some((e) => e.type === 'lightsonReward' && e.caught === 2));
+  assert.equal(s.lightson.played, 1);
+  assert.equal(G.lightsOnSacks(s), null, 'the full night next time');
+  // The rest: no offer for 3 minutes.
+  const [ev] = burglar(s, now + 61e3);
+  assert.ok(!ev.some((e) => e.type === 'lightson'));
+  // Saved and loaded.
+  const back = deserialize(serialize(s, now));
+  assert.equal(back.lightson.played, 1);
+  assert.equal(back.lightson.restUntil, s.lightson.restUntil);
+});
+
+test('farm: no Lights On! offer while a Round-Up offer is waiting', () => {
+  let s = farm();
+  s = { ...s, roundup: { ...s.roundup, offer: { at: T0, island: 1, foxIds: [] } } };
+  for (let i = 0; i < 6; i++) {
+    const [ev, n] = burglar(s, T0 + i * 1000);
+    s = n;
+    assert.ok(!ev.some((e) => e.type === 'lightson'));
+  }
+});

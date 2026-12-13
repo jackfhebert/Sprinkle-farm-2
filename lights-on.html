@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Lights On!</title>
+<meta name="description" content="A Sprinkle Farm bonus game in 3D: sneaky burglars are hiding round the farmyard at night with sacks of candy. Switch on the lamps to catch them and get the candy back.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@400;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:#1d1433;color:#3a1d2e;font:16px/1.4 Nunito,system-ui,sans-serif}
+button,a{font:inherit;color:inherit}
+#yard{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:pointer}
+[hidden]{display:none!important}
+
+.hud{position:absolute;inset:0 0 auto 0;padding:14px 16px;display:flex;justify-content:space-between;align-items:flex-start;gap:12px;pointer-events:none}
+.left{display:flex;flex-direction:column;gap:10px;align-items:flex-start}
+.pill{display:flex;align-items:center;gap:10px;padding:8px 16px 8px 8px;border-radius:999px;background:rgba(255,248,236,.88);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:0 6px 18px rgba(20,10,40,.35);pointer-events:auto}
+.pill canvas{width:40px;height:40px;border-radius:50%;background:#ffe6a8}
+.pill b{font:800 24px/1 "Baloo 2",system-ui,sans-serif}
+.pill span{font-weight:700;color:#8a5a6a;font-size:14px}
+.night{width:170px;height:14px;border-radius:999px;background:rgba(255,248,236,.25);overflow:hidden;position:relative;box-shadow:inset 0 0 0 2px rgba(255,248,236,.35)}
+.night i{position:absolute;inset:0 auto 0 0;width:100%;border-radius:999px;background:linear-gradient(90deg,#ffa64d,#ff9fd2 30%,#6b8cff);transform-origin:left}
+.nightLbl{font-weight:800;color:#fff3d6;font-size:13px;text-shadow:0 1px 3px rgba(0,0,0,.4)}
+.right{display:flex;gap:10px;align-items:center}
+.round{width:48px;height:48px;border-radius:50%;border:0;background:rgba(255,248,236,.88);box-shadow:0 6px 18px rgba(20,10,40,.35);display:grid;place-items:center;cursor:pointer;pointer-events:auto;text-decoration:none}
+.round svg{width:24px;height:24px;fill:none;stroke:#7a3b55;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+#soundBtn.off .on,#soundBtn:not(.off) .mute{display:none}
+
+.hint{position:absolute;left:50%;bottom:max(18px,env(safe-area-inset-bottom));transform:translateX(-50%);padding:10px 18px;border-radius:999px;background:rgba(20,10,40,.72);color:#fff3d6;font-weight:700;white-space:nowrap;pointer-events:none;transition:opacity .6s}
+.hint.fade{opacity:0}
+
+.overlay{position:absolute;inset:0;display:grid;place-items:center;padding:16px;pointer-events:none}
+.panel{pointer-events:auto;max-width:480px;width:100%;text-align:center;padding:26px 26px 22px;border-radius:28px;background:rgba(255,248,236,.94);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);box-shadow:0 20px 50px rgba(10,5,30,.5);animation:pop .45s cubic-bezier(.2,1.6,.4,1)}
+.panel h1{margin:0 0 6px;font:800 40px/1.05 "Baloo 2",system-ui,sans-serif;color:#6b4ce0}
+.panel p{margin:6px 0;color:#5a3a6c;font-weight:700}
+.panel ul{list-style:none;margin:14px 0 4px;padding:0;text-align:left;display:grid;gap:8px}
+.panel li{background:#fff;border-radius:14px;padding:9px 12px 9px 46px;font-weight:700;color:#4a2e5a;position:relative}
+.panel li::before{content:"";position:absolute;left:12px;top:50%;width:22px;height:22px;margin-top:-11px;border-radius:50%;background:var(--dot)}
+.go{margin-top:16px;border:0;border-radius:999px;padding:14px 34px;font:800 22px/1 "Baloo 2",system-ui,sans-serif;color:#fff;background:linear-gradient(180deg,#9d86ff,#6b4ce0);box-shadow:0 6px 0 #4a30b0,0 12px 24px rgba(74,48,176,.35);cursor:pointer}
+.go:active{transform:translateY(3px);box-shadow:0 3px 0 #4a30b0}
+.stats{display:flex;justify-content:center;gap:14px;margin:12px 0 4px}
+.stats div{background:#fff;border-radius:16px;padding:10px 16px;min-width:140px}
+.stats b{display:block;font:800 32px/1 "Baloo 2",system-ui,sans-serif;color:#e0752a}
+.stats span{font-weight:700;color:#8a5a6a;font-size:14px}
+.lab{position:absolute;left:16px;bottom:max(14px,env(safe-area-inset-bottom));font-size:12px;font-weight:700;color:rgba(255,243,214,.7);pointer-events:none}
+body.embedded .lab{display:none}
+#loading{position:absolute;inset:0;display:grid;place-items:center;color:#fff3d6;font:800 26px "Baloo 2",system-ui,sans-serif}
+@keyframes pop{from{transform:scale(.85);opacity:0}to{transform:none;opacity:1}}
+@media (max-width:520px){.pill{padding:6px 12px 6px 6px}.pill canvas{width:32px;height:32px}.pill b{font-size:20px}.pill span{font-size:12px;white-space:nowrap}.round{width:42px;height:42px}.right{gap:6px}}
+@media (max-height:480px){.panel{padding:14px 20px 12px}.panel h1{font-size:30px}.panel ul{gap:5px;margin-top:8px}.go{margin-top:10px}}
+@media (prefers-reduced-motion:reduce){.panel{animation:none}}
+canvas{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+</style>
+</head>
+<body>
+<canvas id="yard" aria-label="The farmyard at night. Tap a hiding spot to switch its lamp on, or tap a burglar you can see."></canvas>
+<div id="loading">Switching off the lights…</div>
+
+<div class="hud">
+  <div class="left">
+    <div class="pill" title="Candy sacks back">
+      <canvas id="sackIcon" width="80" height="80" aria-hidden="true"></canvas>
+      <div><b id="got">0</b> <span>of <b id="total" style="font-size:16px">0</b> sacks back</span></div>
+    </div>
+    <div>
+      <div class="nightLbl">Until morning</div>
+      <div class="night" aria-hidden="true"><i id="nightBar"></i></div>
+    </div>
+  </div>
+  <div class="right">
+    <button class="round" id="helpBtn" aria-label="How to play" title="How to play">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M9.3 9.2a2.8 2.8 0 1 1 3.9 2.6c-.7.3-1.2 1-1.2 1.8v.6"/><path d="M12 17.4v.1"/></svg>
+    </button>
+    <button class="round" id="soundBtn" aria-label="Sound on or off" aria-pressed="true">
+      <svg class="on" viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>
+      <svg class="mute" viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="m22 9-6 6M16 9l6 6"/></svg>
+    </button>
+    <a class="round" id="homeBtn" href="play.html" aria-label="Back to the farm" title="Back to the farm">
+      <svg viewBox="0 0 24 24"><path d="M3 11 12 4l9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></svg>
+    </a>
+  </div>
+</div>
+
+<div class="hint fade" id="hint">Tap a hiding spot to switch its lamp on!</div>
+<div class="lab">Lights On! · <span id="ver"></span></div>
+
+<div class="overlay" id="intro">
+  <div class="panel" role="dialog" aria-labelledby="introTitle">
+    <h1 id="introTitle">Lights On!</h1>
+    <p>Sneaky burglars are hiding round the farmyard with sacks of candy!</p>
+    <ul>
+      <li style="--dot:#ffd84a">Tap a hiding spot to switch its lamp on.</li>
+      <li style="--dot:#ff9fd2">Caught in the light, he drops the candy!</li>
+      <li style="--dot:#b48cff">Look for wobbles, giggles and sprinkle trails.</li>
+      <li style="--dot:#6fe0b4">Tap one tiptoeing past to catch him too.</li>
+    </ul>
+    <button class="go" id="start" type="button">Let's go!</button>
+  </div>
+</div>
+
+<div class="overlay" id="end" hidden>
+  <div class="panel">
+    <h1 id="endTitle">Good morning!</h1>
+    <p id="endLine">What a night!</p>
+    <div class="stats">
+      <div><b id="endGot">0</b><span>sacks of candy back</span></div>
+    </div>
+    <button class="go" id="again">Play again</button>
+    <button class="go" id="toFarm" hidden>Back to the farm</button>
+  </div>
+</div>
+
+<div class="overlay" id="noGl" hidden>
+  <div class="panel">
+    <h1>Oh no!</h1>
+    <p>Lights On! needs 3D, and this device can't do it.</p>
+    <button class="go" id="noGlBack">Back to the farm</button>
+  </div>
+</div>
+
+<script type="module" src="js/lightson/main.js"></script>
+</body>
+</html>

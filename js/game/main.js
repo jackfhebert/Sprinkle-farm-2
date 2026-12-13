@@ -10,7 +10,7 @@ import { walkTo } from './farmer.js';
 import { fmt } from './format.js';
 import { ISLANDS } from '../farmgrowth.js';
 import { CROP_BY_ID, drawCrop, setCropSkin } from '../art/crops.js';
-import { drawFox, drawHelper } from '../art/characters.js';
+import { drawFox, drawHelper, drawBurglar } from '../art/characters.js';
 import { PROP_NAMES } from '../art/bigtable.js';
 import { APP_VERSION } from '../version.js';
 import { saveKeyFor } from './players.js';
@@ -160,7 +160,7 @@ factoryPanel.refresh();
 let readyCount = 0;
 let tickN = 0;
 setInterval(() => {
-  if (document.hidden || roundupOpen || strikeOpen) return; // the farm waits during a Round-Up or a Big Table
+  if (document.hidden || roundupOpen || strikeOpen || lightsOpen) return; // the farm waits during a Round-Up, a Big Table or Lights On!
   set(G.tick(game, Date.now()));
   factoryPanel.ticked();
   // A tiny twinkle when crops become ready (rate-limited in the sound module).
@@ -229,6 +229,17 @@ function handleEvent(e) {
     }
     case 'roundup':
       showOffer(e.island);
+      break;
+    case 'lightson':
+      showLightsOffer(e.island);
+      break;
+    case 'lightsonReward':
+      showBanner('Lights On!', e.caught
+        ? `${e.caught} ${e.caught === 1 ? 'sack' : 'sacks'} of candy back · +${fmt(e.gold)} gold`
+        : `Thanks for helping · +${fmt(e.gold)} gold`);
+      if (e.caught) burstConfetti(ui.confetti, W, H, now, reduced ? 40 : 120);
+      sound.play('fanfare');
+      persist();
       break;
     case 'strike':
       sound.play('sneak');
@@ -393,12 +404,63 @@ function answerOffer(yes) {
   persist();
   roundupOpen = true;
   const foxes = G.roundupFoxes(game);
+  rFrame.title = 'Fox Round-Up';
+  rFrame.style.background = '';
   rFrame.src = `fox-lab.html?embed=1&island=${encodeURIComponent(offer.dataset.island)}${foxes ? `&foxes=${foxes}` : ''}`;
   rFrame.hidden = false;
   rFrame.focus();
 }
 $('offerYes').onclick = () => answerOffer(true);
 $('offerNo').onclick = () => answerOffer(false);
+
+// ---- Lights On! ------------------------------------------------------------------------
+// Every 2nd or 3rd burglar (after the second island, with a rest between)
+// comes with an offer to play Lights On! (3D, in a frame over the farm,
+// which waits). "Not now" leaves him to the helpers.
+
+let lightsOpen = false;
+let lightsTimer = 0;
+
+function showLightsOffer(island) {
+  const name = ISLANDS[island]?.shape.name ?? 'your';
+  $('lightsSub').textContent = `One is sneaking onto ${name} island with a sack of candy. Catch him?`;
+  $('lightsOffer').hidden = false;
+  $('lightsOffer').dataset.island = name;
+  const art = $('lightsArt').getContext('2d');
+  if (art) {
+    art.clearRect(0, 0, 168, 120);
+    drawBurglar(art, 84, 108, 1.7, 0.6, { dir: 1 });
+  }
+  let nudges = 0;
+  clearInterval(lightsTimer);
+  lightsTimer = setInterval(() => {
+    const card = $('lightsOffer');
+    if (card.hidden) return clearInterval(lightsTimer);
+    card.classList.remove('nudge');
+    void card.offsetWidth;
+    card.classList.add('nudge');
+    if (nudges++ < NUDGE_YIPS) sound.play('sneak');
+  }, NUDGE_MS);
+}
+
+function answerLights(yes) {
+  clearInterval(lightsTimer);
+  const card = $('lightsOffer');
+  if (card.hidden) return;
+  card.hidden = true;
+  if (!yes) return set(G.declineLightsOn(game, Date.now()));
+  set(G.acceptLightsOn(game, Date.now()));
+  persist();
+  lightsOpen = true;
+  const sacks = G.lightsOnSacks(game);
+  rFrame.title = 'Lights On!';
+  rFrame.style.background = '#1d1433';
+  rFrame.src = `lights-on.html?embed=1&island=${encodeURIComponent(card.dataset.island)}${sacks ? `&sacks=${sacks}` : ''}`;
+  rFrame.hidden = false;
+  rFrame.focus();
+}
+$('lightsYes').onclick = () => answerLights(true);
+$('lightsNo').onclick = () => answerLights(false);
 
 // ---- Helper strikes (the Big Table) ---------------------------------------------------
 // On a strike farm, a crew of helpers sometimes stops work. A card offers the
@@ -408,7 +470,7 @@ let strikeOpen = false;
 
 function showStrike() {
   const n = G.striking(game).length;
-  if (!$('roundupOffer').hidden || strikeOpen || roundupOpen) return; // the badge will do
+  if (!$('roundupOffer').hidden || !$('lightsOffer').hidden || strikeOpen || roundupOpen || lightsOpen) return; // the badge will do
   $('strikeSub').textContent = `${n} helpers put down their tools. They want to talk!`;
   $('strikeOffer').hidden = false;
   const art = $('strikeArt').getContext('2d');
@@ -422,10 +484,11 @@ function showStrike() {
 function openTable() {
   $('strikeOffer').hidden = true;
   renderHud();
-  if (!G.striking(game).length || roundupOpen || strikeOpen) return;
+  if (!G.striking(game).length || roundupOpen || strikeOpen || lightsOpen) return;
   persist();
   strikeOpen = true;
   rFrame.title = 'The Big Table';
+  rFrame.style.background = '';
   // The Big Table needs to know what the farm has already (one Snack Shack; no silly thing twice).
   const has = `&shack=${G.hasProp(game, 'shack') ? 1 : 0}&owned=${G.ownedWilds(game).join(',')}`;
   rFrame.src = `strike-lab.html?embed=1&level=${G.strikeLevel(game)}&crew=${G.STRIKE_CREW}${has}`;
@@ -454,6 +517,12 @@ window.addEventListener('message', (e) => {
     closeFrame();
     if (e.data.type === 'strike-done') set(G.settleStrike(game, e.data));
     else renderHud(game);
+    return;
+  }
+  if (lightsOpen && e.data?.type === 'lightson-done') {
+    lightsOpen = false;
+    closeFrame();
+    set(G.finishLightsOn(game, e.data, Date.now()));
     return;
   }
   if (e.data?.type !== 'roundup-done' || !roundupOpen) return;

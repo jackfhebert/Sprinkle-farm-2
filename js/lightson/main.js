@@ -1,0 +1,218 @@
+// Lights On! page: loop, input, sound and HUD (the rules are in round.js,
+// the 3D farmyard in world.js).
+import * as R from './round.js';
+import { createSound } from '../game/sound.js';
+import { APP_VERSION } from '../version.js';
+import { CANDY } from '../art/palette.js';
+import { shade } from '../art/kit.js';
+
+const $ = (id) => document.getElementById(id);
+const canvas = $('yard');
+$('ver').textContent = `v${APP_VERSION}`;
+for (const ev of ['contextmenu', 'dragstart']) {
+  document.addEventListener(ev, (e) => { if (e.target?.tagName === 'CANVAS') e.preventDefault(); });
+}
+
+// Embedded in the farm game (play.html opens us in a frame when a burglar
+// sneaks onto the farm): one night, then "Back to the farm" hands the
+// result to the farm, which pays the reward.
+const params = new URLSearchParams(location.search);
+const embedded = params.has('embed') && window.parent !== window;
+function backToFarm(result) {
+  window.parent.postMessage({ type: 'lightson-done', ...result }, location.origin);
+}
+if (embedded) {
+  document.body.classList.add('embedded');
+  $('again').hidden = true;
+  $('toFarm').hidden = false;
+  $('homeBtn').removeAttribute('href');
+  $('homeBtn').onclick = (e) => {
+    e.preventDefault();
+    backToFarm(round ? R.summary(round) : { caught: 0, total: 0 });
+  };
+}
+$('noGlBack').onclick = () => (embedded ? backToFarm({ caught: 0, total: 0 }) : (location.href = 'play.html'));
+
+// ---- Sound ---------------------------------------------------------------------------
+
+const sound = createSound();
+const SOUND_KEY = 'sprinkle-lights-on-sound';
+sound.setEnabled(localStorage.getItem(SOUND_KEY) !== 'off');
+for (const ev of ['pointerdown', 'pointerup', 'touchend', 'mousedown', 'click', 'keydown']) {
+  window.addEventListener(ev, () => sound.unlock(), { capture: true, passive: true });
+}
+function showSound() {
+  $('soundBtn').classList.toggle('off', !sound.enabled);
+  $('soundBtn').setAttribute('aria-pressed', String(sound.enabled));
+}
+$('soundBtn').onclick = () => {
+  sound.setEnabled(!sound.enabled);
+  try { localStorage.setItem(SOUND_KEY, sound.enabled ? 'on' : 'off'); } catch { /* private mode */ }
+  sound.unlock();
+  setTimeout(() => sound.play('buy'), 80);
+  showSound();
+  $('soundBtn').blur();
+};
+showSound();
+
+const SOUND_FOR = { light: 'tick', empty: 'rustle', surprise: 'giggle', arrive: 'sneak', torch: 'whistle', flee: 'pop', start: 'unlock', end: 'fanfare' };
+const TELL_SOUND = { wobble: 'rustle', crunch: 'crunch', giggle: 'giggle' };
+
+// ---- The 3D world (loaded after the page shows, so the panel comes up fast) -----------
+
+let world = null;
+let round = null;
+let playing = false;
+let paused = false;
+let endAt = 0;
+const sacks = embedded && params.has('sacks') ? Number(params.get('sacks')) : R.SACKS;
+
+let W = 0, H = 0;
+function resize() {
+  W = window.innerWidth;
+  H = window.innerHeight;
+  world?.resize(W, H, window.devicePixelRatio || 1);
+}
+window.addEventListener('resize', resize);
+
+try {
+  const { createWorld } = await import('./world.js');
+  world = createWorld(canvas);
+  resize();
+} catch (err) {
+  console.error(err);
+  $('intro').hidden = true;
+  $('noGl').hidden = false;
+}
+$('loading').hidden = true;
+
+round = R.newRound(Math.random, { sacks });
+hud();
+// ?debug: lets a test script reach the round (for checking the art).
+if (params.has('debug')) window.__lightsOn = { R, get round() { return round; } };
+
+function start() {
+  round = R.newRound(Math.random, { sacks });
+  playing = true;
+  paused = false;
+  endAt = 0;
+  $('intro').hidden = true;
+  $('end').hidden = true;
+  hud();
+  hint(true);
+  setTimeout(() => hint(false), 7000);
+}
+$('start').onclick = () => {
+  if (playing && paused) { paused = false; $('intro').hidden = true; $('start').textContent = "Let's go!"; return; }
+  start();
+};
+$('again').onclick = start;
+$('toFarm').onclick = () => backToFarm(R.summary(round));
+$('helpBtn').onclick = () => {
+  $('helpBtn').blur();
+  if (!$('end').hidden || !playing) return;
+  paused = true;
+  $('start').textContent = 'Back to the night';
+  $('intro').hidden = false;
+};
+
+function hint(on) { $('hint').classList.toggle('fade', !on); }
+
+function hud() {
+  $('got').textContent = round.got;
+  $('total').textContent = round.total;
+  $('nightBar').style.transform = `scaleX(${R.nightLeft(round)})`;
+}
+
+function handle(e) {
+  world?.onEvent(e, round);
+  const name = e.type === 'tell' ? TELL_SOUND[e.kind] : SOUND_FOR[e.type];
+  if (name) sound.play(name);
+  if (e.type === 'catch') {
+    sound.play('blast');
+    setTimeout(() => sound.play('golden'), 420);
+    setTimeout(() => sound.play('giggle'), 700);
+    hud();
+  }
+  if (e.type === 'end') {
+    endAt = performance.now() + 1600;
+    $('endGot').textContent = `${e.caught} of ${e.total}`;
+    $('endTitle').textContent = e.caught === e.total ? 'All the candy is back!' : 'Good morning!';
+    $('endLine').textContent = e.caught === e.total ? 'You caught every single burglar!'
+      : e.caught ? 'The sun is up and the burglars ran home.' : 'Those burglars are sneaky! Look for wobbles and sprinkle trails.';
+  }
+}
+
+// ---- Input -------------------------------------------------------------------------
+
+canvas.addEventListener('pointerdown', (e) => {
+  if (!world || !playing || paused || round.phase !== 'play') return;
+  const r = canvas.getBoundingClientRect();
+  const hit = world.hitTest(round, e.clientX - r.left, e.clientY - r.top);
+  if (!hit) return;
+  if (hit.kind === 'burglar') R.tapBurglar(round, hit.id);
+  else R.tapSpot(round, hit.i);
+  hint(false);
+});
+canvas.addEventListener('pointermove', (e) => {
+  if (!world || e.pointerType !== 'mouse') return;
+  const r = canvas.getBoundingClientRect();
+  const hit = playing && !paused && round.phase === 'play' ? world.hitTest(round, e.clientX - r.left, e.clientY - r.top) : null;
+  world.setHover(hit);
+  canvas.style.cursor = hit ? 'pointer' : 'default';
+});
+
+// ---- Loop ------------------------------------------------------------------------------
+
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000);
+  last = now;
+  if (playing && !paused) {
+    R.step(round, dt);
+    for (const e of R.takeEvents(round)) handle(e);
+    hud();
+  }
+  if (world) {
+    world.update(round, playing && !paused ? dt : 0, now);
+    world.render();
+  }
+  if (endAt && now >= endAt) {
+    endAt = 0;
+    $('end').hidden = false;
+  }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+document.addEventListener('visibilitychange', () => { last = performance.now(); });
+
+// The little sack in the counter.
+{
+  const g = $('sackIcon').getContext('2d');
+  if (g) {
+    const cloth = CANDY.peanut;
+    g.fillStyle = cloth;
+    g.strokeStyle = shade(cloth, 0.45);
+    g.lineWidth = 3;
+    g.beginPath();
+    g.ellipse(40, 50, 22, 20, 0, 0, Math.PI * 2);
+    g.fill();
+    g.stroke();
+    g.beginPath();
+    g.moveTo(30, 30); g.lineTo(50, 30); g.lineTo(46, 22); g.lineTo(34, 22); g.closePath();
+    g.fill();
+    g.stroke();
+    g.fillStyle = CANDY.strawberry;
+    g.fillRect(31, 29, 18, 5);
+    for (const [x, y, c] of [[34, 18, CANDY.cherry], [42, 16, CANDY.sky], [48, 19, CANDY.lemon]]) {
+      g.fillStyle = c;
+      g.beginPath();
+      g.arc(x, y, 5, 0, Math.PI * 2);
+      g.fill();
+    }
+    g.fillStyle = 'rgba(255,255,255,0.5)';
+    g.beginPath();
+    g.ellipse(32, 44, 6, 4, -0.6, 0, Math.PI * 2);
+    g.fill();
+  }
+}

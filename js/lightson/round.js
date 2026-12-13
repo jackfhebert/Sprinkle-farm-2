@@ -1,0 +1,340 @@
+// Lights On!: the rules of one night on the farm (no DOM, no 3D).
+//
+// Sneaky burglars have each grabbed a sack of candy and are hiding round the
+// farmyard (behind the barn, in the haystack, by the well...). Every hiding
+// spot has a lamp. Tap a spot to switch its lamp on: if a burglar is hiding
+// there, the light catches him. He jumps ("Eep!"), drops the sack and
+// scampers off home, and the candy is back. Tap a burglar while he's
+// tiptoeing between spots to catch him with the farmer's torch too.
+//
+// Burglars give themselves away: the spot wobbles, a hat peeks over the top,
+// a giggle, a crunch (a snacker eating the candy), and while they tiptoe
+// about, their sacks leak a trail of sprinkles. Light a lamp next to a
+// burglar's spot and he hears the click and tiptoes off somewhere else.
+// Sometimes a lamp finds a cat, an owl or a frog instead. Nobody gets hurt,
+// and nothing is lost: at dawn any burglar still hiding runs off, and the
+// farm pays for the sacks you got back.
+//
+// World units: the farmyard is a flat 3D ground, x left to right
+// (-YARD_W..YARD_W) and z back to front (-YARD_D..YARD_D, the camera looks
+// from +z). State is mutated in place by step()/tap*() for a 60 fps loop;
+// the 3D view reads it. Randomness comes from an injected rng.
+
+export const YARD_W = 12;
+export const YARD_D = 6;
+export const ROUND_SECS = 90;
+export const INTRO_SECS = 2.2;
+export const LIGHT_SECS = 2.6;     // a lamp stays on this long
+export const LAMP_COOL = 0.9;      // then needs this long before it can click on again
+export const CAUGHT_SECS = 1.7;    // frozen in the light, sack dropped
+export const HEAR_DIST = 4.6;      // a lamp this close makes a hiding burglar move
+export const TORCH_DIST = 1.4;     // a lit lamp also catches a burglar this close to it
+export const TRAIL_EVERY = 0.22;   // seconds between sprinkles dropped
+export const TRAIL_LIFE = 11;      // seconds a sprinkle stays on the ground
+export const SACKS = 4;            // burglars (one sack each) in a night
+export const FIRST_SACKS = 3;      // a farm's first night has fewer
+const EDGE_X = YARD_W + 2.5;       // where burglars come in and run off
+const SPAWN_GAP = [3, 6];          // seconds before the next burglar comes in
+
+/**
+ * The hiding spots, each with its lamp. x, z: where it stands; hide: where a
+ * burglar crouches (behind it, from the camera); peek: how high his hat pops
+ * up over it (0: he leans out round the side instead); out: where he leaps to,
+ * into the lamplight, when he's caught (via: round this corner first).
+ */
+export const SPOTS = Object.freeze([
+  { kind: 'barn', x: -7.2, z: -2.6, hide: [-7.2, -4.9], peek: 0, out: [-4.4, -0.4], via: [-4.4, -4.9] },
+  { kind: 'haystack', x: -2.6, z: -2.2, hide: [-2.6, -3.5], peek: 1.5, out: [-4.0, -0.3] },
+  { kind: 'shed', x: 3.2, z: -3.0, hide: [3.2, -4.4], peek: 2.2, out: [3.2, -1.2] },
+  { kind: 'cart', x: 7.6, z: -1.0, hide: [7.6, -2.1], peek: 1.3, out: [7.6, 0.7] },
+  { kind: 'bush', x: -6.8, z: 2.6, hide: [-6.8, 1.5], peek: 1.3, out: [-6.8, 4.3] },
+  { kind: 'well', x: -1.4, z: 1.4, hide: [-1.4, 0.3], peek: 1.0, out: [-1.4, 3.1] },
+  { kind: 'crates', x: 3.6, z: 2.2, hide: [3.6, 1.2], peek: 1.5, out: [3.6, 3.9] },
+  { kind: 'tractor', x: 8.4, z: 3.0, hide: [8.4, 2.0], peek: 1.4, out: [8.4, 4.6] },
+].map((s, i) => Object.freeze({ ...s, i })));
+
+/**
+ * The kinds of burglar.
+ * - tiptoe: hides a while, then tiptoes to another spot.
+ * - snacker: sits munching the candy (crunch!), hardly moves. Easy.
+ * - speedy: never stays long, and dashes between spots.
+ */
+export const BURGLAR_TYPES = {
+  tiptoe: { hide: [4.5, 7.5], speed: 2.3, tells: ['wobble', 'peek', 'giggle'] },
+  snacker: { hide: [9, 13], speed: 1.9, tells: ['crunch', 'wobble', 'crunch'] },
+  speedy: { hide: [2.6, 4.4], speed: 4.2, tells: ['peek', 'giggle'] },
+};
+const ORDER = ['tiptoe', 'snacker', 'speedy', 'tiptoe', 'speedy'];
+
+/** Who a lamp might find instead of a burglar. */
+export const SURPRISES = ['cat', 'owl', 'frog'];
+const SURPRISE_CHANCE = 0.4;
+
+const between = ([a, b], rng) => a + (b - a) * rng();
+const dist = (ax, az, bx, bz) => Math.hypot(ax - bx, az - bz);
+
+/** A new night, starting with the camera swooping in (phase 'intro'). */
+export function newRound(rng = Math.random, { sacks = SACKS } = {}) {
+  const total = Math.max(1, Math.min(6, Math.floor(sacks) || SACKS));
+  return {
+    phase: 'intro',
+    t: 0,
+    introT: 0,
+    total,
+    got: 0,
+    queue: Array.from({ length: total }, (_, i) => ORDER[i % ORDER.length]),
+    burglars: [],
+    lamps: SPOTS.map(() => ({ on: 0, cool: 0, found: null })),
+    trail: [],
+    spawnIn: 0.6,
+    nextId: 1,
+    events: [],
+  };
+}
+
+/** Burglars still about (not caught, not gone). */
+const active = (s) => s.burglars.filter((b) => b.state !== 'gone');
+/** At most this many burglars about at once. */
+const maxActive = (s) => (s.got + s.burglars.filter((b) => b.state === 'gone').length >= 2 ? 2 : 1);
+const spotTaken = (s, i) => s.burglars.some((b) => b.state !== 'gone' && (b.spot === i || b.goal === i));
+
+function freeSpot(s, rng, from = null) {
+  let options = SPOTS.filter((p) => !spotTaken(s, p.i) && p.i !== from);
+  if (from !== null) {
+    // Prefer somewhere not too far, so he's not crossing the whole yard.
+    const near = options.filter((p) => dist(p.x, p.z, SPOTS[from].x, SPOTS[from].z) < 11);
+    if (near.length) options = near;
+  }
+  return options.length ? options[Math.floor(rng() * options.length)] : null;
+}
+
+function spawn(s, rng) {
+  const type = s.queue.shift();
+  const spot = freeSpot(s, rng);
+  if (!type || !spot) return;
+  const side = spot.x < 0 ? -1 : 1;
+  const b = {
+    id: s.nextId++, type, state: 'enter',
+    x: side * EDGE_X, z: between([-3, 2], rng), dir: -side,
+    spot: null, goal: spot.i, hideFor: 0, tell: null, tellIn: 0, timer: 0, dropAt: 0,
+  };
+  s.burglars.push(b);
+  s.events.push({ type: 'arrive', id: b.id });
+}
+
+/** Light lamp i (a tap on its spot). */
+export function tapSpot(s, i) {
+  if (s.phase !== 'play') return;
+  const lamp = s.lamps[i];
+  if (!lamp) return;
+  if (lamp.on > 0 || lamp.cool > 0) { s.events.push({ type: 'fizz', i }); return; }
+  lamp.on = LIGHT_SECS;
+  lamp.found = null;
+  s.events.push({ type: 'light', i });
+  const p = SPOTS[i];
+  const there = s.burglars.find((b) => b.state === 'hide' && b.spot === i);
+  if (there) {
+    catchBurglar(s, there, i);
+  } else {
+    // Anyone tiptoeing right past the lamp is caught too.
+    const passing = s.burglars.find((b) => (b.state === 'sneak' || b.state === 'enter') && dist(b.x, b.z, p.hide[0], p.hide[1]) < TORCH_DIST);
+    if (passing) catchBurglar(s, passing, i);
+    else if (s.rngNext < SURPRISE_CHANCE) {
+      lamp.found = SURPRISES[Math.floor(s.rngPick * SURPRISES.length)];
+      s.events.push({ type: 'surprise', i, who: lamp.found });
+    } else {
+      s.events.push({ type: 'empty', i });
+    }
+  }
+  // Burglars hiding nearby hear the click and tiptoe off.
+  for (const b of s.burglars) {
+    if (b.state !== 'hide' || b.spot === i) continue;
+    const q = SPOTS[b.spot];
+    if (dist(q.x, q.z, p.x, p.z) < HEAR_DIST) {
+      b.hideFor = Math.min(b.hideFor, 0.45);
+      b.heard = true;
+    }
+  }
+}
+
+/** Tap a burglar you can see (tiptoeing between spots): the torch catches him. */
+export function tapBurglar(s, id) {
+  if (s.phase !== 'play') return;
+  const b = s.burglars.find((x) => x.id === id);
+  if (!b) return;
+  if (b.state === 'hide') { tapSpot(s, b.spot); return; }
+  if (b.state !== 'sneak' && b.state !== 'enter') return;
+  s.events.push({ type: 'torch', id: b.id, x: b.x, z: b.z });
+  catchBurglar(s, b, null);
+}
+
+function catchBurglar(s, b, spot) {
+  b.state = 'caught';
+  // He leaps out into the light (the 3D view animates the jump).
+  b.fromX = b.x; b.fromZ = b.z;
+  if (spot !== null) [b.x, b.z] = SPOTS[spot].out;
+  b.timer = CAUGHT_SECS;
+  b.tell = null;
+  b.caughtAt = spot;
+  s.got++;
+  s.events.push({ type: 'catch', id: b.id, x: b.x, z: b.z, spot, got: s.got, total: s.total });
+  if (s.got >= s.total) s.allBack = true;
+}
+
+/** Advance the night by dt seconds. rng: for the burglars' choices. */
+export function step(s, dt, rng = Math.random) {
+  // Fresh random numbers for any taps before the next step (keeps taps pure of rng).
+  s.rngNext = rng();
+  s.rngPick = rng();
+  if (s.phase === 'intro') {
+    s.introT += dt;
+    if (s.introT >= INTRO_SECS) { s.phase = 'play'; s.events.push({ type: 'start' }); }
+    return;
+  }
+  if (s.phase === 'end') return;
+  if (s.phase === 'play') s.t += dt;
+
+  for (const lamp of s.lamps) {
+    if (lamp.on > 0) {
+      lamp.on = Math.max(0, lamp.on - dt);
+      if (lamp.on === 0) { lamp.cool = LAMP_COOL; lamp.found = null; }
+    } else if (lamp.cool > 0) lamp.cool = Math.max(0, lamp.cool - dt);
+  }
+  s.trail = s.trail.filter((p) => s.t - p.t < TRAIL_LIFE);
+
+  // Dawn: everyone still about runs off home with their sack.
+  if (s.phase === 'play' && (s.t >= ROUND_SECS || s.allBack)) {
+    s.phase = 'dawn';
+    s.events.push({ type: s.allBack ? 'allBack' : 'dawn' });
+    for (const b of s.burglars) {
+      if (b.state === 'hide' || b.state === 'sneak' || b.state === 'enter') {
+        b.state = 'escape';
+        b.dir = b.x < 0 ? -1 : 1;
+        s.events.push({ type: 'escape', id: b.id });
+      }
+    }
+    s.queue = [];
+  }
+
+  if (s.phase === 'play') {
+    if (s.queue.length && active(s).length < maxActive(s)) {
+      s.spawnIn -= dt;
+      if (s.spawnIn <= 0) {
+        spawn(s, rng);
+        s.spawnIn = between(SPAWN_GAP, rng);
+      }
+    }
+  }
+
+  for (const b of s.burglars) stepBurglar(s, b, dt, rng);
+
+  if (s.phase === 'dawn' && s.burglars.every((b) => b.state === 'gone')) {
+    s.phase = 'end';
+    s.events.push({ type: 'end', ...summary(s) });
+  }
+}
+
+function walkTo(b, tx, tz, speed, dt) {
+  const dx = tx - b.x, dz = tz - b.z;
+  const d = Math.hypot(dx, dz);
+  if (d < 1e-6) return true;
+  if (Math.abs(dx) > 0.05) b.dir = dx < 0 ? -1 : 1;
+  const stepLen = speed * dt;
+  if (stepLen >= d) { b.x = tx; b.z = tz; return true; }
+  b.x += (dx / d) * stepLen;
+  b.z += (dz / d) * stepLen;
+  return false;
+}
+
+function stepBurglar(s, b, dt, rng) {
+  const type = BURGLAR_TYPES[b.type];
+  switch (b.state) {
+    case 'enter':
+    case 'sneak': {
+      const g = SPOTS[b.goal];
+      // The sack leaks a sprinkle trail as he goes.
+      b.dropAt -= dt;
+      if (b.dropAt <= 0) {
+        b.dropAt = TRAIL_EVERY;
+        s.trail.push({ x: b.x, z: b.z, t: s.t, c: Math.floor(rng() * 6) });
+      }
+      if (walkTo(b, g.hide[0], g.hide[1], type.speed, dt)) {
+        // Somebody else might have got there first (or a lamp is on): pick again.
+        const lit = s.lamps[g.i].on > 0;
+        const taken = s.burglars.some((o) => o !== b && o.state === 'hide' && o.spot === g.i);
+        if (lit || taken) {
+          const next = freeSpot(s, rng, g.i);
+          if (next) { b.goal = next.i; b.state = 'sneak'; break; }
+        }
+        b.state = 'hide';
+        b.spot = g.i;
+        b.goal = null;
+        b.heard = false;
+        b.hideFor = between(type.hide, rng);
+        b.tellIn = between([0.8, 2], rng);
+        b.dir = 1;
+        s.events.push({ type: 'hide', id: b.id, spot: b.spot });
+      }
+      break;
+    }
+    case 'hide': {
+      b.hideFor -= dt;
+      if (b.tell) {
+        b.tell.left -= dt;
+        if (b.tell.left <= 0) b.tell = null;
+      } else {
+        b.tellIn -= dt;
+        if (b.tellIn <= 0) {
+          const kind = type.tells[Math.floor(rng() * type.tells.length)];
+          b.tell = { kind, left: kind === 'peek' ? 1.4 : 1.1 };
+          b.tellIn = between([1.8, 3.6], rng);
+          s.events.push({ type: 'tell', id: b.id, kind, spot: b.spot });
+        }
+      }
+      if (b.hideFor <= 0) {
+        const next = freeSpot(s, rng, b.spot);
+        if (next) {
+          b.state = 'sneak';
+          b.goal = next.i;
+          b.spot = null;
+          b.tell = null;
+          b.dropAt = 0;
+          s.events.push({ type: 'sneak', id: b.id, heard: Boolean(b.heard) });
+        } else b.hideFor = 2;
+      }
+      break;
+    }
+    case 'caught':
+      b.timer -= dt;
+      if (b.timer <= 0) {
+        b.state = 'flee';
+        b.dir = b.x < 0 ? -1 : 1;
+        s.events.push({ type: 'flee', id: b.id });
+      }
+      break;
+    case 'flee':
+    case 'escape':
+      if (walkTo(b, b.dir * (EDGE_X + 1), b.z, b.state === 'flee' ? 6.5 : 5, dt)) {
+        b.state = 'gone';
+      }
+      break;
+    default:
+      break;
+  }
+}
+
+/** Events since the last call (for sounds and effects). */
+export function takeEvents(s) {
+  const e = s.events;
+  s.events = [];
+  return e;
+}
+
+/** How the night went. */
+export const summary = (s) => ({ caught: s.got, total: s.total });
+
+/** Night left, 1 (just dark) .. 0 (dawn). */
+export const nightLeft = (s) => Math.max(0, 1 - s.t / ROUND_SECS);
+
+/** Is burglar b out in the open (so a tap on him counts)? */
+export const inTheOpen = (b) => b.state === 'sneak' || b.state === 'enter';

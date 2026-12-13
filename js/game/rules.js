@@ -171,6 +171,7 @@ export function newGame() {
     sound: true,
     brambleTimer: BRAMBLE_ARRIVAL_TICKS[0], // ticks until a bramble may sprout
     roundup: newRoundup(), // Fox Round-Up offers (see "Fox Round-Up" below)
+    lightson: newLightsOn(), // Lights On! offers (see "Lights On!" below)
     strikes: newStrikes(), // helper strikes, for some farmers (see "Helper strikes" below)
     disasters: newDisasters(), // the Disasters menu (see disasters.js)
     pets: 0,           // baby dinos caught after a Dino Egg (they follow the farmer)
@@ -746,6 +747,7 @@ export function tick(s, now, rng = Math.random) {
   let foxes = spawned.foxes;
   const roundup = countSwarm(s, spawned, now, rng, events);
   let burglars = spawned.burglars;
+  const lightson = countBurglar(s, spawned, now, rng, events, roundup);
   const raiders = () => [...foxes, ...burglars];
   const blasted = new Set();
   const asleep = helpersAsleep(now);
@@ -862,7 +864,7 @@ export function tick(s, now, rng = Math.random) {
   return disasterTick({
     ...s, tiles, gold: st.gold + fac.gold, harvested, collection, helpers: st.helpers, factory: fac.f, moflins: mf.moflins,
     foxes: foxesOut, burglars: burglarsOut,
-    brambleTimer: br.timer, clock: s.clock + 1, events, roundup, strikes: st.strikes, asleep,
+    brambleTimer: br.timer, clock: s.clock + 1, events, roundup, lightson, strikes: st.strikes, asleep,
   }, now, rng);
 }
 
@@ -1134,5 +1136,80 @@ export function finishRoundup(s, result, now) {
     gold: s.gold + gold,
     roundup: { ...s.roundup, offer: null, playing: null, played: (s.roundup?.played ?? 0) + 1, restUntil: now + ROUNDUP_REST_MS },
     events: [...s.events, { type: 'roundupReward', gold, caught: result?.caught ?? 0, total: result?.total ?? 0, saved: result?.saved ?? 0 }],
+  };
+}
+
+// ---- Lights On! ------------------------------------------------------------------
+// The burglars' bonus game (lights-on.html), offered like the Fox Round-Up:
+// once a farm has reached its second island, every 2nd or 3rd burglar to
+// sneak in asks "Catch him?", with at least LIGHTSON_REST_MS between nights,
+// and never while a Round-Up offer is waiting. Saying no leaves that burglar
+// to the helpers as usual.
+
+export const LIGHTSON_EVERY = [2, 3];
+export const LIGHTSON_REST_MS = 3 * 60 * 1000;
+/** Reward: this many harvests of your current crop per sack of candy got back. */
+export const LIGHTSON_PER_SACK = 15;
+/** Sacks (burglars) in a farm's first Lights On! (later ones have the full 4). */
+export const FIRST_LIGHTSON_SACKS = 3;
+
+export function newLightsOn() {
+  return { burglars: 0, every: LIGHTSON_EVERY[0], restUntil: 0, played: 0, offer: null };
+}
+
+/** Lights On! starts once the farm has reached its second island (like Round-Ups). */
+export const lightsOnUnlocked = (s) => roundupUnlocked(s);
+
+function countBurglar(s, spawned, now, rng, events, roundup) {
+  const r = s.lightson ?? newLightsOn();
+  const arrived = spawned.burglars.filter((b) => !s.burglars.some((o) => o.id === b.id));
+  if (!arrived.length || !lightsOnUnlocked(s)) return r;
+  const n = r.burglars + 1;
+  if (r.offer || roundup?.offer || n < r.every || now < r.restUntil) return { ...r, burglars: n };
+  const island = arrived[0].island;
+  events.push({ type: 'lightson', island });
+  return {
+    ...r,
+    burglars: 0,
+    every: LIGHTSON_EVERY[rng() < 0.5 ? 0 : 1],
+    offer: { at: now, island, burglarIds: arrived.map((b) => b.id) },
+  };
+}
+
+/** Yes, catch him: that burglar leaves the farm for Lights On!. */
+export function acceptLightsOn(s, now) {
+  const offer = s.lightson?.offer;
+  if (!offer) return s;
+  const ids = new Set(offer.burglarIds);
+  return {
+    ...s,
+    burglars: s.burglars.filter((b) => !ids.has(b.id)),
+    lightson: { ...s.lightson, offer: null, playing: { island: offer.island, at: now }, restUntil: now + LIGHTSON_REST_MS },
+  };
+}
+
+/** Not now: the helpers deal with him, and the next offer waits. */
+export function declineLightsOn(s, now) {
+  if (!s.lightson?.offer) return s;
+  return { ...s, lightson: { ...s.lightson, offer: null, restUntil: now + LIGHTSON_REST_MS } };
+}
+
+/** How many sacks this farm's next Lights On! has (null: the usual number). */
+export const lightsOnSacks = (s) => ((s.lightson?.played ?? 0) === 0 ? FIRST_LIGHTSON_SACKS : null);
+
+/** Gold for a night of Lights On!: scales with the farm (your current crop and Plow). */
+export function lightsOnReward(s, { caught = 0 } = {}) {
+  const per = harvestValue(activeCrop(s), s.plowLevel);
+  return Math.round(per * Math.max(0, Math.min(6, caught)) * LIGHTSON_PER_SACK);
+}
+
+/** Back from Lights On!: pay the reward; the rest starts now. */
+export function finishLightsOn(s, result, now) {
+  const gold = lightsOnReward(s, result);
+  return {
+    ...s,
+    gold: s.gold + gold,
+    lightson: { ...(s.lightson ?? newLightsOn()), offer: null, playing: null, played: (s.lightson?.played ?? 0) + 1, restUntil: now + LIGHTSON_REST_MS },
+    events: [...s.events, { type: 'lightsonReward', gold, caught: result?.caught ?? 0, total: result?.total ?? 0 }],
   };
 }
