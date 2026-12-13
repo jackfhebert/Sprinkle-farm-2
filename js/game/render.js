@@ -156,7 +156,7 @@ export function drawWorld(ctx, game, cam, w, h, now, ui) {
   for (const { m, x, y, hop, dir } of moflins) {
     if (!on(x, y)) continue;
     const c = view.center(x, y);
-    items.push({ gy: y + 0.5, draw: () => drawMoflin(ctx, c.x, c.y + view.D * 0.1, view.s, t, { color: m.color, hop, dir, phase: MOFLIN_COLORS.indexOf(m.color) * 1.3 }) });
+    items.push({ gy: y + 0.5, draw: () => drawMoflin(ctx, c.x, c.y + view.D * 0.1, view.s * MOFLIN_SIZE, t, { color: m.color, hop, dir, phase: MOFLIN_COLORS.indexOf(m.color) * 1.3 }) });
   }
   if (ui.farmer) {
     const f = ui.farmer;
@@ -302,7 +302,9 @@ function drawSteam(ctx, game, view, t, reduced) {
 }
 
 /** Where a moflin is drawn: sliding (with a little hop) from its last tile to its new one. */
-const MOFLIN_HOP_MS = 600;
+const MOFLIN_HOP_MS = 1100;
+/** Moflins are drawn a bit bigger than the other little critters. */
+const MOFLIN_SIZE = 1.35;
 function moflinPos(m, now) {
   const p = Math.max(0, Math.min(1, (now - (m.movedAt ?? 0)) / MOFLIN_HOP_MS));
   const e = p * p * (3 - 2 * p);

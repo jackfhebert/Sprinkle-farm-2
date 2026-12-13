@@ -11,7 +11,7 @@ export const MOFLIN_RANGE = 2;
 /** ...are worth this many times as much when harvested. */
 export const MOFLIN_MULT = 2;
 /** Ticks between shuffles to a neighbouring tile (random in this range). */
-export const MOFLIN_STEP = Object.freeze([20, 55]);
+export const MOFLIN_STEP = Object.freeze([45, 110]);
 
 const key = (x, y) => `${x},${y}`;
 const between = ([a, b], rng) => a + Math.floor((b - a + 1) * rng());
