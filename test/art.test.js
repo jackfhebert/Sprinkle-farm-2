@@ -145,3 +145,19 @@ test('the sea and its visitors (ship, whale, octopus) draw cleanly, either way r
   drawFoam(ctx, v, v.rect(2, 3));
   assert.deepEqual(ctx.__bad, []);
 });
+
+test('moflins draw cleanly in every colour, sitting or mid-hop, with their glow', async () => {
+  const { drawMoflin, drawMoflinGlow, MOFLIN_FUR } = await import('../js/art/moflin.js');
+  const { MOFLIN_COLORS } = await import('../js/game/moflins.js');
+  assert.deepEqual(Object.keys(MOFLIN_FUR), [...MOFLIN_COLORS], 'the art knows every colour');
+  for (const t of [0, 0.4, 1.7, 2.9, 77.3]) {
+    const ctx = fakeCtx();
+    for (const color of [...MOFLIN_COLORS, 'nope']) {
+      drawMoflinGlow(ctx, 100, 100, 60, 30, color, t);
+      for (const hop of [0, 0.5, 1]) for (const dir of [1, -1]) drawMoflin(ctx, 100, 100, 1.3, t, { color, hop, dir, phase: 2 });
+      drawMoflin(ctx, 100, 100, 0.2, t, { color });
+    }
+    drawMoflin(ctx, 0, 0, 1, t);
+    assert.deepEqual(ctx.__bad, [], `t=${t}`);
+  }
+});

@@ -9,6 +9,7 @@ import { sprinkle } from './art/kit.js';
 import { PROPS, PROP_NAMES, drawProp, drawNote } from './art/bigtable.js';
 import { APP_VERSION } from './version.js';
 import { drawSea, drawVisitor, VISITOR_KINDS, VISITOR_NAMES } from './art/sea.js';
+import { drawMoflin, drawMoflinGlow, MOFLIN_FUR } from './art/moflin.js';
 
 {
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -427,6 +428,16 @@ import { drawSea, drawVisitor, VISITOR_KINDS, VISITOR_NAMES } from './art/sea.js
     ['Singing', (ctx, x, y, s, t) => { drawHelper(ctx, x, y, s, t, { hat: true }); drawNote(ctx, x + 12 * s, y - 48 * s, s, t); }],
     ...PROPS.map((p) => [PROP_NAMES[p].replace(/^A /, ''), (ctx, x, y, s, t) => drawProp(ctx, x, y, s, t, p, { text: 'Biscuit', wobble: (t % 4) < 0.7 ? 1 - (t % 4) / 0.7 : 0 })]),
   ];
+  // ── Moflins ─────────────────────────────────────────────────────────────
+  const moflinBoard = setup(document.getElementById('moflins'));
+  const MOFLIN_LIST = Object.keys(MOFLIN_FUR).map((color, i) => [
+    color[0].toUpperCase() + color.slice(1),
+    (ctx, x, y, s, t) => {
+      drawMoflinGlow(ctx, x, y, 46 * s, 22 * s, color, t);
+      const hop = ((t + i) % 3) < 0.6 ? ((t + i) % 3) / 0.6 : 0;
+      drawMoflin(ctx, x, y, s, t, { color, hop, dir: i % 2 ? -1 : 1, phase: i });
+    },
+  ]);
   // ── At sea ──────────────────────────────────────────────────────────────
   const seaBoard = setup(document.getElementById('sea'));
   function drawSeaBand(t) {
@@ -509,6 +520,7 @@ import { drawSea, drawVisitor, VISITOR_KINDS, VISITOR_NAMES } from './art/sea.js
     drawStages(t);
     drawCast(t);
     drawCast(t, propBoard, PROP_LIST);
+    drawCast(t, moflinBoard, MOFLIN_LIST);
     drawSeaBand(t);
     requestAnimationFrame(frame);
   }

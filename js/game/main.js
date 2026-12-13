@@ -221,6 +221,12 @@ function handleEvent(e) {
     case 'collected':
       $('bookNew').hidden = false;
       break;
+    case 'moflin': {
+      // One (or, on a farm that's already big, several at once) joined the farm.
+      const n = e.colors.length;
+      showBanner(n === 1 ? `A ${e.colors[0]} moflin joined your farm!` : `${n} moflins joined your farm!`, `Crops near ${n === 1 ? 'it' : 'them'} are worth ×${G.MOFLIN_MULT}`);
+      break;
+    }
     case 'roundup':
       showOffer(e.island);
       break;

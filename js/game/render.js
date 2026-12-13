@@ -9,12 +9,13 @@
 import { farmerPos, herdSpots, landTest } from './farmer.js';
 import { ISLANDS } from '../farmgrowth.js';
 import {
-  TILE, GROW_MS, growth, isReady, isBramble, key, walkable, shownIsland, farmComplete, UFO_HITS, UFO_BEAM, MONSTER_FEED, CRACK_WORK,
+  TILE, GROW_MS, growth, isReady, isBramble, key, walkable, MOFLIN_RANGE, MOFLIN_MULT, MOFLIN_COLORS, shownIsland, farmComplete, UFO_HITS, UFO_BEAM, MONSTER_FEED, CRACK_WORK,
   TORNADO_HITS, SNAIL_FULL, VOLCANO_WIN, ROBOT_BUTTONS, ROBOT_BLINK, DINO_CATCHES, DINO_HATCH, disasterTargets,
 } from './rules.js';
 import { drawUfo, drawCrack, drawMonster, drawStatue } from '../art/disasters.js';
 import { drawProp, drawNote } from '../art/bigtable.js';
 import { drawSea, drawVisitor } from '../art/sea.js';
+import { drawMoflin, drawMoflinGlow, MOFLIN_FUR } from '../art/moflin.js';
 import { newSchedule, stepSchedule, visitorAt } from './seavisitors.js';
 import {
   drawTornado, drawMessGround, drawMessPile, PILE_MESSES, drawMeteor, drawSnail, drawLettuce, drawVolcano, drawBubble,
@@ -100,14 +101,23 @@ export function drawWorld(ctx, game, cam, w, h, now, ui) {
     for (const p of game.disaster.trail) drawMessGround(ctx, view.rect(p.x, p.y), 'trail', 1, t);
   }
 
+  const on = (x, y) => {
+    const r = view.rect(x, y);
+    return r.x > -view.T * 2 && r.x < w + view.T && r.y > -view.T * 3 && r.y < h + view.T;
+  };  // Moflins: a soft glow on the ground round each (crops there are worth more).
+  const moflins = (game.moflins ?? []).map((m) => ({ m, ...moflinPos(m, now) }));
+  for (const { m, x, y } of moflins) {
+    if (!on(x, y)) continue;
+    const c = view.center(x, y);
+    const rx = (MOFLIN_RANGE + 0.5) * view.T;
+    drawMoflinGlow(ctx, c.x, c.y, rx, rx * DEPTH, m.color, t);
+  }
+
   if (ui.hover && game.tiles[key(ui.hover.x, ui.hover.y)]) drawHover(ctx, view, ui.hover.x, ui.hover.y);
 
   // Everything upright, back to front by ground y.
   const items = [];
-  const on = (x, y) => {
-    const r = view.rect(x, y);
-    return r.x > -view.T * 2 && r.x < w + view.T && r.y > -view.T * 3 && r.y < h + view.T;
-  };
+
   for (const tile of Object.values(game.tiles)) {
     if (tile.type !== TILE.PLANTED && tile.type !== TILE.BRAMBLE) continue;
     if (!on(tile.x, tile.y)) continue;
@@ -142,6 +152,11 @@ export function drawWorld(ctx, game, cam, w, h, now, ui) {
     const c = at(b.x, b.y);
     const dir = b.isLeaving ? 1 : b.dir || -1;
     items.push({ gy: b.y + 0.6, draw: () => drawBurglar(ctx, c.x, c.y, view.s, t, { dir }) });
+  }
+  for (const { m, x, y, hop, dir } of moflins) {
+    if (!on(x, y)) continue;
+    const c = view.center(x, y);
+    items.push({ gy: y + 0.5, draw: () => drawMoflin(ctx, c.x, c.y + view.D * 0.1, view.s, t, { color: m.color, hop, dir, phase: MOFLIN_COLORS.indexOf(m.color) * 1.3 }) });
   }
   if (ui.farmer) {
     const f = ui.farmer;
@@ -284,6 +299,15 @@ function drawSteam(ctx, game, view, t, reduced) {
     ctx.stroke();
   }
   ctx.restore();
+}
+
+/** Where a moflin is drawn: sliding (with a little hop) from its last tile to its new one. */
+const MOFLIN_HOP_MS = 600;
+function moflinPos(m, now) {
+  const p = Math.max(0, Math.min(1, (now - (m.movedAt ?? 0)) / MOFLIN_HOP_MS));
+  const e = p * p * (3 - 2 * p);
+  const dx = m.x - (m.px ?? m.x);
+  return { x: (m.px ?? m.x) + dx * e, y: (m.py ?? m.y) + (m.y - (m.py ?? m.y)) * e, hop: p < 1 ? p : 0, dir: dx < 0 ? -1 : 1 };
 }
 
 const hashId = (id) => {
@@ -516,6 +540,11 @@ export function spawnEffects(ui, e, now, reduced = false) {
       // Every few candies ride off to the Candy Factory instead of paying now.
       if (e.factory) text(e.x, e.y, 'to the factory!', '#be185d');
       else text(e.x, e.y, `+${e.goldText ?? e.gold}`, e.golden ? '#b45309' : '#7c4a03', e.golden);
+      // A moflin was near: double, with a puff of its fur colour.
+      if (e.moflin) {
+        burst(e.x, e.y, [MOFLIN_FUR[e.moflin] ?? '#ffffff', '#ffffff', CANDY.bubblegum], 8, 150);
+        text(e.x, e.y - 0.7, `×${MOFLIN_MULT} moflin!`, '#be185d');
+      }
       break;
     case 'rip': burst(e.x, e.y, [EARTH.bramble, CANDY.blackberry, EARTH.grassDark], 12, 180, 3.5); if (e.gold) text(e.x, e.y, `+${e.goldText ?? e.gold}`, '#4c1d95'); break;
     case 'blast':

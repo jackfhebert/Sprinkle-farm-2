@@ -280,6 +280,14 @@ more rarely a friendly sea legend (a smiling Kraken, Scylla's six silly
 heads, Charybdis the burping whirlpool)
 (`js/art/sea.js`, scheduled by `js/game/seavisitors.js`): scenery only,
 never saved and never touching the farm.
+**Built (0.29.0):** **moflins**, little fluffy furballs in four colours
+(silver, gold, pink, blue). One joins the farm on reaching each of
+islands 2, 4, 6 and 8 (a farm already past those gets them all at once),
+with a "A pink moflin joined your farm!" banner. Each shuffles to a
+neighbouring land tile every few seconds. A crop harvested within 2 tiles
+of a moflin, by the player or a helper, is worth ×2; a soft glow shows
+the area and "×2 moflin!" pops up. Where they are is saved
+(`js/game/moflins.js`, art in `js/art/moflin.js`).
 
 Why islands: growing one blob that swallows each new shape doesn't work,
 because wide and tall silhouettes (butterfly, rocket, USA) only contain each
