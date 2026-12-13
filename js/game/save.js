@@ -41,6 +41,7 @@ export function serialize(s, now) {
     sound: s.sound,
     brambleTimer: s.brambleTimer,
     roundup: s.roundup ? { groups: s.roundup.groups, every: s.roundup.every, restUntil: s.roundup.restUntil, played: s.roundup.played } : undefined,
+    lightson: s.lightson ? { burglars: s.lightson.burglars, every: s.lightson.every, restUntil: s.lightson.restUntil, played: s.lightson.played } : undefined,
     pets: s.pets || undefined,
     moflins: s.moflins?.length ? s.moflins.map((m) => [m.color, m.x, m.y]) : undefined,
     factory: s.factory?.on || s.factory?.done ? { ...s.factory, order: undefined } : undefined,
@@ -99,6 +100,15 @@ export function deserialize(text) {
   s.sound = data.sound !== false;
   s.selectedCrop = CROP_ORDER.includes(data.selectedCrop) ? data.selectedCrop : null;
   s.brambleTimer = Math.floor(num(data.brambleTimer, 1, s.brambleTimer));
+  if (data.lightson && typeof data.lightson === 'object') {
+    s.lightson = {
+      ...s.lightson,
+      burglars: Math.floor(num(data.lightson.burglars, 0, 0)),
+      every: [2, 3].includes(data.lightson.every) ? data.lightson.every : s.lightson.every,
+      restUntil: num(data.lightson.restUntil, 0, 0),
+      played: Math.floor(num(data.lightson.played, 0, 0)),
+    };
+  }
   if (data.roundup && typeof data.roundup === 'object') {
     s.roundup = {
       ...s.roundup,

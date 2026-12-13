@@ -72,6 +72,27 @@ Live at **https://jackfhebert.github.io/Sprinkle-farm-2/**, published from
   ("Ta-da! Just kidding!"); while the farmer stands there puzzled, the
   nearest fox tiptoes off with a candy. Critters waddle to new clumps now
   and then. The end card says how many times you got skunked.
+- **Lights On!** (`lights-on.html`): the burglars' bonus game, in 3D
+  (three.js, vendored in `js/vendor/`). It's night on the farm, and sneaky
+  burglars are hiding round the farmyard with sacks of candy: behind the
+  barn, in the haystack, behind the shed, the candy cart, the gumdrop bush,
+  the well, the crates and the tractor. Each spot has a lamp: tap a spot to
+  switch it on, and a burglar hiding there is caught in the light. He leaps
+  out ("Eep!"), drops his sack (the candy bursts out) and scampers off
+  home. Tap one you can see tiptoeing between spots to catch him with the
+  farmer's torch. Clues: a spot wobbling, a hat peeking over the top, a
+  giggle, a crunch (a snacker munching the candy) and the sprinkle trail
+  his sack leaks as he goes. Light a lamp next to a burglar's spot and he
+  hears the click and tiptoes off. Sometimes a lamp finds a cat, an owl or
+  a frog instead. A lit lamp needs a moment before it clicks on again.
+  Moonlight, real lamplight with shadows, glowing bulbs, fireflies, mist and
+  twinkling stars; the sky warms up as morning comes. The night lasts
+  90 seconds: at dawn any burglar still about runs home with his sack.
+  On the farm, once a farm has reached its second island, every 2nd or 3rd
+  burglar asks "Catch him?" (at least 3 minutes apart, and never while a
+  Round-Up offer is waiting). Yes opens Lights On! over the farm, which
+  waits; a farm's first night has 3 burglars, later ones 4. Each sack got
+  back pays 15 harvests of your current crop.
 - **The Big Table** (`strike-lab.html`): helper strikes, as a haggle,
   Monkey Island style. Pick what to say from a short list of lines (never
   more than 4; some open a smaller list, and you can tap a helper to talk to
@@ -204,6 +225,7 @@ v1.html              the original v1, rebuilt
 art-lab.html         art lab
 fox-lab.html         Fox Round-Up prototype
 strike-lab.html      The Big Table (helper strike haggling; the farm opens it too)
+lights-on.html       Lights On! (the burglars' 3D bonus game; the farm opens it too)
 js/version.js        APP_VERSION, shown on screen
 js/game/             the game: rules.js (pure rules), save.js (autosave),
                      camera.js (pan/zoom maths), render.js (2.5D drawing
@@ -224,6 +246,9 @@ js/foxlab/           the Fox Round-Up prototype: round.js (pure rules),
 js/strikelab/        the Big Table: haggle.js (pure rules: dialog, offers
                      and counter-offers, votes, the ledger), scene.js (the
                      barn), haggle-main.js (the page)
+js/lightson/         Lights On!: round.js (pure rules), world.js (the 3D
+                     farmyard, built from code with three.js), main.js
+js/vendor/           three.js (MIT), bundled and minified into one file
 js/art/              all art, drawn in code
 test/                unit tests
 docs/PRD-v1.md       what v1 was (retrospective)

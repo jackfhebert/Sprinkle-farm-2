@@ -1,0 +1,1096 @@
+// Lights On!: the 3D farmyard at night (three.js).
+//
+// A little toy farmyard under a big moon: a red barn, a haystack, a shed, a
+// candy cart, a gumdrop bush, a well, a stack of crates and a tractor, each
+// with its own lamp. Moonlight from behind gives everything a cool rim and
+// long soft shadows; the farmhouse windows glow; fireflies drift, mist
+// creeps along the grass and the stars twinkle. When a lamp clicks on, a
+// real spotlight (with shadows) pours warm light over its spot, with a soft
+// beam and moths, and bloom makes the bulbs glow.
+//
+// Everything is built from code (boxes, spheres, capsules) in palette
+// colours: light from the top-left-back (the moon), darker outlines come
+// from the shading, soft shadows from the lights.
+//
+// The view only reads the round's state (round.js); hitTest() turns a tap
+// into a spot or a burglar for the rules.
+
+import * as THREE from '../vendor/three.min.js';
+import { CANDY, EARTH, CHARACTER, SPRINKLES } from '../art/palette.js';
+import { mix } from '../art/kit.js';
+import { SPOTS, LIGHT_SECS, CAUGHT_SECS, ROUND_SECS, INTRO_SECS, inTheOpen } from './round.js';
+
+const TAU = Math.PI * 2;
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const ease = (p) => 1 - (1 - p) ** 3;
+const C = (hex) => new THREE.Color(hex);
+
+// Night colours, mixed from the palette.
+const NIGHT = {
+  skyTop: mix(CANDY.licorice, CANDY.blueberry, 0.18),
+  skyMid: mix(CANDY.blackberry, CANDY.blueberry, 0.5),
+  skyLow: mix(CANDY.grape, CANDY.bubblegum, 0.35),
+  dawnLow: mix(CANDY.tangerine, CANDY.bubblegum, 0.4),
+  dawnMid: mix(CANDY.sky, CANDY.grape, 0.35),
+  fog: mix(CANDY.blackberry, CANDY.blueberry, 0.45),
+  grass: mix(EARTH.grassDark, CANDY.blueberry, 0.35),
+  grassLit: mix(EARTH.grass, CANDY.sky, 0.15),
+  path: mix(EARTH.soilLight, CANDY.grape, 0.25),
+  moon: mix(CANDY.cream, CANDY.sky, 0.2),
+  lamp: mix(CANDY.lemon, CANDY.tangerine, 0.25),
+  window: mix(CANDY.lemon, CANDY.vanilla, 0.4),
+};
+
+// ---- Little helpers --------------------------------------------------------------
+
+const matCache = new Map();
+/** A soft candy material (cached by colour and options). */
+function mat(hex, { rough = 0.55, metal = 0, emissive = null, ei = 1 } = {}) {
+  const k = `${hex}|${rough}|${metal}|${emissive}|${ei}`;
+  if (!matCache.has(k)) {
+    const m = new THREE.MeshStandardMaterial({ color: C(hex), roughness: rough, metalness: metal });
+    if (emissive) { m.emissive = C(emissive); m.emissiveIntensity = ei; }
+    matCache.set(k, m);
+  }
+  return matCache.get(k);
+}
+
+function mesh(geo, material, { x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1, cast = true, receive = true } = {}) {
+  const m = new THREE.Mesh(geo, material);
+  m.position.set(x, y, z);
+  m.rotation.set(rx, ry, rz);
+  m.scale.set(sx, sy, sz);
+  m.castShadow = cast;
+  m.receiveShadow = receive;
+  return m;
+}
+
+/** A rounded box (soft toy edges). */
+function roundBox(w, h, d, r = 0.08) {
+  const shape = new THREE.Shape();
+  const x = -w / 2 + r, y = -h / 2 + r, ww = w - 2 * r, hh = h - 2 * r;
+  shape.moveTo(x, y - r);
+  shape.lineTo(x + ww, y - r);
+  shape.quadraticCurveTo(x + ww + r, y - r, x + ww + r, y);
+  shape.lineTo(x + ww + r, y + hh);
+  shape.quadraticCurveTo(x + ww + r, y + hh + r, x + ww, y + hh + r);
+  shape.lineTo(x, y + hh + r);
+  shape.quadraticCurveTo(x - r, y + hh + r, x - r, y + hh);
+  shape.lineTo(x - r, y);
+  shape.quadraticCurveTo(x - r, y - r, x, y - r);
+  const g = new THREE.ExtrudeGeometry(shape, { depth: d - 2 * r, bevelEnabled: true, bevelSize: r, bevelThickness: r, bevelSegments: 3, curveSegments: 4 });
+  g.translate(0, 0, -(d - 2 * r) / 2);
+  return g;
+}
+
+/** A soft round glow texture (for sprites: moon halo, fireflies, bulbs). */
+function glowTexture(inner = 'rgba(255,255,255,1)', size = 128) {
+  const c = document.createElement('canvas');
+  c.width = c.height = size;
+  const g = c.getContext('2d');
+  const r = g.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+  r.addColorStop(0, inner);
+  r.addColorStop(0.25, 'rgba(255,255,255,0.55)');
+  r.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = r;
+  g.fillRect(0, 0, size, size);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+/** Soft cloudy texture for the ground mist. */
+function mistTexture() {
+  const c = document.createElement('canvas');
+  c.width = 256; c.height = 128;
+  const g = c.getContext('2d');
+  for (let i = 0; i < 26; i++) {
+    const x = 30 + Math.random() * 196, y = 40 + Math.random() * 48, r = 20 + Math.random() * 36;
+    const grd = g.createRadialGradient(x, y, 0, x, y, r);
+    grd.addColorStop(0, 'rgba(255,255,255,0.22)');
+    grd.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = grd;
+    g.fillRect(0, 0, 256, 128);
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+/** A word in a bubble, as a sprite ("Eep!", "hee hee", "meow!"). */
+const textCache = new Map();
+function textSprite(text, { color = CANDY.licorice, bg = CANDY.cream, size = 1 } = {}) {
+  const k = `${text}|${color}|${bg}`;
+  if (!textCache.has(k)) {
+    const c = document.createElement('canvas');
+    const g = c.getContext('2d');
+    const font = '800 64px "Baloo 2", system-ui, sans-serif';
+    g.font = font;
+    const w = Math.ceil(g.measureText(text).width) + 56;
+    c.width = w; c.height = 104;
+    g.font = font;
+    g.fillStyle = bg;
+    g.beginPath();
+    g.roundRect(4, 4, w - 8, 96, 44);
+    g.fill();
+    g.lineWidth = 6;
+    g.strokeStyle = mix(bg, CANDY.licorice, 0.35);
+    g.stroke();
+    g.fillStyle = color;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText(text, w / 2, 56);
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    textCache.set(k, { tex, aspect: w / 104 });
+  }
+  const { tex, aspect } = textCache.get(k);
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, fog: false }));
+  s.scale.set(0.62 * aspect * size, 0.62 * size, 1);
+  s.renderOrder = 10;
+  return s;
+}
+
+// ---- The hiding spots ------------------------------------------------------------
+// Each returns { group, top, lamp: [x, y, z] (bulb, relative), post: bool }.
+
+function buildBarn() {
+  const g = new THREE.Group();
+  const red = mat(CANDY.berryRed, { rough: 0.6 });
+  const white = mat(CANDY.cream, { rough: 0.5 });
+  g.add(mesh(roundBox(4.4, 3, 3.4, 0.12), red, { y: 1.5 }));
+  // Roof: a triangular prism.
+  // (a three-sided cylinder lying front to back, squashed: the gable faces you)
+  const roof = new THREE.CylinderGeometry(2.75, 2.75, 3.7, 3, 1);
+  g.add(mesh(roof, mat(CANDY.chocolate, { rough: 0.7 }), { y: 3.69, rx: -Math.PI / 2, sz: 0.5 }));
+  // White trim and the big door with its X.
+  for (const sx of [-1, 1]) g.add(mesh(new THREE.BoxGeometry(0.16, 3, 0.16), white, { x: sx * 2.2, y: 1.5, z: 1.72 }));
+  g.add(mesh(new THREE.BoxGeometry(4.5, 0.16, 0.16), white, { y: 3.0, z: 1.72 }));
+  g.add(mesh(roundBox(1.9, 2.2, 0.14, 0.05), mat(mix(CANDY.berryRed, CANDY.chocolate, 0.3)), { y: 1.1, z: 1.74 }));
+  for (const r of [0.86, -0.86]) g.add(mesh(new THREE.BoxGeometry(0.14, 2.7, 0.06), white, { y: 1.1, z: 1.83, rz: r }));
+  g.add(mesh(new THREE.BoxGeometry(2.0, 0.14, 0.06), white, { y: 2.2, z: 1.83 }));
+  // A glowing hay-loft window.
+  g.add(mesh(new THREE.CircleGeometry(0.42, 20), mat(NIGHT.window, { emissive: NIGHT.window, ei: 2.2 }), { y: 3.75, z: 1.87, cast: false }));
+  return { group: g, top: 4.6, lamp: [0, 2.55, 1.95], post: false };
+}
+
+function buildHaystack() {
+  const g = new THREE.Group();
+  const hay = mat(mix(CANDY.lemon, CANDY.caramel, 0.3), { rough: 0.9 });
+  g.add(mesh(new THREE.SphereGeometry(1, 28, 18), hay, { y: 0.55, sx: 1.55, sy: 1.05, sz: 1.3 }));
+  g.add(mesh(new THREE.SphereGeometry(1, 20, 14), hay, { x: 0.5, y: 1.05, sx: 0.8, sy: 0.6, sz: 0.7 }));
+  // Straw sticking out.
+  const straw = new THREE.CylinderGeometry(0.018, 0.018, 0.5, 4);
+  const strawMat = mat(mix(CANDY.lemon, CANDY.vanilla, 0.4), { rough: 0.8 });
+  const n = 110;
+  const inst = new THREE.InstancedMesh(straw, strawMat, n);
+  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3();
+  for (let i = 0; i < n; i++) {
+    const a = (i * 2.399) % TAU, u = ((i * 0.618) % 1) * 0.95;
+    const dir = new THREE.Vector3(Math.cos(a) * Math.sqrt(1 - u * u), u, Math.sin(a) * Math.sqrt(1 - u * u));
+    v.set(dir.x * 1.55, 0.55 + dir.y * 1.05, dir.z * 1.3);
+    q.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.add(new THREE.Vector3(Math.sin(i) * 0.4, 0.3, Math.cos(i) * 0.4)).normalize());
+    m4.compose(v, q, new THREE.Vector3(1, 0.6 + (i % 5) * 0.12, 1));
+    inst.setMatrixAt(i, m4);
+  }
+  inst.castShadow = true;
+  g.add(inst);
+  return { group: g, top: 1.6, lamp: [1.75, 2.6, 0.7], post: true };
+}
+
+function buildShed() {
+  const g = new THREE.Group();
+  g.add(mesh(roundBox(2.4, 2.0, 2.0, 0.1), mat(mix(CANDY.mint, EARTH.leafDark, 0.15)), { y: 1.0 }));
+  g.add(mesh(roundBox(2.8, 0.16, 2.5, 0.05), mat(CANDY.strawberry, { rough: 0.5 }), { y: 2.2, rx: 0.18 }));
+  g.add(mesh(roundBox(0.9, 1.5, 0.1, 0.04), mat(mix(CANDY.mint, CANDY.blueberry, 0.4)), { y: 0.78, z: 1.03 }));
+  g.add(mesh(new THREE.SphereGeometry(0.06, 10, 8), mat(CANDY.gold, { metal: 0.6, rough: 0.3 }), { x: 0.3, y: 0.8, z: 1.1 }));
+  g.add(mesh(new THREE.BoxGeometry(0.55, 0.45, 0.04), mat(NIGHT.window, { emissive: NIGHT.window, ei: 1.4 }), { x: -0.85, y: 1.3, z: 1.02, cast: false }));
+  return { group: g, top: 2.4, lamp: [0.75, 1.95, 1.25], post: false };
+}
+
+function buildCart() {
+  const g = new THREE.Group();
+  const wood = mat(CANDY.cookie, { rough: 0.75 });
+  g.add(mesh(roundBox(2.3, 0.6, 1.4, 0.06), wood, { y: 0.8 }));
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+    g.add(mesh(new THREE.TorusGeometry(0.42, 0.08, 10, 24), mat(CANDY.chocolate), { x: sx * 0.75, y: 0.45, z: sz * 0.74 }));
+    g.add(mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.1, 10), mat(CANDY.gold, { metal: 0.5, rough: 0.35 }), { x: sx * 0.75, y: 0.45, z: sz * 0.76, rx: Math.PI / 2 }));
+  }
+  // A pile of candy pumpkins and gumdrops.
+  const cols = [CANDY.tangerine, CANDY.strawberry, CANDY.lemon, CANDY.grape, CANDY.mint, CANDY.tangerine];
+  cols.forEach((c, i) => g.add(mesh(new THREE.SphereGeometry(0.32, 18, 12), mat(c, { rough: 0.35 }), { x: -0.7 + i * 0.28, y: 1.2 + (i % 2) * 0.18, z: ((i * 37) % 5) * 0.12 - 0.25, sy: 0.85 })));
+  g.add(mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.6, 8), wood, { x: -1.6, y: 0.75, rz: 1.25 }));
+  return { group: g, top: 1.5, lamp: [-1.55, 2.6, 0.75], post: true };
+}
+
+function buildBush() {
+  const g = new THREE.Group();
+  const greens = [mix(EARTH.leaf, CANDY.mint, 0.3), EARTH.leafDark, mix(EARTH.leaf, CANDY.lime, 0.3), CANDY.pistachio];
+  const blobs = [[0, 0.65, 0, 0.9], [-0.75, 0.5, 0.1, 0.7], [0.8, 0.5, -0.1, 0.72], [0.3, 1.1, -0.2, 0.62], [-0.4, 1.05, 0.15, 0.55], [0.1, 0.45, 0.55, 0.6]];
+  blobs.forEach(([x, y, z, r], i) => g.add(mesh(new THREE.SphereGeometry(r, 22, 16), mat(greens[i % greens.length], { rough: 0.7 }), { x, y, z })));
+  // Gumdrop berries.
+  const berries = [CANDY.cherry, CANDY.grape, CANDY.lemon, CANDY.bubblegum];
+  for (let i = 0; i < 9; i++) {
+    const a = i * 2.1, y = 0.5 + (i % 3) * 0.32;
+    g.add(mesh(new THREE.SphereGeometry(0.1, 10, 8), mat(berries[i % 4], { rough: 0.3 }), { x: Math.cos(a) * 0.95, y, z: 0.35 + Math.abs(Math.sin(a)) * 0.35 }));
+  }
+  return { group: g, top: 1.5, lamp: [1.45, 2.5, 0.45], post: true };
+}
+
+function buildWell() {
+  const g = new THREE.Group();
+  const stone = mat(EARTH.stone, { rough: 0.85 });
+  g.add(mesh(new THREE.CylinderGeometry(0.85, 0.9, 0.85, 24), stone, { y: 0.42 }));
+  g.add(mesh(new THREE.TorusGeometry(0.85, 0.1, 10, 28), mat(mix(EARTH.stone, CANDY.cream, 0.3)), { y: 0.86, rx: Math.PI / 2 }));
+  g.add(mesh(new THREE.CircleGeometry(0.76, 24), mat(mix(CANDY.blueberry, CANDY.licorice, 0.6), { rough: 0.1 }), { y: 0.8, rx: -Math.PI / 2, cast: false }));
+  for (const sx of [-1, 1]) g.add(mesh(new THREE.CylinderGeometry(0.07, 0.07, 1.5, 8), mat(EARTH.bark), { x: sx * 0.75, y: 1.5 }));
+  g.add(mesh(new THREE.ConeGeometry(1.25, 0.7, 4, 1), mat(CANDY.strawberry, { rough: 0.5 }), { y: 2.45, ry: Math.PI / 4 }));
+  g.add(mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.5, 8), mat(EARTH.bark), { y: 1.85, rz: Math.PI / 2 }));
+  g.add(mesh(new THREE.CylinderGeometry(0.16, 0.13, 0.25, 12), mat(CANDY.sky, { metal: 0.3 }), { x: 0.2, y: 1.45 }));
+  return { group: g, top: 1.0, lamp: [0, 2.0, 0.0], post: false };
+}
+
+function buildCrates() {
+  const g = new THREE.Group();
+  const wood = mat(CANDY.caramel, { rough: 0.75 });
+  const dark = mat(mix(CANDY.caramel, CANDY.chocolate, 0.4));
+  const box = (x, y, z, s, ry) => {
+    g.add(mesh(roundBox(s, s, s, 0.05), wood, { x, y: y + s / 2, z, ry }));
+    for (const dy of [-0.3, 0.3]) g.add(mesh(new THREE.BoxGeometry(s + 0.02, 0.07, s + 0.02), dark, { x, y: y + s / 2 + dy * s, z, ry }));
+  };
+  box(-0.5, 0, 0, 0.95, 0.15);
+  box(0.5, 0, 0.1, 0.9, -0.1);
+  box(0, 0.92, 0, 0.8, 0.3);
+  // A lollipop poking out of the top crate.
+  g.add(mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.8, 6), mat(CANDY.cream), { x: 0.1, y: 2.0, z: 0.05, rz: 0.2 }));
+  g.add(mesh(new THREE.CylinderGeometry(0.26, 0.26, 0.08, 24), mat(CANDY.bubblegum, { rough: 0.3 }), { x: 0.02, y: 2.4, z: 0.05, rx: Math.PI / 2, rz: 0.2 }));
+  return { group: g, top: 1.75, lamp: [-1.35, 2.5, 0.6], post: true };
+}
+
+function buildTractor() {
+  const g = new THREE.Group();
+  const body = mat(CANDY.lime, { rough: 0.4 });
+  const black = mat(CANDY.licorice, { rough: 0.8 });
+  g.add(mesh(roundBox(1.4, 0.9, 1.1, 0.15), body, { x: -0.55, y: 0.95 }));            // hood
+  g.add(mesh(roundBox(1.1, 1.5, 1.2, 0.12), body, { x: 0.55, y: 1.25 }));             // cab
+  g.add(mesh(roundBox(1.3, 0.1, 1.4, 0.04), mat(CANDY.cherry), { x: 0.55, y: 2.05 })); // roof
+  g.add(mesh(new THREE.BoxGeometry(0.8, 0.55, 1.24), mat(mix(CANDY.sky, CANDY.licorice, 0.3), { rough: 0.1, metal: 0.2 }), { x: 0.55, y: 1.55, cast: false }));
+  g.add(mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.6, 10), black, { x: -0.9, y: 1.65 }));
+  for (const sz of [-1, 1]) {
+    g.add(mesh(new THREE.CylinderGeometry(0.62, 0.62, 0.35, 24), black, { x: 0.65, y: 0.62, z: sz * 0.72, rx: Math.PI / 2 }));
+    g.add(mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.37, 16), mat(CANDY.lemon), { x: 0.65, y: 0.62, z: sz * 0.72, rx: Math.PI / 2 }));
+    g.add(mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.28, 18), black, { x: -0.85, y: 0.38, z: sz * 0.6, rx: Math.PI / 2 }));
+  }
+  for (const sz of [-1, 1]) g.add(mesh(new THREE.SphereGeometry(0.11, 12, 10), mat(CANDY.cream, { emissive: CANDY.cream, ei: 0.6 }), { x: -1.25, y: 1.05, z: sz * 0.35, cast: false }));
+  return { group: g, top: 2.1, lamp: [1.35, 2.5, 0.65], post: true };
+}
+
+const BUILD = { barn: buildBarn, haystack: buildHaystack, shed: buildShed, cart: buildCart, bush: buildBush, well: buildWell, crates: buildCrates, tractor: buildTractor };
+
+// ---- The burglar -------------------------------------------------------------------
+// The shadow man: an all-black silhouette (no face), with his mask band and
+// hat, tiptoeing with a lumpy sack of candy over his shoulder.
+
+function buildBurglar() {
+  const ink = mat(CHARACTER.shadowMan, { rough: 0.45 });
+  const band = mat(CHARACTER.shadowBand, { rough: 0.5 });
+  const root = new THREE.Group();     // on the ground, turns to face where he goes
+  const body = new THREE.Group();     // bobs and leans
+  root.add(body);
+  const torso = mesh(new THREE.CapsuleGeometry(0.36, 0.5, 6, 14), ink, { y: 0.98, sx: 1, sz: 0.85 });
+  body.add(torso);
+  const head = new THREE.Group();
+  head.position.y = 1.62;
+  body.add(head);
+  head.add(mesh(new THREE.SphereGeometry(0.3, 20, 16), ink));
+  head.add(mesh(new THREE.CylinderGeometry(0.305, 0.305, 0.09, 24, 1, true), band, { y: 0.02 }));
+  head.add(mesh(new THREE.CylinderGeometry(0.44, 0.44, 0.04, 24), ink, { y: 0.2 }));
+  head.add(mesh(new THREE.CylinderGeometry(0.24, 0.27, 0.3, 20), ink, { y: 0.36 }));
+  head.add(mesh(new THREE.CylinderGeometry(0.275, 0.275, 0.06, 20), band, { y: 0.25 }));
+  const limb = (len) => {
+    const pivot = new THREE.Group();
+    pivot.add(mesh(new THREE.CapsuleGeometry(0.1, len, 4, 10), ink, { y: -len / 2 - 0.05 }));
+    return pivot;
+  };
+  const legL = limb(0.5), legR = limb(0.5);
+  legL.position.set(-0.15, 0.68, 0);
+  legR.position.set(0.15, 0.68, 0);
+  body.add(legL, legR);
+  const armL = limb(0.42), armR = limb(0.42);
+  armL.position.set(-0.4, 1.3, 0);
+  armR.position.set(0.4, 1.3, 0);
+  body.add(armL, armR);
+  // The sack (a separate group, so it can be dropped).
+  const sack = new THREE.Group();
+  const cloth = mat(mix(CANDY.peanut, CANDY.cream, 0.2), { rough: 0.9 });
+  sack.add(mesh(new THREE.SphereGeometry(0.42, 18, 14), cloth, { sy: 1.1 }));
+  sack.add(mesh(new THREE.SphereGeometry(0.2, 12, 10), cloth, { x: 0.18, y: 0.28, z: 0.12 }));
+  sack.add(mesh(new THREE.CylinderGeometry(0.08, 0.12, 0.22, 10), mat(CANDY.caramel), { y: 0.5 }));
+  sack.add(mesh(new THREE.TorusGeometry(0.1, 0.03, 6, 14), mat(CANDY.strawberry), { y: 0.45, rx: Math.PI / 2 }));
+  sack.add(mesh(new THREE.CircleGeometry(0.13, 12), mat(CANDY.bubblegum), { x: 0.1, y: -0.05, z: 0.42, cast: false }));
+  for (let i = 0; i < 4; i++) {
+    const a = i * 1.6;
+    sack.add(mesh(new THREE.SphereGeometry(0.08, 10, 8), mat(SPRINKLES[i], { emissive: SPRINKLES[i], ei: 0.35, rough: 0.3 }), { x: Math.cos(a) * 0.12, y: 0.62, z: Math.sin(a) * 0.12, cast: false }));
+  }
+  sack.position.set(-0.35, 1.45, -0.35);
+  body.add(sack);
+  // A big tappable shape round him (invisible).
+  const hit = new THREE.Mesh(new THREE.CapsuleGeometry(0.65, 1.2, 4, 8), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, colorWrite: false }));
+  hit.position.y = 1.1;
+  root.add(hit);
+  root.traverse((o) => { if (o.isMesh && o !== hit) o.castShadow = true; });
+  const bang = textSprite('!', { color: CANDY.cherry, bg: CANDY.cream, size: 1.3 });
+  bang.position.set(0, 2.7, 0);
+  bang.visible = false;
+  root.add(bang);
+  const eep = textSprite('Eep!', { color: CANDY.licorice, bg: CANDY.vanilla });
+  eep.position.set(0.9, 2.45, 0);
+  eep.visible = false;
+  root.add(eep);
+  return { root, body, head, legL, legR, armL, armR, sack, hit, bang, eep, heading: 0, walk: 0 };
+}
+
+// ---- Surprise critters (a lamp finds them instead) ----------------------------------
+
+function buildCat() {
+  const g = new THREE.Group();
+  const fur = mat(CANDY.tangerine, { rough: 0.7 });
+  g.add(mesh(new THREE.SphereGeometry(0.32, 16, 12), fur, { y: 0.32, sx: 1.3, sz: 0.9 }));
+  g.add(mesh(new THREE.SphereGeometry(0.24, 16, 12), fur, { x: 0.35, y: 0.62 }));
+  for (const sz of [-1, 1]) g.add(mesh(new THREE.ConeGeometry(0.08, 0.16, 8), fur, { x: 0.35, y: 0.86, z: sz * 0.12 }));
+  for (const sz of [-1, 1]) g.add(mesh(new THREE.SphereGeometry(0.045, 8, 6), mat(CANDY.licorice), { x: 0.56, y: 0.66, z: sz * 0.09, cast: false }));
+  g.add(mesh(new THREE.CapsuleGeometry(0.05, 0.4, 4, 8), fur, { x: -0.45, y: 0.55, rz: 0.5 }));
+  return g;
+}
+function buildOwl() {
+  const g = new THREE.Group();
+  const f = mat(mix(CANDY.caramel, CANDY.chocolate, 0.25), { rough: 0.7 });
+  g.add(mesh(new THREE.SphereGeometry(0.34, 16, 12), f, { y: 0.4, sy: 1.2 }));
+  for (const sz of [-1, 1]) {
+    g.add(mesh(new THREE.SphereGeometry(0.12, 12, 10), mat(CANDY.cream), { x: 0.24, y: 0.55, z: sz * 0.13, cast: false }));
+    g.add(mesh(new THREE.SphereGeometry(0.06, 10, 8), mat(CANDY.licorice), { x: 0.33, y: 0.55, z: sz * 0.13, cast: false }));
+    g.add(mesh(new THREE.ConeGeometry(0.06, 0.16, 6), f, { y: 0.86, z: sz * 0.16 }));
+  }
+  g.add(mesh(new THREE.ConeGeometry(0.05, 0.12, 6), mat(CANDY.lemon), { x: 0.34, y: 0.45, rz: -Math.PI / 2 }));
+  return g;
+}
+function buildFrog() {
+  const g = new THREE.Group();
+  const f = mat(CANDY.lime, { rough: 0.35 });
+  g.add(mesh(new THREE.SphereGeometry(0.3, 16, 12), f, { y: 0.24, sy: 0.75, sx: 1.2 }));
+  for (const sz of [-1, 1]) {
+    g.add(mesh(new THREE.SphereGeometry(0.1, 12, 10), f, { x: 0.15, y: 0.46, z: sz * 0.14 }));
+    g.add(mesh(new THREE.SphereGeometry(0.055, 10, 8), mat(CANDY.licorice), { x: 0.21, y: 0.49, z: sz * 0.14, cast: false }));
+  }
+  g.add(mesh(new THREE.SphereGeometry(0.06, 8, 6), mat(CANDY.bubblegum), { x: 0.36, y: 0.25, sx: 0.4, cast: false }));
+  return g;
+}
+const SURPRISE_BUILD = { cat: buildCat, owl: buildOwl, frog: buildFrog };
+const SURPRISE_SAY = { cat: 'meow!', owl: 'hoo!', frog: 'ribbit!' };
+
+// ---- The world -----------------------------------------------------------------------
+
+/**
+ * Build the farmyard on a canvas. Returns { resize, update, render, hitTest,
+ * onEvent, setHover, dispose }.
+ */
+export function createWorld(canvas) {
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.15;
+
+  const scene = new THREE.Scene();
+  scene.fog = new THREE.FogExp2(C(NIGHT.fog), 0.018);
+  const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 400);
+
+  const time = { value: 0 };
+
+  // -- Sky: a gradient dome that warms up at dawn.
+  const skyU = { top: { value: C(NIGHT.skyTop) }, mid: { value: C(NIGHT.skyMid) }, low: { value: C(NIGHT.skyLow) }, dawn: { value: 0 }, dLow: { value: C(NIGHT.dawnLow) }, dMid: { value: C(NIGHT.dawnMid) } };
+  const sky = new THREE.Mesh(new THREE.SphereGeometry(200, 32, 16), new THREE.ShaderMaterial({
+    side: THREE.BackSide, depthWrite: false, fog: false, uniforms: skyU,
+    vertexShader: 'varying vec3 vp; void main(){ vp = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+    fragmentShader: `uniform vec3 top, mid, low, dLow, dMid; uniform float dawn; varying vec3 vp;
+      void main(){ float h = clamp(vp.y, -0.1, 1.0);
+        vec3 lo = mix(low, dLow, dawn), mi = mix(mid, dMid, dawn * 0.8), tp = mix(top, dMid * 0.6, dawn * 0.6);
+        vec3 c = h < 0.18 ? mix(lo, mi, smoothstep(-0.05, 0.18, h)) : mix(mi, tp, smoothstep(0.18, 0.7, h));
+        gl_FragColor = vec4(c, 1.0); }`,
+  }));
+  scene.add(sky);
+
+  // -- Stars that twinkle.
+  let starFade;
+  {
+    const n = 700, pos = new Float32Array(n * 3), ph = new Float32Array(n), sz = new Float32Array(n);
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * TAU, y = 0.12 + Math.random() * 0.88, r = Math.sqrt(1 - y * y);
+      pos.set([Math.cos(a) * r * 180, y * 180, Math.sin(a) * r * 180 - 20], i * 3);
+      ph[i] = Math.random() * TAU;
+      sz[i] = 1 + Math.random() * 2.2;
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    geo.setAttribute('phase', new THREE.BufferAttribute(ph, 1));
+    geo.setAttribute('size', new THREE.BufferAttribute(sz, 1));
+    const stars = new THREE.Points(geo, new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending,
+      uniforms: { time, fade: { value: 1 }, color: { value: C(CANDY.cream) } },
+      vertexShader: `attribute float phase; attribute float size; uniform float time; varying float tw;
+        void main(){ tw = 0.55 + 0.45 * sin(time * 2.0 + phase * 7.0); vec4 mv = modelViewMatrix * vec4(position,1.0);
+          gl_PointSize = size * (0.8 + tw * 0.5); gl_Position = projectionMatrix * mv; }`,
+      fragmentShader: `uniform vec3 color; uniform float fade; varying float tw;
+        void main(){ float d = length(gl_PointCoord - 0.5); float a = smoothstep(0.5, 0.0, d);
+          gl_FragColor = vec4(color * 1.6, a * tw * fade); }`,
+    }));
+    scene.add(stars);
+    starFade = stars.material.uniforms.fade;
+  }
+
+  // -- The moon, with a halo.
+  const moon = new THREE.Mesh(new THREE.SphereGeometry(6, 32, 20), new THREE.MeshBasicMaterial({ color: C(NIGHT.moon).multiplyScalar(1.6), fog: false }));
+  moon.position.set(-48, 46, -120);
+  scene.add(moon);
+  const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), color: C(NIGHT.moon), transparent: true, opacity: 0.55, depthWrite: false, fog: false, blending: THREE.AdditiveBlending }));
+  halo.scale.set(58, 58, 1);
+  halo.position.copy(moon.position);
+  scene.add(halo);
+
+  // -- Light: cool moonlight from behind-left, a soft sky fill.
+  const hemi = new THREE.HemisphereLight(C(mix(CANDY.sky, CANDY.grape, 0.4)), C(mix(CANDY.blackberry, EARTH.leafDark, 0.3)), 0.9);
+  scene.add(hemi);
+  const moonLight = new THREE.DirectionalLight(C(NIGHT.moon), 1.25);
+  moonLight.position.set(-14, 22, -16);
+  moonLight.castShadow = true;
+  moonLight.shadow.mapSize.set(2048, 2048);
+  Object.assign(moonLight.shadow.camera, { left: -20, right: 20, top: 16, bottom: -16, near: 1, far: 70 });
+  moonLight.shadow.bias = -0.0006;
+  moonLight.shadow.radius = 4;
+  scene.add(moonLight);
+  // A gentle front fill so faces of things aren't pitch black.
+  const fill = new THREE.DirectionalLight(C(mix(CANDY.grape, CANDY.sky, 0.5)), 0.35);
+  fill.position.set(6, 8, 18);
+  scene.add(fill);
+
+  // -- Ground: rolling grass, a dirt path, hills behind.
+  {
+    const geo = new THREE.PlaneGeometry(90, 70, 120, 90);
+    geo.rotateX(-Math.PI / 2);
+    const p = geo.attributes.position, colors = new Float32Array(p.count * 3);
+    const grass = C(NIGHT.grass), lit = C(NIGHT.grassLit), path = C(NIGHT.path), c = new THREE.Color();
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i), z = p.getZ(i);
+      const out = Math.max(0, Math.abs(x) - 15) + Math.max(0, -z - 9) * 1.3;
+      const y = Math.pow(out, 1.25) * 0.22 + Math.sin(x * 0.35) * Math.cos(z * 0.4) * 0.12 * Math.min(1, out);
+      p.setY(i, y);
+      // A dirt path from the front of the yard to the barn door.
+      const pz = clamp((z - 7) / -9, 0, 1), px = mix0(1.5, -6.5, pz);
+      const onPath = z > -1.2 && z < 8 ? clamp(1 - Math.abs(x - px) / 1.1, 0, 1) : 0;
+      const n = (Math.sin(x * 1.7 + z * 0.9) + Math.sin(x * 0.6 - z * 1.9)) * 0.5;
+      c.copy(grass).lerp(lit, 0.18 + n * 0.12).lerp(path, onPath * 0.85);
+      colors.set([c.r, c.g, c.b], i * 3);
+    }
+    geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    geo.computeVertexNormals();
+    const ground = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }));
+    ground.receiveShadow = true;
+    scene.add(ground);
+  }
+  function mix0(a, b, t) { return a + (b - a) * t; }
+
+  // Distant candy hills.
+  [[-40, -42, 22, mix(CANDY.grape, CANDY.blackberry, 0.5)], [10, -50, 30, mix(CANDY.blueberry, CANDY.blackberry, 0.55)], [52, -40, 20, mix(CANDY.bubblegum, CANDY.blackberry, 0.6)]].forEach(([x, z, r, col]) => {
+    scene.add(mesh(new THREE.SphereGeometry(r, 32, 16), mat(col, { rough: 1 }), { x, y: -r * 0.55, z, sy: 0.55, cast: false }));
+  });
+
+  // -- Grass tufts that sway in the breeze (instanced).
+  {
+    const n = 1800;
+    const blade = new THREE.ConeGeometry(0.045, 0.38, 3);
+    blade.translate(0, 0.19, 0);
+    const bladeMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 });
+    bladeMat.onBeforeCompile = (sh) => {
+      sh.uniforms.uTime = time;
+      sh.vertexShader = 'uniform float uTime;\n' + sh.vertexShader.replace('#include <begin_vertex>',
+        `#include <begin_vertex>
+         vec4 wp0 = instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+         float sway = sin(uTime * 1.6 + wp0.x * 0.7 + wp0.z * 0.5) * 0.5 + sin(uTime * 3.1 + wp0.x * 2.0) * 0.15;
+         transformed.x += sway * position.y * 0.45;`);
+    };
+    const inst = new THREE.InstancedMesh(blade, bladeMat, n);
+    const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), c = new THREE.Color();
+    const greens = [mix(EARTH.grass, CANDY.blueberry, 0.3), mix(EARTH.leaf, CANDY.blueberry, 0.35), mix(EARTH.grassLight, CANDY.sky, 0.3)];
+    let k = 0;
+    for (let tries = 0; k < n && tries < n * 4; tries++) {
+      const x = (Math.random() - 0.5) * 32, z = -8 + Math.random() * 18;
+      if (SPOTS.some((s) => Math.hypot(s.x - x, s.z - z) < (s.kind === 'barn' ? 3 : 1.4))) continue;
+      q.setFromEuler(new THREE.Euler((Math.random() - 0.5) * 0.4, Math.random() * TAU, (Math.random() - 0.5) * 0.4));
+      const s = 0.6 + Math.random() * 0.9;
+      m4.compose(new THREE.Vector3(x, 0, z), q, new THREE.Vector3(s, s, s));
+      inst.setMatrixAt(k, m4);
+      inst.setColorAt(k, c.set(greens[k % 3]));
+      k++;
+    }
+    inst.count = k;
+    inst.receiveShadow = true;
+    scene.add(inst);
+  }
+
+  // -- Candy crops in rows beyond the fence, and the fence.
+  {
+    const heads = [CANDY.bubblegum, CANDY.lemon, CANDY.mint, CANDY.grape, CANDY.tangerine, CANDY.sky];
+    const stemGeo = new THREE.CylinderGeometry(0.04, 0.05, 1, 6);
+    stemGeo.translate(0, 0.5, 0);
+    const headGeo = new THREE.SphereGeometry(0.28, 14, 10);
+    const n = 150;
+    const stems = new THREE.InstancedMesh(stemGeo, mat(mix(EARTH.leafDark, CANDY.blueberry, 0.2)), n);
+    const tops = new THREE.InstancedMesh(headGeo, new THREE.MeshStandardMaterial({ roughness: 0.35 }), n);
+    const m4 = new THREE.Matrix4(), c = new THREE.Color();
+    for (let i = 0; i < n; i++) {
+      const row = i % 5, x = -16 + (Math.floor(i / 5) / 30) * 32 + (row % 2) * 0.5, z = -7.2 - row * 0.9;
+      const h = 0.8 + ((i * 7) % 5) * 0.12;
+      m4.makeScale(1, h, 1).setPosition(x, 0, z);
+      stems.setMatrixAt(i, m4);
+      m4.makeScale(1, 1, 1).setPosition(x, h + 0.15, z);
+      tops.setMatrixAt(i, m4);
+      tops.setColorAt(i, c.set(heads[i % heads.length]));
+    }
+    stems.castShadow = tops.castShadow = true;
+    scene.add(stems, tops);
+    // Fence: posts and two rails, behind the yard and down the sides.
+    const wood = mat(mix(CANDY.cookie, CANDY.cream, 0.25), { rough: 0.8 });
+    const postGeo = roundBox(0.18, 1.1, 0.18, 0.04);
+    const posts = [];
+    for (let x = -15; x <= 15; x += 1.5) posts.push([x, -6.4]);
+    for (let z = -4.9; z <= 6; z += 1.5) posts.push([-15, z], [15, z]);
+    const pInst = new THREE.InstancedMesh(postGeo, wood, posts.length);
+    posts.forEach(([x, z], i) => pInst.setMatrixAt(i, new THREE.Matrix4().setPosition(x, 0.55, z)));
+    pInst.castShadow = pInst.receiveShadow = true;
+    scene.add(pInst);
+    for (const y of [0.45, 0.85]) {
+      scene.add(mesh(new THREE.BoxGeometry(30, 0.09, 0.07), wood, { y, z: -6.4 }));
+      for (const sx of [-1, 1]) scene.add(mesh(new THREE.BoxGeometry(0.07, 0.09, 12.4), wood, { x: sx * 15, y, z: 0.1 }));
+    }
+  }
+
+  // -- The farmhouse with its glowing windows, far back.
+  {
+    const house = new THREE.Group();
+    house.add(mesh(roundBox(5, 3.2, 3.4, 0.12), mat(mix(CANDY.cream, CANDY.vanilla, 0.4)), { y: 1.6 }));
+    house.add(mesh(new THREE.CylinderGeometry(3.1, 3.1, 3.8, 3), mat(CANDY.strawberry, { rough: 0.6 }), { y: 3.98, rx: -Math.PI / 2, sz: 0.5 }));
+    house.add(mesh(roundBox(0.6, 1.3, 0.6, 0.05), mat(CANDY.chocolate), { x: 1.4, y: 4.6 }));
+    const win = mat(NIGHT.window, { emissive: NIGHT.window, ei: 2.6 });
+    for (const [x, y] of [[-1.5, 1.9], [1.5, 1.9], [0, 3.6]]) {
+      house.add(mesh(new THREE.BoxGeometry(0.9, 0.8, 0.05), win, { x, y, z: 1.72, cast: false }));
+      house.add(mesh(new THREE.BoxGeometry(1.05, 0.1, 0.12), mat(CANDY.cream), { x, y: y - 0.45, z: 1.75 }));
+    }
+    house.add(mesh(roundBox(0.9, 1.6, 0.1, 0.04), mat(CANDY.berryRed), { y: 0.8, z: 1.72 }));
+    house.position.set(0.5, 0, -11);
+    scene.add(house);
+    const glow = new THREE.PointLight(C(NIGHT.window), 6, 9, 1.6);
+    glow.position.set(0.5, 2, -8.8);
+    scene.add(glow);
+  }
+
+  // -- The spots and their lamps.
+  const bulbOff = mat(mix(NIGHT.lamp, CANDY.cream, 0.4), { emissive: NIGHT.lamp, ei: 0.25, rough: 0.2 });
+  const glowTex = glowTexture();
+  const spots = SPOTS.map((p) => {
+    const built = BUILD[p.kind]();
+    const g = built.group;
+    g.position.set(p.x, 0, p.z);
+    scene.add(g);
+    // The lamp: on a post, or on the building.
+    const lx = p.x + built.lamp[0], ly = built.lamp[1], lz = p.z + built.lamp[2];
+    const lamp = new THREE.Group();
+    lamp.position.set(lx, 0, lz);
+    scene.add(lamp);
+    const iron = mat(mix(CANDY.licorice, CANDY.blueberry, 0.25), { rough: 0.4, metal: 0.4 });
+    if (built.post) {
+      lamp.add(mesh(new THREE.CylinderGeometry(0.06, 0.08, ly + 0.3, 10), iron, { y: (ly + 0.3) / 2 }));
+      lamp.add(mesh(new THREE.BoxGeometry(0.5, 0.05, 0.05), iron, { x: -0.22, y: ly + 0.28 }));
+    }
+    const housing = new THREE.Group();
+    housing.position.set(built.post ? -0.42 : 0, ly, 0);
+    lamp.add(housing);
+    housing.add(mesh(new THREE.ConeGeometry(0.2, 0.16, 6), iron, { y: 0.17 }));
+    const bulbMat = bulbOff.clone();
+    const bulb = mesh(new THREE.SphereGeometry(0.13, 16, 12), bulbMat, { cast: false });
+    housing.add(bulb);
+    for (let k = 0; k < 4; k++) {
+      const a = (k / 4) * TAU + Math.PI / 4;
+      housing.add(mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.28, 4), iron, { x: Math.cos(a) * 0.16, z: Math.sin(a) * 0.16, cast: false }));
+    }
+    const bulbGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: C(NIGHT.lamp), transparent: true, opacity: 0.25, depthWrite: false, blending: THREE.AdditiveBlending }));
+    bulbGlow.scale.set(0.9, 0.9, 1);
+    housing.add(bulbGlow);
+    // The beam: a soft cone of light down to the ground.
+    const target = new THREE.Vector3(p.out[0], 0, p.out[1]);
+    const from = new THREE.Vector3(lx + (built.post ? -0.42 : 0), ly, lz);
+    const len = from.distanceTo(target);
+    const beamGeo = new THREE.ConeGeometry(Math.min(2.6, len * 0.55), len, 32, 1, true);
+    beamGeo.translate(0, -len / 2, 0);
+    const beamMat = new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false,
+      uniforms: { color: { value: C(NIGHT.lamp) }, level: { value: 0 }, len: { value: len } },
+      vertexShader: 'varying float vy; varying vec3 vn; varying vec3 vv; void main(){ vy = position.y; vn = normalize(normalMatrix * normal); vec4 mv = modelViewMatrix * vec4(position,1.0); vv = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }',
+      fragmentShader: 'uniform vec3 color; uniform float level, len; varying float vy; varying vec3 vn; varying vec3 vv; void main(){ float d = clamp(-vy / len, 0.0, 1.0); float edge = pow(abs(dot(vn, vv)), 1.5); gl_FragColor = vec4(color, level * 0.16 * (1.0 - d) * edge); }',
+    });
+    const beam = new THREE.Mesh(beamGeo, beamMat);
+    beam.position.copy(from);
+    beam.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), target.clone().sub(from).normalize());
+    beam.renderOrder = 5;
+    scene.add(beam);
+    // A warm pool on the ground (cheap bounce light).
+    const pool = new THREE.Mesh(new THREE.CircleGeometry(2.6, 32), new THREE.MeshBasicMaterial({ map: glowTex, color: C(NIGHT.lamp), transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }));
+    pool.rotation.x = -Math.PI / 2;
+    pool.position.set(p.out[0], 0.03, p.out[1]);
+    scene.add(pool);
+    // Moths round the bulb while it's on.
+    const moths = [];
+    for (let k = 0; k < 3; k++) {
+      const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: C(CANDY.cream), transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }));
+      m.scale.set(0.12, 0.12, 1);
+      housing.add(m);
+      moths.push(m);
+    }
+    // A big invisible box to tap.
+    const hitBox = new THREE.Mesh(new THREE.BoxGeometry(p.kind === 'barn' ? 5 : 2.8, built.top + 0.6, p.kind === 'barn' ? 4 : 2.6), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, colorWrite: false }));
+    hitBox.position.set(p.x, (built.top + 0.6) / 2, p.z);
+    hitBox.userData.spot = p.i;
+    scene.add(hitBox);
+    return { p, g, built, bulb, bulbMat, bulbGlow, beam, beamMat, pool, moths, from, target, hitBox, level: 0, shake: 0, surprise: null, surpriseSay: null, hover: 0 };
+  });
+
+  // Three spotlights (with shadows) shared between the lamps that are on.
+  const lights = [0, 1, 2].map(() => {
+    const L = new THREE.SpotLight(C(NIGHT.lamp), 0, 16, 0.75, 0.55, 1.3);
+    L.castShadow = true;
+    L.shadow.mapSize.set(1024, 1024);
+    L.shadow.bias = -0.0008;
+    L.shadow.camera.near = 0.3;
+    L.shadow.radius = 3;
+    scene.add(L, L.target);
+    return { L, spot: null };
+  });
+
+  // The farmer's torch (a quick flash when you tap a burglar in the open).
+  const torch = { L: new THREE.PointLight(C(mix(CANDY.cream, CANDY.lemon, 0.3)), 0, 9, 1.4), level: 0 };
+  scene.add(torch.L);
+
+  // -- Fireflies and mist.
+  const fireflies = [];
+  {
+    const tex = glowTex;
+    for (let i = 0; i < 34; i++) {
+      const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, color: C(mix(CANDY.lime, CANDY.lemon, 0.5)), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+      s.scale.set(0.28, 0.28, 1);
+      const f = { s, x: (Math.random() - 0.5) * 30, z: -8 + Math.random() * 16, y: 0.4 + Math.random() * 2.2, ph: Math.random() * TAU, sp: 0.3 + Math.random() * 0.5 };
+      scene.add(s);
+      fireflies.push(f);
+    }
+  }
+  const mists = [];
+  {
+    const tex = mistTexture();
+    for (let i = 0; i < 9; i++) {
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(14, 3.2), new THREE.MeshBasicMaterial({ map: tex, color: C(mix(CANDY.sky, CANDY.cream, 0.5)), transparent: true, opacity: 0.32, depthWrite: false }));
+      m.position.set((Math.random() - 0.5) * 34, 0.7 + Math.random() * 0.6, -8 + i * 1.9);
+      m.renderOrder = 4;
+      scene.add(m);
+      mists.push({ m, speed: 0.15 + Math.random() * 0.25 });
+    }
+  }
+
+  // -- Sprinkle trail (instanced, glowing a little so you can see it at night).
+  const MAX_TRAIL = 220;
+  const trailGeo = new THREE.CapsuleGeometry(0.035, 0.12, 2, 6);
+  const trail = new THREE.InstancedMesh(trailGeo, new THREE.MeshBasicMaterial({ color: 0xffffff }), MAX_TRAIL);
+  trail.count = 0;
+  scene.add(trail);
+  const sprinkleCols = SPRINKLES.map((h) => C(h).multiplyScalar(1.25));
+
+  // -- Candy bursting out of a dropped sack, and little dust puffs.
+  const particles = [];
+  const candyGeo = new THREE.SphereGeometry(0.09, 10, 8);
+  function burstCandy(x, y, z) {
+    for (let i = 0; i < 26; i++) {
+      const col = SPRINKLES[i % SPRINKLES.length];
+      const m = mesh(candyGeo, mat(col, { emissive: col, ei: 0.5, rough: 0.3 }), { x, y, z, cast: false });
+      scene.add(m);
+      const a = Math.random() * TAU, sp = 1.5 + Math.random() * 2.5;
+      particles.push({ m, vx: Math.cos(a) * sp, vy: 4 + Math.random() * 3, vz: Math.sin(a) * sp * 0.6 + 1.2, life: 1.6 + Math.random() * 0.5, age: 0 });
+    }
+  }
+  const puffMat = new THREE.SpriteMaterial({ map: glowTex, color: C(mix(CANDY.cream, CANDY.grape, 0.3)), transparent: true, opacity: 0.5, depthWrite: false });
+  function puff(x, z) {
+    const s = new THREE.Sprite(puffMat.clone());
+    s.position.set(x, 0.2, z);
+    s.scale.set(0.4, 0.4, 1);
+    scene.add(s);
+    particles.push({ m: s, puff: true, life: 0.6, age: 0, vx: 0, vy: 0.6, vz: 0 });
+  }
+  // Floating words ("hee hee", "crunch!", "meow!").
+  const words = [];
+  function say(text, x, y, z, opts) {
+    const s = textSprite(text, opts);
+    s.position.set(x, y, z);
+    scene.add(s);
+    words.push({ s, age: 0, life: 1.4, y });
+  }
+
+  // -- Burglars: models made as they arrive.
+  const burglars = new Map();
+  const dropped = []; // sacks on the ground, about to burst
+
+  // -- Size and camera.
+  let W = 1, H = 1;
+  const composer = new THREE.EffectComposer(renderer);
+  composer.addPass(new THREE.RenderPass(scene, camera));
+  const bloom = new THREE.UnrealBloomPass(new THREE.Vector2(256, 256), 0.75, 0.55, 0.82);
+  composer.addPass(bloom);
+  composer.addPass(new THREE.OutputPass());
+
+  function resize(w, h, dpr) {
+    W = w; H = h;
+    const pr = Math.min(2, dpr || 1);
+    renderer.setPixelRatio(pr);
+    renderer.setSize(w, h, false);
+    composer.setPixelRatio(pr);
+    composer.setSize(w, h);
+    bloom.resolution.set(w / 2, h / 2);
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+  }
+
+  // Back far enough that the yard fits across, however narrow the screen.
+  function cameraFor(introP, now) {
+    const vfov = (camera.fov * Math.PI) / 180;
+    const hfov = 2 * Math.atan(Math.tan(vfov / 2) * camera.aspect);
+    const dist = Math.max(17, 12.5 / Math.tan(hfov / 2));
+    const k = ease(introP);
+    const sway = Math.sin(now * 0.00012) * 0.5;
+    camera.position.set(sway + (1 - k) * -6, mix0(30, dist * 0.52, k), mix0(40, dist * 0.92 + 1, k));
+    camera.lookAt(0, mix0(2, 0.4, k), -1.4);
+  }
+
+  // ---- Per frame ----------------------------------------------------------------------
+
+  function update(round, dt, now) {
+    time.value = now / 1000;
+    const t = time.value;
+    const introP = round.phase === 'intro' ? clamp(round.introT / INTRO_SECS, 0, 1) : 1;
+    cameraFor(introP, now);
+
+    // Dawn: the last stretch of the night warms the sky and fades the stars.
+    const night = round.t / ROUND_SECS;
+    const dawn = round.phase === 'end' || round.phase === 'dawn' ? Math.min(1, (skyU.dawn.value || 0) + dt * 0.35) : clamp((night - 0.8) / 0.2, 0, 1) * 0.55;
+    skyU.dawn.value = dawn;
+    starFade.value = 1 - dawn;
+    halo.material.opacity = 0.55 * (1 - dawn * 0.7);
+    hemi.intensity = 0.9 + dawn * 1.2;
+    renderer.toneMappingExposure = 1.15 + dawn * 0.25;
+    scene.fog.color.copy(C(NIGHT.fog)).lerp(C(NIGHT.dawnMid), dawn * 0.5);
+
+    // Lamps: brighten when on (with a little flicker as they click on), dim after.
+    const want = [];
+    for (const sp of spots) {
+      const lamp = round.lamps[sp.p.i];
+      const on = lamp.on > 0;
+      const target = on ? 1 : 0;
+      sp.level += (target - sp.level) * Math.min(1, dt * (on ? 14 : 5));
+      const flick = on && lamp.on > LIGHT_SECS - 0.25 ? 0.6 + 0.4 * Math.sin(t * 90) : 1;
+      const lv = sp.level * flick;
+      sp.bulbMat.emissiveIntensity = 0.25 + lv * 7 + sp.hover * 0.6 + (lamp.cool > 0 ? 0 : Math.sin(t * 3 + sp.p.i) * 0.08);
+      sp.bulbGlow.material.opacity = 0.22 + lv * 0.85 + sp.hover * 0.25;
+      sp.bulbGlow.scale.setScalar(0.9 + lv * 1.6);
+      sp.beamMat.uniforms.level.value = lv;
+      sp.pool.material.opacity = lv * 0.28;
+      sp.moths.forEach((m, k) => {
+        m.material.opacity = lv * 0.9;
+        const a = t * (3 + k) + k * 2;
+        m.position.set(Math.cos(a) * 0.35, 0.1 + Math.sin(a * 1.3) * 0.2, Math.sin(a) * 0.35);
+      });
+      if (sp.level > 0.02) want.push(sp);
+      sp.hover += ((sp.hoverOn ? 1 : 0) - sp.hover) * Math.min(1, dt * 10);
+      // Wobble (a burglar fidgeting inside).
+      sp.shake = Math.max(0, sp.shake - dt * 1.6);
+      sp.g.rotation.z = Math.sin(t * 38) * 0.035 * sp.shake;
+      sp.g.rotation.x = Math.cos(t * 31) * 0.02 * sp.shake;
+      // A cat, owl or frog the lamp found.
+      if (lamp.found && !sp.surprise) {
+        sp.surprise = SURPRISE_BUILD[lamp.found]();
+        sp.surprise.position.set(sp.p.out[0] - 0.3, 0, sp.p.out[1] - 0.2);
+        sp.surprise.rotation.y = -0.5;
+        scene.add(sp.surprise);
+        sp.surpriseAt = t;
+      } else if (!lamp.found && sp.surprise) {
+        scene.remove(sp.surprise);
+        sp.surprise = null;
+      }
+      if (sp.surprise) {
+        const k = clamp((t - sp.surpriseAt) / 0.35, 0, 1);
+        sp.surprise.scale.setScalar(0.01 + ease(k) * 1.4);
+        sp.surprise.position.y = Math.abs(Math.sin((t - sp.surpriseAt) * 6)) * 0.15 * (1 - k * 0.5);
+      }
+    }
+    // Hand out the three real spotlights to the brightest lamps.
+    want.sort((a, b) => b.level - a.level);
+    lights.forEach((l, k) => {
+      const sp = want[k];
+      if (!sp) { l.L.intensity = 0; l.spot = null; return; }
+      l.spot = sp;
+      l.L.position.copy(sp.from);
+      l.L.target.position.copy(sp.target);
+      l.L.intensity = sp.level * 60;
+    });
+    torch.level = Math.max(0, torch.level - dt * 2.2);
+    torch.L.intensity = torch.level * 45;
+
+    // Burglars.
+    const seen = new Set();
+    for (const b of round.burglars) {
+      if (b.state === 'gone') continue;
+      seen.add(b.id);
+      let v = burglars.get(b.id);
+      if (!v) {
+        v = buildBurglar();
+        v.id = b.id;
+        v.root.userData.burglar = b.id;
+        v.hit.userData.burglar = b.id;
+        v.lastX = b.x; v.lastZ = b.z;
+        v.caughtT = 0;
+        scene.add(v.root);
+        burglars.set(b.id, v);
+      }
+      poseBurglar(v, b, dt, t);
+    }
+    for (const [id, v] of burglars) {
+      if (!seen.has(id)) { scene.remove(v.root); burglars.delete(id); }
+    }
+
+    // Trail.
+    const tr = round.trail.slice(-MAX_TRAIL);
+    const m4 = new THREE.Matrix4(), q = new THREE.Quaternion();
+    tr.forEach((p, i) => {
+      const age = (round.t - p.t) / 11;
+      const s = Math.max(0.05, 1 - age * age);
+      q.setFromEuler(new THREE.Euler(Math.PI / 2, 0, (p.x * 7 + p.z * 13) % TAU));
+      m4.compose(new THREE.Vector3(p.x + Math.sin(i * 3.1) * 0.15, 0.05, p.z + Math.cos(i * 2.3) * 0.15), q, new THREE.Vector3(s, s, s));
+      trail.setMatrixAt(i, m4);
+      trail.setColorAt(i, sprinkleCols[p.c % sprinkleCols.length]);
+    });
+    trail.count = tr.length;
+    trail.instanceMatrix.needsUpdate = true;
+    if (trail.instanceColor) trail.instanceColor.needsUpdate = true;
+
+    // Dropped sacks: sit a moment, then burst into candy.
+    for (let i = dropped.length - 1; i >= 0; i--) {
+      const d = dropped[i];
+      d.age += dt;
+      if (d.age < 0.45) {
+        d.g.position.y = Math.max(0.42, d.g.position.y - dt * 6);
+        d.g.rotation.z += dt * 2;
+      } else {
+        if (!d.burst) { d.burst = true; burstCandy(d.g.position.x, 0.6, d.g.position.z); }
+        const k = clamp((d.age - 0.45) / 0.25, 0, 1);
+        d.g.scale.setScalar(Math.max(0.01, 1 + k * 0.4 - k * k * 1.4));
+        if (k >= 1) { scene.remove(d.g); dropped.splice(i, 1); }
+      }
+    }
+
+    // Particles and words.
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.age += dt;
+      if (p.puff) {
+        p.m.position.y += p.vy * dt;
+        p.m.scale.setScalar(0.4 + p.age * 1.2);
+        p.m.material.opacity = 0.45 * (1 - p.age / p.life);
+      } else {
+        p.vy -= 9 * dt;
+        p.m.position.x += p.vx * dt;
+        p.m.position.y = Math.max(0.09, p.m.position.y + p.vy * dt);
+        p.m.position.z += p.vz * dt;
+        if (p.m.position.y <= 0.09) { p.vy = Math.abs(p.vy) * 0.4; p.vx *= 0.7; p.vz *= 0.7; }
+        p.m.scale.setScalar(Math.max(0.01, 1 - Math.max(0, p.age - p.life + 0.4) / 0.4));
+      }
+      if (p.age >= p.life) { scene.remove(p.m); particles.splice(i, 1); }
+    }
+    for (let i = words.length - 1; i >= 0; i--) {
+      const w = words[i];
+      w.age += dt;
+      w.s.position.y = w.y + ease(Math.min(1, w.age / w.life)) * 0.7;
+      w.s.material.opacity = Math.min(1, (w.life - w.age) / 0.3);
+      if (w.age >= w.life) { scene.remove(w.s); words.splice(i, 1); }
+    }
+
+    // Fireflies and mist.
+    for (const f of fireflies) {
+      const a = t * f.sp + f.ph;
+      f.s.position.set(f.x + Math.sin(a) * 1.4, f.y + Math.sin(a * 1.7) * 0.4, f.z + Math.cos(a * 0.8) * 1.1);
+      f.s.material.opacity = (0.35 + 0.65 * Math.max(0, Math.sin(a * 3.3))) * (1 - dawn);
+    }
+    for (const m of mists) {
+      m.m.position.x += m.speed * dt;
+      if (m.m.position.x > 22) m.m.position.x = -22;
+      m.m.lookAt(camera.position.x, m.m.position.y, camera.position.z);
+    }
+  }
+
+  function poseBurglar(v, b, dt, t) {
+    const sp = b.spot !== null && b.spot !== undefined ? SPOTS[b.spot] : null;
+    let x = b.x, z = b.z, y = 0;
+    let crouch = 0, walkSpeed = 0, armsUp = 0, holdHat = 0, lean = 0, faceCam = false;
+    v.bang.visible = false;
+    v.eep.visible = false;
+    const moving = b.state === 'enter' || b.state === 'sneak' || b.state === 'flee' || b.state === 'escape';
+    if (moving) {
+      walkSpeed = b.state === 'flee' ? 2.4 : b.state === 'escape' ? 2 : b.type === 'speedy' ? 1.7 : 1;
+      lean = b.state === 'flee' || b.state === 'escape' ? 0.25 : 0.15;
+      holdHat = b.state === 'flee' ? 1 : 0;
+      if (Math.random() < dt * (b.state === 'flee' ? 10 : 2)) puff(b.x, b.z);
+    }
+    if (b.state === 'hide' && sp) {
+      crouch = 1;
+      faceCam = true;
+      const tell = b.tell?.kind;
+      if (tell === 'peek') {
+        const k = Math.sin(clamp(1 - b.tell.left / 1.4, 0, 1) * Math.PI);
+        if (sp.peek > 0) { y = Math.max(0, sp.peek + 0.32 - 1.95) * k; crouch = 1 - k; }
+        else { x += 2.45 * ease(k); crouch = 0.4; }
+      }
+      if (tell === 'wobble' || tell === 'crunch') spots[sp.i].shake = 1;
+    }
+    if (b.state === 'caught') {
+      // Leap out into the light, arms up: "!"
+      const p = clamp(1 - b.timer / CAUGHT_SECS, 0, 1) * CAUGHT_SECS;
+      const k = clamp(p / 0.45, 0, 1);
+      let fx = b.fromX ?? b.x, fz = b.fromZ ?? b.z;
+      const via = b.caughtAt !== null && b.caughtAt !== undefined ? SPOTS[b.caughtAt].via : null;
+      if (via) {
+        if (k < 0.5) { const kk = k * 2; x = fx + (via[0] - fx) * kk; z = fz + (via[1] - fz) * kk; }
+        else { const kk = (k - 0.5) * 2; x = via[0] + (b.x - via[0]) * kk; z = via[1] + (b.z - via[1]) * kk; }
+      } else {
+        x = fx + (b.x - fx) * ease(k);
+        z = fz + (b.z - fz) * ease(k);
+      }
+      const hop = b.caughtAt !== null && b.caughtAt !== undefined && !via ? SPOTS[b.caughtAt].peek + 0.5 : 0.8;
+      y = Math.sin(k * Math.PI) * hop + (k >= 1 ? Math.abs(Math.sin(p * 9)) * 0.08 * Math.max(0, 1 - (p - 0.45)) : 0);
+      armsUp = 1;
+      faceCam = true;
+      v.bang.visible = true;
+      v.bang.position.y = 2.7 + Math.sin(t * 14) * 0.06;
+      v.eep.visible = p > 0.2;
+      if (v.sack.parent === v.body && p > 0.3) {
+        // Drop the sack: it falls and bursts into candy.
+        const wp = new THREE.Vector3();
+        v.sack.getWorldPosition(wp);
+        v.body.remove(v.sack);
+        v.sack.position.copy(wp);
+        scene.add(v.sack);
+        dropped.push({ g: v.sack, age: 0 });
+      }
+    }
+    if ((b.state === 'flee') && v.sack.parent === v.body) v.body.remove(v.sack);
+    v.root.position.set(x, 0, z);
+    v.body.position.y = y + (moving ? Math.abs(Math.sin(v.walk)) * 0.08 : Math.sin(t * 2.2 + b.id) * 0.015);
+    // Turn to face where he's going (or the camera while hiding / caught).
+    const dx = x - v.lastX, dz = z - v.lastZ;
+    let want = v.heading;
+    if (faceCam) want = Math.atan2(camera.position.x - x, camera.position.z - z) * 0.6;
+    else if (Math.hypot(dx, dz) > 1e-4) want = Math.atan2(dx, dz);
+    let d = want - v.heading;
+    while (d > Math.PI) d -= TAU;
+    while (d < -Math.PI) d += TAU;
+    v.heading += d * Math.min(1, dt * 8);
+    v.root.rotation.y = v.heading;
+    v.lastX = x; v.lastZ = z;
+    // Tiptoe: legs and arms swing; crouching squashes him down.
+    v.walk += dt * 9 * walkSpeed;
+    const sw = walkSpeed ? Math.sin(v.walk) : 0;
+    v.legL.rotation.x = sw * 0.7;
+    v.legR.rotation.x = -sw * 0.7;
+    v.body.rotation.x = lean;
+    const cs = 1 - crouch * 0.28;
+    v.body.scale.set(1 + crouch * 0.06, cs, 1 + crouch * 0.06);
+    v.armL.rotation.x = armsUp ? Math.PI * 0.9 + Math.sin(t * 20) * 0.1 : -sw * 0.8 - 0.3;
+    v.armR.rotation.x = armsUp ? Math.PI * 0.9 - Math.sin(t * 20) * 0.1 : holdHat ? Math.PI * 0.95 : sw * 0.8 - 0.6;
+    v.armL.rotation.z = armsUp ? 0.35 : 0;
+    v.armR.rotation.z = armsUp ? -0.35 : holdHat ? -0.25 : 0;
+    v.head.rotation.z = b.state === 'hide' ? Math.sin(t * 1.3 + b.id) * 0.12 : 0;
+  }
+
+  // ---- Events (sounds are in main.js) -----------------------------------------------
+
+  function onEvent(e, round) {
+    const at = (i) => spots[i];
+    switch (e.type) {
+      case 'tell': {
+        const sp = SPOTS[e.spot];
+        const top = at(e.spot).built.top;
+        if (e.kind === 'giggle') say('hee hee', sp.x + 0.6, Math.min(top, 3) + 0.5, sp.z + 0.4, { color: CANDY.grape, bg: CANDY.cream });
+        if (e.kind === 'crunch') {
+          say('crunch!', sp.x - 0.4, Math.min(top, 3) + 0.4, sp.z + 0.4, { color: CANDY.chocolate, bg: CANDY.vanilla });
+          burstCrumbs(sp.x, Math.min(top, 2), sp.z);
+        }
+        break;
+      }
+      case 'surprise': {
+        const sp = SPOTS[e.i];
+        say(SURPRISE_SAY[e.who], sp.out[0] + 0.4, 1.5, sp.out[1], { color: CANDY.blueberry, bg: CANDY.cream });
+        break;
+      }
+      case 'catch':
+        if (e.spot !== null) at(e.spot).shake = 1;
+        break;
+      case 'torch':
+        // The farmer's torch: a quick flash on him.
+        torch.L.position.set(e.x, 2.2, e.z + 1.2);
+        torch.level = 1;
+        break;
+      case 'fizz':
+        at(e.i).shake = 0.4;
+        break;
+      default:
+        break;
+    }
+    void round;
+  }
+
+  function burstCrumbs(x, y, z) {
+    for (let i = 0; i < 6; i++) {
+      const m = mesh(candyGeo, mat(CANDY.cookie), { x, y, z, sx: 0.6, sy: 0.6, sz: 0.6, cast: false });
+      scene.add(m);
+      const a = Math.random() * TAU;
+      particles.push({ m, vx: Math.cos(a) * 1.2, vy: 2 + Math.random() * 1.5, vz: Math.sin(a) * 1.2 + 0.6, life: 0.9, age: 0 });
+    }
+  }
+
+  // ---- Taps ---------------------------------------------------------------------------
+
+  const ray = new THREE.Raycaster();
+  const ndc = new THREE.Vector2();
+  /** What's under a tap at (px, py) in CSS pixels: a burglar in the open, or a spot. */
+  function hitTest(round, px, py) {
+    ndc.set((px / W) * 2 - 1, -(py / H) * 2 + 1);
+    ray.setFromCamera(ndc, camera);
+    const open = round.burglars.filter(inTheOpen).map((b) => burglars.get(b.id)?.hit).filter(Boolean);
+    const hb = ray.intersectObjects(open, false)[0];
+    if (hb) return { kind: 'burglar', id: hb.object.userData.burglar };
+    const hs = ray.intersectObjects(spots.map((s) => s.hitBox), false)[0];
+    if (hs) return { kind: 'spot', i: hs.object.userData.spot };
+    return null;
+  }
+
+  function setHover(hit) {
+    for (const sp of spots) sp.hoverOn = hit?.kind === 'spot' && hit.i === sp.p.i;
+  }
+
+  function render() {
+    composer.render();
+  }
+
+  return { resize, update, render, hitTest, onEvent, setHover, renderer };
+}
