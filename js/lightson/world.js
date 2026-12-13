@@ -34,7 +34,7 @@ const NIGHT = {
   dawnMid: mix(CANDY.sky, CANDY.grape, 0.35),
   fog: mix(mix(CANDY.blueberry, CANDY.grape, 0.25), CANDY.licorice, 0.62),
   // Thick fog on the big farm: moonlit, a little lighter, never white.
-  fogLit: mix(mix(mix(CANDY.blueberry, CANDY.grape, 0.25), CANDY.licorice, 0.62), mix(CANDY.sky, CANDY.grape, 0.45), 0.38),
+  fogLit: mix(mix(mix(CANDY.blueberry, CANDY.grape, 0.25), CANDY.licorice, 0.62), mix(CANDY.sky, CANDY.grape, 0.45), 0.3),
   grass: mix(EARTH.grassDark, CANDY.blueberry, 0.3),
   grassLit: mix(EARTH.grass, CANDY.sky, 0.15),
   path: mix(EARTH.soil, CANDY.blueberry, 0.3),
@@ -812,18 +812,18 @@ export function createWorld(canvas, { level = 1 } = {}) {
     trunks.castShadow = crowns.castShadow = true;
     scene.add(trunks, crowns);
     // Candy flowers along the path edge (they slide by as we walk).
-    const n = Math.round(FX * 2 * 3.5);
+    const n = Math.round(FX * 2 * 1.4);
     const stemGeo = new THREE.CylinderGeometry(0.025, 0.03, 1, 5);
     stemGeo.translate(0, 0.5, 0);
-    const headGeo = new THREE.SphereGeometry(0.13, 10, 8);
+    const headGeo = new THREE.SphereGeometry(0.08, 10, 8);
     const stems = new THREE.InstancedMesh(stemGeo, mat(mix(EARTH.leafDark, CANDY.blueberry, 0.2)), n);
     const heads = new THREE.InstancedMesh(headGeo, new THREE.MeshStandardMaterial({ roughness: 0.4 }), n);
     const cols = [CANDY.bubblegum, CANDY.lemon, CANDY.sky, CANDY.tangerine, CANDY.grape, CANDY.cream];
     for (let i = 0; i < n; i++) {
-      const x = -FX + Math.random() * FX * 2, z = 5.3 + Math.random() * 1.6, h = 0.3 + Math.random() * 0.35;
+      const x = -FX + Math.random() * FX * 2, z = 4.6 + Math.random() * 1.0, h = 0.18 + Math.random() * 0.2;
       m4.makeScale(1, h, 1).setPosition(x, 0, z);
       stems.setMatrixAt(i, m4);
-      m4.makeScale(1, 1, 1).setPosition(x, h + 0.08, z);
+      m4.makeScale(1, 1, 1).setPosition(x, h + 0.05, z);
       heads.setMatrixAt(i, m4);
       heads.setColorAt(i, c.set(cols[i % cols.length]));
     }
@@ -864,7 +864,7 @@ export function createWorld(canvas, { level = 1 } = {}) {
       p.m.position.set(x, p.y + Math.sin(t * 0.3 + p.ph) * 0.15, p.z);
       const d = camera.position.distanceTo(p.m.position);
       // Fade out right in front of our face (no flat cardboard), and at dawn.
-      p.m.material.opacity = 0.26 * p.k * clamp((d - 1.2) / 3.5, 0, 1) * (1 - dawn * 0.8);
+      p.m.material.opacity = 0.22 * p.k * clamp((d - 1.2) / 3.5, 0, 1) * (1 - dawn * 0.8);
     }
   }
 
