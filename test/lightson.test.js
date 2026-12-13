@@ -334,21 +334,31 @@ test('level 2, the big farm: a long strip of 16 spots, a longer night, 5 sacks a
 });
 
 test('level 2: the view strolls end to end and back; the little yard stays put', () => {
-  const s = R.newRound(seeded(1), { level: 2 });
-  s.t = 0;
-  assert.equal(R.walkerX(s), -R.WALK_X);
-  s.t = R.WALK_LOOP / 2;
-  assert.ok(Math.abs(R.walkerX(s) - R.WALK_X) < 1e-9);
-  s.t = R.WALK_LOOP;
-  assert.ok(Math.abs(R.walkerX(s) + R.WALK_X) < 1e-9);
-  // A gentle stroll: never more than 1.5 units a second.
-  for (let t = 0; t < 120; t += 0.5) {
-    s.t = t; const a = R.walkerX(s); s.t = t + 0.5;
-    assert.ok(Math.abs(R.walkerX(s) - a) <= 0.75);
+  const rng = seeded(1);
+  const s = playing(rng, { level: 2, guide: false });
+  assert.ok(Math.abs(R.walkerX(s) + R.WALK_X) < 0.1, "starts at one end");
+  let min = 0, max = -Infinity, prev = R.walkerX(s), turns = 0, dir = 1;
+  for (let i = 0; i < 110 / DT; i++) {
+    R.step(s, DT, rng);
+    const x = R.walkerX(s);
+    assert.ok(Math.abs(x - prev) <= R.WALK_SPEED * 1.5 * DT + 1e-9, 'a gentle stroll');
+    if (Math.sign(x - prev) && Math.sign(x - prev) !== dir) { turns++; dir = -dir; }
+    min = Math.min(min, x); max = Math.max(max, x); prev = x;
   }
-  const small = R.newRound(seeded(1));
-  small.t = 30;
+  assert.ok(max > R.WALK_X - 0.5, 'got to the far end');
+  assert.ok(turns >= 1, 'and turned back');
+  const small = run(R.newRound(rng), 30, rng);
   assert.equal(R.walkerX(small), 0);
+});
+
+test('level 2: when the guide shows a spot, the walk goes there and waits', () => {
+  const rng = seeded(84);
+  const s = playing(rng, { level: 2 });
+  for (let i = 0; i < 60 / DT && s.guide === null; i++) R.step(s, DT, rng);
+  assert.notEqual(s.guide, null);
+  run(s, 30, rng);
+  const want = Math.max(-R.WALK_X, Math.min(R.WALK_X, s.spots[s.guide].x));
+  assert.ok(Math.abs(R.walkerX(s) - want) < 0.6, `at ${R.walkerX(s)}, spot at ${want}`);
 });
 
 test('level 2: catching them all ends the night; at dawn the rest run off to the back', () => {

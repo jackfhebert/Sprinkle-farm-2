@@ -98,10 +98,32 @@ export const LEVELS = Object.freeze({
 });
 /** The level-2 walk: the view strolls from one end to the other and back, this far each way... */
 export const WALK_X = 22;
-/** ...taking this long for the round trip. */
-export const WALK_LOOP = 100;
+/** ...at this speed (units a second), slowing to turn round at each end. */
+export const WALK_SPEED = 1.3;
 /** Where the stroll has got to (x), or 0 on the little yard. */
-export const walkerX = (s) => (LEVELS[s.level]?.walk ? -WALK_X * Math.cos((2 * Math.PI * s.t) / WALK_LOOP) : 0);
+export const walkerX = (s) => s.wx ?? 0;
+
+// The stroll. When the guide shows a spot, we walk over to it and wait there,
+// so the arrow is always in sight.
+function stepWalk(s, dt) {
+  if (!LEVELS[s.level]?.walk) return;
+  const target = s.guide !== null ? Math.max(-WALK_X, Math.min(WALK_X, s.spots[s.guide].x)) : null;
+  let v;
+  if (target !== null) {
+    const d = target - s.wx;
+    v = Math.abs(d) < 0.3 ? 0 : Math.sign(d) * Math.min(WALK_SPEED * 1.5, Math.abs(d) * 1.2 + 0.4);
+    if (v) s.wdir = Math.sign(v);
+  } else {
+    if (s.wx >= WALK_X) s.wdir = -1;
+    if (s.wx <= -WALK_X) s.wdir = 1;
+    // Slow down near the end we're heading for.
+    const left = WALK_X - s.wx * s.wdir;
+    v = s.wdir * WALK_SPEED * Math.max(0.2, Math.min(1, left / 3));
+  }
+  // Ease into the new speed (no sudden lurches).
+  s.wv += (v - s.wv) * Math.min(1, dt * 2);
+  s.wx = Math.max(-WALK_X - 0.5, Math.min(WALK_X + 0.5, s.wx + s.wv * dt));
+}
 
 /**
  * The kinds of burglar.
@@ -143,6 +165,7 @@ export function newRound(rng = Math.random, { sacks = null, firstNight = false, 
     spots: L.spots,
     secs: L.secs,
     edge: L.yardW + 2.5,  // where burglars come in and run off
+    wx: L.walk ? -WALK_X : 0, wv: 0, wdir: 1, // the stroll (level 2)
     firstNight: Boolean(firstNight),
     easy: Boolean(easy),
     guideOn: Boolean(guide),
@@ -305,6 +328,7 @@ export function step(s, dt, rng = Math.random) {
   }
 
   for (const b of s.burglars) stepBurglar(s, b, dt, rng);
+  if (s.phase === 'play') stepWalk(s, dt);
   if (s.phase === 'play' && s.guideOn) stepGuide(s, dt);
   else if (s.guide !== null) { s.guide = null; s.events.push({ type: 'guideOff' }); }
 

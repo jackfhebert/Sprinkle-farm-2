@@ -18,7 +18,7 @@
 import * as THREE from '../vendor/three.min.js';
 import { CANDY, EARTH, CHARACTER, SPRINKLES } from '../art/palette.js';
 import { mix } from '../art/kit.js';
-import { LEVELS, LIGHT_SECS, CAUGHT_SECS, INTRO_SECS, WALK_X, WALK_LOOP, inTheOpen, walkerX } from './round.js';
+import { LEVELS, LIGHT_SECS, CAUGHT_SECS, INTRO_SECS, WALK_SPEED, inTheOpen, walkerX } from './round.js';
 
 const TAU = Math.PI * 2;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -874,13 +874,13 @@ export function createWorld(canvas, { level = 1 } = {}) {
     const fov = tall ? 64 : 50;
     if (camera.fov !== fov) { camera.fov = fov; camera.updateProjectionMatrix(); }
     const x = walkerX(round);
-    const speed = WALK_X * Math.sin((2 * Math.PI * round.t) / WALK_LOOP) * (2 * Math.PI / WALK_LOOP); // units a second
-    const walking = Math.min(1, Math.abs(speed) / 1.2);
+    const speed = round.wv ?? 0; // units a second
+    const walking = Math.min(1, Math.abs(speed) / WALK_SPEED);
     const bob = Math.sin(now * 0.0062) * 0.07 * walking;
     const k = ease(introP);
-    const ey = tall ? 6.2 : 3.8, ez = tall ? 13.5 : 10.8;
+    const ey = tall ? 5.4 : 3.8, ez = tall ? 11.8 : 10.8;
     camera.position.set(mix0(x - 6, x, k), mix0(30, ey + bob, k), mix0(40, ez, k));
-    camera.lookAt(x + speed * 2.2, mix0(2, tall ? -0.6 : 0.5, k), tall ? -4 : -2.6);
+    camera.lookAt(x + speed * 2.2, mix0(2, tall ? 0 : 0.5, k), tall ? -5.5 : -2.6);
     camX = x;
   }
 
