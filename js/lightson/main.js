@@ -86,7 +86,7 @@ function bigOpen() {
 const level = params.has('level') ? (params.get('level') === '2' ? 2 : 1) : embedded ? 1 : bigOpen() ? 2 : 1;
 if (level === 2) {
   $('introTitle').textContent = 'The big farm!';
-  $('introLine').textContent = "We're walking all round the big farm tonight. Watch out for burglars as we go!";
+  $('introLine').textContent = "We're sneaking all round the big farm tonight. Watch out for burglars as we go!";
 }
 function roundOptions() {
   const before = embedded ? (params.has('first') ? 0 : params.has('easy') ? 1 : 3) : nightsPlayed();

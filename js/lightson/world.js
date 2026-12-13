@@ -18,7 +18,7 @@
 import * as THREE from '../vendor/three.min.js';
 import { CANDY, EARTH, CHARACTER, SPRINKLES } from '../art/palette.js';
 import { mix } from '../art/kit.js';
-import { LEVELS, LIGHT_SECS, CAUGHT_SECS, INTRO_SECS, WALK_SPEED, FOG_BANKS, inTheOpen, walkerX, fogAt } from './round.js';
+import { LEVELS, LIGHT_SECS, CAUGHT_SECS, INTRO_SECS, WALK_SPEED, FOG_BANKS, BIG_BOUNDS, PATH, inTheOpen, walkerPos, fogAt } from './round.js';
 
 const TAU = Math.PI * 2;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -478,7 +478,15 @@ export function createWorld(canvas, { level = 1 } = {}) {
   const LV = LEVELS[level] ?? LEVELS[1];
   const SPOTS = LV.spots;
   const BIG = LV.walk;
-  const FX = LV.yardW + 3; // the fence down each side
+  const FX = LV.yardW + 3; // the fence down each side (the little yard)
+  // The big farm: a fence all round, the loop path inside it.
+  const BB = BIG_BOUNDS;
+  const pathDist = (x, z) => {
+    let best = Infinity;
+    for (const q of PATH) { const d = (q.x - x) ** 2 + (q.z - z) ** 2; if (d < best) best = d; }
+    return Math.sqrt(best);
+  };
+  const nearSpot = (x, z, r) => SPOTS.some((s) => Math.hypot(s.x - x, s.z - z) < (s.kind === 'barn' ? r + 1.6 : r));
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -545,7 +553,8 @@ export function createWorld(canvas, { level = 1 } = {}) {
   // -- Light: cool moonlight from behind-left, a soft sky fill.
   const hemi = new THREE.HemisphereLight(C(mix(CANDY.sky, CANDY.grape, 0.4)), C(mix(CANDY.blackberry, EARTH.leafDark, 0.3)), 0.5);
   scene.add(hemi);
-  const moonLight = new THREE.DirectionalLight(C(NIGHT.moon), 1.1);
+  // (the big farm is a little darker: lamps and lit windows matter more)
+  const moonLight = new THREE.DirectionalLight(C(NIGHT.moon), BIG ? 0.85 : 1.1);
   moonLight.position.set(-14, 22, -16);
   moonLight.castShadow = true;
   // Crisp moon shadows; a phone or tablet gets a lighter shadow map.
@@ -562,20 +571,23 @@ export function createWorld(canvas, { level = 1 } = {}) {
 
   // -- Ground: rolling grass, a dirt path, hills behind.
   {
-    const gw = BIG ? FX * 2 + 64 : 90;
-    const geo = new THREE.PlaneGeometry(gw, 70, Math.round(gw * 1.33), 90);
+    const gw = BIG ? BB.x1 - BB.x0 + 80 : 90, gd = BIG ? BB.z1 - BB.z0 + 80 : 70;
+    const geo = new THREE.PlaneGeometry(gw, gd, Math.round(gw * (BIG ? 1 : 1.33)), Math.round(gd * (BIG ? 1 : 1.3)));
     geo.rotateX(-Math.PI / 2);
+    if (BIG) geo.translate((BB.x0 + BB.x1) / 2, 0, (BB.z0 + BB.z1) / 2);
     const p = geo.attributes.position, colors = new Float32Array(p.count * 3);
     const grass = C(NIGHT.grass), lit = C(NIGHT.grassLit), path = C(NIGHT.path), c = new THREE.Color();
     for (let i = 0; i < p.count; i++) {
       const x = p.getX(i), z = p.getZ(i);
-      const out = Math.max(0, Math.abs(x) - FX) + Math.max(0, -z - 9) * 1.3;
+      // Hills rise beyond the fence (all round, on the big farm).
+      const out = BIG ? Math.max(0, x - BB.x1 - 3, BB.x0 - 3 - x) + Math.max(0, z - BB.z1 - 3, BB.z0 - 3 - z)
+        : Math.max(0, Math.abs(x) - FX) + Math.max(0, -z - 9) * 1.3;
       const y = Math.pow(out, 1.25) * 0.22 + Math.sin(x * 0.35) * Math.cos(z * 0.4) * 0.12 * Math.min(1, out);
       p.setY(i, y);
       // A dirt path from the front of the yard to the barn door.
       const pz = clamp((z - 7) / -9, 0, 1), px = mix0(1.5, -6.5, pz);
-      // (the big farm: a long path in front, where we walk)
-      const onPath = BIG ? clamp(1 - Math.abs(z - 7.2) / 1.4, 0, 1) * clamp(FX + 6 - Math.abs(x), 0, 1)
+      // (the big farm: the loop path we walk round)
+      const onPath = BIG ? clamp(1 - pathDist(x, z) / 1.5, 0, 1)
         : z > -1.2 && z < 8 ? clamp(1 - Math.abs(x - px) / 1.1, 0, 1) : 0;
       const n = (Math.sin(x * 1.7 + z * 0.9) + Math.sin(x * 0.6 - z * 1.9)) * 0.5;
       c.copy(grass).lerp(lit, 0.14 + n * 0.08).lerp(path, onPath * onPath * 0.55);
@@ -591,14 +603,23 @@ export function createWorld(canvas, { level = 1 } = {}) {
 
   // Distant candy hills.
   const hills = [[-40, -42, 22, mix(CANDY.grape, CANDY.blackberry, 0.5)], [10, -50, 30, mix(CANDY.blueberry, CANDY.blackberry, 0.55)], [52, -40, 20, mix(CANDY.bubblegum, CANDY.blackberry, 0.6)]];
-  if (BIG) hills.push([-75, -46, 26, mix(CANDY.mint, CANDY.blackberry, 0.6)], [85, -48, 28, mix(CANDY.grape, CANDY.blackberry, 0.55)]);
+  if (BIG) {
+    // Hills all the way round: we can look every way now.
+    hills.length = 0;
+    const cols = [CANDY.grape, CANDY.blueberry, CANDY.bubblegum, CANDY.mint, CANDY.sky].map((h) => mix(h, CANDY.blackberry, 0.55));
+    for (let i = 0; i < 14; i++) {
+      const a = (i / 14) * TAU + 0.2;
+      const r = 22 + (i % 3) * 6;
+      hills.push([Math.cos(a) * 110, Math.sin(a) * 75 - 2, r, cols[i % cols.length]]);
+    }
+  }
   hills.forEach(([x, z, r, col]) => {
     scene.add(mesh(new THREE.SphereGeometry(r, 36, 26), mat(col, { rough: 1 }), { x, y: -r * 0.55, z, sy: 0.55, cast: false }));
   });
 
   // -- Grass tufts that sway in the breeze (instanced).
   {
-    const n = Math.round(2600 * (FX * 2 + 2) / 32);
+    const n = BIG ? 16000 : Math.round(2600 * (FX * 2 + 2) / 32);
     const blade = grassTuft();
     const bladeMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85, side: THREE.DoubleSide, vertexColors: true });
     bladeMat.onBeforeCompile = (sh) => {
@@ -614,8 +635,10 @@ export function createWorld(canvas, { level = 1 } = {}) {
     const greens = [mix(EARTH.grassDark, CANDY.blueberry, 0.25), mix(EARTH.grass, CANDY.blueberry, 0.3), mix(EARTH.leaf, CANDY.blueberry, 0.3)];
     let k = 0;
     for (let tries = 0; k < n && tries < n * 4; tries++) {
-      const x = (Math.random() - 0.5) * (FX * 2 + 2), z = -8 + Math.random() * 18;
+      const x = BIG ? BB.x0 + Math.random() * (BB.x1 - BB.x0) : (Math.random() - 0.5) * (FX * 2 + 2);
+      const z = BIG ? BB.z0 + Math.random() * (BB.z1 - BB.z0) : -8 + Math.random() * 18;
       if (SPOTS.some((s) => Math.hypot(s.x - x, s.z - z) < (s.kind === 'barn' ? 3 : 1.4))) continue;
+      if (BIG && pathDist(x, z) < 1.3) continue;
       q.setFromEuler(new THREE.Euler((Math.random() - 0.5) * 0.4, Math.random() * TAU, (Math.random() - 0.5) * 0.4));
       const s = 0.55 + Math.random() * 0.6;
       m4.compose(new THREE.Vector3(x, 0, z), q, new THREE.Vector3(s, s, s));
@@ -634,12 +657,29 @@ export function createWorld(canvas, { level = 1 } = {}) {
     const stemGeo = new THREE.CylinderGeometry(0.04, 0.05, 1, 6);
     stemGeo.translate(0, 0.5, 0);
     const headGeo = new THREE.SphereGeometry(0.28, 22, 16);
-    const n = 5 * Math.round((FX * 2 + 2) / 32 * 30);
+    // Rows behind the little yard's fence; on the big farm, a field in the
+    // middle of the loop (not on the path, not on a spot).
+    const at = [];
+    if (BIG) {
+      for (let z = -5.5; z <= 1.6; z += 0.95) {
+        for (let x = -30; x <= 30; x += 0.85) {
+          const xx = x + (Math.round(z) % 2) * 0.4;
+          if (pathDist(xx, z) > 3.4 && !nearSpot(xx, z, 3.4)) at.push([xx, z]);
+        }
+      }
+    } else {
+      const m = 5 * Math.round((FX * 2 + 2) / 32 * 30);
+      for (let i = 0; i < m; i++) {
+        const row = i % 5;
+        at.push([-(FX + 1) + (Math.floor(i / 5) / (m / 5)) * (FX * 2 + 2) + (row % 2) * 0.5, -7.2 - row * 0.9]);
+      }
+    }
+    const n = at.length;
     const stems = new THREE.InstancedMesh(stemGeo, mat(mix(EARTH.leafDark, CANDY.blueberry, 0.2)), n);
     const tops = new THREE.InstancedMesh(headGeo, new THREE.MeshStandardMaterial({ roughness: 0.35 }), n);
     const m4 = new THREE.Matrix4(), c = new THREE.Color();
     for (let i = 0; i < n; i++) {
-      const row = i % 5, x = -(FX + 1) + (Math.floor(i / 5) / (n / 5)) * (FX * 2 + 2) + (row % 2) * 0.5, z = -7.2 - row * 0.9;
+      const [x, z] = at[i];
       const h = 0.8 + ((i * 7) % 5) * 0.12;
       m4.makeScale(1, h, 1).setPosition(x, 0, z);
       stems.setMatrixAt(i, m4);
@@ -653,20 +693,33 @@ export function createWorld(canvas, { level = 1 } = {}) {
     const wood = mat(mix(CANDY.cookie, CANDY.cream, 0.25), { rough: 0.8 });
     const postGeo = roundBox(0.18, 1.1, 0.18, 0.04);
     const posts = [];
-    for (let x = -FX; x <= FX + 0.01; x += 1.5) posts.push([x, -6.4]);
-    for (let z = -4.9; z <= 6; z += 1.5) posts.push([-FX, z], [FX, z]);
+    if (BIG) {
+      // All the way round the big farm.
+      for (let x = BB.x0; x <= BB.x1 + 0.01; x += 1.5) posts.push([x, BB.z0], [x, BB.z1]);
+      for (let z = BB.z0 + 1.5; z < BB.z1; z += 1.5) posts.push([BB.x0, z], [BB.x1, z]);
+    } else {
+      for (let x = -FX; x <= FX + 0.01; x += 1.5) posts.push([x, -6.4]);
+      for (let z = -4.9; z <= 6; z += 1.5) posts.push([-FX, z], [FX, z]);
+    }
     const pInst = new THREE.InstancedMesh(postGeo, wood, posts.length);
     posts.forEach(([x, z], i) => pInst.setMatrixAt(i, new THREE.Matrix4().setPosition(x, 0.55, z)));
     pInst.castShadow = pInst.receiveShadow = true;
     scene.add(pInst);
     for (const y of [0.45, 0.85]) {
+      if (BIG) {
+        const w = BB.x1 - BB.x0, d = BB.z1 - BB.z0, cx = (BB.x0 + BB.x1) / 2, cz = (BB.z0 + BB.z1) / 2;
+        for (const z of [BB.z0, BB.z1]) scene.add(mesh(new THREE.BoxGeometry(w, 0.09, 0.07), wood, { x: cx, y, z }));
+        for (const x of [BB.x0, BB.x1]) scene.add(mesh(new THREE.BoxGeometry(0.07, 0.09, d), wood, { x, y, z: cz }));
+        continue;
+      }
       scene.add(mesh(new THREE.BoxGeometry(FX * 2, 0.09, 0.07), wood, { y, z: -6.4 }));
       for (const sx of [-1, 1]) scene.add(mesh(new THREE.BoxGeometry(0.07, 0.09, 12.4), wood, { x: sx * FX, y, z: 0.1 }));
     }
   }
 
   // -- The farmhouse with its glowing windows, far back (the big farm has two).
-  for (const hx of BIG ? [-14, 17] : [0.5]) {
+  // (the big farm: two at the back, one at the front, just over the fence, facing in)
+  for (const [hx, hz, hr] of BIG ? [[-14, BB.z0 - 6, 0], [17, BB.z0 - 6, 0], [3, BB.z1 + 6, Math.PI]] : [[0.5, -11, 0]]) {
     const house = new THREE.Group();
     house.add(mesh(roundBox(5, 3.2, 3.4, 0.12), mat(mix(CANDY.cream, CANDY.vanilla, 0.4)), { y: 1.6 }));
     house.add(mesh(new THREE.CylinderGeometry(3.1, 3.1, 3.8, 3), mat(CANDY.strawberry, { rough: 0.6 }), { y: 3.98, rx: -Math.PI / 2, sz: 0.5 }));
@@ -677,10 +730,11 @@ export function createWorld(canvas, { level = 1 } = {}) {
       house.add(mesh(new THREE.BoxGeometry(1.05, 0.1, 0.12), mat(CANDY.cream), { x, y: y - 0.45, z: 1.75 }));
     }
     house.add(mesh(roundBox(0.9, 1.6, 0.1, 0.04), mat(CANDY.berryRed), { y: 0.8, z: 1.72 }));
-    house.position.set(hx, 0, -11);
+    house.position.set(hx, 0, hz);
+    house.rotation.y = hr;
     scene.add(house);
     const glow = new THREE.PointLight(C(NIGHT.window), 3, 8, 1.6);
-    glow.position.set(hx, 2, -8.8);
+    glow.position.set(hx, 2, hz + Math.cos(hr) * 2.2);
     scene.add(glow);
   }
 
@@ -690,12 +744,18 @@ export function createWorld(canvas, { level = 1 } = {}) {
   const spots = SPOTS.map((p) => {
     const built = BUILD[p.kind]();
     const g = built.group;
+    // (turned to face the path on the big farm: ry)
+    const ry = p.ry ?? 0, cr = Math.cos(ry), sr = Math.sin(ry);
+    const turn = (ox, oz) => [ox * cr + oz * sr, -ox * sr + oz * cr];
     g.position.set(p.x, 0, p.z);
+    g.rotation.y = ry;
     scene.add(g);
     // The lamp: on a post, or on the building.
-    const lx = p.x + built.lamp[0], ly = built.lamp[1], lz = p.z + built.lamp[2];
+    const [lox, loz] = turn(built.lamp[0], built.lamp[2]);
+    const lx = p.x + lox, ly = built.lamp[1], lz = p.z + loz;
     const lamp = new THREE.Group();
     lamp.position.set(lx, 0, lz);
+    lamp.rotation.y = ry;
     scene.add(lamp);
     const iron = mat(mix(CANDY.licorice, CANDY.blueberry, 0.25), { rough: 0.4, metal: 0.4 });
     if (built.post) {
@@ -718,7 +778,8 @@ export function createWorld(canvas, { level = 1 } = {}) {
     housing.add(bulbGlow);
     // The beam: a soft cone of light down to the ground.
     const target = new THREE.Vector3(p.out[0], 0, p.out[1]);
-    const from = new THREE.Vector3(lx + (built.post ? -0.42 : 0), ly, lz);
+    const [hox, hoz] = turn(built.post ? -0.42 : 0, 0);
+    const from = new THREE.Vector3(lx + hox, ly, lz + hoz);
     const len = from.distanceTo(target);
     const beamGeo = new THREE.ConeGeometry(Math.min(2.6, len * 0.55), len, 32, 1, true);
     beamGeo.translate(0, -len / 2, 0);
@@ -749,6 +810,7 @@ export function createWorld(canvas, { level = 1 } = {}) {
     // A big invisible box to tap.
     const hitBox = new THREE.Mesh(new THREE.BoxGeometry(p.kind === 'barn' ? 5 : 2.8, built.top + 0.6, p.kind === 'barn' ? 4 : 2.6), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, colorWrite: false }));
     hitBox.position.set(p.x, (built.top + 0.6) / 2, p.z);
+    hitBox.rotation.y = ry;
     hitBox.userData.spot = p.i;
     scene.add(hitBox);
     return { p, g, built, bulb, bulbMat, bulbGlow, beam, beamMat, pool, moths, from, target, hitBox, level: 0, shake: 0, surprise: null, surpriseSay: null, hover: 0 };
@@ -774,10 +836,10 @@ export function createWorld(canvas, { level = 1 } = {}) {
   const fireflies = [];
   {
     const tex = glowTex;
-    for (let i = 0; i < Math.round(34 * (FX * 2) / 30); i++) {
+    for (let i = 0; i < (BIG ? 140 : 34); i++) {
       const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, color: C(mix(CANDY.lime, CANDY.lemon, 0.5)), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
       s.scale.set(0.28, 0.28, 1);
-      const f = { s, x: (Math.random() - 0.5) * FX * 2, z: -8 + Math.random() * 16, y: 0.4 + Math.random() * 2.2, ph: Math.random() * TAU, sp: 0.3 + Math.random() * 0.5 };
+      const f = { s, x: BIG ? BB.x0 + Math.random() * (BB.x1 - BB.x0) : (Math.random() - 0.5) * FX * 2, z: BIG ? BB.z0 + Math.random() * (BB.z1 - BB.z0) : -8 + Math.random() * 16, y: 0.4 + Math.random() * 2.2, ph: Math.random() * TAU, sp: 0.3 + Math.random() * 0.5 };
       scene.add(s);
       fireflies.push(f);
     }
@@ -790,7 +852,7 @@ export function createWorld(canvas, { level = 1 } = {}) {
   {
     const tex = mistTexture();
     [[0.25, 0.2, 0.02], [0.6, 0.14, -0.03]].forEach(([y, opacity, speed], li) => {
-      const m = new THREE.Mesh(new THREE.PlaneGeometry(FX * 2 + 30, 40), new THREE.ShaderMaterial({
+      const m = new THREE.Mesh(BIG ? new THREE.PlaneGeometry(BB.x1 - BB.x0 + 30, BB.z1 - BB.z0 + 24) : new THREE.PlaneGeometry(60, 40), new THREE.ShaderMaterial({
         transparent: true, depthWrite: false, fog: false,
         uniforms: {
           map: { value: tex }, time, speed: { value: speed }, seed: { value: li * 0.37 }, opacity: { value: opacity },
@@ -805,7 +867,9 @@ export function createWorld(canvas, { level = 1 } = {}) {
             vec2 uv = vw.xz * 0.045 + vec2(time * speed, seed);
             float n = texture2D(map, uv).r * 1.4 + texture2D(map, uv * 2.3 + vec2(-time * speed * 0.7, seed * 2.0)).r * 0.8;
             n = smoothstep(0.55, 1.15, n); // thin wisps, with grass showing between
-            float edge = smoothstep(${(FX + 15).toFixed(1)}, ${(FX - 1).toFixed(1)}, abs(vw.x)) * smoothstep(-22.0, -9.0, vw.z) * smoothstep(20.0, 9.0, vw.z);
+            float edge = ${BIG
+              ? `smoothstep(${(BB.x1 + 12).toFixed(1)}, ${(BB.x1 - 2).toFixed(1)}, abs(vw.x)) * smoothstep(${(BB.z0 - 10).toFixed(1)}, ${(BB.z0 + 2).toFixed(1)}, vw.z) * smoothstep(${(BB.z1 + 10).toFixed(1)}, ${(BB.z1 - 2).toFixed(1)}, vw.z)`
+              : 'smoothstep(30.0, 14.0, abs(vw.x)) * smoothstep(-22.0, -9.0, vw.z) * smoothstep(20.0, 9.0, vw.z)'};
             float glow = 0.0;
             for (int i = 0; i < ${SPOTS.length}; i++) { vec2 d = vw.xz - lamps[i].xz; glow += levels[i] * exp(-dot(d, d) / 7.0); }
             glow = clamp(glow, 0.0, 1.0);
@@ -814,7 +878,7 @@ export function createWorld(canvas, { level = 1 } = {}) {
           }`,
       }));
       m.rotation.x = -Math.PI / 2;
-      m.position.set(0, y, -1);
+      if (BIG) m.position.set((BB.x0 + BB.x1) / 2, y, (BB.z0 + BB.z1) / 2); else m.position.set(0, y, -1);
       m.renderOrder = 4 + li;
       scene.add(m);
       mists.push(m);
@@ -837,12 +901,16 @@ export function createWorld(canvas, { level = 1 } = {}) {
   let fogK = 0;
   if (BIG) {
     // Gumdrop trees in the dark beyond the crops and past the fence ends.
+    // Gumdrop trees all round, just beyond the fence: we see them whichever way we turn.
     const trees = [];
-    for (let i = 0; i < 90; i++) {
-      const x = (Math.random() - 0.5) * (FX * 2 + 30), z = -12.5 - Math.random() * 14;
-      trees.push([x, z, 0.8 + Math.random() * 0.7]);
+    for (let i = 0; i < 170; i++) {
+      const a = Math.random() * TAU;
+      const ex = Math.cos(a), ez = Math.sin(a);
+      // Out to the fence's edge along this way, then a bit further.
+      const k = Math.min(Math.abs((ex > 0 ? BB.x1 : BB.x0) / (ex || 1e-6)), Math.abs((ez > 0 ? BB.z1 : BB.z0 + 1.5) / (ez || 1e-6)));
+      const r = k + 3 + Math.random() * 14;
+      trees.push([ex * r, ez * r - 1.5, 0.8 + Math.random() * 0.7]);
     }
-    for (const sx of [-1, 1]) for (let i = 0; i < 10; i++) trees.push([sx * (FX + 3 + Math.random() * 10), -6 + Math.random() * 16, 0.8 + Math.random() * 0.6]);
     const trunkGeo = new THREE.CylinderGeometry(0.16, 0.24, 2.2, 40);
     trunkGeo.translate(0, 1.1, 0);
     const crownGeo = new THREE.SphereGeometry(1.4, 30, 22);
@@ -860,7 +928,7 @@ export function createWorld(canvas, { level = 1 } = {}) {
     trunks.castShadow = crowns.castShadow = true;
     scene.add(trunks, crowns);
     // Candy flowers along the path edge (they slide by as we walk).
-    const n = Math.round(FX * 2 * 1.4);
+    const n = 420;
     const stemGeo = new THREE.CylinderGeometry(0.025, 0.03, 1, 5);
     stemGeo.translate(0, 0.5, 0);
     const headGeo = new THREE.SphereGeometry(0.08, 12, 9);
@@ -868,7 +936,9 @@ export function createWorld(canvas, { level = 1 } = {}) {
     const heads = new THREE.InstancedMesh(headGeo, new THREE.MeshStandardMaterial({ roughness: 0.4 }), n);
     const cols = [CANDY.bubblegum, CANDY.lemon, CANDY.sky, CANDY.tangerine, CANDY.grape, CANDY.cream];
     for (let i = 0; i < n; i++) {
-      const x = -FX + Math.random() * FX * 2, z = 4.6 + Math.random() * 1.0, h = 0.18 + Math.random() * 0.2;
+      // On either edge of the path, every so often.
+      const q = PATH[Math.floor(Math.random() * PATH.length)], side = Math.random() < 0.5 ? -1 : 1, off = 1.6 + Math.random() * 0.8;
+      const x = q.x + q.tz * side * off, z = q.z - q.tx * side * off, h = 0.18 + Math.random() * 0.2;
       m4.makeScale(1, h, 1).setPosition(x, 0, z);
       stems.setMatrixAt(i, m4);
       m4.makeScale(1, 1, 1).setPosition(x, h + 0.05, z);
@@ -888,12 +958,12 @@ export function createWorld(canvas, { level = 1 } = {}) {
       puffs.push({ m, x, z, y: 0.6 + Math.random() * 2.6, ph: Math.random() * TAU, k: fogAt(level, x) });
     };
     for (const [cx, w] of FOG_BANKS) {
-      for (let i = 0; i < 50; i++) {
+      for (let i = 0; i < 70; i++) {
         const x = cx + (Math.random() - 0.5) * w * 1.9;
-        add(x, i % 2 ? 3 + Math.random() * 9 : -7 + Math.random() * 10); // half by the path, half in the yard
+        add(x, BB.z0 + 2 + Math.random() * (BB.z1 - BB.z0 - 4));
       }
     }
-    for (let i = 0; i < 40; i++) add(-FX + Math.random() * FX * 2, -7 + Math.random() * 18); // a little everywhere
+    for (let i = 0; i < 50; i++) add(BB.x0 + Math.random() * (BB.x1 - BB.x0), BB.z0 + Math.random() * (BB.z1 - BB.z0)); // a little everywhere
   }
   function stepFog(round, t, dt) {
     if (!BIG) return;
@@ -1025,20 +1095,42 @@ export function createWorld(canvas, { level = 1 } = {}) {
 
   // The big farm: we stroll along the path in front, looking into the farm
   // and a little ahead, with a gentle bob as we walk.
-  let camX = 0;
-  function walkCamera(round, introP, now) {
+  // The big farm: we walk round the path at eye height, looking where we're
+  // going, turning the corners, with a gentle step bob. When the guide shows
+  // a spot, we stop there and turn to look at it.
+  let camX = 0, camZ = 0, camYaw = null, stepPhase = 0;
+  function walkCamera(round, introP, now, dt) {
     const tall = camera.aspect < 1;
-    const fov = tall ? 64 : 50;
+    const fov = tall ? 76 : 62;
     if (camera.fov !== fov) { camera.fov = fov; camera.updateProjectionMatrix(); }
-    const x = walkerX(round);
-    const speed = round.wv ?? 0; // units a second
-    const walking = Math.min(1, Math.abs(speed) / WALK_SPEED);
-    const bob = Math.sin(now * 0.0062) * 0.07 * walking;
+    const w = walkerPos(round);
+    const speed = Math.abs(round.wv ?? 0);
+    const walking = Math.min(1, speed / WALK_SPEED);
+    // Which way to look: ahead along the path, or at the spot the guide shows.
+    let lx = w.tx, lz = w.tz;
+    if (round.guide !== null && round.guide !== undefined && speed < 0.5) {
+      const sp = SPOTS[round.guide];
+      const dx = sp.x - w.x, dz = sp.z - w.z, dl = Math.hypot(dx, dz) || 1;
+      lx = dx / dl; lz = dz / dl;
+    }
+    const want = Math.atan2(lx, lz);
+    if (camYaw === null) camYaw = want;
+    let d = want - camYaw;
+    while (d > Math.PI) d -= TAU;
+    while (d < -Math.PI) d += TAU;
+    camYaw += d * Math.min(1, dt * 2.2);
+    const fx = Math.sin(camYaw), fz = Math.cos(camYaw);
+    // Steps: a bob up and down, and a little sway side to side.
+    stepPhase += speed * dt * 2.4;
+    const bob = Math.abs(Math.sin(stepPhase)) * 0.07 * walking;
+    const sway = Math.sin(stepPhase) * 0.035 * walking;
+    const eye = tall ? 2.5 : 2.15;
+    const ex = w.x + fz * sway, ez = w.z - fx * sway;
+    // The swoop in: from high up behind us, down to eye height.
     const k = ease(introP);
-    const ey = tall ? 4.8 : 3.1, ez = tall ? 11.4 : 10.2;
-    camera.position.set(mix0(x - 6, x, k), mix0(30, ey + bob, k), mix0(40, ez, k));
-    camera.lookAt(x + speed * 2.2, mix0(2, tall ? 0 : 0.5, k), tall ? -5.5 : -2.6);
-    camX = x;
+    camera.position.set(mix0(ex - fx * 10, ex, k), mix0(16, eye + bob, k), mix0(ez - fz * 10, ez, k));
+    camera.lookAt(ex + fx * 10, mix0(0, eye - 0.9, k), ez + fz * 10);
+    camX = w.x; camZ = w.z;
   }
 
   // ---- Per frame ----------------------------------------------------------------------
@@ -1047,10 +1139,10 @@ export function createWorld(canvas, { level = 1 } = {}) {
     time.value = now / 1000;
     const t = time.value;
     const introP = round.phase === 'intro' ? clamp(round.introT / INTRO_SECS, 0, 1) : 1;
-    if (BIG) walkCamera(round, introP, now); else cameraFor(introP, now);
-    // Moonlight shadows only cover so much: keep them round where we're looking.
-    moonLight.position.x = -14 + camX;
-    moonLight.target.position.set(camX, 0, 0);
+    if (BIG) walkCamera(round, introP, now, dt); else cameraFor(introP, now);
+    // Moonlight shadows only cover so much: keep them round where we are.
+    moonLight.position.set(-14 + camX, 22, -16 + camZ);
+    moonLight.target.position.set(camX, 0, camZ);
 
     // Dawn: the last stretch of the night warms the sky and fades the stars.
     const night = round.t / round.secs;
@@ -1058,7 +1150,7 @@ export function createWorld(canvas, { level = 1 } = {}) {
     skyU.dawn.value = dawn;
     starFade.value = 0.6 * (1 - dawn);
     halo.material.opacity = 0.55 * (1 - dawn * 0.7);
-    hemi.intensity = 0.5 + dawn * 1.4;
+    hemi.intensity = (BIG ? 0.38 : 0.5) + dawn * 1.4;
     renderer.toneMappingExposure = 1.0 + dawn * 0.3;
     scene.fog.color.copy(C(NIGHT.fog)).lerp(C(NIGHT.dawnMid), dawn * 0.5);
 
@@ -1242,7 +1334,11 @@ export function createWorld(canvas, { level = 1 } = {}) {
           const up = clamp(want / tall, hidden, 1);
           sy = hidden + (up - hidden) * k;
           y = Math.max(0, (want - tall) / BURGLAR_SIZE) * k;
-        } else { x += 2.45 * ease(k); sy = 0.85; }
+        } else {
+          // (leans out round the side: the spot's own sideways)
+          const r = sp.ry ?? 0;
+          x += 2.45 * ease(k) * Math.cos(r); z -= 2.45 * ease(k) * Math.sin(r); sy = 0.85;
+        }
       }
       if (tell === 'wobble' || tell === 'crunch') spots[sp.i].shake = 1;
     }

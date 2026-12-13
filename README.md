@@ -98,14 +98,19 @@ Live at **https://jackfhebert.github.io/Sprinkle-farm-2/**, published from
   comes back if nobody has been caught for 15 seconds, and the burglar it
   points at stays put until he's caught.
   **Level 2, the big farm**: once a night ends with every sack back, the
-  next nights are on a farm eight times as wide, with 23 hiding spots, two
-  farmhouses, gumdrop trees beyond the fields and 5 burglars (two about at
-  once). The view strolls along the path in front by itself, end to end and
-  back, so only part of the farm is in sight at a time; it walks into and
-  out of three banks of thick fog (big drifting clouds, a hazy sky, lamps
-  glowing through). When the guide shows a spot, the walk goes there and
-  waits. Burglars creep in from the fields at the back. The night lasts
-  2 minutes 20. Taps work just the same.
+  next nights are on the big farm: we walk (by ourselves, at eye height,
+  like sneaking round in Thief) along a winding loop path round the farm,
+  with 22 hiding spots facing the path on both sides, a candy field in the
+  middle, a fence, farmhouses and gumdrop trees all round. The view looks
+  where we're going, turns the corners and bobs a little with each step;
+  it walks into and out of three banks of thick fog (big drifting clouds,
+  a hazy sky, lamps glowing through). When the guide shows a spot, the
+  walk goes there (the short way) and turns to look at it. 5 burglars, two
+  about at once, creep in over the nearest fence and run off that way. The
+  night lasts 2 minutes 20. Taps work just the same.
+  Burglars aren't daft: they never head for a spot whose lamp is on, and
+  never step into a lamp's light; they wait at the edge for it to go out
+  (or go elsewhere). Switching a lamp on right by one still catches him.
   On the farm, once a farm has reached its second island, every 2nd or 3rd
   burglar asks "Catch him?" (at least 3 minutes apart, and never while a
   Round-Up offer is waiting). Yes opens Lights On! over the farm, which

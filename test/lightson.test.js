@@ -311,57 +311,61 @@ test('any night: the guide only comes when nobody has been caught for a while', 
   assert.ok(h, 'points at someone hiding');
 });
 
-test('level 2, the big farm: a long strip of 23 spots, a longer night, 5 sacks and two burglars at once', () => {
+test('level 2, the big farm: spots along both sides of a loop path, facing it; a longer night, 5 sacks, two at once', () => {
   const L = R.LEVELS[2];
-  assert.equal(L.spots.length, 23);
+  assert.equal(L.spots.length, 22);
+  assert.ok(R.PATH_LEN > 150, 'a long walk round');
+  const B = R.BIG_BOUNDS;
+  let inside = 0;
   for (const p of L.spots) {
-    assert.ok(Math.abs(p.x) < L.yardW && Math.abs(p.z) < R.YARD_D, `${p.kind} at ${p.x} on the farm`);
-    assert.ok(p.hide[1] < p.z, `${p.kind}: hides behind`);
-    assert.ok(Math.abs(p.out[0]) < L.yardW && p.out[1] > p.hide[1], `${p.kind}: leaps out in front`);
+    const at = R.nearestOnPath(p.x, p.z).dist;
+    assert.ok(at > 3.5, `${p.i} ${p.kind}: off the path`);
+    assert.ok(R.nearestOnPath(...p.hide).dist > at, `${p.i} ${p.kind}: hides on the far side from the path`);
+    assert.ok(R.nearestOnPath(...p.out).dist < at, `${p.i} ${p.kind}: leaps out towards the path`);
+    for (const q of [[p.x, p.z], p.hide, p.out]) assert.ok(q[0] > B.x0 + 1 && q[0] < B.x1 - 1 && q[1] > B.z0 + 1 && q[1] < B.z1 - 1, `${p.i}: inside the fence`);
+    if (Math.hypot(p.x, p.z + 1.5) < Math.hypot(R.pathAt(p.pathD).x, R.pathAt(p.pathD).z + 1.5)) inside++;
   }
-  // No two spots on top of each other.
-  for (const a of L.spots) for (const b of L.spots) if (a !== b) assert.ok(Math.hypot(a.x - b.x, a.z - b.z) > 3.5, `${a.i} and ${b.i}`);
+  assert.ok(inside >= 8 && inside <= 14, `both sides of the path (${inside} inside)`);
+  for (const a of L.spots) for (const b of L.spots) if (a !== b) assert.ok(Math.hypot(a.x - b.x, a.z - b.z) > 5, `${a.i} and ${b.i}`);
   const rng = seeded(81);
   const s = playing(rng, { level: 2 });
   assert.equal(s.level, 2);
   assert.equal(s.total, 5);
-  assert.equal(s.lamps.length, 23);
+  assert.equal(s.lamps.length, 22);
   run(s, 12, rng);
   assert.equal(s.burglars.length, 2, 'two about at once');
-  // They creep in from the fields at the back, not the sides.
-  for (const b of s.burglars) assert.ok(b.state !== 'enter' || b.z < 0);
   assert.equal(R.newRound(rng, { level: 7 }).level, 1, 'an unknown level is the little yard');
 });
 
-test('level 2: the view strolls end to end and back; the little yard stays put', () => {
+test('level 2: we walk on round the loop, steadily, along the path; the little yard stays put', () => {
   const rng = seeded(1);
   const s = playing(rng, { level: 2, guide: false });
-  assert.ok(Math.abs(R.walkerX(s) + R.WALK_X) < 0.1, "starts at one end");
-  let min = 0, max = -Infinity, prev = R.walkerX(s), turns = 0, dir = 1;
-  for (let i = 0; i < 150 / DT; i++) {
+  let prev = R.walkerPos(s), walked = 0;
+  for (let i = 0; i < 100 / DT; i++) {
     R.step(s, DT, rng);
-    const x = R.walkerX(s);
-    assert.ok(Math.abs(x - prev) <= R.WALK_SPEED * 1.5 * DT + 1e-9, 'a gentle stroll');
-    if (Math.sign(x - prev) && Math.sign(x - prev) !== dir) { turns++; dir = -dir; }
-    min = Math.min(min, x); max = Math.max(max, x); prev = x;
+    const w = R.walkerPos(s);
+    const stepLen = Math.hypot(w.x - prev.x, w.z - prev.z);
+    assert.ok(stepLen <= R.WALK_SPEED * 1.5 * DT + 1e-6, 'a gentle walk');
+    assert.ok(R.nearestOnPath(w.x, w.z).dist < 0.3, 'on the path');
+    walked += stepLen;
+    prev = w;
   }
-  assert.ok(max > R.WALK_X - 0.5, 'got to the far end');
-  assert.ok(turns >= 1, 'and turned back');
+  assert.ok(walked > 100 * R.WALK_SPEED * 0.9, `kept walking (${walked.toFixed(1)})`);
   const small = run(R.newRound(rng), 30, rng);
   assert.equal(R.walkerX(small), 0);
 });
 
-test('level 2: when the guide shows a spot, the walk goes there and waits', () => {
+test('level 2: when the guide shows a spot, the walk goes there (the short way) and waits', () => {
   const rng = seeded(84);
   const s = playing(rng, { level: 2 });
   for (let i = 0; i < 60 / DT && s.guide === null; i++) R.step(s, DT, rng);
   assert.notEqual(s.guide, null);
-  run(s, 30, rng);
-  const want = Math.max(-R.WALK_X, Math.min(R.WALK_X, s.spots[s.guide].x));
-  assert.ok(Math.abs(R.walkerX(s) - want) < 0.6, `at ${R.walkerX(s)}, spot at ${want}`);
+  run(s, 40, rng);
+  const w = R.walkerPos(s), want = R.pathAt(s.spots[s.guide].pathD);
+  assert.ok(Math.hypot(w.x - want.x, w.z - want.z) < 0.8, `by the spot`);
 });
 
-test('level 2: catching them all ends the night; at dawn the rest run off to the back', () => {
+test('level 2: catching them all ends the night; at dawn the rest run off over the fence', () => {
   const rng = seeded(82);
   const s = playing(rng, { level: 2 });
   let end = null;
@@ -379,7 +383,34 @@ test('level 2: catching them all ends the night; at dawn the rest run off to the
   }
   assert.equal(end2.caught, 0);
   assert.ok(s2.t >= R.LEVELS[2].secs - 1e-6, 'a longer night');
-  for (const b of s2.burglars) assert.ok(b.z < -R.YARD_D, 'ran off to the back');
+  const B = R.BIG_BOUNDS;
+  for (const b of s2.burglars) assert.ok(b.x <= B.x0 || b.x >= B.x1 || b.z <= B.z0 || b.z >= B.z1, 'ran off over the fence');
+});
+
+test('burglars are not daft: they never walk into the light, and never head for a lit spot', () => {
+  for (const level of [1, 2]) {
+    for (const seed of [101, 102, 103]) {
+      const rng = seeded(seed);
+      const s = playing(rng, { level, guide: false });
+      for (let i = 0; i < 70 / DT; i++) {
+        // Keep switching on the lamp just ahead of whoever is walking (but not on top of him).
+        const b = s.burglars.find((x) => x.state === 'sneak' && x.goal !== null);
+        if (b && i % 20 === 0) {
+          const g = s.spots[b.goal];
+          if (Math.hypot(b.x - g.hide[0], b.z - g.hide[1]) > R.TORCH_DIST + 1.5 && !(s.lamps[g.i].on > 0)) R.tapSpot(s, g.i);
+        }
+        const before = s.burglars.map((x) => [x.state, R.lightAt(s, x.x, x.z)]);
+        R.step(s, DT, rng);
+        s.burglars.forEach((x, k) => {
+          if (!before[k] || (x.state !== 'sneak' && x.state !== 'enter')) return;
+          const now = R.lightAt(s, x.x, x.z);
+          assert.ok(now <= 0 || now < before[k][1] + 1e-9, `level ${level}: stepped into the light`);
+          if (x.goal !== null && x.goal !== undefined) assert.ok(!(s.lamps[x.goal].on > 0) || s.lamps[x.goal].on > R.LIGHT_SECS - DT * 1.5, 'heading for a lit spot');
+        });
+        R.takeEvents(s);
+      }
+    }
+  }
 });
 
 test('farm: a night with every sack back opens the big farm (level 2) for good, and it is saved', async () => {
@@ -405,7 +436,7 @@ test('level 2: banks of thick fog along the walk, a little mist between, none on
   assert.ok(R.fogAt(2, between) < 0.5 && R.fogAt(2, between) > 0);
   assert.equal(R.fogAt(1, R.FOG_BANKS[0][0]), 0);
   // The walk goes through every bank.
-  for (const [c] of R.FOG_BANKS) assert.ok(Math.abs(c) < R.WALK_X);
+  for (const [c] of R.FOG_BANKS) assert.ok(R.PATH.some((p) => Math.abs(p.x - c) < 1));
 });
 
 test('one lamp at a time: switching one on switches the others off, ready to tap again', () => {
