@@ -32,10 +32,10 @@ const NIGHT = {
   skyLow: mix(CANDY.grape, CANDY.bubblegum, 0.35),
   dawnLow: mix(CANDY.tangerine, CANDY.bubblegum, 0.4),
   dawnMid: mix(CANDY.sky, CANDY.grape, 0.35),
-  fog: mix(CANDY.blackberry, CANDY.blueberry, 0.45),
-  grass: mix(EARTH.grassDark, CANDY.blueberry, 0.35),
+  fog: mix(CANDY.blackberry, CANDY.blueberry, 0.3),
+  grass: mix(EARTH.grassDark, CANDY.blueberry, 0.42),
   grassLit: mix(EARTH.grass, CANDY.sky, 0.15),
-  path: mix(EARTH.soilLight, CANDY.grape, 0.25),
+  path: mix(EARTH.soil, CANDY.blueberry, 0.3),
   moon: mix(CANDY.cream, CANDY.sky, 0.2),
   lamp: mix(CANDY.lemon, CANDY.tangerine, 0.25),
   window: mix(CANDY.lemon, CANDY.vanilla, 0.4),
@@ -170,7 +170,7 @@ function buildBarn() {
   for (const r of [0.86, -0.86]) g.add(mesh(new THREE.BoxGeometry(0.14, 2.7, 0.06), white, { y: 1.1, z: 1.83, rz: r }));
   g.add(mesh(new THREE.BoxGeometry(2.0, 0.14, 0.06), white, { y: 2.2, z: 1.83 }));
   // A glowing hay-loft window.
-  g.add(mesh(new THREE.CircleGeometry(0.42, 20), mat(NIGHT.window, { emissive: NIGHT.window, ei: 2.2 }), { y: 3.75, z: 1.87, cast: false }));
+  g.add(mesh(new THREE.CircleGeometry(0.42, 20), mat(NIGHT.window, { emissive: NIGHT.window, ei: 1.1 }), { y: 3.75, z: 1.87, cast: false }));
   return { group: g, top: 4.6, lamp: [0, 2.55, 1.95], post: false };
 }
 
@@ -397,12 +397,12 @@ const SURPRISE_SAY = { cat: 'meow!', owl: 'hoo!', frog: 'ribbit!' };
 export function createWorld(canvas) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.15;
+  renderer.toneMappingExposure = 1.0;
 
   const scene = new THREE.Scene();
-  scene.fog = new THREE.FogExp2(C(NIGHT.fog), 0.018);
+  scene.fog = new THREE.FogExp2(C(NIGHT.fog), 0.011);
   const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 400);
 
   const time = { value: 0 };
@@ -458,9 +458,9 @@ export function createWorld(canvas) {
   scene.add(halo);
 
   // -- Light: cool moonlight from behind-left, a soft sky fill.
-  const hemi = new THREE.HemisphereLight(C(mix(CANDY.sky, CANDY.grape, 0.4)), C(mix(CANDY.blackberry, EARTH.leafDark, 0.3)), 0.9);
+  const hemi = new THREE.HemisphereLight(C(mix(CANDY.sky, CANDY.grape, 0.4)), C(mix(CANDY.blackberry, EARTH.leafDark, 0.3)), 0.5);
   scene.add(hemi);
-  const moonLight = new THREE.DirectionalLight(C(NIGHT.moon), 1.25);
+  const moonLight = new THREE.DirectionalLight(C(NIGHT.moon), 1.1);
   moonLight.position.set(-14, 22, -16);
   moonLight.castShadow = true;
   moonLight.shadow.mapSize.set(2048, 2048);
@@ -469,7 +469,7 @@ export function createWorld(canvas) {
   moonLight.shadow.radius = 4;
   scene.add(moonLight);
   // A gentle front fill so faces of things aren't pitch black.
-  const fill = new THREE.DirectionalLight(C(mix(CANDY.grape, CANDY.sky, 0.5)), 0.35);
+  const fill = new THREE.DirectionalLight(C(mix(CANDY.grape, CANDY.sky, 0.5)), 0.22);
   fill.position.set(6, 8, 18);
   scene.add(fill);
 
@@ -488,7 +488,7 @@ export function createWorld(canvas) {
       const pz = clamp((z - 7) / -9, 0, 1), px = mix0(1.5, -6.5, pz);
       const onPath = z > -1.2 && z < 8 ? clamp(1 - Math.abs(x - px) / 1.1, 0, 1) : 0;
       const n = (Math.sin(x * 1.7 + z * 0.9) + Math.sin(x * 0.6 - z * 1.9)) * 0.5;
-      c.copy(grass).lerp(lit, 0.18 + n * 0.12).lerp(path, onPath * 0.85);
+      c.copy(grass).lerp(lit, 0.14 + n * 0.08).lerp(path, onPath * onPath * 0.55);
       colors.set([c.r, c.g, c.b], i * 3);
     }
     geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
@@ -506,9 +506,9 @@ export function createWorld(canvas) {
 
   // -- Grass tufts that sway in the breeze (instanced).
   {
-    const n = 1800;
-    const blade = new THREE.ConeGeometry(0.045, 0.38, 3);
-    blade.translate(0, 0.19, 0);
+    const n = 2600;
+    const blade = new THREE.ConeGeometry(0.07, 0.3, 4);
+    blade.translate(0, 0.15, 0);
     const bladeMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 });
     bladeMat.onBeforeCompile = (sh) => {
       sh.uniforms.uTime = time;
@@ -520,13 +520,13 @@ export function createWorld(canvas) {
     };
     const inst = new THREE.InstancedMesh(blade, bladeMat, n);
     const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), c = new THREE.Color();
-    const greens = [mix(EARTH.grass, CANDY.blueberry, 0.3), mix(EARTH.leaf, CANDY.blueberry, 0.35), mix(EARTH.grassLight, CANDY.sky, 0.3)];
+    const greens = [mix(EARTH.grass, CANDY.blueberry, 0.25), mix(EARTH.grassLight, CANDY.blueberry, 0.3), mix(EARTH.grassLight, CANDY.sky, 0.25)];
     let k = 0;
     for (let tries = 0; k < n && tries < n * 4; tries++) {
       const x = (Math.random() - 0.5) * 32, z = -8 + Math.random() * 18;
       if (SPOTS.some((s) => Math.hypot(s.x - x, s.z - z) < (s.kind === 'barn' ? 3 : 1.4))) continue;
       q.setFromEuler(new THREE.Euler((Math.random() - 0.5) * 0.4, Math.random() * TAU, (Math.random() - 0.5) * 0.4));
-      const s = 0.6 + Math.random() * 0.9;
+      const s = 0.55 + Math.random() * 0.6;
       m4.compose(new THREE.Vector3(x, 0, z), q, new THREE.Vector3(s, s, s));
       inst.setMatrixAt(k, m4);
       inst.setColorAt(k, c.set(greens[k % 3]));
@@ -580,7 +580,7 @@ export function createWorld(canvas) {
     house.add(mesh(roundBox(5, 3.2, 3.4, 0.12), mat(mix(CANDY.cream, CANDY.vanilla, 0.4)), { y: 1.6 }));
     house.add(mesh(new THREE.CylinderGeometry(3.1, 3.1, 3.8, 3), mat(CANDY.strawberry, { rough: 0.6 }), { y: 3.98, rx: -Math.PI / 2, sz: 0.5 }));
     house.add(mesh(roundBox(0.6, 1.3, 0.6, 0.05), mat(CANDY.chocolate), { x: 1.4, y: 4.6 }));
-    const win = mat(NIGHT.window, { emissive: NIGHT.window, ei: 2.6 });
+    const win = mat(NIGHT.window, { emissive: NIGHT.window, ei: 1.25 });
     for (const [x, y] of [[-1.5, 1.9], [1.5, 1.9], [0, 3.6]]) {
       house.add(mesh(new THREE.BoxGeometry(0.9, 0.8, 0.05), win, { x, y, z: 1.72, cast: false }));
       house.add(mesh(new THREE.BoxGeometry(1.05, 0.1, 0.12), mat(CANDY.cream), { x, y: y - 0.45, z: 1.75 }));
@@ -588,7 +588,7 @@ export function createWorld(canvas) {
     house.add(mesh(roundBox(0.9, 1.6, 0.1, 0.04), mat(CANDY.berryRed), { y: 0.8, z: 1.72 }));
     house.position.set(0.5, 0, -11);
     scene.add(house);
-    const glow = new THREE.PointLight(C(NIGHT.window), 6, 9, 1.6);
+    const glow = new THREE.PointLight(C(NIGHT.window), 3, 8, 1.6);
     glow.position.set(0.5, 2, -8.8);
     scene.add(glow);
   }
@@ -695,8 +695,8 @@ export function createWorld(canvas) {
   {
     const tex = mistTexture();
     for (let i = 0; i < 9; i++) {
-      const m = new THREE.Mesh(new THREE.PlaneGeometry(14, 3.2), new THREE.MeshBasicMaterial({ map: tex, color: C(mix(CANDY.sky, CANDY.cream, 0.5)), transparent: true, opacity: 0.32, depthWrite: false }));
-      m.position.set((Math.random() - 0.5) * 34, 0.7 + Math.random() * 0.6, -8 + i * 1.9);
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(12, 1.6), new THREE.MeshBasicMaterial({ map: tex, color: C(mix(CANDY.sky, CANDY.grape, 0.3)), transparent: true, opacity: 0.12, depthWrite: false }));
+      m.position.set((Math.random() - 0.5) * 34, 0.35 + Math.random() * 0.3, -8 + i * 1.6);
       m.renderOrder = 4;
       scene.add(m);
       mists.push({ m, speed: 0.15 + Math.random() * 0.25 });
@@ -748,7 +748,7 @@ export function createWorld(canvas) {
   let W = 1, H = 1;
   const composer = new THREE.EffectComposer(renderer);
   composer.addPass(new THREE.RenderPass(scene, camera));
-  const bloom = new THREE.UnrealBloomPass(new THREE.Vector2(256, 256), 0.75, 0.55, 0.82);
+  const bloom = new THREE.UnrealBloomPass(new THREE.Vector2(256, 256), 0.7, 0.5, 0.88);
   composer.addPass(bloom);
   composer.addPass(new THREE.OutputPass());
 
@@ -789,8 +789,8 @@ export function createWorld(canvas) {
     skyU.dawn.value = dawn;
     starFade.value = 1 - dawn;
     halo.material.opacity = 0.55 * (1 - dawn * 0.7);
-    hemi.intensity = 0.9 + dawn * 1.2;
-    renderer.toneMappingExposure = 1.15 + dawn * 0.25;
+    hemi.intensity = 0.5 + dawn * 1.4;
+    renderer.toneMappingExposure = 1.0 + dawn * 0.3;
     scene.fog.color.copy(C(NIGHT.fog)).lerp(C(NIGHT.dawnMid), dawn * 0.5);
 
     // Lamps: brighten when on (with a little flicker as they click on), dim after.

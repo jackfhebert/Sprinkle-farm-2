@@ -87,6 +87,7 @@ try {
 $('loading').hidden = true;
 
 round = R.newRound(Math.random, { sacks });
+hud();
 // ?debug: lets a test script reach the round (for checking the art).
 if (params.has('debug')) window.__lightsOn = { R, get round() { return round; } };
 
