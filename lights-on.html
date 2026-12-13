@@ -49,6 +49,8 @@ button,a{font:inherit;color:inherit}
 .lab{position:absolute;left:16px;bottom:max(14px,env(safe-area-inset-bottom));font-size:12px;font-weight:700;color:rgba(255,243,214,.7);pointer-events:none}
 body.embedded .lab{display:none}
 #loading{position:absolute;inset:0;display:grid;place-items:center;color:#fff3d6;font:800 26px "Baloo 2",system-ui,sans-serif}
+#oops{position:absolute;left:12px;right:12px;bottom:56px;z-index:50;padding:10px 14px;border-radius:14px;background:rgba(255,248,236,.95);color:#7a3b55;font:700 14px/1.3 system-ui,sans-serif;text-align:center;pointer-events:none}
+.go:disabled{opacity:.6;cursor:wait}
 @keyframes pop{from{transform:scale(.85);opacity:0}to{transform:none;opacity:1}}
 @media (max-width:520px){.pill{padding:6px 12px 6px 6px}.pill canvas{width:32px;height:32px}.pill b{font-size:20px}.pill span{font-size:12px;white-space:nowrap}.round{width:42px;height:42px}.right{gap:6px}}
 @media (max-height:480px){.panel{padding:14px 20px 12px}.panel h1{font-size:30px}.panel ul{gap:5px;margin-top:8px}.go{margin-top:10px}}
@@ -59,6 +61,7 @@ canvas{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 <body>
 <canvas id="yard" aria-label="The farmyard at night. Tap a hiding spot to switch its lamp on, or tap a burglar you can see."></canvas>
 <div id="loading">Switching off the lights…</div>
+<div id="oops" hidden></div>
 
 <div class="hud">
   <div class="left">

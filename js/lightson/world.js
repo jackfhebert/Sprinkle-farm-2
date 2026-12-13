@@ -180,6 +180,17 @@ function puffTexture() {
   return t;
 }
 
+/** A rounded box path (older Safari has no ctx.roundRect). */
+function pill(g, x, y, w, h, r) {
+  r = Math.min(r, w / 2, h / 2);
+  g.moveTo(x + r, y);
+  g.arcTo(x + w, y, x + w, y + h, r);
+  g.arcTo(x + w, y + h, x, y + h, r);
+  g.arcTo(x, y + h, x, y, r);
+  g.arcTo(x, y, x + w, y, r);
+  g.closePath();
+}
+
 /** A word in a bubble, as a sprite ("Eep!", "hee hee", "meow!"). */
 const textCache = new Map();
 function textSprite(text, { color = CANDY.licorice, bg = CANDY.cream, size = 1 } = {}) {
@@ -194,7 +205,7 @@ function textSprite(text, { color = CANDY.licorice, bg = CANDY.cream, size = 1 }
     g.font = font;
     g.fillStyle = bg;
     g.beginPath();
-    g.roundRect(4, 4, w - 8, 96, 44);
+    pill(g, 4, 4, w - 8, 96, 44);
     g.fill();
     g.lineWidth = 6;
     g.strokeStyle = mix(bg, CANDY.licorice, 0.35);
@@ -537,7 +548,9 @@ export function createWorld(canvas, { level = 1 } = {}) {
   const moonLight = new THREE.DirectionalLight(C(NIGHT.moon), 1.1);
   moonLight.position.set(-14, 22, -16);
   moonLight.castShadow = true;
-  moonLight.shadow.mapSize.set(4096, 4096);
+  // Crisp moon shadows; a phone or tablet gets a lighter shadow map.
+  const touch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+  moonLight.shadow.mapSize.set(touch ? 2048 : 4096, touch ? 2048 : 4096);
   Object.assign(moonLight.shadow.camera, { left: -20, right: 20, top: 16, bottom: -16, near: 1, far: 70 });
   moonLight.shadow.bias = -0.0006;
   moonLight.shadow.radius = 4;

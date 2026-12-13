@@ -85,7 +85,8 @@ Live at **https://jackfhebert.github.io/Sprinkle-farm-2/**, published from
   giggle, a crunch (a snacker munching the candy) and the sprinkle trail
   his sack leaks as he goes. Light a lamp next to a burglar's spot and he
   hears the click and tiptoes off. Sometimes a lamp finds a cat, an owl or
-  a frog instead. A lit lamp needs a moment before it clicks on again.
+  a frog instead. A lit lamp needs a moment before it clicks on again. Only one lamp
+  is on at a time: switching one on switches the others off.
   Moonlight, real lamplight with shadows, glowing bulbs, fireflies, mist and
   twinkling stars; the sky warms up as morning comes. The night lasts
   90 seconds: at dawn any burglar still about runs home with his sack.

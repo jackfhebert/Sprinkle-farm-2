@@ -407,3 +407,19 @@ test('level 2: banks of thick fog along the walk, a little mist between, none on
   // The walk goes through every bank.
   for (const [c] of R.FOG_BANKS) assert.ok(Math.abs(c) < R.WALK_X);
 });
+
+test('one lamp at a time: switching one on switches the others off, ready to tap again', () => {
+  const rng = seeded(91);
+  const s = playing(rng, { guide: false });
+  R.tapSpot(s, 0);
+  assert.ok(s.lamps[0].on > 0);
+  R.tapSpot(s, 3);
+  assert.ok(s.lamps[3].on > 0);
+  assert.equal(s.lamps[0].on, 0, 'the first one went off');
+  assert.equal(s.lamps[0].cool, 0);
+  R.takeEvents(s);
+  R.tapSpot(s, 0);
+  assert.ok(s.lamps[0].on > 0, 'and can go straight back on');
+  assert.equal(s.lamps[3].on, 0);
+  assert.equal(s.lamps.filter((l) => l.on > 0).length, 1);
+});
