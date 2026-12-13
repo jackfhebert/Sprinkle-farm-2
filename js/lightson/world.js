@@ -38,6 +38,8 @@ const NIGHT = {
   grass: mix(EARTH.grassDark, CANDY.blueberry, 0.3),
   grassLit: mix(EARTH.grass, CANDY.sky, 0.15),
   path: mix(EARTH.soil, CANDY.blueberry, 0.3),
+  // The big farm's path: a pale, moonlit dirt track, easy to follow.
+  pathBig: mix(mix(CANDY.cookie, CANDY.caramel, 0.35), CANDY.blueberry, 0.2),
   moon: mix(CANDY.cream, CANDY.sky, 0.2),
   lamp: mix(CANDY.lemon, CANDY.tangerine, 0.25),
   window: mix(CANDY.lemon, CANDY.vanilla, 0.4),
@@ -481,9 +483,22 @@ export function createWorld(canvas, { level = 1 } = {}) {
   const FX = LV.yardW + 3; // the fence down each side (the little yard)
   // The big farm: a fence all round, the loop path inside it.
   const BB = BIG_BOUNDS;
+  // Distance to the path, quickly (path points bucketed into 4-unit cells).
+  const CELL = 4, buckets = new Map();
+  for (const q of PATH) {
+    const k = `${Math.floor(q.x / CELL)},${Math.floor(q.z / CELL)}`;
+    if (!buckets.has(k)) buckets.set(k, []);
+    buckets.get(k).push(q);
+  }
   const pathDist = (x, z) => {
+    const cx = Math.floor(x / CELL), cz = Math.floor(z / CELL);
     let best = Infinity;
-    for (const q of PATH) { const d = (q.x - x) ** 2 + (q.z - z) ** 2; if (d < best) best = d; }
+    for (let r = 1; r <= 40; r++) {
+      for (let i = cx - r; i <= cx + r; i++) for (let j = cz - r; j <= cz + r; j++) {
+        for (const q of buckets.get(`${i},${j}`) ?? []) { const d = (q.x - x) ** 2 + (q.z - z) ** 2; if (d < best) best = d; }
+      }
+      if (best <= (r * CELL) ** 2) break; // nothing nearer can be further out
+    }
     return Math.sqrt(best);
   };
   const nearSpot = (x, z, r) => SPOTS.some((s) => Math.hypot(s.x - x, s.z - z) < (s.kind === 'barn' ? r + 1.6 : r));
@@ -572,11 +587,11 @@ export function createWorld(canvas, { level = 1 } = {}) {
   // -- Ground: rolling grass, a dirt path, hills behind.
   {
     const gw = BIG ? BB.x1 - BB.x0 + 80 : 90, gd = BIG ? BB.z1 - BB.z0 + 80 : 70;
-    const geo = new THREE.PlaneGeometry(gw, gd, Math.round(gw * (BIG ? 1 : 1.33)), Math.round(gd * (BIG ? 1 : 1.3)));
+    const geo = new THREE.PlaneGeometry(gw, gd, Math.round(gw * (BIG ? 2 : 1.33)), Math.round(gd * (BIG ? 2 : 1.3)));
     geo.rotateX(-Math.PI / 2);
     if (BIG) geo.translate((BB.x0 + BB.x1) / 2, 0, (BB.z0 + BB.z1) / 2);
     const p = geo.attributes.position, colors = new Float32Array(p.count * 3);
-    const grass = C(NIGHT.grass), lit = C(NIGHT.grassLit), path = C(NIGHT.path), c = new THREE.Color();
+    const grass = C(NIGHT.grass), lit = C(NIGHT.grassLit), path = C(BIG ? NIGHT.pathBig : NIGHT.path), c = new THREE.Color();
     for (let i = 0; i < p.count; i++) {
       const x = p.getX(i), z = p.getZ(i);
       // Hills rise beyond the fence (all round, on the big farm).
@@ -587,7 +602,9 @@ export function createWorld(canvas, { level = 1 } = {}) {
       // A dirt path from the front of the yard to the barn door.
       const pz = clamp((z - 7) / -9, 0, 1), px = mix0(1.5, -6.5, pz);
       // (the big farm: the loop path we walk round)
-      const onPath = BIG ? clamp(1 - pathDist(x, z) / 1.5, 0, 1)
+      // (a crisp-edged track, 3 wide)
+      const inFarm = BIG && x > BB.x0 && x < BB.x1 && z > BB.z0 && z < BB.z1;
+      const onPath = BIG ? (inFarm ? clamp((1.75 - pathDist(x, z)) / 0.4, 0, 1) * 1.3 : 0)
         : z > -1.2 && z < 8 ? clamp(1 - Math.abs(x - px) / 1.1, 0, 1) : 0;
       const n = (Math.sin(x * 1.7 + z * 0.9) + Math.sin(x * 0.6 - z * 1.9)) * 0.5;
       c.copy(grass).lerp(lit, 0.14 + n * 0.08).lerp(path, onPath * onPath * 0.55);
@@ -638,7 +655,7 @@ export function createWorld(canvas, { level = 1 } = {}) {
       const x = BIG ? BB.x0 + Math.random() * (BB.x1 - BB.x0) : (Math.random() - 0.5) * (FX * 2 + 2);
       const z = BIG ? BB.z0 + Math.random() * (BB.z1 - BB.z0) : -8 + Math.random() * 18;
       if (SPOTS.some((s) => Math.hypot(s.x - x, s.z - z) < (s.kind === 'barn' ? 3 : 1.4))) continue;
-      if (BIG && pathDist(x, z) < 1.3) continue;
+      if (BIG && pathDist(x, z) < 1.8) continue;
       q.setFromEuler(new THREE.Euler((Math.random() - 0.5) * 0.4, Math.random() * TAU, (Math.random() - 0.5) * 0.4));
       const s = 0.55 + Math.random() * 0.6;
       m4.compose(new THREE.Vector3(x, 0, z), q, new THREE.Vector3(s, s, s));
@@ -909,11 +926,13 @@ export function createWorld(canvas, { level = 1 } = {}) {
       // Out to the fence's edge along this way, then a bit further.
       const k = Math.min(Math.abs((ex > 0 ? BB.x1 : BB.x0) / (ex || 1e-6)), Math.abs((ez > 0 ? BB.z1 : BB.z0 + 1.5) / (ez || 1e-6)));
       const r = k + 3 + Math.random() * 14;
-      trees.push([ex * r, ez * r - 1.5, 0.8 + Math.random() * 0.7]);
+      trees.push([ex * r, ez * r - 1.5, 1 + Math.random() * 0.6]);
     }
-    const trunkGeo = new THREE.CylinderGeometry(0.16, 0.24, 2.2, 40);
-    trunkGeo.translate(0, 1.1, 0);
-    const crownGeo = new THREE.SphereGeometry(1.4, 30, 22);
+    // Tall lollipop trees: a long stick, a big round top.
+    const TRUNK = 5.4;
+    const trunkGeo = new THREE.CylinderGeometry(0.17, 0.27, TRUNK, 24);
+    trunkGeo.translate(0, TRUNK / 2, 0);
+    const crownGeo = new THREE.SphereGeometry(1.7, 30, 22);
     const trunks = new THREE.InstancedMesh(trunkGeo, mat(mix(CANDY.chocolate, CANDY.licorice, 0.3), { rough: 0.9 }), trees.length);
     const crowns = new THREE.InstancedMesh(crownGeo, new THREE.MeshStandardMaterial({ roughness: 0.8 }), trees.length);
     const tops = [CANDY.mint, CANDY.bubblegum, CANDY.lime, CANDY.grape, CANDY.sky].map((h) => mix(h, CANDY.blackberry, 0.5));
@@ -921,7 +940,7 @@ export function createWorld(canvas, { level = 1 } = {}) {
     trees.forEach(([x, z, k], i) => {
       m4.makeScale(k, k, k).setPosition(x, 0, z);
       trunks.setMatrixAt(i, m4);
-      m4.makeScale(k, k * 0.9, k).setPosition(x, 2.9 * k, z);
+      m4.makeScale(k, k * 0.95, k).setPosition(x, (TRUNK + 1.2) * k, z);
       crowns.setMatrixAt(i, m4);
       crowns.setColorAt(i, c.set(tops[i % tops.length]));
     });
@@ -937,7 +956,7 @@ export function createWorld(canvas, { level = 1 } = {}) {
     const cols = [CANDY.bubblegum, CANDY.lemon, CANDY.sky, CANDY.tangerine, CANDY.grape, CANDY.cream];
     for (let i = 0; i < n; i++) {
       // On either edge of the path, every so often.
-      const q = PATH[Math.floor(Math.random() * PATH.length)], side = Math.random() < 0.5 ? -1 : 1, off = 1.6 + Math.random() * 0.8;
+      const q = PATH[Math.floor(Math.random() * PATH.length)], side = Math.random() < 0.5 ? -1 : 1, off = 2.0 + Math.random() * 0.7;
       const x = q.x + q.tz * side * off, z = q.z - q.tx * side * off, h = 0.18 + Math.random() * 0.2;
       m4.makeScale(1, h, 1).setPosition(x, 0, z);
       stems.setMatrixAt(i, m4);
@@ -946,6 +965,26 @@ export function createWorld(canvas, { level = 1 } = {}) {
       heads.setColorAt(i, c.set(cols[i % cols.length]));
     }
     scene.add(stems, heads);
+    // Pale stones along both edges of the path, so it's easy to follow in the dark.
+    {
+      const stoneGeo = new THREE.SphereGeometry(0.16, 16, 10);
+      const marks = [];
+      PATH.forEach((q, i) => {
+        if (i % 2) return;
+        for (const side of [-1, 1]) {
+          const off = 1.72 + ((i * 7 + side * 3) % 5) * 0.03;
+          marks.push([q.x + q.tz * side * off, q.z - q.tx * side * off, (i * 13 + (side > 0 ? 5 : 0)) % 7]);
+        }
+      });
+      const stones = new THREE.InstancedMesh(stoneGeo, mat(mix(CANDY.cream, CANDY.sky, 0.25), { emissive: mix(CANDY.cream, CANDY.sky, 0.4), ei: 0.18, rough: 0.6 }), marks.length);
+      marks.forEach(([x, z, r], i) => {
+        const k = 0.85 + r * 0.05;
+        m4.makeRotationY(r).scale(new THREE.Vector3(k * 1.2, k * 0.55, k)).setPosition(x, 0.05, z);
+        stones.setMatrixAt(i, m4);
+      });
+      stones.receiveShadow = true;
+      scene.add(stones);
+    }
     // Fog banks: big soft clouds hanging in the air, thickest in each bank,
     // drifting slowly. We walk right through them.
     const tex = puffTexture();
