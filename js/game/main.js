@@ -730,7 +730,15 @@ const DISASTER_ICONS = {
   ufo: '🛸', quake: '💥', monster: '🐻', tornado: '🌪️', flood: '🍫', meteor: '☄️', snail: '🐌', volcano: '🌋', blob: '🫧', robot: '🤖', blizzard: '❄️', storm: '⚡', dino: '🥚',
   ...Object.fromEntries(G.WAVE3_KINDS.map((k) => [k, G.WAVE3[k].icon])),
 };
-$('disasterBtns').replaceChildren(...G.DISASTERS.map((kind) => {
+// Grouped under short headings: the first thirteen, then the third wave by kind.
+const DISASTER_GROUPS = [
+  ['Classics', G.DISASTERS.filter((k) => !G.WAVE3[k])],
+  ['Giants', G.WAVE3_KINDS.filter((k) => G.WAVE3[k].engine === 'giant')],
+  ['From the sky', G.WAVE3_KINDS.filter((k) => G.WAVE3[k].engine === 'drop')],
+  ['Spills', G.WAVE3_KINDS.filter((k) => G.WAVE3[k].engine === 'spill')],
+  ['Swarms', G.WAVE3_KINDS.filter((k) => G.WAVE3[k].engine === 'swarm')],
+];
+function disasterButton(kind) {
   const b = document.createElement('button');
   b.type = 'button';
   b.dataset.kind = kind;
@@ -740,6 +748,14 @@ $('disasterBtns').replaceChildren(...G.DISASTERS.map((kind) => {
   beaten.className = 'beaten';
   b.append(name, beaten);
   return b;
+}
+$('disasterBtns').replaceChildren(...DISASTER_GROUPS.flatMap(([title, kinds]) => {
+  const h = document.createElement('h4');
+  h.textContent = title;
+  const grid = document.createElement('div');
+  grid.className = 'dgroup';
+  grid.append(...kinds.map(disasterButton));
+  return [h, grid];
 }));
 function renderDisasters() {
   const ds = game.disasters;
