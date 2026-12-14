@@ -179,6 +179,12 @@ export function soundFor(e) {
     case 'rain': return 'ready';
     case 'hatch': return 'unlock';
     case 'boop': return 'giggle';
+    case 'hit3': return 'pop';
+    case 'take3': return 'rustle';
+    case 'catch3': return 'golden';
+    case 'land3': return 'crunch';
+    case 'spread3': return null;
+    case 'shoo3': return e.back ? 'golden' : 'giggle';
     case 'disasterOver': return e.beaten ? 'fanfare' : null;
     default: return null;
   }

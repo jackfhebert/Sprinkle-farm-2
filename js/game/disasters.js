@@ -5,6 +5,8 @@ import {
   TILE, GROW_MS, key, hasCrop, isBramble, isReady, blocked, chestValue, harvestValue, activeCrop,
   shownIsland, ISLAND_OF, ISLAND_BOUNDS, makeHelper,
 } from './rules.js';
+import { WAVE3, WAVE3_KINDS, start3, tick3, targets3, tap3 } from './disasters3.js';
+export { WAVE3, WAVE3_KINDS, WAVE3_MESSES, hopAt, HOP_EVERY } from './disasters3.js';
 
 const MIN = 600; // ticks in a minute of play
 const pick = (list, rng) => list[Math.floor(rng() * list.length)];
@@ -27,13 +29,14 @@ const cropsOn = (tiles, i) => Object.values(tiles).filter((t) => hasCrop(t) && I
 // The disaster on now (s.disaster) isn't saved; the random switch, its timer,
 // the beaten counts and statues are.
 
-export const DISASTERS = Object.freeze(['ufo', 'quake', 'monster', 'tornado', 'flood', 'meteor', 'snail', 'volcano', 'blob', 'robot', 'blizzard', 'storm', 'dino']);
+export const DISASTERS = Object.freeze(['ufo', 'quake', 'monster', 'tornado', 'flood', 'meteor', 'snail', 'volcano', 'blob', 'robot', 'blizzard', 'storm', 'dino', ...WAVE3_KINDS]);
 export const DISASTER_NAMES = Object.freeze({
   ufo: 'Gumdrop UFO', quake: 'Sugarquake', monster: 'Gummy Monster',
   tornado: 'Cotton Candy Tornado', flood: 'Chocolate Flood', meteor: 'Marshmallow Meteors',
   snail: 'Giant Hungry Snail', volcano: 'Soda Volcano', blob: 'Bubblegum Blob',
   robot: 'Gingerbread Robot', blizzard: 'Sprinkle Blizzard', storm: 'Lollipop Lightning Storm',
   dino: 'Dino Egg',
+  ...Object.fromEntries(WAVE3_KINDS.map((k) => [k, WAVE3[k].name])),
 });
 export const DISASTER_EVERY_TICKS = [6 * MIN, 12 * MIN];
 export const UFO_HITS = 10;
@@ -100,7 +103,7 @@ export function startDisaster(s, kind, now, rng = Math.random) {
     events.push({ type: 'quake', island });
     disaster = { kind, island, t: 0, cracks: hit.map((t) => key(t.x, t.y)) };
   } else if (kind !== 'monster') {
-    const made = START[kind]({ s, tiles, island, b, rng, now, events });
+    const made = (START[kind] ?? ((o) => start3(kind, o)))({ s, tiles, island, b, rng, now, events });
     tiles = made.tiles ?? tiles;
     disaster = { kind, island, t: 0, ...made.disaster };
   } else {
@@ -261,7 +264,8 @@ export function disasterTick(s, now, rng = Math.random) {
       const left = Object.values(s.tiles).filter((t) => t.mess && ISLAND_OF.get(key(t.x, t.y)) === s.disaster.island);
       return endDisaster({ ...s, tiles: clearMess(s.tiles, left) }, false, {});
     }
-    return TICK[s.disaster.kind]({ ...s, disaster: { ...s.disaster, age } }, now, rng);
+    const s2 = { ...s, disaster: { ...s.disaster, age } };
+    return TICK[s.disaster.kind] ? TICK[s.disaster.kind](s2, now, rng) : tick3(s2, now, rng, endDisaster);
   }
   if (!s.disasters.random) return s;
   // Random ones only come when there are crops to fuss over.
@@ -720,7 +724,7 @@ export function disasterTargets(s) {
       return { id: q.id, kind: 'bubble', x: q.x0 + (q.x1 - q.x0) * k, y: q.y0 + (q.y1 - q.y0) * k, arc: Math.sin(k * Math.PI) };
     });
     case 'storm': return d.clouds.filter((c) => !c.rain).map((c) => ({ id: c.id, kind: 'cloud', x: c.x, y: c.y }));
-    default: return [];
+    default: return targets3(s);
   }
 }
 
@@ -792,7 +796,7 @@ export function tapDisaster(s, tid, now, rng = Math.random) {
       const to = pick(spots, rng) ?? d;
       return ev({ ...s, disaster: { ...d, catches, x: to.x, y: to.y, hop: 8, target: null } }, { type: 'boop', x: d.x, y: d.y, tx: to.x, ty: to.y, left: DINO_CATCHES - catches });
     }
-    default: return s;
+    default: return tap3(s, tid, now, rng, endDisaster);
   }
 }
 

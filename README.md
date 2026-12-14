@@ -219,7 +219,17 @@ Live at **https://jackfhebert.github.io/Sprinkle-farm-2/**, published from
   the clouds into rain clouds that ripen crops; a zap sometimes turns a
   crop golden) and a **Dino Egg** (catch the baby dino 3 times and it
   follows the farmer around as a pet, as many as you catch; a big herd parades in a widening block, and near an island's edge they gather on the land around the farmer instead of floating). Helpers help clean up
-  floods, snow, gum and goo. Each lasts under a minute and only
+  floods, snow, gum and goo. And twenty more, in four kinds: **giants**
+  that wander about taking crops until you tap them enough (a Sky Whale,
+  a Runaway Piñata, a Giant Jelly Bunny, a Sneezy Sugar Dragon and a Giant
+  Gumball; they give it all back as candy); things **falling from the sky**
+  to catch before they land (Cupcake Rain, Jawbreaker Hail, a Popcorn
+  Storm, a Donut Drop and Shooting Stars; ones that land leave a mess);
+  **spills** to clean up tile by tile (Syrup, Whipped Cream, Grape Jelly,
+  Lemonade and Cotton Candy Fog); and **swarms** of little critters that
+  run off with a crop each until you shoo them (Gummy Bees, Sugar Ants,
+  Hungry Caterpillars, Runaway Balloons and Candy Mice; a shooed one drops
+  its crop back, ripe and golden). Each lasts under a minute and only
   costs some crops: never land, helpers or gold. Beating one pays a bonus
   and counts on the menu. "Surprise disasters" (off by default) brings one
   every 6–12 minutes.

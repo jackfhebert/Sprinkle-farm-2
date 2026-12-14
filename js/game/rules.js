@@ -636,7 +636,9 @@ function moveRaider(r, tiles, limit, countKey, dir, rng) {
       const k = key(r.targetX, r.targetY);
       const t = tiles[k];
       if (t && hasCrop(t)) {
-        tiles = { ...tiles, [k]: { x: t.x, y: t.y, type: TILE.PLOWED } };
+        // A disaster's mess on the tile stays put (a fox doesn't tidy up).
+        const mess = t.mess ? { mess: t.mess, messLeft: t.messLeft } : {};
+        tiles = { ...tiles, [k]: { x: t.x, y: t.y, type: TILE.PLOWED, ...mess } };
         r[countKey] += 1;
       }
       r.targetX = null;

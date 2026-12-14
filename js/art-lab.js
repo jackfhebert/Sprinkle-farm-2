@@ -10,6 +10,8 @@ import { PROPS, PROP_NAMES, drawProp, drawNote } from './art/bigtable.js';
 import { APP_VERSION } from './version.js';
 import { drawSea, drawVisitor, VISITOR_KINDS, VISITOR_NAMES } from './art/sea.js';
 import { drawMoflin, drawMoflinGlow, MOFLIN_FUR } from './art/moflin.js';
+import { drawGiant3, drawDrop3, drawBug3, drawMess3Ground, drawMess3Pile, PILE3, SIZE3 } from './art/disasters3.js';
+import { WAVE3, WAVE3_KINDS } from './game/disasters3.js';
 
 {
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -438,6 +440,28 @@ import { drawMoflin, drawMoflinGlow, MOFLIN_FUR } from './art/moflin.js';
       drawMoflin(ctx, x, y, s, t, { color, hop, dir: i % 2 ? -1 : 1, phase: i });
     },
   ]);
+  // ── More disasters (the third wave) ────────────────────────────────────
+  const wave = (engine) => WAVE3_KINDS.filter((k) => WAVE3[k].engine === engine);
+  // Drawn near their plain size so they fit on one tile here.
+  const small = (k, s) => (s * 1.1) / SIZE3[k];
+  const GIANT_LIST = wave('giant').map((k) => [WAVE3[k].name, (ctx, x, y, s, t) => {
+    const hop = WAVE3[k].hop ? Math.max(0, Math.sin(t * 3)) * 0.5 : 0;
+    drawGiant3(ctx, x, y, small(k, s), t, k, { held: 2, hop });
+  }]);
+  const DROP_LIST = wave('drop').map((k) => [WAVE3[k].name, (ctx, x, y, s, t) => {
+    drawDrop3(ctx, x, y, small(k, s), t, k, 0.1 + ((t * 0.3) % 1) * 0.15);
+  }]);
+  const SPILL_LIST = wave('spill').map((k) => [WAVE3[k].name, (ctx, x, y, s, t) => {
+    const T = 64 * s;
+    const mess = WAVE3[k].mess;
+    drawMess3Ground(ctx, { x: x - T / 2, y: y - T * DEPTH / 2, w: T, h: T * DEPTH }, mess, 2, t);
+    if (PILE3.has(mess)) drawMess3Pile(ctx, x, y, s, mess, 2, t);
+  }]);
+  const SWARM_LIST = wave('swarm').map((k, i) => [WAVE3[k].name, (ctx, x, y, s, t) => {
+    drawBug3(ctx, x, y, small(k, s) * 1.6, t, k, { carry: true, dir: i % 2 ? -1 : 1, seed: i * 0.21 });
+  }]);
+  const boards3 = [['giants3', GIANT_LIST], ['drops3', DROP_LIST], ['spills3', SPILL_LIST], ['swarms3', SWARM_LIST]]
+    .map(([id, list]) => [setup(document.getElementById(id)), list]);
   // ── At sea ──────────────────────────────────────────────────────────────
   const seaBoard = setup(document.getElementById('sea'));
   function drawSeaBand(t) {
@@ -521,6 +545,7 @@ import { drawMoflin, drawMoflinGlow, MOFLIN_FUR } from './art/moflin.js';
     drawCast(t);
     drawCast(t, propBoard, PROP_LIST);
     drawCast(t, moflinBoard, MOFLIN_LIST);
+    for (const [board, list] of boards3) drawCast(t, board, list);
     drawSeaBand(t);
     requestAnimationFrame(frame);
   }

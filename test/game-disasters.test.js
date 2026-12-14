@@ -223,8 +223,9 @@ const cleanAll = (s, i) => {
   return s;
 };
 
-test('all thirteen disasters have names and beaten counts, and the new ones are saved', () => {
-  assert.equal(G.DISASTERS.length, 13);
+test('all the disasters have names and beaten counts, and the new ones are saved', () => {
+  assert.equal(G.DISASTERS.length, 33);
+  assert.equal(new Set(G.DISASTERS).size, 33);
   for (const k of NEW) {
     assert.ok(G.DISASTER_NAMES[k], k);
     assert.equal(G.newGame().disasters.beaten[k], 0);
@@ -395,5 +396,137 @@ test('the dino egg hatches; catch the baby three times and it becomes a pet', ()
   // No limit: the 26th (and 101st) pet joins the herd too.
   for (const n of [25, 100]) {
     assert.equal(G.tapDisaster({ ...G.startDisaster(s0, 'dino', T0), pets: n, disaster: { ...G.startDisaster(s0, 'dino', T0).disaster, phase: 'run', catches: 2 } }, 'dino', T0).pets, n + 1);
+  }
+});
+
+
+// ---- The third wave -----------------------------------------------------------------------
+
+const WAVE3 = G.WAVE3_KINDS;
+/** No foxes or burglars wandering in to muddle the counts. */
+const calm = (s) => ({ ...s, foxes: [], burglars: [] });
+const kindsOf = (engine) => WAVE3.filter((k) => G.WAVE3[k].engine === engine);
+
+test('twenty more disasters: five each of giants, drops, spills and swarms, all named and saved', () => {
+  assert.equal(WAVE3.length, 20);
+  for (const engine of ['giant', 'drop', 'spill', 'swarm']) assert.equal(kindsOf(engine).length, 5, engine);
+  for (const k of WAVE3) {
+    const c = G.WAVE3[k];
+    assert.ok(G.DISASTERS.includes(k));
+    assert.equal(G.DISASTER_NAMES[k], c.name);
+    assert.ok(c.icon && c.say.length === 2 && c.tap, k);
+    assert.ok(c.name.length <= 22, `${k}: short name`);
+    assert.equal(G.newGame().disasters.beaten[k], 0);
+  }
+  const s = { ...G.newGame(), disasters: { ...G.newDisasters(), beaten: { ...G.newDisasters().beaten, whale: 3, ants: 1 } } };
+  const back = deserialize(serialize(s, T0));
+  assert.equal(back.disasters.beaten.whale, 3);
+  assert.equal(back.disasters.beaten.ants, 1);
+});
+
+test('every third-wave disaster ends by itself within a minute, losing nothing but crops', () => {
+  for (const kind of WAVE3) {
+    for (let seed = 1; seed <= 4; seed++) {
+      const s0 = { ...cropFarm(), helpers: [] };
+      const [s, ev] = play(G.startDisaster(s0, kind, T0, mulberry32(seed)), calm, 700, mulberry32(seed));
+      assert.equal(s.disaster, null, `${kind} ended`);
+      assert.equal(ev.filter((e) => e.type === 'disasterOver').length, 1);
+      assert.equal(over(ev).beaten, false, `${kind} isn't beaten by doing nothing`);
+      assert.ok(s.gold >= s0.gold);
+      assert.equal(Object.keys(s.tiles).length, s0.farm.land.size);
+      // Only things that fell leave a mess behind to tidy.
+      const mess = G.WAVE3[kind].engine === 'drop' ? G.WAVE3[kind].mess : null;
+      assert.ok(Object.values(s.tiles).every((t) => !t.mess || t.mess === mess), `${kind} tidies up`);
+    }
+  }
+});
+
+test('third-wave disasters can be beaten, and pay a bonus', () => {
+  for (const kind of WAVE3) {
+    const s0 = { ...cropFarm(), helpers: [] };
+    const [s, ev] = play(G.startDisaster(s0, kind, T0, mulberry32(7)), (x, i) => cleanAll(tapAll(calm(x), i), i), 700, mulberry32(7));
+    const o = over(ev);
+    assert.equal(o.beaten, true, kind);
+    assert.ok(s.gold >= s0.gold + G.chestValue(s0), `${kind} paid a bonus`);
+    assert.equal(s.disasters.beaten[kind], 1);
+    assert.ok(!Object.values(s.tiles).some((t) => t.mess), `${kind}: all tidy`);
+  }
+});
+
+test('a giant takes crops, and tapping it enough gives them back as candy', () => {
+  for (const kind of kindsOf('giant')) {
+    const s0 = { ...cropFarm(), helpers: [] };
+    const [lost, ev] = play(G.startDisaster(s0, kind, T0), calm);
+    const took = ev.filter((e) => e.type === 'take3').length;
+    assert.ok(took > 0 && took <= G.WAVE3[kind].most, `${kind} took ${took}`);
+    assert.equal(over(ev).lost, took);
+    assert.equal(crops(lost), crops(s0) - took);
+    // Let it take some, then tap it all the way.
+    let s = G.startDisaster(s0, kind, T0);
+    [s] = play(s, calm, 200);
+    const held = s.disaster.held.length;
+    for (let i = 0; i < G.WAVE3[kind].hits; i++) s = G.tapDisaster(s, kind, T0);
+    assert.equal(s.disaster, null);
+    const done = s.events.find((e) => e.type === 'disasterOver');
+    assert.deepEqual([done.beaten, done.back], [true, held]);
+    assert.ok(s.gold >= s0.gold + G.chestValue(s0) + held * G.harvestValue('SPRINKLE_TREE', s0.plowLevel));
+  }
+});
+
+test('falling things: catch them for gold; ones that land leave their own mess (and some squash a crop)', () => {
+  for (const kind of kindsOf('drop')) {
+    const c = G.WAVE3[kind];
+    const s0 = { ...cropFarm(), helpers: [] };
+    const [s, ev] = play(G.startDisaster(s0, kind, T0, mulberry32(3)), calm, 700, mulberry32(3));
+    assert.equal(ev.filter((e) => e.type === 'land3').length, c.count);
+    assert.ok(Object.values(s.tiles).some((t) => t.mess === c.mess), `${kind} left ${c.mess}`);
+    if (c.squash) assert.ok(crops(s) < crops(s0), `${kind} squashed some`);
+    else assert.equal(crops(s), crops(s0));
+    // Each catch pays straight away.
+    let s2 = G.startDisaster(s0, kind, T0, mulberry32(3));
+    [s2] = play(s2, calm, 3, mulberry32(3));
+    const [tg] = G.disasterTargets(s2);
+    assert.ok(tg.fall > 0 && tg.fall <= 1);
+    const after = G.tapDisaster(s2, tg.id, T0);
+    assert.ok(after.gold > s2.gold);
+    assert.equal(G.disasterTargets(after).length, G.disasterTargets(s2).length - 1);
+  }
+});
+
+test('spills spread over the tiles until every bit is cleaned up (helpers help)', () => {
+  for (const kind of kindsOf('spill')) {
+    const c = G.WAVE3[kind];
+    const s0 = { ...cropFarm(), helpers: [] };
+    const [mid] = play(G.startDisaster(s0, kind, T0, mulberry32(2)), calm, 120, mulberry32(2));
+    const bits = Object.values(mid.tiles).filter((t) => t.mess === c.mess);
+    assert.ok(bits.length >= 2, `${kind} spread to ${bits.length}`);
+    assert.equal(crops(mid), crops(s0), 'spills never take crops');
+    assert.ok(G.blocked(bits[0]));
+    // Helpers rush over to clean.
+    const s1 = { ...mid, helpers: [G.makeHelper(0, 0), G.makeHelper(1, 0), G.makeHelper(-1, 0)] };
+    const [, ev] = play(s1, calm, 150, mulberry32(2));
+    assert.ok(ev.some((e) => e.type === 'clean' && e.mess === c.mess), `${kind}: helpers clean`);
+  }
+});
+
+test('swarms run off with crops; shooing one drops its crop back, ripe and golden', () => {
+  for (const kind of kindsOf('swarm')) {
+    const s0 = { ...cropFarm(), helpers: [] };
+    const [lost, ev] = play(G.startDisaster(s0, kind, T0, mulberry32(4)), calm, 700, mulberry32(4));
+    assert.ok(over(ev).lost > 0, `${kind} took some`);
+    assert.equal(crops(lost), crops(s0) - over(ev).lost);
+    // Wait for one to grab a crop, then shoo it.
+    let s = G.startDisaster(s0, kind, T0, mulberry32(4));
+    for (let i = 0; i < 400 && !G.disasterTargets(s).some((t) => t.carry); i++) [s] = play(s, calm, 1, mulberry32(4));
+    const tg = G.disasterTargets(s).find((t) => t.carry);
+    assert.ok(tg, `${kind} grabbed one`);
+    const before = crops(s);
+    const golden = Object.values(s.tiles).filter((t) => t.golden).length;
+    s = G.tapDisaster(s, tg.id, T0);
+    const e = s.events.find((x) => x.type === 'shoo3');
+    assert.equal(e.back, true);
+    assert.equal(crops(s), before + 1);
+    assert.equal(Object.values(s.tiles).filter((t) => t.golden).length, golden + 1);
+    assert.ok(!G.disasterTargets(s).some((t) => t.id === tg.id));
   }
 });
