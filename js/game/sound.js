@@ -63,13 +63,26 @@ export function createSound() {
     }
   }
 
-  /** One recorded buffer, once through. */
+  const between = (a, b) => a + Math.random() * (b - a);
+
+  /** Send a node to the speakers from somewhere left or right (-1..1). */
+  function panned(node, pan) {
+    if (!ctx.createStereoPanner) return node.connect(master);
+    const p = ctx.createStereoPanner();
+    p.pan.value = pan;
+    return node.connect(p).connect(master);
+  }
+
+  /** One recorded buffer, once through, a little different every time:
+   *  a touch higher or lower, louder or softer, and from left or right
+   *  (so a few recordings don't sound like the same one over and over). */
   function playBuffer(buf, vol) {
     const src = ctx.createBufferSource();
     src.buffer = buf;
+    if (src.playbackRate) src.playbackRate.value = between(0.86, 1.12);
     const g = ctx.createGain();
-    g.gain.value = vol;
-    src.connect(g).connect(master);
+    g.gain.value = vol * between(0.65, 1.05);
+    panned(src.connect(g), between(-0.7, 0.7));
     src.start(ctx.currentTime);
     voices++;
     src.onended = () => { voices--; };
@@ -234,32 +247,48 @@ export function createSound() {
   }
 
   /** Keep a recorded sound looping while `on` (call it every frame): it
-   *  fades in when it starts and out when it stops, or when sound is off. */
+   *  fades in when it starts and out when it stops, or when sound is off.
+   *  With more than one recording (heavy rain and light rain, say), they
+   *  all loop at once from different places, and drift louder and softer
+   *  every few seconds, so it comes and goes and never quite repeats. */
   function loop(name, on) {
     const cur = loops[name];
     on = on && enabled && ready();
     try {
       if (on && !cur) {
-        const buf = buffers[name]?.[0];
-        if (!buf) return false;
-        const src = ctx.createBufferSource();
-        src.buffer = buf;
-        src.loop = true;
-        // (Skip the silence an mp3 has at each end, so the loop has no gap.)
-        src.loopStart = 0.06;
-        src.loopEnd = buf.duration - 0.06;
-        const g = ctx.createGain();
+        const bufs = buffers[name];
+        if (!bufs?.length) return false;
         const t = ctx.currentTime;
-        g.gain.setValueAtTime(0.0001, t);
-        g.gain.exponentialRampToValueAtTime(recorded[name].vol, t + 1.5);
-        src.connect(g).connect(master);
-        src.start(t, 0.06);
-        loops[name] = { src, g };
+        const layers = bufs.map((buf, k) => {
+          const src = ctx.createBufferSource();
+          src.buffer = buf;
+          src.loop = true;
+          // (Skip the silence an mp3 has at each end, so the loop has no gap.)
+          src.loopStart = 0.06;
+          src.loopEnd = buf.duration - 0.06;
+          const g = ctx.createGain();
+          g.gain.setValueAtTime(0.0001, t);
+          g.gain.exponentialRampToValueAtTime(recorded[name].vol * (k ? 0.6 : 1), t + 1.5);
+          panned(src.connect(g), bufs.length > 1 ? (k % 2 ? 0.35 : -0.35) : 0);
+          src.start(t, 0.06 + Math.random() * (buf.duration - 0.2));
+          return { src, g };
+        });
+        loops[name] = { layers, next: t + 4 };
+      } else if (on && cur && cur.layers.length > 1 && ctx.currentTime >= cur.next) {
+        // Drift: one layer swells while another eases off, slowly.
+        const t = ctx.currentTime;
+        cur.next = t + between(5, 11);
+        for (const { g } of cur.layers) {
+          g.gain.cancelScheduledValues?.(t);
+          g.gain.setTargetAtTime(recorded[name].vol * between(0.25, 1), t, 2.5);
+        }
       } else if (!on && cur) {
         const t = ctx.currentTime;
-        cur.g.gain.cancelScheduledValues?.(t);
-        cur.g.gain.setTargetAtTime(0, t, 0.3);
-        cur.src.stop(t + 2);
+        for (const { src, g } of cur.layers) {
+          g.gain.cancelScheduledValues?.(t);
+          g.gain.setTargetAtTime(0, t, 0.3);
+          src.stop(t + 2);
+        }
         delete loops[name];
       }
     } catch { return false; }

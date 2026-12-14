@@ -240,6 +240,14 @@ test('recorded sounds: fetched once unlocked, played in place of the made-in-cod
     later.loop('rain', true);
     later.setEnabled(false);
     assert.equal(later.loop('rain', true), false, 'sound off: the rain stops');
+    // Two rain recordings loop together (heavy and light, drifting).
+    started.length = 0;
+    const two = createSound();
+    two.useRecorded({ rain: { urls: ['heavy.mp3', 'light.mp3'], vol: 0.4 } });
+    two.unlock();
+    await new Promise((r) => setTimeout(r, 0));
+    assert.equal(two.loop('rain', true), true);
+    assert.deepEqual(started.sort(), ['heavy.mp3', 'light.mp3']);
   } finally {
     delete globalThis.AudioContext;
     globalThis.fetch = realFetch;
