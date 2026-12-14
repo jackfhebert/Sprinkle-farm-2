@@ -95,6 +95,75 @@ export function createSound() {
     src.onended = () => { voices--; };
   }
 
+  /** A sound drawn sample by sample by fill(d, rate) (then scaled to peak at
+   *  vol), through an optional filter: one voice however busy it is. */
+  function sample({ at = 0, dur = 1, vol = 0.3, fill, type = null, freq = 1000, q = 0.7 }) {
+    const t = ctx.currentTime + at;
+    const len = Math.max(1, Math.floor(ctx.sampleRate * dur));
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const d = buf.getChannelData(0);
+    fill(d, ctx.sampleRate);
+    let peak = 0;
+    for (let i = 0; i < len; i++) peak = Math.max(peak, Math.abs(d[i]));
+    if (peak > 0) for (let i = 0; i < len; i++) d[i] /= peak;
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    const g = ctx.createGain();
+    g.gain.value = vol;
+    let head = src;
+    if (type) {
+      const f = ctx.createBiquadFilter();
+      f.type = type;
+      f.frequency.value = freq;
+      f.Q.value = q;
+      head = src.connect(f);
+    }
+    head.connect(g).connect(master);
+    src.start(t);
+    voices++;
+    src.onended = () => { voices--; };
+  }
+
+  /** Rain on a tin roof: lots of tiny bright pings (each a short ringing
+   *  tick), now and then a lower plonk from a drip, over a faint hiss. The
+   *  ends fade, so back-to-back plays join into one steady patter. */
+  function fillRain(d, rate) {
+    const n = d.length, R = Math.random;
+    for (let i = 0; i < n; i++) d[i] = (R() * 2 - 1) * 0.05;
+    const drop = (f, tau, amp) => {
+      const s0 = Math.floor(R() * n), w = 2 * Math.PI * f / rate, k = Math.min(n - s0, Math.floor(tau * 5 * rate));
+      for (let j = 0; j < k; j++) d[s0 + j] += amp * Math.exp(-j / (tau * rate)) * Math.sin(w * j);
+    };
+    const secs = n / rate;
+    for (let i = 0; i < 34 * secs; i++) drop(2600 + R() * 4200, 0.004 + R() * 0.012, 0.15 + R() * R() * 0.6);
+    for (let i = 0; i < 3 * secs; i++) drop(700 + R() * 900, 0.03 + R() * 0.04, 0.5 + R() * 0.4);
+    const edge = Math.floor(0.12 * rate);
+    for (let i = 0; i < edge; i++) { const e = i / edge; d[i] *= e; d[n - 1 - i] *= e; }
+  }
+
+  /** Far-off thunder: a soft crackle, then deep rolls that come and go and
+   *  tremble, dying away over several seconds (rumble, not a bang). */
+  function fillThunder(d, rate) {
+    const n = d.length, R = Math.random, secs = n / rate;
+    const rolls = [[0.05, 0.25, 0.55]];
+    let at = 0.35;
+    for (let i = 0; i < 6 && at < secs - 1.2; i++) {
+      rolls.push([at, 0.35 + R() * 0.6, (1 - at / secs) * (0.6 + R() * 0.4)]);
+      at += 0.4 + R() * 0.8;
+    }
+    let b = 0, b2 = 0, wob = 0, wobT = 0;
+    for (let i = 0; i < n; i++) {
+      const t = i / rate;
+      b = (b + (R() * 2 - 1) * 0.06) * 0.996;       // brown noise: deep
+      b2 += (b - b2) * 0.08;                          // and smoothed deeper still
+      if (t >= wobT) { wobT = t + 0.06 + R() * 0.08; wob = 0.55 + R() * 0.45; }
+      let env = 0;
+      for (const [c, w, a] of rolls) { const x = (t - c) / w; if (x > -3 && x < 4) env += a * (x < 0 ? Math.exp(-x * x * 2) : Math.exp(-x * 0.9)); }
+      env *= Math.min(1, t / 0.04) * Math.min(1, (secs - t) / 0.6);
+      d[i] = (b2 * 0.8 + b * 0.35) * env * wob;
+    }
+  }
+
   const SOUNDS = {
     plow: () => { noise({ dur: 0.12, freq: 300, vol: 0.5, type: 'lowpass' }); tone(110, { dur: 0.1, vol: 0.25, slide: 0.6 }); },
     plant: () => tone(520, { dur: 0.08, vol: 0.3, slide: 1.6 }),
@@ -129,14 +198,8 @@ export function createSound() {
       noise({ dur: 2.8, freq: 380, q: 0.9, vol: 1.2, rise: 0.45, sweep: 2.2 });
       noise({ at: 0.3, dur: 2.2, freq: 900, q: 7, vol: 0.3, rise: 0.5, sweep: 1.6 });
     },
-    // A low rumble, plus a little higher grumble so phone speakers (which
-    // can't play the lowest notes) still carry it.
-    thunder: () => {
-      noise({ dur: 3.6, freq: 160, q: 0.7, vol: 2.2, type: 'lowpass', rise: 0.12, sweep: 0.6 });
-      noise({ at: 0.5, dur: 3, freq: 100, q: 0.7, vol: 1.8, type: 'lowpass', rise: 0.25 });
-      noise({ at: 0.1, dur: 2.6, freq: 320, q: 1.2, vol: 0.5, rise: 0.2, sweep: 0.6 });
-    },
-    rain: () => noise({ dur: 2.2, freq: 4200, q: 0.4, vol: 0.09, type: 'highpass', rise: 0.4 }),
+    thunder: () => sample({ dur: 6, vol: 0.55, fill: fillThunder, type: 'lowpass', freq: 520 }),
+    rain: () => sample({ dur: 1.15, vol: 0.32, fill: fillRain }),
     crunch: () => { noise({ dur: 0.05, freq: 1400, q: 1.5, vol: 0.22 }); noise({ at: 0.09, dur: 0.05, freq: 1100, q: 1.5, vol: 0.18 }); },
   };
 
