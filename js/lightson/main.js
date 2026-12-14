@@ -36,10 +36,11 @@ $('noGlBack').onclick = () => (embedded ? backToFarm({ caught: 0, total: 0 }) : 
 // ---- Sound ---------------------------------------------------------------------------
 
 const sound = createSound();
-// Real recordings for rainy nights (public domain: see sounds/CREDITS.md).
+// Recorded sounds for rainy nights (free to use: see sounds/CREDITS.md).
 sound.useRecorded({
   rain: { urls: ['sounds/rain-loop.mp3'], vol: 0.4 },
   thunder: { urls: ['sounds/thunder-1.mp3', 'sounds/thunder-2.mp3'], vol: 0.6 },
+  wind: { urls: ['sounds/wind-1.mp3', 'sounds/wind-2.mp3'], vol: 0.45 },
 });
 const SOUND_KEY = 'sprinkle-lights-on-sound';
 sound.setEnabled(localStorage.getItem(SOUND_KEY) !== 'off');
