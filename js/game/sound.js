@@ -124,15 +124,19 @@ export function createSound() {
     // Weather (Lights On! big farm): a gust swelling and dying away, a soft
     // far-off rumble (low and gentle, nothing scary), and a hiss of rain
     // (played every second or so, the long tails overlap into a steady patter).
+    // (Narrow and low filters keep little of the noise, so these gains are big.)
     wind: () => {
-      noise({ dur: 2.8, freq: 380, q: 0.9, vol: 0.3, rise: 0.45, sweep: 2.2 });
-      noise({ at: 0.3, dur: 2.2, freq: 900, q: 7, vol: 0.06, rise: 0.5, sweep: 1.6 });
+      noise({ dur: 2.8, freq: 380, q: 0.9, vol: 1.2, rise: 0.45, sweep: 2.2 });
+      noise({ at: 0.3, dur: 2.2, freq: 900, q: 7, vol: 0.3, rise: 0.5, sweep: 1.6 });
     },
+    // A low rumble, plus a little higher grumble so phone speakers (which
+    // can't play the lowest notes) still carry it.
     thunder: () => {
-      noise({ dur: 3.6, freq: 120, q: 0.7, vol: 0.55, type: 'lowpass', rise: 0.12, sweep: 0.6 });
-      noise({ at: 0.5, dur: 3, freq: 70, q: 0.7, vol: 0.45, type: 'lowpass', rise: 0.25 });
+      noise({ dur: 3.6, freq: 160, q: 0.7, vol: 2.2, type: 'lowpass', rise: 0.12, sweep: 0.6 });
+      noise({ at: 0.5, dur: 3, freq: 100, q: 0.7, vol: 1.8, type: 'lowpass', rise: 0.25 });
+      noise({ at: 0.1, dur: 2.6, freq: 320, q: 1.2, vol: 0.5, rise: 0.2, sweep: 0.6 });
     },
-    rain: () => noise({ dur: 2.2, freq: 4200, q: 0.4, vol: 0.06, type: 'highpass', rise: 0.4 }),
+    rain: () => noise({ dur: 2.2, freq: 4200, q: 0.4, vol: 0.09, type: 'highpass', rise: 0.4 }),
     crunch: () => { noise({ dur: 0.05, freq: 1400, q: 1.5, vol: 0.22 }); noise({ at: 0.09, dur: 0.05, freq: 1100, q: 1.5, vol: 0.18 }); },
   };
 
