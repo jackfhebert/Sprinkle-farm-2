@@ -86,7 +86,15 @@ function bigOpen() {
 const level = params.has('level') ? (params.get('level') === '2' ? 2 : 1) : embedded ? 1 : bigOpen() ? 2 : 1;
 if (level === 2) {
   $('introTitle').textContent = 'The big farm!';
-  $('introLine').textContent = "We're sneaking all round the big farm tonight. Watch out for burglars as we go!";
+  $('introLine').textContent = "Let's explore the big farm tonight! Where paths meet, you pick which way to go.";
+  // The tips for the big farm: picking a way, and the map.
+  const tips = document.querySelectorAll('#intro li');
+  if (tips[3]) tips[3].textContent = 'Where paths meet, tap an arrow to pick a way.';
+  const li = document.createElement('li');
+  li.style.setProperty('--dot', '#7cc6ff');
+  li.textContent = 'The map shows where you are, and ripples where a noise is.';
+  tips[3]?.after(li);
+  $('mapBox').hidden = false;
 }
 function roundOptions() {
   const before = embedded ? (params.has('first') ? 0 : params.has('easy') ? 1 : 3) : nightsPlayed();
@@ -122,6 +130,8 @@ if (params.has('debug')) window.__lightsOn = { R, get round() { return round; } 
 
 function start() {
   round = R.newRound(Math.random, roundOptions());
+  forks = 0;
+  ripples.length = 0;
   nightsHere++;
   guiding = false;
   if (!embedded) countNight();
@@ -173,7 +183,21 @@ function handle(e) {
   if (name) sound.play(name);
   if (e.type === 'guide') {
     guiding = true;
-    showHint(`He's hiding ${e.where}! Tap there!`);
+    showHint(level === 2 ? `He's hiding ${e.where}! Follow the glowing arrows!` : `He's hiding ${e.where}! Tap there!`);
+  }
+  // The big farm: where paths meet, pick a way. The map ripples at noises.
+  if (e.type === 'fork') {
+    forks++;
+    if (forks <= 3 && !guiding) showHint('Which way? Tap an arrow!');
+  }
+  if (e.type === 'way' && !guiding) hint(false);
+  if (e.type === 'tell') {
+    const p = round.spots[e.spot];
+    ripples.push({ x: p.x, z: p.z, at: performance.now() });
+  }
+  if (e.type === 'arrive') {
+    const b = round.burglars.find((x) => x.id === e.id);
+    if (b) ripples.push({ x: b.x, z: b.z, at: performance.now() });
   }
   if (e.type === 'guideOff') { guiding = false; hint(false); }
   if (e.type === 'catch') {
@@ -219,6 +243,106 @@ canvas.addEventListener('pointermove', (e) => {
   canvas.style.cursor = hit ? 'pointer' : 'default';
 });
 
+// ---- The big farm: picking a way where paths meet, turning round, the map ----------------
+
+let forks = 0;          // forks met this night (the hint shows for the first few)
+const ripples = [];     // noises, for the map: { x, z, at }
+let shownWays = '';     // which arrows are up (so they're only rebuilt when they change)
+const ARROW = '<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 4 34 20h-8v15h-12V20H6z"/></svg>';
+const canPick = () => playing && !paused && round.phase === 'play';
+function showWays() {
+  const ways = level === 2 && canPick() ? R.forkWays(round) : [];
+  const key = ways.map((w) => `${w.e}${w.guide ? '*' : ''}`).join();
+  if (key === shownWays) return;
+  shownWays = key;
+  const box = $('ways');
+  box.hidden = !ways.length;
+  box.replaceChildren(...ways.map((w, k) => {
+    // Round a point below the middle: straight on is up, left is left.
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = `${w.back ? 'back' : ''} ${w.guide ? 'guide' : ''}`;
+    b.innerHTML = ARROW;
+    b.setAttribute('aria-label', w.back ? 'Go back' : Math.abs(w.turn) < 0.6 ? 'Go straight on' : w.turn < 0 ? 'Go left' : 'Go right');
+    b.style.left = `${150 + Math.sin(w.turn) * 110}px`;
+    b.style.top = `${w.back ? 205 : 125 - Math.cos(w.turn) * 85}px`;
+    b.querySelector('svg').style.transform = `rotate(${(w.turn * 180) / Math.PI}deg)`;
+    b.onclick = () => { R.chooseWay(round, k); sound.play('tick'); showWays(); };
+    return b;
+  }));
+}
+$('turnBtn').onclick = () => {
+  $('turnBtn').blur();
+  if (!canPick()) return;
+  R.turnAround(round);
+  sound.play('tick');
+};
+// Keyboard: arrows pick a way (up: straight on, left, right, down: back).
+window.addEventListener('keydown', (e) => {
+  if (level !== 2 || !canPick()) return;
+  const ways = R.forkWays(round);
+  const by = (f) => ways.reduce((a, w, k) => (a === null || f(w) < f(ways[a]) ? k : a), null);
+  let k = null;
+  if (e.key === 'ArrowUp') k = by((w) => (w.back ? 9 : Math.abs(w.turn)));
+  else if (e.key === 'ArrowLeft') k = by((w) => (w.back ? 9 : w.turn));
+  else if (e.key === 'ArrowRight') k = by((w) => (w.back ? 9 : -w.turn));
+  else if (e.key === 'ArrowDown') { R.turnAround(round); e.preventDefault(); return; }
+  if (k === null) return;
+  if (!ways.length) return;
+  e.preventDefault();
+  R.chooseWay(round, k);
+  showWays();
+});
+
+// The map: the farm's fence, where we are (an arrow), and a ripple where a
+// noise came from. No paths on it: you still have to find the way.
+const mapCtx = $('map').getContext('2d');
+function drawMap(now) {
+  if (level !== 2 || !mapCtx) return;
+  const c = $('map');
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const w = c.clientWidth, h = c.clientHeight;
+  if (c.width !== Math.round(w * dpr)) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); }
+  const g = mapCtx;
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.clearRect(0, 0, w, h);
+  const B = R.BIG_BOUNDS, pad = 8;
+  const k = Math.min((w - pad * 2) / (B.x1 - B.x0), (h - pad * 2) / (B.z1 - B.z0));
+  const ox = (w - (B.x1 - B.x0) * k) / 2, oz = (h - (B.z1 - B.z0) * k) / 2;
+  const mx = (x) => ox + (x - B.x0) * k, mz = (z) => oz + (z - B.z0) * k;
+  g.fillStyle = 'rgba(20,10,40,.72)';
+  g.beginPath(); g.roundRect(0, 0, w, h, 16); g.fill();
+  // The farm inside its fence.
+  g.fillStyle = 'rgba(108,182,77,.35)';
+  g.strokeStyle = 'rgba(255,243,214,.7)';
+  g.lineWidth = 2;
+  g.beginPath(); g.roundRect(mx(B.x0), mz(B.z0), (B.x1 - B.x0) * k, (B.z1 - B.z0) * k, 6); g.fill(); g.stroke();
+  // Noises: a ripple or two spreading out, for a couple of seconds.
+  for (let i = ripples.length - 1; i >= 0; i--) {
+    const age = (now - ripples[i].at) / 1000;
+    if (age > 2.4) { ripples.splice(i, 1); continue; }
+    for (const lag of [0, 0.5]) {
+      const a = age - lag;
+      if (a < 0 || a > 1.6) continue;
+      g.strokeStyle = `rgba(255,216,74,${(1 - a / 1.6).toFixed(2)})`;
+      g.lineWidth = 2.5;
+      g.beginPath(); g.arc(mx(ripples[i].x), mz(ripples[i].z), 3 + a * 14, 0, Math.PI * 2); g.stroke();
+    }
+    g.fillStyle = '#ffd84a';
+    g.beginPath(); g.arc(mx(ripples[i].x), mz(ripples[i].z), 2.5, 0, Math.PI * 2); g.fill();
+  }
+  // You are here.
+  const me = R.walkerPos(round);
+  g.save();
+  g.translate(mx(me.x), mz(me.z));
+  g.rotate(Math.atan2(me.tz, me.tx) + Math.PI / 2);
+  g.fillStyle = '#ff9fd2';
+  g.strokeStyle = '#fff';
+  g.lineWidth = 1.5;
+  g.beginPath(); g.moveTo(0, -8); g.lineTo(6, 6); g.lineTo(0, 3); g.lineTo(-6, 6); g.closePath(); g.fill(); g.stroke();
+  g.restore();
+}
+
 // ---- Loop ------------------------------------------------------------------------------
 
 let last = performance.now();
@@ -230,6 +354,8 @@ function frame(now) {
       R.step(round, dt);
       for (const e of R.takeEvents(round)) handle(e);
       hud();
+      showWays();
+      drawMap(now);
     } catch (err) { oops(err); }
   }
   if (world) {

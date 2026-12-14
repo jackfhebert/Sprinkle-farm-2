@@ -56,6 +56,19 @@ body.embedded .lab{display:none}
 @media (max-height:480px){.panel{padding:14px 20px 12px}.panel h1{font-size:30px}.panel ul{gap:5px;margin-top:8px}.go{margin-top:10px}}
 @media (prefers-reduced-motion:reduce){.panel{animation:none}}
 canvas{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+/* The big farm: pick a way where paths meet, turn round, and the map. */
+#ways{position:absolute;left:50%;bottom:calc(max(18px,env(safe-area-inset-bottom)) + 44px);width:300px;height:240px;transform:translateX(-50%);pointer-events:none}
+#ways button{position:absolute;width:76px;height:76px;margin:-38px 0 0 -38px;border-radius:50%;border:0;background:rgba(255,248,236,.9);box-shadow:0 6px 18px rgba(20,10,40,.45);display:grid;place-items:center;cursor:pointer;pointer-events:auto;animation:pop .35s cubic-bezier(.2,1.6,.4,1)}
+#ways button svg{width:44px;height:44px;fill:#6b4ce0;stroke:#4a30b0;stroke-width:1.5;stroke-linejoin:round}
+#ways button.back{width:60px;height:60px;margin:-30px 0 0 -30px;background:rgba(255,248,236,.7)}
+#ways button.back svg{width:32px;height:32px;fill:#8a5a6a;stroke:#5a3a6c}
+#ways button.guide{background:#fff3b0;box-shadow:0 0 0 6px rgba(255,216,74,.6),0 0 28px 8px rgba(255,216,74,.7)}
+#ways button.guide svg{fill:#ffa64d;stroke:#c2410c}
+#ways button:active{transform:scale(.92)}
+.mapBox{position:absolute;right:14px;bottom:max(14px,env(safe-area-inset-bottom));display:flex;flex-direction:column;align-items:flex-end;gap:8px;pointer-events:none}
+#map{width:160px;height:112px;border-radius:16px;box-shadow:0 6px 18px rgba(20,10,40,.4);pointer-events:none}
+#turnBtn{pointer-events:auto;border:0;border-radius:999px;padding:8px 14px;background:rgba(255,248,236,.88);box-shadow:0 6px 18px rgba(20,10,40,.35);font:800 16px/1 "Baloo 2",system-ui,sans-serif;color:#6b4ce0;cursor:pointer}
+@media (max-width:520px){#map{width:120px;height:84px}#ways{transform:translateX(-50%) scale(.85);transform-origin:50% 100%}}
 </style>
 </head>
 <body>
@@ -88,6 +101,11 @@ canvas{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
   </div>
 </div>
 
+<div id="ways" hidden></div>
+<div class="mapBox" id="mapBox" hidden>
+  <button id="turnBtn" type="button" aria-label="Turn round">&#8630; Turn round</button>
+  <canvas id="map" aria-label="Map of the farm: where you are, and where noises come from"></canvas>
+</div>
 <div class="hint fade" id="hint">Tap a hiding spot to switch its lamp on!</div>
 <div class="lab">Lights On! · <span id="ver"></span></div>
 

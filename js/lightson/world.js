@@ -18,7 +18,7 @@
 import * as THREE from '../vendor/three.min.js';
 import { CANDY, EARTH, CHARACTER, SPRINKLES } from '../art/palette.js';
 import { mix } from '../art/kit.js';
-import { LEVELS, LIGHT_SECS, CAUGHT_SECS, INTRO_SECS, WALK_SPEED, FOG_BANKS, BIG_BOUNDS, PATH, inTheOpen, walkerPos, fogAt, crittersAbout } from './round.js';
+import { LEVELS, LIGHT_SECS, CAUGHT_SECS, INTRO_SECS, WALK_SPEED, FOG_BANKS, BIG_BOUNDS, PATH, FIELDS, inTheOpen, walkerPos, fogAt, crittersAbout } from './round.js';
 
 const TAU = Math.PI * 2;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -43,6 +43,7 @@ const NIGHT = {
   moon: mix(CANDY.cream, CANDY.sky, 0.2),
   lamp: mix(CANDY.lemon, CANDY.tangerine, 0.25),
   window: mix(CANDY.lemon, CANDY.vanilla, 0.4),
+  cornSoil: mix(mix(EARTH.soilDark, CANDY.blueberry, 0.3), CANDY.licorice, 0.2),
 };
 
 // ---- Little helpers --------------------------------------------------------------
@@ -114,6 +115,89 @@ function grassTuft() {
       }
     }
   });
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.setIndex(idx);
+  g.normalizeNormals();
+  return g;
+}
+
+/**
+ * A candy corn plant, taller than the farmer: a stalk, long arching leaves,
+ * a candy-corn cob (yellow, orange, white tip) and a tassel on top. Vertex
+ * colours (the instance colour tints the green).
+ */
+function cornPlant() {
+  const pos = [], nor = [], col = [], idx = [];
+  const green = C(mix(EARTH.leafDark, CANDY.blueberry, 0.3)), light = C(mix(EARTH.leaf, CANDY.sky, 0.3));
+  const strip = (pts, w, c0, c1) => {
+    // A ribbon along pts ([x, y, z]...), w wide across (ax, az), tapering to the tip.
+    const base = pos.length / 3;
+    pts.forEach(([x, y, z, ax, az], i) => {
+      const t = i / (pts.length - 1), half = w * (1 - t * 0.85) * 0.5;
+      const c = c0.clone().lerp(c1, t);
+      for (const side of [-1, 1]) {
+        pos.push(x + ax * half * side, y, z + az * half * side);
+        nor.push(0, 1, 0);
+        col.push(c.r, c.g, c.b);
+      }
+      if (i < pts.length - 1) { const v = base + i * 2; idx.push(v, v + 1, v + 2, v + 1, v + 3, v + 2); }
+    });
+  };
+  const H = 2.9;
+  // The stalk: a thin six-sided tube.
+  {
+    const base = pos.length / 3, SIDES = 6;
+    for (const [y, r] of [[0, 0.055], [H * 0.55, 0.045], [H, 0.02]]) {
+      for (let k = 0; k < SIDES; k++) {
+        const a = (k / SIDES) * TAU;
+        pos.push(Math.cos(a) * r, y, Math.sin(a) * r);
+        nor.push(Math.cos(a), 0, Math.sin(a));
+        const c = green.clone().lerp(light, y / H * 0.4);
+        col.push(c.r, c.g, c.b);
+      }
+    }
+    for (let j = 0; j < 2; j++) for (let k = 0; k < SIDES; k++) {
+      const a = base + j * SIDES + k, b = base + j * SIDES + (k + 1) % SIDES;
+      idx.push(a, a + SIDES, b, b, a + SIDES, b + SIDES);
+    }
+  }
+  // Leaves: long ribbons that rise out and arch down, all round the stalk.
+  for (let k = 0; k < 7; k++) {
+    const a = k * 2.4, y0 = 0.45 + k * 0.3, len = 1.05 - k * 0.06;
+    const dx = Math.cos(a), dz = Math.sin(a);
+    const pts = [];
+    for (let i = 0; i <= 5; i++) {
+      const t = i / 5, out = t * len;
+      pts.push([dx * out, y0 + Math.sin(t * Math.PI * 0.8) * 0.35 - t * t * 0.3, dz * out, -dz, dx]);
+    }
+    strip(pts, 0.16, green, light);
+  }
+  // The tassel.
+  for (let k = 0; k < 4; k++) {
+    const a = k * 1.6, dx = Math.cos(a), dz = Math.sin(a);
+    strip([[0, H - 0.05, 0, -dz, dx], [dx * 0.12, H + 0.22, dz * 0.12, -dz, dx], [dx * 0.25, H + 0.3, dz * 0.25, -dz, dx]], 0.05, C(CANDY.vanilla), C(CANDY.cream));
+  }
+  // A candy-corn cob on the side: a cone in three bands.
+  {
+    const base = pos.length / 3, SIDES = 8, ox = 0.11, oy = 1.5;
+    const bands = [[0, 0.1, CANDY.lemon], [0.14, 0.085, CANDY.lemon], [0.15, 0.08, CANDY.tangerine], [0.3, 0.05, CANDY.tangerine], [0.31, 0.045, CANDY.cream], [0.42, 0.005, CANDY.cream]];
+    for (const [y, r, hex] of bands) {
+      const c = C(hex);
+      for (let k = 0; k < SIDES; k++) {
+        const a = (k / SIDES) * TAU;
+        pos.push(ox + Math.cos(a) * r, oy + y, Math.sin(a) * r);
+        nor.push(Math.cos(a), 0.3, Math.sin(a));
+        col.push(c.r, c.g, c.b);
+      }
+    }
+    for (let j = 0; j < bands.length - 1; j++) for (let k = 0; k < SIDES; k++) {
+      const a = base + j * SIDES + k, b = base + j * SIDES + (k + 1) % SIDES;
+      idx.push(a, a + SIDES, b, b, a + SIDES, b + SIDES);
+    }
+  }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
@@ -611,6 +695,10 @@ export function createWorld(canvas, { level = 1 } = {}) {
     return Math.sqrt(best);
   };
   const nearSpot = (x, z, r) => SPOTS.some((s) => Math.hypot(s.x - x, s.z - z) < (s.kind === 'barn' ? r + 1.6 : r));
+  // The fields of tall corn between the big farm's paths.
+  const inCornField = (x, z) => BIG && FIELDS.some((f) => f.tall && x > f.x0 && x < f.x1 && z > f.z0 && z < f.z1);
+  // Where corn grows: in a corn field, off the paths, and not crowding a hiding spot.
+  const cornHere = (x, z) => inCornField(x, z) && pathDist(x, z) > 3.2 && !nearSpot(x, z, 4.2);
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -696,11 +784,11 @@ export function createWorld(canvas, { level = 1 } = {}) {
   // -- Ground: rolling grass, a dirt path, hills behind.
   {
     const gw = BIG ? BB.x1 - BB.x0 + 80 : 90, gd = BIG ? BB.z1 - BB.z0 + 80 : 70;
-    const geo = new THREE.PlaneGeometry(gw, gd, Math.round(gw * (BIG ? 2 : 1.33)), Math.round(gd * (BIG ? 2 : 1.3)));
+    const geo = new THREE.PlaneGeometry(gw, gd, Math.round(gw * (BIG ? 1.6 : 1.33)), Math.round(gd * (BIG ? 1.6 : 1.3)));
     geo.rotateX(-Math.PI / 2);
     if (BIG) geo.translate((BB.x0 + BB.x1) / 2, 0, (BB.z0 + BB.z1) / 2);
     const p = geo.attributes.position, colors = new Float32Array(p.count * 3);
-    const grass = C(NIGHT.grass), lit = C(NIGHT.grassLit), path = C(BIG ? NIGHT.pathBig : NIGHT.path), c = new THREE.Color();
+    const grass = C(NIGHT.grass), lit = C(NIGHT.grassLit), path = C(BIG ? NIGHT.pathBig : NIGHT.path), soil = C(NIGHT.cornSoil), c = new THREE.Color();
     for (let i = 0; i < p.count; i++) {
       const x = p.getX(i), z = p.getZ(i);
       // Hills rise beyond the fence (all round, on the big farm).
@@ -713,10 +801,13 @@ export function createWorld(canvas, { level = 1 } = {}) {
       // (the big farm: the loop path we walk round)
       // (a crisp-edged track, 3 wide)
       const inFarm = BIG && x > BB.x0 && x < BB.x1 && z > BB.z0 && z < BB.z1;
-      const onPath = BIG ? (inFarm ? clamp((1.75 - pathDist(x, z)) / 0.4, 0, 1) * 1.3 : 0)
+      const pd = inFarm ? pathDist(x, z) : Infinity;
+      const onPath = BIG ? (inFarm ? clamp((1.75 - pd) / 0.4, 0, 1) * 1.3 : 0)
         : z > -1.2 && z < 8 ? clamp(1 - Math.abs(x - px) / 1.1, 0, 1) : 0;
       const n = (Math.sin(x * 1.7 + z * 0.9) + Math.sin(x * 0.6 - z * 1.9)) * 0.5;
       c.copy(grass).lerp(lit, 0.14 + n * 0.08).lerp(path, onPath * onPath * 0.55);
+      // (dark soil under the corn)
+      if (BIG && pd > 3 && inCornField(x, z)) c.lerp(soil, clamp((pd - 3) / 1.5, 0, 1) * 0.55);
       colors.set([c.r, c.g, c.b], i * 3);
     }
     geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
@@ -736,7 +827,7 @@ export function createWorld(canvas, { level = 1 } = {}) {
     for (let i = 0; i < 14; i++) {
       const a = (i / 14) * TAU + 0.2;
       const r = 22 + (i % 3) * 6;
-      hills.push([Math.cos(a) * 110, Math.sin(a) * 75 - 2, r, cols[i % cols.length]]);
+      hills.push([Math.cos(a) * 118, Math.sin(a) * 96, r, cols[i % cols.length]]);
     }
   }
   hills.forEach(([x, z, r, col]) => {
@@ -745,7 +836,7 @@ export function createWorld(canvas, { level = 1 } = {}) {
 
   // -- Grass tufts that sway in the breeze (instanced).
   {
-    const n = BIG ? 16000 : Math.round(2600 * (FX * 2 + 2) / 32);
+    const n = BIG ? 18000 : Math.round(2600 * (FX * 2 + 2) / 32);
     const blade = grassTuft();
     const bladeMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85, side: THREE.DoubleSide, vertexColors: true });
     bladeMat.onBeforeCompile = (sh) => {
@@ -764,7 +855,7 @@ export function createWorld(canvas, { level = 1 } = {}) {
       const x = BIG ? BB.x0 + Math.random() * (BB.x1 - BB.x0) : (Math.random() - 0.5) * (FX * 2 + 2);
       const z = BIG ? BB.z0 + Math.random() * (BB.z1 - BB.z0) : -8 + Math.random() * 18;
       if (SPOTS.some((s) => Math.hypot(s.x - x, s.z - z) < (s.kind === 'barn' ? 3 : 1.4))) continue;
-      if (BIG && pathDist(x, z) < 1.8) continue;
+      if (BIG && (pathDist(x, z) < 1.8 || cornHere(x, z))) continue;
       q.setFromEuler(new THREE.Euler((Math.random() - 0.5) * 0.4, Math.random() * TAU, (Math.random() - 0.5) * 0.4));
       const s = 0.55 + Math.random() * 0.6;
       m4.compose(new THREE.Vector3(x, 0, z), q, new THREE.Vector3(s, s, s));
@@ -786,14 +877,7 @@ export function createWorld(canvas, { level = 1 } = {}) {
     // Rows behind the little yard's fence; on the big farm, a field in the
     // middle of the loop (not on the path, not on a spot).
     const at = [];
-    if (BIG) {
-      for (let z = -5.5; z <= 1.6; z += 0.95) {
-        for (let x = -30; x <= 30; x += 0.85) {
-          const xx = x + (Math.round(z) % 2) * 0.4;
-          if (pathDist(xx, z) > 3.4 && !nearSpot(xx, z, 3.4)) at.push([xx, z]);
-        }
-      }
-    } else {
+    if (!BIG) {
       const m = 5 * Math.round((FX * 2 + 2) / 32 * 30);
       for (let i = 0; i < m; i++) {
         const row = i % 5;
@@ -1024,6 +1108,7 @@ export function createWorld(canvas, { level = 1 } = {}) {
 
   // ---- The big farm: trees beyond the fields, flowers by the path, and fog banks --------
   const puffs = [];
+  const walls = []; // the corn: taps don't go through it
   let fogK = 0;
   if (BIG) {
     // Gumdrop trees in the dark beyond the crops and past the fence ends.
@@ -1066,7 +1151,7 @@ export function createWorld(canvas, { level = 1 } = {}) {
     for (let i = 0; i < n; i++) {
       // On either edge of the path, every so often.
       const q = PATH[Math.floor(Math.random() * PATH.length)], side = Math.random() < 0.5 ? -1 : 1, off = 2.0 + Math.random() * 0.7;
-      const x = q.x + q.tz * side * off, z = q.z - q.tx * side * off, h = 0.18 + Math.random() * 0.2;
+      const x = q.x + q.tz * side * off, z = q.z - q.tx * side * off, h = pathDist(x, z) < 1.9 ? 0 : 0.18 + Math.random() * 0.2;
       m4.makeScale(1, h, 1).setPosition(x, 0, z);
       stems.setMatrixAt(i, m4);
       m4.makeScale(1, 1, 1).setPosition(x, h + 0.05, z);
@@ -1082,7 +1167,8 @@ export function createWorld(canvas, { level = 1 } = {}) {
         if (i % 2) return;
         for (const side of [-1, 1]) {
           const off = 1.72 + ((i * 7 + side * 3) % 5) * 0.03;
-          marks.push([q.x + q.tz * side * off, q.z - q.tx * side * off, (i * 13 + (side > 0 ? 5 : 0)) % 7]);
+          const x = q.x + q.tz * side * off, z = q.z - q.tx * side * off;
+          if (pathDist(x, z) > 1.6) marks.push([x, z, (i * 13 + (side > 0 ? 5 : 0)) % 7]);
         }
       });
       const stones = new THREE.InstancedMesh(stoneGeo, mat(mix(CANDY.cream, CANDY.sky, 0.25), { emissive: mix(CANDY.cream, CANDY.sky, 0.4), ei: 0.18, rough: 0.6 }), marks.length);
@@ -1094,6 +1180,56 @@ export function createWorld(canvas, { level = 1 } = {}) {
       stones.receiveShadow = true;
       scene.add(stones);
     }
+    // Candy corn, taller than the farmer, in the fields between the paths:
+    // you only see down the lanes. One instanced mesh per field (so fields
+    // out of view aren't drawn), swaying a little in the breeze.
+    {
+      const plant = cornPlant();
+      const cornMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.8, side: THREE.DoubleSide, vertexColors: true });
+      cornMat.onBeforeCompile = (sh) => {
+        sh.uniforms.uTime = time;
+        sh.vertexShader = 'uniform float uTime;\n' + sh.vertexShader.replace('#include <begin_vertex>',
+          `#include <begin_vertex>
+           vec4 wp0 = instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+           float sway = sin(uTime * 0.9 + wp0.x * 0.3 + wp0.z * 0.2) * 0.6 + sin(uTime * 2.1 + wp0.x) * 0.2;
+           transformed.x += sway * position.y * position.y * 0.012;`);
+      };
+      const q4 = new THREE.Quaternion(), e3 = new THREE.Euler();
+      for (const f of FIELDS) {
+        if (!f.tall) continue;
+        const at2 = [];
+        for (let z = f.z0 + 0.5, row = 0; z < f.z1; z += 1.0, row++) {
+          for (let x = f.x0 + 0.4 + (row % 2) * 0.35; x < f.x1; x += 0.75) {
+            const xx = x + (Math.random() - 0.5) * 0.25, zz = z + (Math.random() - 0.5) * 0.2;
+            if (cornHere(xx, zz)) at2.push([xx, zz]);
+          }
+        }
+        const inst = new THREE.InstancedMesh(plant, cornMat, at2.length);
+        at2.forEach(([x, z], i) => {
+          const k = 0.92 + Math.random() * 0.22;
+          q4.setFromEuler(e3.set((Math.random() - 0.5) * 0.08, Math.random() * TAU, (Math.random() - 0.5) * 0.08));
+          m4.compose(new THREE.Vector3(x, 0, z), q4, new THREE.Vector3(k, k, k));
+          inst.setMatrixAt(i, m4);
+          inst.setColorAt(i, c.setScalar(0.8 + Math.random() * 0.2));
+        });
+        inst.computeBoundingSphere();
+        inst.castShadow = !touch;
+        inst.receiveShadow = true;
+        scene.add(inst);
+        // An invisible wall inside it: taps don't go through the corn. (Kept
+        // back from every path, so it never stands on one.)
+        let m = 3.5;
+        const clear = () => PATH.every((p) => p.x < f.x0 + m - 1 || p.x > f.x1 - m + 1 || p.z < f.z0 + m - 1 || p.z > f.z1 - m + 1);
+        while (!clear() && m < 9) m += 0.5;
+        if (f.x1 - f.x0 > m * 2 + 1 && f.z1 - f.z0 > m * 2 + 1) {
+          const wall = new THREE.Mesh(new THREE.BoxGeometry(f.x1 - f.x0 - m * 2, 2.8, f.z1 - f.z0 - m * 2), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, colorWrite: false }));
+          wall.position.set((f.x0 + f.x1) / 2, 1.4, (f.z0 + f.z1) / 2);
+          wall.visible = false; // (raycast still finds it)
+          scene.add(wall);
+          walls.push(wall);
+        }
+      }
+    }
     // Fog banks: big soft clouds hanging in the air, thickest in each bank,
     // drifting slowly. We walk right through them.
     const tex = puffTexture();
@@ -1103,12 +1239,12 @@ export function createWorld(canvas, { level = 1 } = {}) {
       m.scale.set(size, size * 0.6, 1);
       m.renderOrder = 6;
       scene.add(m);
-      puffs.push({ m, x, z, y: 0.6 + Math.random() * 2.6, ph: Math.random() * TAU, k: fogAt(level, x) });
+      puffs.push({ m, x, z, y: 0.6 + Math.random() * 2.6, ph: Math.random() * TAU, k: fogAt(level, x, z) });
     };
-    for (const [cx, w] of FOG_BANKS) {
+    for (const [cx, cz, r] of FOG_BANKS) {
       for (let i = 0; i < 70; i++) {
-        const x = cx + (Math.random() - 0.5) * w * 1.9;
-        add(x, BB.z0 + 2 + Math.random() * (BB.z1 - BB.z0 - 4));
+        const a = Math.random() * TAU, d = Math.sqrt(Math.random()) * r;
+        add(cx + Math.cos(a) * d, cz + Math.sin(a) * d);
       }
     }
     for (let i = 0; i < 50; i++) add(BB.x0 + Math.random() * (BB.x1 - BB.x0), BB.z0 + Math.random() * (BB.z1 - BB.z0)); // a little everywhere
@@ -1116,7 +1252,7 @@ export function createWorld(canvas, { level = 1 } = {}) {
   function stepFog(round, t, dt) {
     if (!BIG) return;
     // How foggy it is where we're standing (eased, so it rolls in and out).
-    fogK += (fogAt(level, camX) - fogK) * Math.min(1, dt * 1.5);
+    fogK += (fogAt(level, camX, camZ) - fogK) * Math.min(1, dt * 1.5);
     const dawn = skyU.dawn.value;
     const k = fogK * (1 - dawn * 0.6);
     // Far things fade right into the mist (thicker still in a bank).
@@ -1374,14 +1510,14 @@ export function createWorld(canvas, { level = 1 } = {}) {
     const fov = tall ? 76 : 62;
     if (camera.fov !== fov) { camera.fov = fov; camera.updateProjectionMatrix(); }
     const w = walkerPos(round);
-    const speed = Math.abs(round.wv ?? 0);
+    const speed = Math.abs(round.walk?.v ?? 0);
     const walking = Math.min(1, speed / WALK_SPEED);
     // Which way to look: ahead along the path, or at the spot the guide shows.
     let lx = w.tx, lz = w.tz;
     if (round.guide !== null && round.guide !== undefined && speed < 0.5) {
       const sp = SPOTS[round.guide];
       const dx = sp.x - w.x, dz = sp.z - w.z, dl = Math.hypot(dx, dz) || 1;
-      lx = dx / dl; lz = dz / dl;
+      if (dl < 12) { lx = dx / dl; lz = dz / dl; } // (only once we're by it)
     }
     const want = Math.atan2(lx, lz);
     if (camYaw === null) camYaw = want;
@@ -1725,6 +1861,7 @@ export function createWorld(canvas, { level = 1 } = {}) {
   // ---- Taps ---------------------------------------------------------------------------
 
   const ray = new THREE.Raycaster();
+  const behind = new THREE.Raycaster();
   const tmpV = new THREE.Vector3();
   const ndc = new THREE.Vector2();
   /** What's under a tap at (px, py) in CSS pixels: a burglar in the open, or a spot. */
@@ -1734,6 +1871,9 @@ export function createWorld(canvas, { level = 1 } = {}) {
     ndc.set((px / W) * 2 - 1, -(py / H) * 2 + 1);
     ray.setFromCamera(ndc, camera);
     ray.far = tapReach();
+    // Nothing behind the corn can be tapped.
+    const wall = walls.length ? ray.intersectObjects(walls, false)[0] : null;
+    if (wall) ray.far = Math.min(ray.far, wall.distance);
     const open = round.burglars.filter(inTheOpen).map((b) => burglars.get(b.id)?.hit).filter(Boolean);
     const hb = ray.intersectObjects(open, false)[0];
     if (hb) return { kind: 'burglar', id: hb.object.userData.burglar };
@@ -1745,7 +1885,15 @@ export function createWorld(canvas, { level = 1 } = {}) {
     for (const b of round.burglars.filter(inTheOpen)) {
       const v = burglars.get(b.id);
       if (!v) continue;
-      if (Math.hypot(b.x - camera.position.x, b.z - camera.position.z) > ray.far) continue; // lost in the fog
+      if (Math.hypot(b.x - camera.position.x, b.z - camera.position.z) > tapReach()) continue; // lost in the fog
+      if (walls.length) {
+        // Hidden in the corn?
+        tmpV.set(b.x, 0.9, b.z).sub(camera.position);
+        const far = tmpV.length();
+        behind.set(camera.position, tmpV.normalize());
+        behind.far = far;
+        if (behind.intersectObjects(walls, false).length) continue;
+      }
       tmpV.set(b.x, 0.9, b.z).project(camera);
       if (tmpV.z > 1) continue; // behind us
       const d = Math.hypot((tmpV.x + 1) / 2 * W - px, (1 - tmpV.y) / 2 * H - py);
