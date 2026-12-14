@@ -6,7 +6,7 @@
 
 const MAX_VOICES = 12;
 /** Minimum ms between two plays of the same sound, so crowds don't drone. */
-const THROTTLE = { harvest: 60, plow: 60, plant: 60, ready: 400, pop: 40, tick: 30, rip: 80, blast: 80, rustle: 120, crunch: 160, wind: 1500, thunder: 6000, rain: 900, whistle: 200, giggle: 300 };
+const THROTTLE = { harvest: 60, plow: 60, plant: 60, ready: 400, pop: 40, tick: 30, rip: 80, blast: 80, rustle: 120, crunch: 160, wind: 1500, thunder: 6000, whistle: 200, giggle: 300 };
 
 export function createSound() {
   let ctx = null;
@@ -15,6 +15,11 @@ export function createSound() {
   let voices = 0;
   let combo = 0, comboAt = 0;
   const last = {};
+  // Recorded sounds (a page asks for them with useRecorded): the files for
+  // each name, and once fetched and decoded, their buffers.
+  const recorded = {};
+  const buffers = {};
+  const loops = {};
 
   function unlock() {
     const AC = globalThis.AudioContext || globalThis.webkitAudioContext;
@@ -28,6 +33,7 @@ export function createSound() {
         master = ctx.createGain();
         master.gain.value = 0.5;
         master.connect(ctx.destination);
+        fetchRecorded();
       }
       if (ctx.state !== 'running') {
         // 'suspended' before the first gesture, 'interrupted' on iOS after
@@ -40,6 +46,33 @@ export function createSound() {
         blip.start(0);
       }
     } catch { /* audio stays off */ }
+  }
+
+  function fetchRecorded() {
+    if (!ctx || typeof fetch !== 'function') return;
+    for (const [name, { urls }] of Object.entries(recorded)) {
+      if (buffers[name]) continue;
+      buffers[name] = [];
+      for (const url of urls) {
+        fetch(url)
+          .then((r) => r.arrayBuffer())
+          .then((b) => new Promise((ok, no) => { const p = ctx.decodeAudioData(b, ok, no); p?.catch?.(no); }))
+          .then((buf) => buffers[name].push(buf))
+          .catch(() => { /* not loaded: stays made in code, or quiet */ });
+      }
+    }
+  }
+
+  /** One recorded buffer, once through. */
+  function playBuffer(buf, vol) {
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    const g = ctx.createGain();
+    g.gain.value = vol;
+    src.connect(g).connect(master);
+    src.start(ctx.currentTime);
+    voices++;
+    src.onended = () => { voices--; };
   }
 
   /** True once the browser lets the page make sound. */
@@ -124,23 +157,6 @@ export function createSound() {
     src.onended = () => { voices--; };
   }
 
-  /** Rain on a tin roof: lots of tiny bright pings (each a short ringing
-   *  tick), now and then a lower plonk from a drip, over a faint hiss. The
-   *  ends fade, so back-to-back plays join into one steady patter. */
-  function fillRain(d, rate) {
-    const n = d.length, R = Math.random;
-    for (let i = 0; i < n; i++) d[i] = (R() * 2 - 1) * 0.05;
-    const drop = (f, tau, amp) => {
-      const s0 = Math.floor(R() * n), w = 2 * Math.PI * f / rate, k = Math.min(n - s0, Math.floor(tau * 5 * rate));
-      for (let j = 0; j < k; j++) d[s0 + j] += amp * Math.exp(-j / (tau * rate)) * Math.sin(w * j);
-    };
-    const secs = n / rate;
-    for (let i = 0; i < 34 * secs; i++) drop(2600 + R() * 4200, 0.004 + R() * 0.012, 0.15 + R() * R() * 0.6);
-    for (let i = 0; i < 3 * secs; i++) drop(700 + R() * 900, 0.03 + R() * 0.04, 0.5 + R() * 0.4);
-    const edge = Math.floor(0.12 * rate);
-    for (let i = 0; i < edge; i++) { const e = i / edge; d[i] *= e; d[n - 1 - i] *= e; }
-  }
-
   /** Far-off thunder: a soft crackle, then deep rolls that come and go and
    *  tremble, dying away over several seconds (rumble, not a bang). */
   function fillThunder(d, rate) {
@@ -190,32 +206,73 @@ export function createSound() {
     whistle: () => { tone(1400, { dur: 0.12, vol: 0.22, slide: 1.35 }); tone(1900, { at: 0.15, dur: 0.2, vol: 0.22, slide: 0.75 }); },
     giggle: () => [0, 1, 2, 3, 4].forEach((i) => tone(880 + i * 90 + (i % 2) * 220, { at: i * 0.075, dur: 0.06, type: 'triangle', vol: 0.16 })),
     rustle: () => noise({ dur: 0.28, freq: 3800, q: 0.7, vol: 0.16 }),
-    // Weather (Lights On! big farm): a gust swelling and dying away, a soft
-    // far-off rumble (low and gentle, nothing scary), and a hiss of rain
-    // (played every second or so, the long tails overlap into a steady patter).
+    // Weather (Lights On! big farm): a gust swelling and dying away, and a
+    // soft far-off rumble (low and gentle, nothing scary). The rain itself
+    // is a recording, looped (see loop()).
     // (Narrow and low filters keep little of the noise, so these gains are big.)
     wind: () => {
       noise({ dur: 2.8, freq: 380, q: 0.9, vol: 1.2, rise: 0.45, sweep: 2.2 });
       noise({ at: 0.3, dur: 2.2, freq: 900, q: 7, vol: 0.3, rise: 0.5, sweep: 1.6 });
     },
+    // (Made in code only until the recorded thunder has loaded: see RECORDED.)
     thunder: () => sample({ dur: 6, vol: 0.55, fill: fillThunder, type: 'lowpass', freq: 520 }),
-    rain: () => sample({ dur: 1.15, vol: 0.32, fill: fillRain }),
     crunch: () => { noise({ dur: 0.05, freq: 1400, q: 1.5, vol: 0.22 }); noise({ at: 0.09, dur: 0.05, freq: 1100, q: 1.5, vol: 0.18 }); },
   };
 
   function play(name) {
-    if (!enabled || !ready() || !SOUNDS[name]) return false;
+    const recs = buffers[name];
+    if (!enabled || !ready() || !(SOUNDS[name] || recs?.length)) return false;
     const now = performance.now();
     if (now - (last[name] ?? -1e9) < (THROTTLE[name] ?? 0)) return false;
     if (voices >= MAX_VOICES) return false;
     last[name] = now;
-    try { SOUNDS[name](); } catch { return false; }
+    try {
+      if (recs?.length) playBuffer(recs[Math.floor(Math.random() * recs.length)], recorded[name].vol);
+      else SOUNDS[name]();
+    } catch { return false; }
     return true;
+  }
+
+  /** Keep a recorded sound looping while `on` (call it every frame): it
+   *  fades in when it starts and out when it stops, or when sound is off. */
+  function loop(name, on) {
+    const cur = loops[name];
+    on = on && enabled && ready();
+    try {
+      if (on && !cur) {
+        const buf = buffers[name]?.[0];
+        if (!buf) return false;
+        const src = ctx.createBufferSource();
+        src.buffer = buf;
+        src.loop = true;
+        // (Skip the silence an mp3 has at each end, so the loop has no gap.)
+        src.loopStart = 0.06;
+        src.loopEnd = buf.duration - 0.06;
+        const g = ctx.createGain();
+        const t = ctx.currentTime;
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.exponentialRampToValueAtTime(recorded[name].vol, t + 1.5);
+        src.connect(g).connect(master);
+        src.start(t, 0.06);
+        loops[name] = { src, g };
+      } else if (!on && cur) {
+        const t = ctx.currentTime;
+        cur.g.gain.cancelScheduledValues?.(t);
+        cur.g.gain.setTargetAtTime(0, t, 0.3);
+        cur.src.stop(t + 2);
+        delete loops[name];
+      }
+    } catch { return false; }
+    return Boolean(loops[name]);
   }
 
   return {
     unlock,
     play,
+    loop,
+    /** Recorded sounds to use: { name: { urls: [...], vol } }. A name with
+     *  one made in code too plays that until the recording has loaded. */
+    useRecorded(map) { Object.assign(recorded, map); fetchRecorded(); },
     setEnabled(on) { enabled = Boolean(on); },
     get enabled() { return enabled; },
     get ready() { return ready(); },

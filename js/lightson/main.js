@@ -36,6 +36,11 @@ $('noGlBack').onclick = () => (embedded ? backToFarm({ caught: 0, total: 0 }) : 
 // ---- Sound ---------------------------------------------------------------------------
 
 const sound = createSound();
+// Real recordings for rainy nights (public domain: see sounds/CREDITS.md).
+sound.useRecorded({
+  rain: { urls: ['sounds/rain-loop.mp3'], vol: 0.4 },
+  thunder: { urls: ['sounds/thunder-1.mp3', 'sounds/thunder-2.mp3'], vol: 0.6 },
+});
 const SOUND_KEY = 'sprinkle-lights-on-sound';
 sound.setEnabled(localStorage.getItem(SOUND_KEY) !== 'off');
 for (const ev of ['pointerdown', 'pointerup', 'touchend', 'mousedown', 'click', 'keydown']) {
@@ -358,11 +363,11 @@ function frame(now) {
       hud();
       showWays();
       drawMap(now);
-      // A soft patter of rain all night (the sound throttles itself to about
-      // one hiss a second, and the long tails overlap).
-      if (round.weather === 'rain' && round.phase === 'play') sound.play('rain');
     } catch (err) { oops(err); }
   }
+  // Rain all night on a rainy night (a real recording, looped; it fades
+  // out at dawn, on pause, or with the sound off).
+  sound.loop('rain', playing && !paused && round.weather === 'rain' && round.phase === 'play');
   if (world) {
     try {
       world.update(round, playing && !paused ? dt : 0, now);
