@@ -476,15 +476,42 @@ test('farm: a night with every sack back opens the big farm (level 2) for good, 
   assert.equal(G.lightsOnLevel(deserialize(serialize(s, T))), 2, 'saved');
 });
 
-test('level 2: banks of thick fog the paths go through, a little mist between, none on the little yard', () => {
-  for (const [x, z] of R.FOG_BANKS) assert.equal(R.fogAt(2, x, z), 1);
+test('level 2: banks of fog the paths go through, a little mist between, none on the little yard', () => {
+  for (const [x, z] of R.FOG_BANKS) assert.equal(R.fogAt(2, x, z, 'fog'), 1);
   const [a, b] = R.FOG_BANKS;
-  const mid = R.fogAt(2, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2);
+  const mid = R.fogAt(2, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, 'clear');
   assert.ok(mid < 0.5 && mid > 0);
-  assert.equal(R.fogAt(1, a[0], a[1]), 0);
+  assert.equal(R.fogAt(1, a[0], a[1], 'fog'), 0);
   for (const [x, z, r] of R.FOG_BANKS) assert.ok(R.PATH.some((p) => Math.hypot(p.x - x, p.z - z) < r * 0.5), 'a path goes through');
 });
 
+test('weather: clear, foggy or rainy and windy nights on the big farm; the little yard stays calm', () => {
+  const seen = new Set();
+  for (let n = 1; n <= 40; n++) seen.add(R.newRound(seeded(n * 7919), { level: 2 }).weather);
+  assert.deepEqual([...seen].sort(), ['clear', 'fog', 'rain']);
+  assert.equal(R.newRound(seeded(3), { level: 1, weather: 'rain' }).weather, 'clear');
+  assert.equal(R.newRound(seeded(3), { level: 2, weather: 'fog' }).weather, 'fog');
+  for (const w of R.WEATHER) assert.ok(R.WEATHER_SAY[w]);
+  // Foggy nights are thick everywhere; clear ones thin.
+  const [x, z] = [R.NODES[0][0], R.NODES[0][1]];
+  assert.ok(R.fogAt(2, x, z, 'fog') > 0.7 && R.fogAt(2, x, z, 'clear') < 0.2);
+  for (const [bx, bz] of R.FOG_BANKS) assert.ok(R.fogAt(2, bx, bz, 'clear') < R.fogAt(2, bx, bz, 'fog'));
+  // Rainy nights: gusts of wind now and then, and the rain washes sprinkle trails away sooner.
+  const rng = seeded(55);
+  const wet = playing(rng, { level: 2, weather: 'rain', guide: false });
+  const dry = playing(seeded(55), { level: 2, weather: 'clear', guide: false });
+  let gusts = 0;
+  for (let i = 0; i < 40 / DT; i++) {
+    R.step(wet, DT, rng);
+    R.step(dry, DT, rng);
+    for (const st of [wet, dry]) if (st.fork) R.chooseWay(st, R.forkWays(st).findIndex((w) => !w.back));
+    gusts += R.takeEvents(wet).filter((e) => e.type === 'gust').length;
+    assert.ok(!R.takeEvents(dry).some((e) => e.type === 'gust'), 'no gusts on a clear night');
+    for (const p of wet.trail) assert.ok(wet.t - p.t < R.TRAIL_LIFE_RAIN + 1e-9);
+  }
+  assert.ok(gusts >= 3, `${gusts} gusts`);
+  assert.ok(R.TRAIL_LIFE_RAIN < R.TRAIL_LIFE);
+});
 test('one lamp at a time: switching one on switches the others off, ready to tap again', () => {
   const rng = seeded(91);
   const s = playing(rng, { guide: false });

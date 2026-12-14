@@ -55,7 +55,7 @@ $('soundBtn').onclick = () => {
 };
 showSound();
 
-const SOUND_FOR = { critter: 'pop', light: 'tick', empty: 'rustle', surprise: 'giggle', arrive: 'sneak', torch: 'whistle', flee: 'pop', start: 'unlock', end: 'fanfare' };
+const SOUND_FOR = { critter: 'pop', light: 'tick', empty: 'rustle', surprise: 'giggle', arrive: 'sneak', torch: 'whistle', flee: 'pop', start: 'unlock', end: 'fanfare', gust: 'rustle' };
 const TELL_SOUND = { wobble: 'rustle', crunch: 'crunch', giggle: 'giggle' };
 
 // ---- The 3D world (loaded after the page shows, so the panel comes up fast) -----------
@@ -99,7 +99,9 @@ if (level === 2) {
 function roundOptions() {
   const before = embedded ? (params.has('first') ? 0 : params.has('easy') ? 1 : 3) : nightsPlayed();
   const n = before + nightsHere;
-  return { sacks: embedded && params.has('sacks') ? sacks : null, firstNight: n === 0 && level === 1, easy: n < 3, level };
+  // ?weather=fog|rain|clear picks the weather (for testing); otherwise it's random.
+  const w = params.get('weather');
+  return { sacks: embedded && params.has('sacks') ? sacks : null, firstNight: n === 0 && level === 1, easy: n < 3, level, weather: R.WEATHER.includes(w) ? w : undefined };
 }
 
 // If anything goes wrong, say so on screen (a phone has no console to look at).
@@ -141,7 +143,7 @@ function start() {
   $('intro').hidden = true;
   $('end').hidden = true;
   hud();
-  showHint(HINT_START);
+  showHint(level === 2 ? `${R.WEATHER_SAY[round.weather]} ${HINT_START}` : HINT_START);
   const r = round;
   setTimeout(() => { if (round === r && !guiding) hint(false); }, 7000);
 }

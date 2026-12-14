@@ -710,6 +710,8 @@ export function createWorld(canvas, { level = 1 } = {}) {
   const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 400);
 
   const time = { value: 0 };
+  // How hard the wind blows the grass and corn about (the weather sets it).
+  const wind = { value: 1 };
 
   // -- Sky: a gradient dome that warms up at dawn.
   const skyU = { top: { value: C(NIGHT.skyTop) }, mid: { value: C(NIGHT.skyMid) }, low: { value: C(NIGHT.skyLow) }, dawn: { value: 0 }, dLow: { value: C(NIGHT.dawnLow) }, dMid: { value: C(NIGHT.dawnMid) }, haze: { value: 0 }, hazeCol: { value: C(NIGHT.fogLit) } };
@@ -754,7 +756,7 @@ export function createWorld(canvas, { level = 1 } = {}) {
   }
 
   // -- The moon, with a halo.
-  const moon = new THREE.Mesh(new THREE.SphereGeometry(6, 36, 26), new THREE.MeshBasicMaterial({ color: C(NIGHT.moon).multiplyScalar(1.6), fog: false }));
+  const moon = new THREE.Mesh(new THREE.SphereGeometry(6, 36, 26), new THREE.MeshBasicMaterial({ color: C(NIGHT.moon).multiplyScalar(1.6), fog: false, transparent: true }));
   moon.position.set(-48, 46, -120);
   scene.add(moon);
   const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), color: C(NIGHT.moon), transparent: true, opacity: 0.55, depthWrite: false, fog: false, blending: THREE.AdditiveBlending }));
@@ -841,11 +843,12 @@ export function createWorld(canvas, { level = 1 } = {}) {
     const bladeMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85, side: THREE.DoubleSide, vertexColors: true });
     bladeMat.onBeforeCompile = (sh) => {
       sh.uniforms.uTime = time;
-      sh.vertexShader = 'uniform float uTime;\n' + sh.vertexShader.replace('#include <begin_vertex>',
+      sh.uniforms.uWind = wind;
+      sh.vertexShader = 'uniform float uTime, uWind;\n' + sh.vertexShader.replace('#include <begin_vertex>',
         `#include <begin_vertex>
          vec4 wp0 = instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
          float sway = sin(uTime * 1.6 + wp0.x * 0.7 + wp0.z * 0.5) * 0.5 + sin(uTime * 3.1 + wp0.x * 2.0) * 0.15;
-         transformed.x += sway * position.y * 0.45;`);
+         transformed.x += (sway * uWind + max(0.0, uWind - 1.0) * 0.6) * position.y * 0.45;`);
     };
     const inst = new THREE.InstancedMesh(blade, bladeMat, n);
     const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), c = new THREE.Color();
@@ -1188,11 +1191,14 @@ export function createWorld(canvas, { level = 1 } = {}) {
       const cornMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.8, side: THREE.DoubleSide, vertexColors: true });
       cornMat.onBeforeCompile = (sh) => {
         sh.uniforms.uTime = time;
-        sh.vertexShader = 'uniform float uTime;\n' + sh.vertexShader.replace('#include <begin_vertex>',
+        sh.uniforms.uWind = wind;
+        sh.vertexShader = 'uniform float uTime, uWind;\n' + sh.vertexShader.replace('#include <begin_vertex>',
           `#include <begin_vertex>
            vec4 wp0 = instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
            float sway = sin(uTime * 0.9 + wp0.x * 0.3 + wp0.z * 0.2) * 0.6 + sin(uTime * 2.1 + wp0.x) * 0.2;
-           transformed.x += sway * position.y * position.y * 0.012;`);
+           float gust = sin(uTime * 3.3 + wp0.x * 0.5 + wp0.z * 0.4) * 0.5 + 0.5;
+           transformed.x += (sway * uWind + max(0.0, uWind - 1.0) * (0.8 + gust)) * position.y * position.y * 0.012;
+           transformed.z += max(0.0, uWind - 1.0) * gust * position.y * position.y * 0.006;`);
       };
       const q4 = new THREE.Quaternion(), e3 = new THREE.Euler();
       for (const f of FIELDS) {
@@ -1249,10 +1255,46 @@ export function createWorld(canvas, { level = 1 } = {}) {
     }
     for (let i = 0; i < 50; i++) add(BB.x0 + Math.random() * (BB.x1 - BB.x0), BB.z0 + Math.random() * (BB.z1 - BB.z0)); // a little everywhere
   }
+  // Rain: streaks falling round wherever we are, slanted by the wind.
+  let rainK = 0, gustK = 0, rain = null;
+  if (BIG) {
+    const N = touch ? 1400 : 2600, BOX = 18, TOP = 11;
+    const pos = new Float32Array(N * 6), drops = new Float32Array(N * 3);
+    for (let i = 0; i < N; i++) drops.set([(Math.random() - 0.5) * BOX * 2, Math.random() * TOP, (Math.random() - 0.5) * BOX * 2], i * 3);
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    const lines = new THREE.LineSegments(geo, new THREE.LineBasicMaterial({ color: C(mix(CANDY.sky, CANDY.cream, 0.4)), transparent: true, opacity: 0, depthWrite: false }));
+    lines.frustumCulled = false;
+    lines.visible = false;
+    scene.add(lines);
+    rain = { N, BOX, TOP, pos, drops, geo, lines };
+  }
+  function stepRain(dt) {
+    if (!rain) return;
+    rain.lines.visible = rainK > 0.02;
+    if (!rain.lines.visible) return;
+    rain.lines.material.opacity = 0.42 * rainK;
+    const { N, BOX, TOP, pos, drops } = rain;
+    const fall = 13, blow = 1 + wind.value * 2;
+    const cx = camera.position.x, cz = camera.position.z;
+    for (let i = 0; i < N; i++) {
+      let x = drops[i * 3], y = drops[i * 3 + 1], z = drops[i * 3 + 2];
+      y -= fall * dt;
+      x += blow * dt;
+      if (y < 0) { y += TOP; x = (Math.random() - 0.5) * BOX * 2; z = (Math.random() - 0.5) * BOX * 2; }
+      if (x > BOX) x -= BOX * 2;
+      drops[i * 3] = x; drops[i * 3 + 1] = y; drops[i * 3 + 2] = z;
+      const j = i * 6;
+      pos[j] = cx + x; pos[j + 1] = y; pos[j + 2] = cz + z;
+      pos[j + 3] = cx + x - blow * 0.04; pos[j + 4] = y + 0.45; pos[j + 5] = cz + z;
+    }
+    rain.geo.attributes.position.needsUpdate = true;
+  }
   function stepFog(round, t, dt) {
     if (!BIG) return;
     // How foggy it is where we're standing (eased, so it rolls in and out).
-    fogK += (fogAt(level, camX, camZ) - fogK) * Math.min(1, dt * 1.5);
+    const weather = round.weather ?? 'clear';
+    fogK += (fogAt(level, camX, camZ, weather) - fogK) * Math.min(1, dt * 1.5);
     const dawn = skyU.dawn.value;
     const k = fogK * (1 - dawn * 0.6);
     // Far things fade right into the mist (thicker still in a bank).
@@ -1262,8 +1304,21 @@ export function createWorld(canvas, { level = 1 } = {}) {
     skyU.haze.value = k * 0.9;
     starFade.value *= 1 - k * 0.85;
     halo.material.opacity *= 1 - k * 0.5;
+    // Rain: clouds over the moon and stars, the moonlight dimmer, rain
+    // streaking down, and the wind gusting.
+    rainK += ((weather === 'rain' ? 1 : 0) - rainK) * Math.min(1, dt * 0.8);
+    starFade.value *= 1 - rainK * 0.95;
+    halo.material.opacity *= 1 - rainK * 0.85;
+    moon.material.opacity = 1 - rainK * 0.85;
+    moonLight.intensity = 0.85 * (1 - rainK * 0.4);
+    gustK = Math.max(0, gustK - dt * 0.35);
+    const calm = weather === 'fog' ? 0.4 : weather === 'rain' ? 1.8 : 1;
+    wind.value += (calm + gustK * 1.3 * Math.sin(Math.min(1, gustK) * Math.PI) - wind.value) * Math.min(1, dt * 2);
+    stepRain(dt);
     for (const p of puffs) {
-      const x = p.x + Math.sin(t * 0.07 + p.ph) * 1.6;
+      p.kw ??= {};
+      p.k = p.kw[weather] ??= fogAt(level, p.x, p.z, weather);
+      const x = p.x + Math.sin(t * 0.07 + p.ph) * 1.6 + (rainK > 0.01 ? Math.sin(t * 0.4 + p.ph) * 2.5 * rainK : 0);
       p.m.position.set(x, p.y + Math.sin(t * 0.3 + p.ph) * 0.15, p.z);
       const d = camera.position.distanceTo(p.m.position);
       // Fade out right in front of our face (no flat cardboard), and at dawn.
@@ -1814,6 +1869,7 @@ export function createWorld(canvas, { level = 1 } = {}) {
   function onEvent(e, round) {
     const at = (i) => spots[i];
     switch (e.type) {
+      case 'gust': gustK = 1; break;
       case 'tell': {
         const sp = SPOTS[e.spot];
         const top = at(e.spot).built.top;

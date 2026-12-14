@@ -108,8 +108,11 @@ Live at **https://jackfhebert.github.io/Sprinkle-farm-2/**, published from
   and gumdrop trees all round. The layout is the same every night; where
   we start, and where the burglars go, changes. A little map in the corner
   shows where we are and ripples where a noise comes from (a burglar
-  climbing in, a giggle, a crunch), but not the paths. Four banks of thick
-  fog (big drifting clouds, a hazy sky, lamps glowing through). When the
+  climbing in, a giggle, a crunch), but not the paths. Each night has its
+  weather: clear (a little mist, four banks of thick fog), foggy (thick fog
+  everywhere, still air) or rainy and windy (clouds over the moon, rain
+  streaking down, the corn blowing about in gusts, and sprinkle trails
+  washing away faster). `?weather=clear|fog|rain` picks one for testing. When the
   guide shows a spot, the way to it glows at each fork and the walk stops
   by it. 5 burglars, two about at once, creep in over the nearest fence and
   run off that way. The night lasts 2 minutes 50. Taps work just the same.

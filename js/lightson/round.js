@@ -40,6 +40,7 @@ export const GUIDE_FIRST = 4;
 export const GUIDE_STUCK = 15;
 export const TRAIL_EVERY = 0.22;   // seconds between sprinkles dropped
 export const TRAIL_LIFE = 11;      // seconds a sprinkle stays on the ground
+export const TRAIL_LIFE_RAIN = 5;  // (the rain washes them away sooner)
 export const SACKS = 4;            // burglars (one sack each) in a night
 export const FIRST_SACKS = 3;      // a farm's first night has fewer
 /** A burglar won't step into a lit lamp's pool of light this big... */
@@ -211,15 +212,35 @@ export const BIG_SPOTS = Object.freeze(EDGES.map((E, i) => {
  * [x, z, radius]. Everywhere else is a little misty.
  */
 export const FOG_BANKS = Object.freeze([[-36, -30, 13], [0, 0, 11], [36, -10, 12], [24, 22, 12]].map(Object.freeze));
-const FOG_BASE = 0.25;
 const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-/** How thick the fog is at (x, z) on a level: 0 (clear) to 1 (thick). */
-export function fogAt(level, x, z = 0) {
+
+/**
+ * The weather, different from night to night on the big farm:
+ * - clear: moonlight and stars, a little mist, thin fog in the banks.
+ * - fog: thick fog everywhere (you only see, and reach, what's close).
+ * - rain: rainy and windy: gusts blow the corn about, and the rain
+ *   washes the burglars' sprinkle trails away sooner.
+ * The little yard is always a calm night.
+ */
+export const WEATHER = Object.freeze(['clear', 'fog', 'rain']);
+/** How the night starts ("A foggy night!"). */
+export const WEATHER_SAY = Object.freeze({ clear: 'A clear, moonlit night!', fog: 'A foggy night! Stay close to see.', rain: 'A rainy, windy night!' });
+/** Mist everywhere, and how thick the banks get, in each weather. */
+const WEATHER_FOG = { clear: [0.15, 0.7], fog: [0.75, 1], rain: [0.3, 0.55] };
+export function pickWeather(rng = Math.random) {
+  const r = rng();
+  return r < 0.4 ? 'clear' : r < 0.7 ? 'fog' : 'rain';
+}
+/** How thick the fog is at (x, z) on a level, in a weather: 0 (clear) to 1 (thick). */
+export function fogAt(level, x, z = 0, weather = 'clear') {
   if (!LEVELS[level]?.fog) return 0;
-  let k = FOG_BASE;
-  for (const [cx, cz, r] of FOG_BANKS) k = Math.max(k, 1 - smooth(0.35, 1, Math.hypot(x - cx, z - cz) / r));
+  const [base, peak] = WEATHER_FOG[weather] ?? WEATHER_FOG.clear;
+  let k = base;
+  for (const [cx, cz, r] of FOG_BANKS) k = Math.max(k, peak * (1 - smooth(0.35, 1, Math.hypot(x - cx, z - cz) / r)));
   return k;
 }
+/** Seconds between gusts of wind on a rainy night. */
+const GUST_GAP = [5, 11];
 
 /** Each level: its spots, how wide the farm is, how long the night, how many sacks. */
 export const LEVELS = Object.freeze({
@@ -373,7 +394,7 @@ const dist = (ax, az, bx, bz) => Math.hypot(ax - bx, az - bz);
  * firstNight: the guide points out the first burglar soon after he hides.
  * easy: burglars don't hear lamps next door (for a farm's first few nights).
  */
-export function newRound(rng = Math.random, { sacks = null, firstNight = false, easy = false, guide = true, level = 1, critters = true } = {}) {
+export function newRound(rng = Math.random, { sacks = null, firstNight = false, easy = false, guide = true, level = 1, critters = true, weather = null } = {}) {
   const lv = LEVELS[level] ? Number(level) : 1;
   const L = LEVELS[lv];
   const total = Math.max(1, Math.min(6, Math.floor(sacks) || L.sacks));
@@ -403,6 +424,9 @@ export function newRound(rng = Math.random, { sacks = null, firstNight = false, 
     events: [],
     // Night creatures that get in the way (the big farm only): see stepCritters.
     critters: critters && L.walk ? newCritters(rng) : null,
+    // The weather (the big farm; see WEATHER), and the next gust of wind.
+    weather: !L.walk ? 'clear' : WEATHER.includes(weather) ? weather : pickWeather(rng),
+    gustIn: GUST_GAP[0],
   };
 }
 
@@ -533,7 +557,13 @@ export function step(s, dt, rng = Math.random) {
       if (lamp.on === 0) { lamp.cool = LAMP_COOL; lamp.found = null; }
     } else if (lamp.cool > 0) lamp.cool = Math.max(0, lamp.cool - dt);
   }
-  s.trail = s.trail.filter((p) => s.t - p.t < TRAIL_LIFE);
+  const life = s.weather === 'rain' ? TRAIL_LIFE_RAIN : TRAIL_LIFE;
+  s.trail = s.trail.filter((p) => s.t - p.t < life);
+  // Gusts of wind on a rainy night (the corn whooshes about).
+  if (s.weather === 'rain' && s.phase === 'play') {
+    s.gustIn -= dt;
+    if (s.gustIn <= 0) { s.gustIn = between(GUST_GAP, rng); s.events.push({ type: 'gust' }); }
+  }
 
   // Dawn: everyone still about runs off home with their sack.
   if (s.phase === 'play' && (s.t >= s.secs || s.allBack)) {
