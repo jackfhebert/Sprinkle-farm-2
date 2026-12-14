@@ -6,6 +6,7 @@ import { drawWorld, burstConfetti, spawnEffects } from './render.js';
 import { createSound, soundFor } from './sound.js';
 import { UFO_TAP, MONSTER_TAP } from '../art/disasters.js';
 import { TAPS, heightOf } from '../art/disasters2.js';
+import { TAPS3, heightOf3 } from '../art/disasters3.js';
 import { walkTo } from './farmer.js';
 import { fmt } from './format.js';
 import { ISLANDS } from '../farmgrowth.js';
@@ -195,6 +196,25 @@ function grewTitle(i) {
 }
 
 let bannerTimer = 0;
+/** Banner lines for the end of a third-wave disaster (see disasters3.js). */
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+function beaten3(e) {
+  const engine = G.WAVE3[e.kind]?.engine;
+  const gold = `+${fmt(e.gold)} gold`;
+  if (engine === 'giant') return e.back ? `It gave back ${plural(e.back, 'crop', 'crops')} as candy · ${gold}` : `It went off happy · ${gold}`;
+  if (engine === 'drop') return `You caught ${e.caught}! · ${gold}`;
+  if (engine === 'swarm') return `You shooed ${e.shooed}! · ${gold}`;
+  return `All cleaned up · ${gold}`;
+}
+function left3(e) {
+  const engine = G.WAVE3[e.kind]?.engine;
+  if (!engine) return null;
+  if (engine === 'giant') return e.lost ? `It went off with ${plural(e.lost, 'crop', 'crops')}. Tap it faster next time!` : 'It went off home';
+  if (engine === 'drop') return `You caught ${e.caught}. Tap the mess to tidy it up!`;
+  if (engine === 'swarm') return e.lost ? `They ran off with ${plural(e.lost, 'crop', 'crops')}. Shoo them faster next time!` : 'They all ran home';
+  return 'It all dried up by itself';
+}
+
 function handleEvent(e) {
   const now = Date.now();
   if (e.gold !== undefined) e.goldText = fmt(e.gold);
@@ -283,7 +303,7 @@ function handleEvent(e) {
         blizzard: ['Sprinkle Blizzard!', 'Tap the snow to shovel it (it\'s snow candy!)'],
         storm: ['Lollipop Lightning!', 'Tap the clouds to turn them into rain clouds'],
         dino: ['A giant Dino Egg!', 'Something is hatching... catch the baby dino!'],
-      }[e.kind];
+      }[e.kind] ?? G.WAVE3[e.kind].say;
       showBanner(...say);
       // Leave headroom above the island: these disasters are giants.
       const box = islandBox(e.island);
@@ -308,7 +328,7 @@ function handleEvent(e) {
           blizzard: `All shovelled · +${fmt(e.gold)} gold`,
           storm: `Rain clouds! · +${fmt(e.gold)} gold`,
           dino: e.pet ? 'The baby dino is your pet now! It follows you around' : `The baby dino says thanks · +${fmt(e.gold)} gold`,
-        }[e.kind];
+        }[e.kind] ?? beaten3(e);
         showBanner(`You beat the ${name}!`, sub);
         burstConfetti(ui.confetti, W, H, now, reduced ? 40 : 120);
       } else {
@@ -326,7 +346,7 @@ function handleEvent(e) {
           blizzard: 'The snow melted away',
           storm: 'The storm drifted away',
           dino: 'The baby dino ran home to its mama',
-        }[e.kind] ?? 'All over';
+        }[e.kind] ?? left3(e) ?? 'All over';
         showBanner(`The ${name} left`, sub);
       }
       renderDisasters();
@@ -639,8 +659,9 @@ function tap(px, py) {
     let best = null;
     for (const tg of G.disasterTargets(game)) {
       const s = Cam.toScreen(cam, W, H, tg.x + 0.5, tg.y + 0.5);
-      const dist = Math.hypot(px - s.sx, py - (s.sy - heightOf(tg) * k));
-      if (dist < hitR(TAPS[tg.kind].r) && (!best || dist < best.dist)) best = { tg, dist };
+      const third = Boolean(G.WAVE3[d.kind]);
+      const dist = Math.hypot(px - s.sx, py - (s.sy - (third ? heightOf3(tg) : heightOf(tg)) * k));
+      if (dist < hitR((third ? TAPS3 : TAPS)[tg.kind].r) && (!best || dist < best.dist)) best = { tg, dist };
     }
     if (best) return set(G.tapDisaster(game, best.tg.id, Date.now()));
   }
@@ -705,8 +726,19 @@ $('newFarm').onclick = () => {
   persist();
 };
 // Disasters: anyone can set one off, and random ones can be switched on.
-const DISASTER_ICONS = { ufo: '🛸', quake: '💥', monster: '🐻', tornado: '🌪️', flood: '🍫', meteor: '☄️', snail: '🐌', volcano: '🌋', blob: '🫧', robot: '🤖', blizzard: '❄️', storm: '⚡', dino: '🥚' };
-$('disasterBtns').replaceChildren(...G.DISASTERS.map((kind) => {
+const DISASTER_ICONS = {
+  ufo: '🛸', quake: '💥', monster: '🐻', tornado: '🌪️', flood: '🍫', meteor: '☄️', snail: '🐌', volcano: '🌋', blob: '🫧', robot: '🤖', blizzard: '❄️', storm: '⚡', dino: '🥚',
+  ...Object.fromEntries(G.WAVE3_KINDS.map((k) => [k, G.WAVE3[k].icon])),
+};
+// Grouped under short headings: the first thirteen, then the third wave by kind.
+const DISASTER_GROUPS = [
+  ['Classics', G.DISASTERS.filter((k) => !G.WAVE3[k])],
+  ['Giants', G.WAVE3_KINDS.filter((k) => G.WAVE3[k].engine === 'giant')],
+  ['From the sky', G.WAVE3_KINDS.filter((k) => G.WAVE3[k].engine === 'drop')],
+  ['Spills', G.WAVE3_KINDS.filter((k) => G.WAVE3[k].engine === 'spill')],
+  ['Swarms', G.WAVE3_KINDS.filter((k) => G.WAVE3[k].engine === 'swarm')],
+];
+function disasterButton(kind) {
   const b = document.createElement('button');
   b.type = 'button';
   b.dataset.kind = kind;
@@ -716,6 +748,14 @@ $('disasterBtns').replaceChildren(...G.DISASTERS.map((kind) => {
   beaten.className = 'beaten';
   b.append(name, beaten);
   return b;
+}
+$('disasterBtns').replaceChildren(...DISASTER_GROUPS.flatMap(([title, kinds]) => {
+  const h = document.createElement('h4');
+  h.textContent = title;
+  const grid = document.createElement('div');
+  grid.className = 'dgroup';
+  grid.append(...kinds.map(disasterButton));
+  return [h, grid];
 }));
 function renderDisasters() {
   const ds = game.disasters;

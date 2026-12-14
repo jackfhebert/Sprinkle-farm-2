@@ -10,7 +10,7 @@ import { farmerPos, herdSpots, landTest } from './farmer.js';
 import { ISLANDS } from '../farmgrowth.js';
 import {
   TILE, GROW_MS, growth, isReady, isBramble, key, walkable, MOFLIN_RANGE, MOFLIN_MULT, MOFLIN_COLORS, shownIsland, farmComplete, UFO_HITS, UFO_BEAM, MONSTER_FEED, CRACK_WORK,
-  TORNADO_HITS, SNAIL_FULL, VOLCANO_WIN, ROBOT_BUTTONS, ROBOT_BLINK, DINO_CATCHES, DINO_HATCH, disasterTargets,
+  TORNADO_HITS, SNAIL_FULL, VOLCANO_WIN, ROBOT_BUTTONS, ROBOT_BLINK, DINO_CATCHES, DINO_HATCH, disasterTargets, WAVE3, WAVE3_MESSES,
 } from './rules.js';
 import { drawUfo, drawCrack, drawMonster, drawStatue } from '../art/disasters.js';
 import { drawProp, drawNote } from '../art/bigtable.js';
@@ -21,6 +21,7 @@ import {
   drawTornado, drawMessGround, drawMessPile, PILE_MESSES, drawMeteor, drawSnail, drawLettuce, drawVolcano, drawBubble,
   drawRobot, drawCloud, drawBolt, drawEgg, drawDino, PET_COLORS, TAPS,
 } from '../art/disasters2.js';
+import { drawGiant3, drawDrop3, drawBug3, drawMess3Ground, drawMess3Pile, PILE3, MESS3_FX, FX3 } from '../art/disasters3.js';
 import { makeView, drawTile, drawHover, drawBridge, DEPTH } from '../art/tiles.js';
 import { CROP_BY_ID, BRAMBLE, drawCrop } from '../art/crops.js';
 import { drawFarmer, drawHelper, drawFox, drawBurglar } from '../art/characters.js';
@@ -94,7 +95,8 @@ export function drawWorld(ctx, game, cam, w, h, now, ui) {
   // Sugarquake cracks sit on the ground, over the cached tiles.
   for (const tile of Object.values(game.tiles)) {
     if (tile.crack > 0) drawCrack(ctx, view.rect(tile.x, tile.y), tile.crack, CRACK_WORK, t, tile.chest);
-    if (tile.mess) drawMessGround(ctx, view.rect(tile.x, tile.y), tile.mess, tile.messLeft || 1, t);
+    if (WAVE3_MESSES[tile.mess]) drawMess3Ground(ctx, view.rect(tile.x, tile.y), tile.mess, tile.messLeft || 1, t);
+    else if (tile.mess) drawMessGround(ctx, view.rect(tile.x, tile.y), tile.mess, tile.messLeft || 1, t);
   }
   // The snail's shiny trail.
   if (game.disaster?.kind === 'snail') {
@@ -201,10 +203,12 @@ export function drawWorld(ctx, game, cam, w, h, now, ui) {
     items.push({ gy: d.y + 50, draw: () => drawUfo(ctx, c.x, c.y, view.s, t, { beam, hit, hits: d.hits, need: UFO_HITS }) });
   }
   if (d) pushDisaster2(items, ctx, game, view, at, on, t, now);
+  if (WAVE3[d?.kind]) pushDisaster3(items, ctx, game, view, at, on, t, now, ui);
   for (const tile of Object.values(game.tiles)) {
-    if (!PILE_MESSES.has(tile.mess) || !on(tile.x, tile.y)) continue;
+    if (!on(tile.x, tile.y)) continue;
     const c = at(tile.x, tile.y);
-    items.push({ gy: tile.y + 0.56, draw: () => drawMessPile(ctx, c.x, c.y, view.s, tile.mess, tile.messLeft || 1, t) });
+    if (PILE_MESSES.has(tile.mess)) items.push({ gy: tile.y + 0.56, draw: () => drawMessPile(ctx, c.x, c.y, view.s, tile.mess, tile.messLeft || 1, t) });
+    else if (PILE3.has(tile.mess)) items.push({ gy: tile.y + 0.56, draw: () => drawMess3Pile(ctx, c.x, c.y, view.s, tile.mess, tile.messLeft || 1, t) });
   }
   for (const tb of ui.tumbles ?? []) items.push({ gy: tb.y + 0.6, draw: () => drawTumble(ctx, view, tb, now, t) });
   items.sort((a, b) => a.gy - b.gy);
@@ -264,6 +268,32 @@ function pushDisaster2(items, ctx, game, view, at, on, t, now) {
   for (const tg of disasterTargets(game)) {
     if (tg.kind === 'meteor') { const mc = at(tg.x, tg.y); items.push({ gy: tg.y + 60, draw: () => drawMeteor(ctx, mc.x, mc.y, s, t, tg.fall) }); }
     if (tg.kind === 'bubble') { const bc = at(tg.x, tg.y); items.push({ gy: tg.y + 60, draw: () => drawBubble(ctx, bc.x, bc.y, s, t, tg.arc) }); }
+  }
+}
+
+/** The third wave of disasters (giants, things falling, swarms), as depth-sorted items. */
+function pushDisaster3(items, ctx, game, view, at, on, t, now, ui) {
+  const d = game.disaster;
+  const cfg = WAVE3[d.kind];
+  const s = view.s;
+  for (const tg of disasterTargets(game)) {
+    if (!on(tg.x, tg.y)) continue;
+    const c = at(tg.x, tg.y);
+    if (cfg.engine === 'giant') {
+      const goal = d.target ? game.tiles[d.target] : null;
+      const leaving = d.t >= cfg.stay || d.held.length >= cfg.most || !goal;
+      const dir = leaving ? 1 : goal.x < d.x - 0.05 ? -1 : 1;
+      const hit = ui.hit3At ? Math.max(0, 1 - (now - ui.hit3At) / 400) : 0;
+      items.push({ gy: tg.y + (cfg.flies ? 50 : 0.65), draw: () => drawGiant3(ctx, c.x, c.y, s, t, d.kind, { hits: d.hits, need: cfg.hits, held: d.held.length, hop: tg.hop, dir, hit }) });
+    } else if (cfg.engine === 'drop') {
+      items.push({ gy: tg.y + 60, draw: () => drawDrop3(ctx, c.x, c.y, s, t, d.kind, tg.fall, tg.spin) });
+    } else if (cfg.engine === 'swarm') {
+      const bug = d.bugs.find((g) => g.id === tg.id);
+      const goal = bug?.target ? game.tiles[bug.target] : null;
+      const dir = bug?.carry || bug?.out || !goal ? (bug.exitX < bug.x ? -1 : 1) : goal.x < bug.x ? -1 : 1;
+      const seed = (Number(tg.id.slice(1)) * 0.37) % 1;
+      items.push({ gy: tg.y + (cfg.flies ? 30 : 0.6), draw: () => drawBug3(ctx, c.x, c.y, s, t, d.kind, { dir, carry: Boolean(tg.carry), seed }) });
+    }
   }
 }
 
@@ -583,9 +613,9 @@ export function spawnEffects(ui, e, now, reduced = false) {
     case 'whirl': burst(e.x, e.y - 1, [CANDY.bubblegum, CANDY.sky, '#ffffff'], 8, 200); text(e.x, e.y - 1.4, e.left > 0 ? 'poof!' : 'POOF!', '#db2777', e.left <= 0); break;
     case 'floodRise': ui.shakeUntil = now + 300; break;
     case 'clean': {
-      const colors = { flood: [CANDY.chocolate, CANDY.caramel], snow: ['#ffffff', ...SPRINKLES], blob: [CANDY.bubblegum, CANDY.strawberry], goo: ['#ffffff', CANDY.cream], sticky: [CANDY.tangerine, '#ffffff'] }[e.mess] ?? [CANDY.cream];
+      const colors = { flood: [CANDY.chocolate, CANDY.caramel], snow: ['#ffffff', ...SPRINKLES], blob: [CANDY.bubblegum, CANDY.strawberry], goo: ['#ffffff', CANDY.cream], sticky: [CANDY.tangerine, '#ffffff'] }[e.mess] ?? MESS3_FX[e.mess]?.[0] ?? [CANDY.cream];
       burst(e.x, e.y, colors, 10, 180);
-      const word = { flood: 'slurp!', snow: 'shovel!', blob: 'pop!', goo: 'scrub!', sticky: 'wipe!' }[e.mess];
+      const word = { flood: 'slurp!', snow: 'shovel!', blob: 'pop!', goo: 'scrub!', sticky: 'wipe!' }[e.mess] ?? MESS3_FX[e.mess]?.[1];
       if (e.left === 0) text(e.x, e.y, e.gold ? `+${e.goldText ?? e.gold}` : word, e.gold ? '#7c4a03' : '#7c3aed');
       break;
     }
@@ -612,6 +642,22 @@ export function spawnEffects(ui, e, now, reduced = false) {
     case 'rain': burst(e.x, e.y, [CANDY.sky, '#ffffff'], 12, 160); text(e.x, e.y - 1.6, e.ripened ? `rain! ${e.ripened} ripe` : 'rain!', '#0369a1'); break;
     case 'hatch': burst(e.x, e.y, [CANDY.mint, '#ffffff', CANDY.lemon, CANDY.grape], 24, 260); text(e.x, e.y - 1, 'CRACK! It hatched!', '#15803d', true); break;
     case 'boop': burst(e.x, e.y - 0.4, SPRINKLES, 10, 200); text(e.x, e.y - 0.8, e.left > 0 ? 'boop! hee hee' : 'got it!', '#15803d'); break;
+    // The third wave.
+    case 'hit3': {
+      const cfg = WAVE3[e.kind];
+      ui.hit3At = now;
+      burst(e.x, e.y - 1.2, FX3[e.kind], 10, 200);
+      text(e.x, e.y - 1.6, e.left > 0 ? cfg.tap : `${cfg.tap} ${cfg.tap}`, '#be185d', e.left <= 0);
+      break;
+    }
+    case 'take3': burst(e.x, e.y, [...FX3[e.kind], ...SPRINKLES], 10, 180); text(e.x, e.y, WAVE3[e.kind].take, '#9a3412'); break;
+    case 'catch3': burst(e.x, e.y - 1.5, FX3[e.kind], 14, 240); text(e.x, e.y - 1.8, `${WAVE3[e.kind].tap} +${e.goldText ?? e.gold}`, '#c2410c'); break;
+    case 'land3': burst(e.x, e.y, FX3[e.kind], 12, 200, 3); text(e.x, e.y, WAVE3[e.kind].land, '#a16207'); break;
+    case 'spread3': burst(e.x, e.y, FX3[e.kind], 5, 100); break;
+    case 'shoo3':
+      burst(e.x, e.y - 0.4, e.back ? [CANDY.gold, '#fff7c2', ...FX3[e.kind]] : FX3[e.kind], e.back ? 16 : 10, 200);
+      text(e.x, e.y - 0.8, e.back ? `${WAVE3[e.kind].tap} golden!` : WAVE3[e.kind].tap, e.back ? '#b45309' : '#15803d', e.back);
+      break;
     case 'disasterOver':
       if (e.kind === 'dino' && e.beaten) text(e.x, e.y - 1, 'A new pet!', '#15803d', true);
       if (e.beaten && e.gold && e.x !== undefined) { burst(e.x, e.y, [CANDY.gold, '#fff7c2', ...SPRINKLES], 30, 300); text(e.x, e.y - 0.6, `+${e.goldText ?? e.gold}`, '#b45309', true); }
