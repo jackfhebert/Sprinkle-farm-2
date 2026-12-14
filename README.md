@@ -108,6 +108,14 @@ Live at **https://jackfhebert.github.io/Sprinkle-farm-2/**, published from
   walk goes there (the short way) and turns to look at it. 5 burglars, two
   about at once, creep in over the nearest fence and run off that way. The
   night lasts 2 minutes 20. Taps work just the same.
+  Night creatures get in the way on the big farm: a raccoon (masked, just
+  like a burglar) and two sheep wander about, a bunny hops across the path
+  ahead now and then, and a hedgehog makes a free spot wobble and rustle
+  like a hiding burglar (the lamp finds him: "snuffle!"). Tapping one costs
+  nothing ("Not me!", "Baa!", "Boing!"). Bats circle overhead and swoop
+  across, and glowing eyes blink in the dark.
+  Far off, everything fades into the fog, and taps only reach what you
+  can see (about 20 away, less in a fog bank).
   Burglars aren't daft: they never head for a spot whose lamp is on, and
   never step into a lamp's light; they wait at the edge for it to go out
   (or go elsewhere). Switching a lamp on right by one still catches him.
