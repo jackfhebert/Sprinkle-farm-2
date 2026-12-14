@@ -500,16 +500,19 @@ test('weather: clear, foggy or rainy and windy nights on the big farm; the littl
   const rng = seeded(55);
   const wet = playing(rng, { level: 2, weather: 'rain', guide: false });
   const dry = playing(seeded(55), { level: 2, weather: 'clear', guide: false });
-  let gusts = 0;
+  let gusts = 0, thunder = 0;
   for (let i = 0; i < 40 / DT; i++) {
     R.step(wet, DT, rng);
     R.step(dry, DT, rng);
     for (const st of [wet, dry]) if (st.fork) R.chooseWay(st, R.forkWays(st).findIndex((w) => !w.back));
-    gusts += R.takeEvents(wet).filter((e) => e.type === 'gust').length;
-    assert.ok(!R.takeEvents(dry).some((e) => e.type === 'gust'), 'no gusts on a clear night');
+    const evs = R.takeEvents(wet);
+    gusts += evs.filter((e) => e.type === 'gust').length;
+    thunder += evs.filter((e) => e.type === 'thunder').length;
+    assert.ok(!R.takeEvents(dry).some((e) => e.type === 'gust' || e.type === 'thunder'), 'no gusts or thunder on a clear night');
     for (const p of wet.trail) assert.ok(wet.t - p.t < R.TRAIL_LIFE_RAIN + 1e-9);
   }
   assert.ok(gusts >= 3, `${gusts} gusts`);
+  assert.ok(thunder >= 1 && thunder <= 3, `${thunder} rumbles of thunder (now and then, not all the time)`);
   assert.ok(R.TRAIL_LIFE_RAIN < R.TRAIL_LIFE);
 });
 test('one lamp at a time: switching one on switches the others off, ready to tap again', () => {

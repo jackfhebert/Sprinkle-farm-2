@@ -4,9 +4,9 @@
 // Start Farming button, or any click). Everything is a safe no-op where Web
 // Audio isn't available (like the test runner).
 
-const MAX_VOICES = 8;
+const MAX_VOICES = 12;
 /** Minimum ms between two plays of the same sound, so crowds don't drone. */
-const THROTTLE = { harvest: 60, plow: 60, plant: 60, ready: 400, pop: 40, tick: 30, rip: 80, blast: 80, rustle: 120, crunch: 160, whistle: 200, giggle: 300 };
+const THROTTLE = { harvest: 60, plow: 60, plant: 60, ready: 400, pop: 40, tick: 30, rip: 80, blast: 80, rustle: 120, crunch: 160, wind: 1500, thunder: 6000, rain: 900, whistle: 200, giggle: 300 };
 
 export function createSound() {
   let ctx = null;
@@ -63,21 +63,32 @@ export function createSound() {
     o.onended = () => { voices--; };
   }
 
-  /** A burst of filtered noise (dirt, leaves, fizz). */
-  function noise({ at = 0, dur = 0.15, freq = 800, q = 1, vol = 0.4, type = 'bandpass' } = {}) {
+  /** A burst of filtered noise (dirt, leaves, fizz). With `rise` (a share
+   *  of dur) it swells in and out instead of starting loud; `sweep` slides
+   *  the filter (a multiple of freq by the end), like wind picking up. */
+  function noise({ at = 0, dur = 0.15, freq = 800, q = 1, vol = 0.4, type = 'bandpass', rise = 0, sweep = 0 } = {}) {
     const t = ctx.currentTime + at;
     const len = Math.max(1, Math.floor(ctx.sampleRate * dur));
     const buf = ctx.createBuffer(1, len, ctx.sampleRate);
     const d = buf.getChannelData(0);
-    for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len);
+    for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (rise ? 1 : 1 - i / len);
     const src = ctx.createBufferSource();
     src.buffer = buf;
     const f = ctx.createBiquadFilter();
     f.type = type;
     f.frequency.value = freq;
     f.Q.value = q;
+    if (sweep) {
+      f.frequency.setValueAtTime(freq, t);
+      f.frequency.exponentialRampToValueAtTime(freq * sweep, t + dur);
+    }
     const g = ctx.createGain();
     g.gain.value = vol;
+    if (rise) {
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(vol, t + dur * rise);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    }
     src.connect(f).connect(g).connect(master);
     src.start(t);
     voices++;
@@ -110,6 +121,18 @@ export function createSound() {
     whistle: () => { tone(1400, { dur: 0.12, vol: 0.22, slide: 1.35 }); tone(1900, { at: 0.15, dur: 0.2, vol: 0.22, slide: 0.75 }); },
     giggle: () => [0, 1, 2, 3, 4].forEach((i) => tone(880 + i * 90 + (i % 2) * 220, { at: i * 0.075, dur: 0.06, type: 'triangle', vol: 0.16 })),
     rustle: () => noise({ dur: 0.28, freq: 3800, q: 0.7, vol: 0.16 }),
+    // Weather (Lights On! big farm): a gust swelling and dying away, a soft
+    // far-off rumble (low and gentle, nothing scary), and a hiss of rain
+    // (played every second or so, the long tails overlap into a steady patter).
+    wind: () => {
+      noise({ dur: 2.8, freq: 380, q: 0.9, vol: 0.3, rise: 0.45, sweep: 2.2 });
+      noise({ at: 0.3, dur: 2.2, freq: 900, q: 7, vol: 0.06, rise: 0.5, sweep: 1.6 });
+    },
+    thunder: () => {
+      noise({ dur: 3.6, freq: 120, q: 0.7, vol: 0.55, type: 'lowpass', rise: 0.12, sweep: 0.6 });
+      noise({ at: 0.5, dur: 3, freq: 70, q: 0.7, vol: 0.45, type: 'lowpass', rise: 0.25 });
+    },
+    rain: () => noise({ dur: 2.2, freq: 4200, q: 0.4, vol: 0.06, type: 'highpass', rise: 0.4 }),
     crunch: () => { noise({ dur: 0.05, freq: 1400, q: 1.5, vol: 0.22 }); noise({ at: 0.09, dur: 0.05, freq: 1100, q: 1.5, vol: 0.18 }); },
   };
 

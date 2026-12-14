@@ -111,8 +111,9 @@ Live at **https://jackfhebert.github.io/Sprinkle-farm-2/**, published from
   climbing in, a giggle, a crunch), but not the paths. Each night has its
   weather: clear (a little mist, four banks of thick fog), foggy (thick fog
   everywhere, still air) or rainy and windy (clouds over the moon, rain
-  streaking down, the corn blowing about in gusts, and sprinkle trails
-  washing away faster). `?weather=clear|fog|rain` picks one for testing. When the
+  streaking down with a soft patter, the corn blowing about in gusts that
+  whoosh, a low rumble of thunder far away now and then, and sprinkle
+  trails washing away faster). `?weather=clear|fog|rain` picks one for testing. When the
   guide shows a spot, the way to it glows at each fork and the walk stops
   by it. 5 burglars, two about at once, creep in over the nearest fence and
   run off that way. The night lasts 2 minutes 50. Taps work just the same.

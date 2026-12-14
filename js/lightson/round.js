@@ -218,7 +218,8 @@ const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a
  * The weather, different from night to night on the big farm:
  * - clear: moonlight and stars, a little mist, thin fog in the banks.
  * - fog: thick fog everywhere (you only see, and reach, what's close).
- * - rain: rainy and windy: gusts blow the corn about, and the rain
+ * - rain: rainy and windy: gusts blow the corn about, thunder rumbles
+ *   softly far away, and the rain
  *   washes the burglars' sprinkle trails away sooner.
  * The little yard is always a calm night.
  */
@@ -241,6 +242,8 @@ export function fogAt(level, x, z = 0, weather = 'clear') {
 }
 /** Seconds between gusts of wind on a rainy night. */
 const GUST_GAP = [5, 11];
+/** Seconds between soft rumbles of far-off thunder on a rainy night. */
+const THUNDER_GAP = [16, 30];
 
 /** Each level: its spots, how wide the farm is, how long the night, how many sacks. */
 export const LEVELS = Object.freeze({
@@ -427,6 +430,7 @@ export function newRound(rng = Math.random, { sacks = null, firstNight = false, 
     // The weather (the big farm; see WEATHER), and the next gust of wind.
     weather: !L.walk ? 'clear' : WEATHER.includes(weather) ? weather : pickWeather(rng),
     gustIn: GUST_GAP[0],
+    thunderIn: 8,
   };
 }
 
@@ -563,6 +567,8 @@ export function step(s, dt, rng = Math.random) {
   if (s.weather === 'rain' && s.phase === 'play') {
     s.gustIn -= dt;
     if (s.gustIn <= 0) { s.gustIn = between(GUST_GAP, rng); s.events.push({ type: 'gust' }); }
+    s.thunderIn -= dt;
+    if (s.thunderIn <= 0) { s.thunderIn = between(THUNDER_GAP, rng); s.events.push({ type: 'thunder' }); }
   }
 
   // Dawn: everyone still about runs off home with their sack.

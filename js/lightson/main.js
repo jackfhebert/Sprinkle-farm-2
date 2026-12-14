@@ -55,7 +55,7 @@ $('soundBtn').onclick = () => {
 };
 showSound();
 
-const SOUND_FOR = { critter: 'pop', light: 'tick', empty: 'rustle', surprise: 'giggle', arrive: 'sneak', torch: 'whistle', flee: 'pop', start: 'unlock', end: 'fanfare', gust: 'rustle' };
+const SOUND_FOR = { critter: 'pop', light: 'tick', empty: 'rustle', surprise: 'giggle', arrive: 'sneak', torch: 'whistle', flee: 'pop', start: 'unlock', end: 'fanfare', gust: 'wind', thunder: 'thunder' };
 const TELL_SOUND = { wobble: 'rustle', crunch: 'crunch', giggle: 'giggle' };
 
 // ---- The 3D world (loaded after the page shows, so the panel comes up fast) -----------
@@ -358,6 +358,9 @@ function frame(now) {
       hud();
       showWays();
       drawMap(now);
+      // A soft patter of rain all night (the sound throttles itself to about
+      // one hiss a second, and the long tails overlap).
+      if (round.weather === 'rain' && round.phase === 'play') sound.play('rain');
     } catch (err) { oops(err); }
   }
   if (world) {
