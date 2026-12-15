@@ -405,7 +405,7 @@ test('level 2: we walk on along the paths, round the bends, and stop where paths
   assert.equal(R.walkerX(small), 0);
 });
 
-test('level 2: when the guide shows a spot, the way to it glows at each fork, and we stop by it', () => {
+test('level 2: when the guide shows a spot, the way to it glows at each fork after a little wait, and we stop by it', () => {
   const rng = seeded(84);
   const s = playing(rng, { level: 2 });
   for (let i = 0; i < 80 / DT && s.guide === null; i++) {
@@ -418,7 +418,9 @@ test('level 2: when the guide shows a spot, the way to it glows at each fork, an
     R.step(s, DT, rng);
     if (s.fork) {
       const ways = R.forkWays(s);
-      assert.equal(ways.filter((x) => x.guide).length, 1, 'one way glows');
+      const waited = s.t - s.fork.t;
+      if (waited < R.GLOW_AFTER - 1e-3) { assert.ok(!ways.some((x) => x.guide), 'no glow straight away'); continue; }
+      assert.equal(ways.filter((x) => x.guide).length, 1, 'one way glows once we have waited a bit');
       R.chooseWay(s, ways.findIndex((x) => x.guide));
     }
   }

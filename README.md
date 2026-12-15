@@ -115,7 +115,8 @@ Live at **https://jackfhebert.github.io/Sprinkle-farm-2/**, published from
   about in gusts of wind, thunder rolling far away now and then, and
   sprinkle trails washing away faster; the rain, wind and thunder are free
   recordings in `sounds/`, see its CREDITS.md). `?weather=clear|fog|rain` picks one for testing. When the
-  guide shows a spot, the way to it glows at each fork and the walk stops
+  guide shows a spot, the way to it glows at each fork (if the farmer
+  hasn't picked a way after 5 seconds) and the walk stops
   by it. 5 burglars, two about at once, creep in over the nearest fence and
   run off that way. The night lasts 2 minutes 50. Taps work just the same.
   Night creatures get in the way on the big farm: a raccoon (masked, just

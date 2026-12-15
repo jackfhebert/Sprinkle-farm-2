@@ -255,6 +255,9 @@ export const WALK_SPEED = 2.16;
 /** We stop this far before a fork (units along the path), so the farmer can
  *  still see the paths meet while picking a way. */
 export const FORK_AHEAD = 6;
+/** At a fork, the way to the guide's spot only glows once the farmer has
+ *  waited this long without picking (a nudge, not a nag). */
+export const GLOW_AFTER = 5;
 
 /** Where we start on the big farm: somewhere new each night. */
 function startWalk(rng) {
@@ -299,14 +302,14 @@ function stepWalk(s, dt) {
   const stopAt = Math.max(0, E.len - FORK_AHEAD);
   if (fork && w.d >= stopAt) {
     // (Already past the stopping place: a short path, or a new night.)
-    s.fork = { node: n };
+    s.fork = { node: n, t: s.t };
     s.events.push({ type: 'fork', node: n });
     return;
   }
   w.d += w.v * dt;
   if (fork && w.d >= stopAt) {
     w.d = stopAt;
-    s.fork = { node: n };
+    s.fork = { node: n, t: s.t };
     s.events.push({ type: 'fork', node: n });
     return;
   }
@@ -323,7 +326,7 @@ function stepWalk(s, dt) {
  * At a fork: each way we could go (the way we came included), with the way
  * to head ({ x, z } on the ground), turn (radians from straight ahead; + is
  * right), back (the way we came) and guide (the quickest way to the spot
- * the guide shows).
+ * the guide shows, once we've waited GLOW_AFTER seconds at the fork).
  */
 export function forkWays(s) {
   if (!s.fork) return [];
@@ -340,7 +343,7 @@ export function forkWays(s) {
     const turn = Math.atan2(x * -here.tz + z * here.tx, x * here.tx + z * here.tz);
     return { e, fwd, x, z, turn, back: e === s.walk.e, guide: false };
   });
-  if (s.guide !== null) {
+  if (s.guide !== null && s.t - (s.fork.t ?? -Infinity) >= GLOW_AFTER - 1e-6) {
     const P = s.spots[s.guide];
     const cost = (w) => {
       const E = EDGES[w.e];
