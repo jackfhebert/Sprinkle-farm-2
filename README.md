@@ -100,8 +100,8 @@ Live at **https://jackfhebert.github.io/Sprinkle-farm-2/**, published from
   **Level 2, the big farm**: once a night ends with every sack back, the
   next nights are on the big farm, a web of paths to explore: we walk (by
   ourselves, at eye height, like sneaking round in Thief) along the paths,
-  round the bends, and where paths meet we stop and the farmer picks a way
-  with big arrows (or the arrow keys; "Turn round" goes back any time).
+  round the bends, and just before paths meet (with the crossing still in
+  view) we stop and the farmer picks a way with big arrows (or the arrow keys; "Turn round" goes back any time).
   Between the paths are fields of candy corn taller than the farmer, so you
   only see down the lanes (and can't tap through the corn), and a few open
   meadows. There's a hiding spot by every path (27), a fence, farmhouses
@@ -115,7 +115,8 @@ Live at **https://jackfhebert.github.io/Sprinkle-farm-2/**, published from
   about in gusts of wind, thunder rolling far away now and then, and
   sprinkle trails washing away faster; the rain, wind and thunder are free
   recordings in `sounds/`, see its CREDITS.md). `?weather=clear|fog|rain` picks one for testing. When the
-  guide shows a spot, the way to it glows at each fork and the walk stops
+  guide shows a spot, the way to it glows at each fork (if the farmer
+  hasn't picked a way after 5 seconds) and the walk stops
   by it. 5 burglars, two about at once, creep in over the nearest fence and
   run off that way. The night lasts 2 minutes 50. Taps work just the same.
   Night creatures get in the way on the big farm: a raccoon (masked, just

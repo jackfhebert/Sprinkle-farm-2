@@ -191,7 +191,7 @@ function handle(e) {
   if (name) sound.play(name);
   if (e.type === 'guide') {
     guiding = true;
-    showHint(level === 2 ? `He's hiding ${e.where}! Follow the glowing arrows!` : `He's hiding ${e.where}! Tap there!`);
+    showHint(level === 2 ? `He's hiding ${e.where}! Which way?` : `He's hiding ${e.where}! Tap there!`);
   }
   // The big farm: where paths meet, pick a way. The map ripples at noises.
   if (e.type === 'fork') {

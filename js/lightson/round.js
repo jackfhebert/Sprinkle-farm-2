@@ -251,7 +251,13 @@ export const LEVELS = Object.freeze({
   2: Object.freeze({ spots: BIG_SPOTS, yardW: BIG_BOUNDS.x1, secs: 170, sacks: 5, walk: true, fog: true }),
 });
 /** The level-2 walk goes along the paths at this speed (units a second). */
-export const WALK_SPEED = 1.8;
+export const WALK_SPEED = 2.16;
+/** We stop this far before a fork (units along the path), so the farmer can
+ *  still see the paths meet while picking a way. */
+export const FORK_AHEAD = 6;
+/** At a fork, the way to the guide's spot only glows once the farmer has
+ *  waited this long without picking (a nudge, not a nag). */
+export const GLOW_AFTER = 5;
 
 /** Where we start on the big farm: somewhere new each night. */
 function startWalk(rng) {
@@ -277,8 +283,9 @@ function spotAlong(s, i) {
 }
 
 // The walk. On along the path; round a bend where it just turns a corner;
-// where paths meet, stop and wait for the farmer to pick a way. When the
-// guide shows a spot by this path, ahead of us, we stop by it and wait.
+// a little before paths meet, stop (with the crossing still in view) and
+// wait for the farmer to pick a way, then walk on into it. When the guide
+// shows a spot by this path, ahead of us, we stop by it and wait.
 function stepWalk(s, dt) {
   if (!LEVELS[s.level]?.walk) return;
   const w = s.walk;
@@ -290,33 +297,43 @@ function stepWalk(s, dt) {
   // Ease into the new speed (no sudden lurches).
   w.v += (v - w.v) * Math.min(1, dt * 3);
   if (s.fork) { w.v = Math.max(0, w.v - dt * 4); return; }
-  w.d += w.v * dt;
-  const E = EDGES[w.e];
-  if (w.d < E.len) return;
-  const n = aheadNode(w);
-  const ways = AT_NODE[n].filter((e) => e !== w.e);
-  if (ways.length === 1) {
-    // Just a bend: round the corner and on.
-    const next = EDGES[ways[0]];
-    w.d -= E.len;
-    w.e = next.i;
-    w.fwd = next.a === n;
+  const E = EDGES[w.e], n = aheadNode(w);
+  const fork = !w.then && AT_NODE[n].length >= 3;
+  const stopAt = Math.max(0, E.len - FORK_AHEAD);
+  if (fork && w.d >= stopAt) {
+    // (Already past the stopping place: a short path, or a new night.)
+    s.fork = { node: n, t: s.t };
+    s.events.push({ type: 'fork', node: n });
     return;
   }
-  w.d = E.len;
-  s.fork = { node: n };
-  s.events.push({ type: 'fork', node: n });
+  w.d += w.v * dt;
+  if (fork && w.d >= stopAt) {
+    w.d = stopAt;
+    s.fork = { node: n, t: s.t };
+    s.events.push({ type: 'fork', node: n });
+    return;
+  }
+  if (w.d < E.len) return;
+  // Round the corner (a bend), or on into the way picked at the fork.
+  const next = EDGES[w.then ? w.then.e : AT_NODE[n].find((e) => e !== w.e)];
+  w.d -= E.len;
+  w.e = next.i;
+  w.fwd = next.a === n;
+  w.then = null;
 }
 
 /**
  * At a fork: each way we could go (the way we came included), with the way
  * to head ({ x, z } on the ground), turn (radians from straight ahead; + is
  * right), back (the way we came) and guide (the quickest way to the spot
- * the guide shows).
+ * the guide shows, once we've waited GLOW_AFTER seconds at the fork).
  */
 export function forkWays(s) {
   if (!s.fork) return [];
-  const n = s.fork.node, here = walkerPos(s);
+  // Which way is which, from the way we'll be facing as we reach the fork.
+  const n = s.fork.node, W = s.walk, WE = EDGES[W.e];
+  const end = edgeAt(W.e, W.fwd ? WE.len : 0);
+  const here = W.fwd ? end : { tx: -end.tx, tz: -end.tz };
   const ways = AT_NODE[n].map((e) => {
     const E = EDGES[e], fwd = E.a === n;
     const p = edgeAt(e, fwd ? 2 : E.len - 2);
@@ -326,7 +343,7 @@ export function forkWays(s) {
     const turn = Math.atan2(x * -here.tz + z * here.tx, x * here.tx + z * here.tz);
     return { e, fwd, x, z, turn, back: e === s.walk.e, guide: false };
   });
-  if (s.guide !== null) {
+  if (s.guide !== null && s.t - (s.fork.t ?? -Infinity) >= GLOW_AFTER - 1e-6) {
     const P = s.spots[s.guide];
     const cost = (w) => {
       const E = EDGES[w.e];
@@ -346,7 +363,12 @@ export function chooseWay(s, k) {
   if (!s.fork || s.phase !== 'play') return;
   const way = forkWays(s)[k];
   if (!way) return;
-  s.walk = { e: way.e, fwd: way.fwd, d: 0, v: s.walk.v };
+  const w = s.walk;
+  if (way.back) {
+    // Back the way we came: turn round here.
+    w.fwd = !w.fwd;
+    w.d = EDGES[w.e].len - w.d;
+  } else w.then = { e: way.e, fwd: way.fwd };   // on to the fork, then that way
   s.fork = null;
   s.events.push({ type: 'way', back: way.back });
 }
@@ -363,6 +385,7 @@ export function turnAround(s) {
   w.fwd = !w.fwd;
   w.d = EDGES[w.e].len - w.d;
   w.v = 0;
+  w.then = null;
   s.events.push({ type: 'way', back: true });
 }
 

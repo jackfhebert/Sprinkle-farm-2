@@ -362,13 +362,22 @@ test('level 2: we walk on along the paths, round the bends, and stop where paths
       assert.ok(ways.length >= 3, 'a real fork');
       assert.equal(ways.filter((x) => x.back).length, 1, 'one way is back');
       assert.ok(Math.abs(Math.abs(ways.find((x) => x.back).turn) - Math.PI) < 0.8, 'back is behind us');
+      // It stops a little before the paths meet, with the crossing in view.
+      const E = R.EDGES[s.walk.e], left = E.len - s.walk.d;
+      assert.ok(left <= R.FORK_AHEAD + 1e-6 && (left > R.FORK_AHEAD - 0.5 || s.walk.d < 0.5), `stops ${left.toFixed(1)} before the fork`);
+      const [nx, nz] = R.NODES[e.node], here = R.walkerPos(s);
+      assert.ok((nx - here.x) * here.tx + (nz - here.z) * here.tz > 0, 'the fork is ahead of us');
       // It waits for us.
       run(s, 3, rng);
       assert.ok(s.fork && s.walk.v < 0.01, 'waits at the fork');
       const pick = ways.findIndex((x) => !x.back);
       R.chooseWay(s, pick);
       assert.equal(s.fork, null);
+      // Walks on to the fork, then off the way we picked.
+      const was = s.walk.e;
+      for (let k = 0; k < 8 / DT && s.walk.e === was; k++) R.step(s, DT, rng);
       assert.equal(s.walk.e, ways[pick].e, 'off the way we picked');
+      R.takeEvents(s);
       edge = s.walk.e;
       prev = R.walkerPos(s);
     }
@@ -376,6 +385,14 @@ test('level 2: we walk on along the paths, round the bends, and stop where paths
   assert.ok(forks >= 3, `picked a way ${forks} times`);
   assert.ok(bends >= 1, 'went round a bend by itself');
   assert.ok(walked > 60, `kept walking (${walked.toFixed(1)})`);
+  // Picking the way back at a fork turns us round where we stand.
+  const t = playing(seeded(5), { level: 2, guide: false });
+  for (let i = 0; i < 60 / DT && !t.fork; i++) R.step(t, DT, rng);
+  assert.ok(t.fork);
+  const at = R.walkerPos(t), edgeWas = t.walk.e;
+  R.chooseWay(t, R.forkWays(t).findIndex((x) => x.back));
+  const turned = R.walkerPos(t);
+  assert.ok(Math.hypot(at.x - turned.x, at.z - turned.z) < 1e-6 && at.tx * turned.tx + at.tz * turned.tz < -0.99 && t.walk.e === edgeWas, 'turned round');
   // Turn round, any time.
   const before = R.walkerPos(s);
   R.turnAround(s);
@@ -388,7 +405,7 @@ test('level 2: we walk on along the paths, round the bends, and stop where paths
   assert.equal(R.walkerX(small), 0);
 });
 
-test('level 2: when the guide shows a spot, the way to it glows at each fork, and we stop by it', () => {
+test('level 2: when the guide shows a spot, the way to it glows at each fork after a little wait, and we stop by it', () => {
   const rng = seeded(84);
   const s = playing(rng, { level: 2 });
   for (let i = 0; i < 80 / DT && s.guide === null; i++) {
@@ -401,7 +418,9 @@ test('level 2: when the guide shows a spot, the way to it glows at each fork, an
     R.step(s, DT, rng);
     if (s.fork) {
       const ways = R.forkWays(s);
-      assert.equal(ways.filter((x) => x.guide).length, 1, 'one way glows');
+      const waited = s.t - s.fork.t;
+      if (waited < R.GLOW_AFTER - 1e-3) { assert.ok(!ways.some((x) => x.guide), 'no glow straight away'); continue; }
+      assert.equal(ways.filter((x) => x.guide).length, 1, 'one way glows once we have waited a bit');
       R.chooseWay(s, ways.findIndex((x) => x.guide));
     }
   }
