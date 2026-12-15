@@ -790,9 +790,9 @@ export function createScene() {
   }
 
   function lifeboat(ctx, s, X, Y, k, t) {
-    // The crew squeeze into a tiny lifeboat and sail off under a napkin
-    // sail, the captain shaking a fist at the island.
-    // It pushes off from the stern and sails slowly right, out of sight.
+    // The crew squeeze into a little yellow rubber dinghy and paddle off,
+    // the captain shaking a fist at the island. It pushes off from the
+    // stern and drifts slowly right, out of sight.
     const go = Math.max(0, s.timer - 0.4);
     const x = s.ship.x + 30 + go * 32;
     const y = R.SEA + Math.sin(t * 2.4) * 3;
@@ -801,21 +801,17 @@ export function createScene() {
     ctx.translate(X(x), Y(y));
     ctx.scale(k * 2, k * 2);
     ctx.rotate(Math.sin(t * 2.4 + 1) * 0.06);
-    // Mast and the napkin sail, billowing.
+    // The front sailor's paddle, behind the tube, dipping in the water.
+    const stroke = Math.sin(t * 4);
+    ctx.save();
+    ctx.translate(15, -14);
+    ctx.rotate(0.5 + stroke * 0.35);
     ctx.strokeStyle = CANDY.caramel;
-    ctx.lineWidth = 2.2;
-    ctx.beginPath(); ctx.moveTo(2, -6); ctx.lineTo(2, -46); ctx.stroke();
-    const puff = 4 + Math.sin(t * 3) * 1.5;
-    ctx.beginPath();
-    ctx.moveTo(3, -44);
-    ctx.quadraticCurveTo(14 + puff, -32, 3, -16);
-    ctx.closePath();
-    ctx.fillStyle = '#ffffff';
-    ctx.fill();
-    outline(ctx, CANDY.cream, 1.2);
-    ctx.strokeStyle = rgba(CANDY.sky, 0.6);
-    ctx.lineWidth = 1;
-    ctx.beginPath(); ctx.moveTo(4, -36); ctx.lineTo(9, -35); ctx.moveTo(4, -26); ctx.lineTo(9, -25); ctx.stroke();
+    ctx.lineWidth = 2;
+    ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(0, -4); ctx.lineTo(0, 22); ctx.stroke();
+    oval(ctx, 0, 24, 3, 6, CANDY.cherry, { glossy: false, line: 0.9 });
+    ctx.restore();
     // The crew: a sailor at the back, the captain (bandana) in the middle, a sailor at the front.
     const head = (hx, hy, hat) => {
       ball(ctx, hx, hy, 5.5, skin, { line: 1 });
@@ -834,21 +830,41 @@ export function createScene() {
     ctx.strokeStyle = CANDY.cherry; ctx.lineWidth = 2.4; ctx.lineCap = 'round';
     ctx.beginPath(); ctx.moveTo(-5, -15); ctx.lineTo(-10, -27 + fist); ctx.stroke();
     ball(ctx, -10, -28 + fist, 2.6, skin, { glossy: false, line: 0.8 });
-    // The hull: a little chocolate boat with a cookie rim, waterline at 0.
+    // The dinghy: a fat yellow rubber tube round a grey floor, waterline at 0.
+    const tube = CANDY.lemon;
     ctx.beginPath();
-    ctx.moveTo(-26, -8);
-    ctx.lineTo(24, -8);
-    ctx.quadraticCurveTo(22, 4, 12, 5);
-    ctx.lineTo(-16, 5);
-    ctx.quadraticCurveTo(-24, 3, -26, -8);
-    ctx.closePath();
-    ctx.fillStyle = CANDY.chocolate;
+    ctx.ellipse(0, 1, 27, 4, 0, 0, TAU);
+    ctx.fillStyle = mix(EARTH.stone, CANDY.licorice, 0.25);
     ctx.fill();
-    outline(ctx, CANDY.chocolate, 1.2);
-    rrect(ctx, -27, -10, 52, 4, 2);
-    ctx.fillStyle = CANDY.cookie;
+    rrect(ctx, -30, -12, 60, 13, 6.5);
+    const tg = ctx.createLinearGradient(0, -12, 0, 1);
+    tg.addColorStop(0, mix(tube, '#ffffff', 0.45));
+    tg.addColorStop(0.45, tube);
+    tg.addColorStop(1, shade(tube, 0.18));
+    ctx.fillStyle = tg;
     ctx.fill();
-    outline(ctx, CANDY.cookie, 1);
+    outline(ctx, tube, 1.3);
+    // A round, upturned bow on the right.
+    ball(ctx, 28, -8, 7.5, tube, { line: 1.3 });
+    // Glossy highlight along the top of the tube.
+    ctx.strokeStyle = 'rgba(255,255,255,0.75)';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.moveTo(-25, -9.5); ctx.lineTo(18, -9.5); ctx.stroke();
+    // Seams where the tube's sections join.
+    ctx.strokeStyle = shade(tube, 0.25);
+    ctx.lineWidth = 0.9;
+    for (const sx of [-14, 6]) { ctx.beginPath(); ctx.moveTo(sx, -12); ctx.lineTo(sx, 1); ctx.stroke(); }
+    // The grab rope in loops along the side.
+    ctx.strokeStyle = CANDY.cherry;
+    ctx.lineWidth = 1.1;
+    ctx.beginPath();
+    for (let i = 0; i < 5; i++) {
+      const rx = -24 + i * 10;
+      ctx.moveTo(rx, -6);
+      ctx.quadraticCurveTo(rx + 5, -1.5, rx + 10, -6);
+    }
+    ctx.stroke();
+    for (let i = 0; i <= 5; i++) ball(ctx, -24 + i * 10, -6, 1.1, shade(tube, 0.3), { glossy: false, line: 0 });
     ctx.restore();
     // A little wake behind it.
     ctx.strokeStyle = rgba('#ffffff', 0.6);
