@@ -191,6 +191,8 @@ The helper Revolution and its modal are deleted. There is no fail state.
 Helper count gets a soft limit by cost instead: each helper costs more than
 the last (`500 × 1.6^helpersOwned`), and there's a hard cap that scales with
 farm size (for example 1 helper per 20 tiles) so the farm isn't a crowd.
+(0.38.2: after the first 10, a helper never costs more than half a Grow
+Farm chunk, since on big farms the 1.6× climb far outran the land.)
 
 ### 6.4 Small new mechanics
 

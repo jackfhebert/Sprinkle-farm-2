@@ -36,6 +36,14 @@ export const PLOW_BASE = 10;
 export const SPEED_BASE = 200;
 export const HELPER_BASE = 500;
 export const HELPER_GROWTH = 1.6;
+/**
+ * But never more than this share of a Grow Farm chunk: past a few hundred
+ * tiles the 1.6x climb outruns the land (a helper cost quadrillions while
+ * land cost about one), so big farms couldn't staff their fields.
+ */
+export const HELPER_LAND_SHARE = 0.5;
+/** (The first this many helpers always cost the plain 1.6x price, as before.) */
+export const HELPER_PLAIN = 10;
 export const TILES_PER_HELPER = 20;
 /** A Grow Farm chunk costs about this many whole-farm harvests "at par". */
 export const LAND_CYCLES = 0.5;
@@ -216,7 +224,10 @@ export const toggleSound = (s) => ({ ...s, sound: !s.sound });
 
 export const plowCost = (s) => Math.floor(PLOW_BASE * Math.pow(1.5, s.plowLevel - 1));
 export const speedCost = (s) => Math.floor(SPEED_BASE * Math.pow(2, s.helperSpeedLevel - 1));
-export const helperCost = (s) => Math.floor(HELPER_BASE * Math.pow(HELPER_GROWTH, s.helpers.filter((h) => !h.robot).length));
+export const helperCost = (s) => Math.floor(Math.min(
+  HELPER_BASE * Math.pow(HELPER_GROWTH, s.helpers.filter((h) => !h.robot).length),
+  Math.max(HELPER_BASE * Math.pow(HELPER_GROWTH, HELPER_PLAIN), HELPER_LAND_SHARE * landCost(s)),
+));
 export const helperCap = (s) => Math.max(1, Math.floor(tileCount(s) / TILES_PER_HELPER));
 /** Tiles per Grow Farm purchase: 3, rising slowly with the farm. */
 export const landChunk = (s) => 3 + Math.floor(Math.min(tileCount(s), LADDER_TILES) / 100);

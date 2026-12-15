@@ -148,6 +148,19 @@ test('helpers: each costs 1.6× the last, capped at 1 per 20 tiles', () => {
   assert.equal(G.helperCost(s), Math.floor(500 * 1.6 ** 2));
 });
 
+test('helpers on a big farm cost at most half a Grow Farm, so the land can be staffed', () => {
+  // As if we had 64 helpers on a big farm: the plain 1.6x price is way past the land's.
+  const s = growTo(rich(1e30), 900);
+  const many = { ...s, helpers: Array.from({ length: 64 }, () => ({ ...s.helpers[0] })) };
+  assert.ok(500 * 1.6 ** 64 > G.landCost(many) * 1000);
+  assert.equal(G.helperCost(many), Math.floor(G.landCost(many) * G.HELPER_LAND_SHARE));
+  // Early on, nothing changes: the first helpers are the plain price.
+  for (let n = 0; n <= G.HELPER_PLAIN; n++) {
+    const few = { ...s, helpers: Array.from({ length: n }, () => ({ ...s.helpers[0] })) };
+    assert.equal(G.helperCost(few), Math.floor(500 * 1.6 ** n));
+  }
+});
+
 test('no Helper Revolution: lots of helpers and gold are fine', () => {
   let s = growTo(rich(1e15), 400);
   while (G.canHire(s)) s = G.buyHelper(s);
