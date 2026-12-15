@@ -13,7 +13,9 @@ import { SEA as SEA_COL } from '../art/sea.js';
 
 const TAU = Math.PI * 2;
 const SHIP_SCALE = 1.2;
-const VIEW_H = 640; // world height that always fits on screen (the rest is sky)
+const VIEW_H = 560; // world height that always fits on screen (the rest is sky)
+const DOCK = 84;    // screen px kept clear at the bottom for the ammo dock
+const FLOOR_Y = 40; // the lowest world y that must show above the dock
 
 const rgba = (hex, a) => {
   const n = parseInt(hex.slice(1), 16);
@@ -143,7 +145,8 @@ export function createScene() {
     layout(W, H) {
       const k = Math.min(W / R.WORLD_W, H / VIEW_H);
       const ox = (W - R.WORLD_W * k) / 2;
-      const base = H + 40 * k;  // world y = 0 a little below the bottom
+      // The sea floor sits just above the ammo dock, so you can watch reefs grow.
+      const base = H - DOCK + FLOOR_Y * k;
       S.view = { k, ox, base, W, H };
       return S.view;
     },
@@ -461,16 +464,15 @@ export function createScene() {
       ctx.stroke();
       below = top;
     }
-    // The sea floor is sand: everything out past the beach and under the water.
+    // Past the beach, the ground is sand; it fades in over the beach itself.
+    const sx0 = X(R.BEACH - 30), sx1 = X(R.BEACH + 50);
+    const sg = ctx.createLinearGradient(sx0, 0, sx1, 0);
+    sg.addColorStop(0, rgba(SAND, 0));
+    sg.addColorStop(1, rgba(SAND, 1));
+    ctx.fillStyle = sg;
+    ctx.fillRect(sx0, 0, sx1 - sx0, H);
     ctx.fillStyle = SAND;
-    ctx.beginPath();
-    ctx.moveTo(X(R.BEACH - 20), Y(R.SEA - 30));
-    for (let x = R.BEACH - 20; x <= R.WORLD_W; x += 20) ctx.lineTo(X(x), Y(R.SEA - 4 - Math.min(1, (x - R.BEACH + 20) / 120) * 30));
-    ctx.lineTo(right, Y(R.SEA - 34));
-    ctx.lineTo(right, H + 5);
-    ctx.lineTo(X(R.BEACH - 20), H + 5);
-    ctx.closePath();
-    ctx.fill();
+    ctx.fillRect(sx1, 0, right - sx1, H);
     // Speckles of sugar in the sand.
     ctx.fillStyle = rgba(CANDY.caramel, 0.35);
     for (let i = 0; i < 160; i++) {
