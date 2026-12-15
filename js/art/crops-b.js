@@ -323,7 +323,7 @@ function frond(ctx, len, angle, k, tip, t, i) {
     const [x, y] = pt(u);
     u ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
   }
-  ctx.strokeStyle = shade(CANDY.chocolate, 0.2);
+  ctx.strokeStyle = EARTH.leafDark;
   ctx.lineWidth = 1.6;
   ctx.stroke();
   for (let j = 1; j <= 7; j++) {
@@ -331,7 +331,9 @@ function frond(ctx, len, angle, k, tip, t, i) {
     const [x, y] = pt(u);
     const size = (1 - u * 0.6) * 5.5 * k;
     for (const s of [-1, 1]) {
-      const color = mix(CANDY.chocolate, CANDY.cream, tip * (u > 0.6 ? 0.6 : 0.1));
+      // Green fronds, dipped in chocolate at the tips once it's ripe.
+      const green = mix(EARTH.leaf, EARTH.leafDark, 0.2 + u * 0.35);
+      const color = u > 0.78 ? mix(green, CANDY.chocolate, tip * 0.75) : green;
       oval(ctx, x + s * size * 0.8, y, size, size * 0.42, color, { rot: s * 0.5, glossy: false, line: 0.8 });
     }
   }
@@ -344,14 +346,25 @@ export function fudgeFern(ctx, p, t, o) {
   if (g <= 0) return;
   const tip = range(p, 0.85, 1);
   [-0.9, -0.45, 0, 0.45, 0.9].forEach((a, i) => frond(ctx, 34 + (i === 2 ? 8 : 0), a, g * (1 - Math.abs(a) * 0.15), tip, t, i));
+  // Fudge squares nestled in the fronds: a cream swirl and a nut on top.
   const cube = ease.back(range(p, 0.75, 1));
-  for (const [x, s] of [[-10, 1], [9, 0.8]]) {
-    if (cube <= 0) break;
-    const w = 7 * cube * s;
-    rrect(ctx, x - w / 2, -w, w, w, 1.5);
-    paint(ctx, CANDY.chocolate, x, -w / 2, w);
-    rrect(ctx, x - w / 2, -w - w * 0.25, w, w * 0.4, 1.5);
-    paint(ctx, shade(CANDY.chocolate, -0.25), x, -w, w * 0.5, 0.8);
+  if (cube > 0) {
+    for (const [x, s] of [[-9, 1], [10, 0.85], [0, 1.1]]) {
+      const w = 10 * cube * s;
+      const y = x === 0 ? -6 : 0;
+      rrect(ctx, x - w / 2, y - w, w, w, 2);
+      paint(ctx, CANDY.chocolate, x, y - w / 2, w);
+      rrect(ctx, x - w / 2, y - w - w * 0.22, w, w * 0.42, 2);
+      paint(ctx, mix(CANDY.chocolate, '#ffffff', 0.15), x, y - w, w * 0.5, 0.8);
+      ctx.strokeStyle = CANDY.cream;
+      ctx.lineWidth = 1.1 * cube;
+      ctx.beginPath();
+      ctx.moveTo(x - w * 0.32, y - w * 0.98);
+      ctx.quadraticCurveTo(x - w * 0.1, y - w * 1.25, x + w * 0.05, y - w * 0.98);
+      ctx.quadraticCurveTo(x + w * 0.2, y - w * 0.75, x + w * 0.34, y - w * 1.02);
+      ctx.stroke();
+      oval(ctx, x + w * 0.1, y - w * 1.16, w * 0.16, w * 0.11, CANDY.caramel, { glossy: false, line: 0.6 });
+    }
   }
   if (o.ready) readySparkles(ctx, t, -40, 18);
 }

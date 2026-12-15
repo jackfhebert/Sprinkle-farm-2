@@ -3,7 +3,7 @@
 // exposed. Coordinates go through a "view" so the game and the art lab share
 // one projection.
 import { EARTH, CANDY } from './palette.js';
-import { hash, shade } from './kit.js';
+import { hash, shade, mix } from './kit.js';
 import { drawFoam } from './sea.js';
 
 /** Ground foreshortening (tile depth ÷ width) and block height ÷ width. */
@@ -67,6 +67,21 @@ export function drawTile(ctx, view, tile, has) {
     g.addColorStop(1, EARTH.soilDark);
     ctx.fillStyle = g;
     ctx.fill();
+    // Layers in the soil.
+    if (view.T >= 16) {
+      ctx.save();
+      ctx.clip();
+      ctx.strokeStyle = 'rgba(42,16,32,0.14)';
+      ctx.lineWidth = Math.max(0.8, view.T * 0.015);
+      ctx.beginPath();
+      for (const k of [0.45, 0.75]) {
+        const ly = r.y + r.h + view.H * k;
+        ctx.moveTo(r.x, ly);
+        ctx.quadraticCurveTo(r.x + r.w * 0.5, ly + view.H * 0.12 * (hash(x, y, k * 10) - 0.5), r.x + r.w, ly);
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
     // Pebbles in the soil face.
     const n = 2 + Math.floor(hash(x, y, 7) * 3);
     for (let i = 0; i < n; i++) {
@@ -86,10 +101,11 @@ export function drawTile(ctx, view, tile, has) {
   ctx.beginPath();
   ctx.roundRect(r.x, r.y, r.w, r.h, corners);
   if (tile.type === 'grass') {
-    const base = checker ? EARTH.grass : EARTH.grassLight;
-    const g = ctx.createLinearGradient(0, r.y, 0, r.y + r.h);
-    g.addColorStop(0, shade(base, -0.12));
-    g.addColorStop(1, base);
+    // A gentle checker, lit from the top-left.
+    const base = checker ? EARTH.grass : mix(EARTH.grass, EARTH.grassLight, 0.55);
+    const g = ctx.createLinearGradient(r.x, r.y, r.x + r.w * 0.6, r.y + r.h);
+    g.addColorStop(0, shade(base, -0.14));
+    g.addColorStop(1, shade(base, 0.04));
     ctx.fillStyle = g;
   } else if (tile.type === 'bramble') {
     // Overgrown ground: dark, tangled grass.
@@ -98,12 +114,20 @@ export function drawTile(ctx, view, tile, has) {
     g.addColorStop(1, shade(EARTH.grassDark, 0.28));
     ctx.fillStyle = g;
   } else {
-    const g = ctx.createLinearGradient(0, r.y, 0, r.y + r.h);
-    g.addColorStop(0, EARTH.soilLight);
+    const g = ctx.createLinearGradient(r.x, r.y, r.x + r.w * 0.5, r.y + r.h);
+    g.addColorStop(0, shade(EARTH.soilLight, -0.06));
     g.addColorStop(1, EARTH.soil);
     ctx.fillStyle = g;
   }
   ctx.fill();
+  // Sunlit rim along an exposed back edge.
+  if (!up && view.T >= 16) {
+    ctx.save();
+    ctx.clip();
+    ctx.fillStyle = 'rgba(255,255,255,0.18)';
+    ctx.fillRect(r.x, r.y, r.w, Math.max(1, view.T * 0.035));
+    ctx.restore();
+  }
   // Grass lip over the soil face.
   if (!down) {
     ctx.save();
@@ -112,6 +136,22 @@ export function drawTile(ctx, view, tile, has) {
     ctx.globalAlpha = 0.55;
     ctx.fillRect(r.x, r.y + r.h - view.T * 0.04, r.w, view.T * 0.04);
     ctx.restore();
+    // Grass hangs over the edge in soft scallops.
+    if (tile.type === 'grass' && view.T >= 16) {
+      const n = 5, bw = r.w / n;
+      const ly = r.y + r.h;
+      ctx.fillStyle = EARTH.grassDark;
+      ctx.beginPath();
+      for (let i = 0; i < n; i++) {
+        const cx = r.x + bw * (i + 0.5);
+        const d = view.T * (0.035 + 0.03 * hash(x, y, i, 31));
+        if (i === 0 && corners[3]) continue;
+        if (i === n - 1 && corners[2]) continue;
+        ctx.moveTo(cx - bw * 0.55, ly - 0.5);
+        ctx.quadraticCurveTo(cx, ly + d * 2, cx + bw * 0.55, ly - 0.5);
+      }
+      ctx.fill();
+    }
   }
 
   if (tile.type === 'grass') drawGrassDetail(ctx, view, x, y, r);
@@ -122,19 +162,36 @@ export function drawTile(ctx, view, tile, has) {
 function drawGrassDetail(ctx, view, x, y, r) {
   if (view.T < 22) return;
   const s = view.s;
-  // Tufts.
-  ctx.strokeStyle = EARTH.grassDark;
-  ctx.lineWidth = Math.max(1, 1.4 * s);
-  ctx.lineCap = 'round';
-  for (let i = 0; i < 3; i++) {
-    const px = r.x + r.w * (0.15 + 0.7 * hash(x, y, i, 11));
-    const py = r.y + r.h * (0.3 + 0.55 * hash(x, y, i, 12));
+  // A soft sunlit patch.
+  if (hash(x, y, 40) < 0.5) {
+    ctx.fillStyle = 'rgba(255,250,210,0.12)';
     ctx.beginPath();
-    ctx.moveTo(px - 3 * s, py - 4 * s);
-    ctx.lineTo(px, py);
-    ctx.lineTo(px + 1 * s, py - 6 * s);
-    ctx.moveTo(px, py);
-    ctx.lineTo(px + 4 * s, py - 3.5 * s);
+    ctx.ellipse(r.x + r.w * (0.3 + 0.4 * hash(x, y, 41)), r.y + r.h * (0.3 + 0.4 * hash(x, y, 42)), r.w * 0.28, r.h * 0.22, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  // Tufts of blades in a few greens: darker at the root, light at the tip.
+  ctx.lineCap = 'round';
+  const tufts = 4;
+  for (const [shadeCol, w, lift] of [[mix(EARTH.grassDark, EARTH.leafDark, 0.3), 1.5, 0], [EARTH.grassLight, 1.1, 1]]) {
+    ctx.strokeStyle = shadeCol;
+    ctx.lineWidth = Math.max(0.8, w * s);
+    ctx.beginPath();
+    for (let i = 0; i < tufts; i++) {
+      const px = r.x + r.w * (0.12 + 0.76 * hash(x, y, i, 11));
+      const py = r.y + r.h * (0.25 + 0.6 * hash(x, y, i, 12));
+      const sc = 0.8 + 0.5 * hash(x, y, i, 13);
+      for (const [dx, hgt, lean] of [[-2.2, 5.5, -2.4], [0, 7.5, 0.6], [2, 5, 2.6], [-0.8, 4, -1]]) {
+        const bx = px + dx * s * sc, top = py - hgt * s * sc;
+        if (lift) {
+          // Just the lit tips.
+          ctx.moveTo(bx + lean * s * sc * 0.55, py - hgt * s * sc * 0.55);
+          ctx.quadraticCurveTo(bx + lean * s * sc * 0.2, top + hgt * s * sc * 0.1, bx + lean * s * sc, top);
+        } else {
+          ctx.moveTo(bx, py);
+          ctx.quadraticCurveTo(bx + lean * s * sc * 0.2, top + hgt * s * sc * 0.3, bx + lean * s * sc, top);
+        }
+      }
+    }
     ctx.stroke();
   }
   // The occasional little flower.

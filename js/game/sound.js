@@ -360,6 +360,7 @@ export function soundFor(e) {
     case 'catch3': return 'golden';
     case 'land3': return 'crunch';
     case 'spread3': return null;
+    case 'fire3': return 'plow';
     case 'shoo3': return e.back ? 'golden' : 'giggle';
     case 'disasterOver': return e.beaten ? 'fanfare' : null;
     default: return null;

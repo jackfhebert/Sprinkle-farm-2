@@ -8,6 +8,7 @@
 // outlines, soft shadows.
 import { CANDY, EARTH, SPRINKLES } from './palette.js';
 import { ball, outline, litFill, shade, mix, rrect, gloss, sparkle, hash } from './kit.js';
+import { drawGalleon } from './disasters3.js';
 
 const TAU = Math.PI * 2;
 
@@ -40,27 +41,44 @@ export function drawSea(ctx, w, h, t, ox = 0, oy = 0, T = 48) {
   g.addColorStop(1, SEA.shallow);
   ctx.fillStyle = g;
   ctx.fillRect(-10, -10, w + 20, h + 20);
-  // Little wave crests on a world grid, bobbing gently (one path, so it's cheap).
-  const step = Math.max(40, T * 1.6);
-  const x0 = Math.floor(-ox / step) - 1, y0 = Math.floor(-oy / (step * 0.6)) - 1;
-  const cols = Math.ceil(w / step) + 2, rows = Math.ceil(h / (step * 0.6)) + 2;
+  // Long, soft ripples of light drifting across the water, anchored to the
+  // world so they stay put under the islands as the camera moves.
+  const step = Math.max(26, T * 0.9);
+  const y0 = Math.floor(-oy / step) - 1;
+  const rows = Math.ceil(h / step) + 2;
+  const seg = Math.max(10, step * 0.35);
   ctx.lineCap = 'round';
-  ctx.lineWidth = Math.max(1.2, step * 0.05);
-  ctx.strokeStyle = rgba(SEA.glint, 0.4);
-  ctx.beginPath();
-  for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
-    const gx = x0 + i, gy = y0 + j;
-    const r = hash(gx, gy, 5);
-    if (r < 0.45) continue;
-    const bob = Math.sin(t * 1.3 + r * 9);
-    const x = ox + (gx + hash(gx, gy, 6) * 0.6) * step + bob * step * 0.06;
-    const y = oy + (gy + hash(gx, gy, 7) * 0.5) * step * 0.6;
-    const len = step * (0.18 + 0.12 * r) * (0.8 + 0.2 * bob);
-    ctx.moveTo(x - len, y);
-    ctx.quadraticCurveTo(x - len / 2, y - len * 0.35, x, y);
-    ctx.quadraticCurveTo(x + len / 2, y - len * 0.35, x + len, y);
+  ctx.lineJoin = 'round';
+  for (const [alpha, width, shift] of [[0.16, Math.max(2, step * 0.09), 0], [0.34, Math.max(1, step * 0.035), 0.5]]) {
+    ctx.strokeStyle = rgba(SEA.glint, alpha);
+    ctx.lineWidth = width;
+    ctx.beginPath();
+    for (let j = 0; j < rows; j++) {
+      const gy = y0 + j;
+      const by = oy + (gy + shift * 0.35 + hash(gy, 3) * 0.3) * step;
+      const ph = hash(gy, 4) * TAU;
+      const k = (TAU / (step * (5 + hash(gy, 5) * 4)));
+      let drawing = false;
+      for (let sx = -seg; sx <= w + seg; sx += seg) {
+        const wx = sx - ox;
+        // Break each ripple into dashes of varied length, so it reads as light on water.
+        const on = Math.sin(wx * k * 0.55 + ph * 2 + t * 0.25 + shift * 3) > (shift ? 0.45 : 0.1);
+        const yy = by + Math.sin(wx * k + ph + t * (0.6 + hash(gy, 6) * 0.4)) * step * 0.12;
+        if (on) { drawing ? ctx.lineTo(sx, yy) : ctx.moveTo(sx, yy); drawing = true; } else drawing = false;
+      }
+    }
+    ctx.stroke();
   }
-  ctx.stroke();
+  // A few twinkling glints.
+  const gs = step * 2.2;
+  const gx0 = Math.floor(-ox / gs) - 1, gy0 = Math.floor(-oy / gs) - 1;
+  for (let j = 0; j < h / gs + 2; j++) for (let i = 0; i < w / gs + 2; i++) {
+    const gx = gx0 + i, gy = gy0 + j;
+    if (hash(gx, gy, 8) < 0.6) continue;
+    const tw = Math.sin(t * (1.5 + hash(gx, gy, 9)) + hash(gx, gy, 10) * TAU);
+    if (tw < 0.3) continue;
+    sparkle(ctx, ox + (gx + hash(gx, gy, 11)) * gs, oy + (gy + hash(gx, gy, 12)) * gs, Math.max(2, step * 0.12) * tw, Math.PI / 2, rgba('#ffffff', 0.8));
+  }
 }
 
 /** Ripples where something sits in the water (x, y: the waterline). */
@@ -92,11 +110,9 @@ export function drawVisitor(ctx, kind, x, y, s, t, dir = 1) {
 }
 
 // ---- The pirate ship -----------------------------------------------------------
-// A jolly candy pirate ship: a chocolate hull with a caramel stripe,
-// peppermint-striped sails and a bubblegum flag with a heart on it.
+// A jolly candy galleon (drawn in disasters3.js, shared with the Candy Pirates).
 
 function drawShip(ctx, t) {
-  const rock = Math.sin(t * 1.4) * 0.05;
   ripples(ctx, 0, 0, 62, t);
   // Wake behind it.
   ctx.fillStyle = rgba('#ffffff', 0.45);
@@ -106,86 +122,11 @@ function drawShip(ctx, t) {
     ctx.ellipse(-70 - q * 60, 2 + q * 2, 8 * (1 - q) + 2, 3 * (1 - q) + 1, 0, 0, TAU);
     ctx.fill();
   }
+  // The same candy galleon the Candy Pirates sail, minus the cannon: just passing by.
   ctx.save();
-  ctx.rotate(rock);
-  ctx.translate(0, Math.sin(t * 2) * 2);
-  // Masts.
-  for (const [mx, mh] of [[-14, 96], [24, 78]]) {
-    ctx.fillStyle = litFill(ctx, mx, -mh / 2, 6, CANDY.caramel);
-    rrect(ctx, mx - 2.5, -mh - 6, 5, mh, 2);
-    ctx.fill();
-    outline(ctx, CANDY.caramel, 1.2);
-  }
-  // Sails: peppermint stripes, bellied out by the wind.
-  const sail = (mx, top, bot, wid) => {
-    ctx.save();
-    ctx.beginPath();
-    ctx.moveTo(mx - wid / 2, top);
-    ctx.quadraticCurveTo(mx + wid * 0.15, (top + bot) / 2, mx - wid / 2, bot);
-    ctx.lineTo(mx + wid / 2, bot);
-    ctx.quadraticCurveTo(mx + wid * 0.85, (top + bot) / 2, mx + wid / 2, top);
-    ctx.closePath();
-    ctx.fillStyle = '#ffffff';
-    ctx.fill();
-    ctx.clip();
-    ctx.fillStyle = CANDY.cherry;
-    for (let k = 0; k < 5; k++) ctx.fillRect(mx - wid, top + k * ((bot - top) / 5) + (bot - top) / 10, wid * 2, (bot - top) / 10);
-    ctx.restore();
-    ctx.beginPath();
-    ctx.moveTo(mx - wid / 2, top);
-    ctx.quadraticCurveTo(mx + wid * 0.15, (top + bot) / 2, mx - wid / 2, bot);
-    ctx.lineTo(mx + wid / 2, bot);
-    ctx.quadraticCurveTo(mx + wid * 0.85, (top + bot) / 2, mx + wid / 2, top);
-    ctx.closePath();
-    outline(ctx, CANDY.cherry, 1.3);
-  };
-  sail(-14, -92, -30, 40);
-  sail(24, -74, -30, 32);
-  // Flag: bubblegum, with a heart, flapping.
-  const flap = Math.sin(t * 6) * 3;
-  ctx.beginPath();
-  ctx.moveTo(-12, -102);
-  ctx.quadraticCurveTo(0, -106 + flap, 12, -100 + flap * 0.5);
-  ctx.lineTo(12, -88 + flap * 0.5);
-  ctx.quadraticCurveTo(0, -94 + flap, -12, -90);
-  ctx.closePath();
-  ctx.fillStyle = CANDY.bubblegum;
-  ctx.fill();
-  outline(ctx, CANDY.bubblegum, 1.2);
-  ctx.fillStyle = CANDY.strawberry;
-  ctx.beginPath();
-  ctx.arc(-2, -97 + flap * 0.6, 2.4, 0, TAU);
-  ctx.arc(2, -97 + flap * 0.6, 2.4, 0, TAU);
-  ctx.moveTo(-4.2, -96 + flap * 0.6);
-  ctx.lineTo(0, -91 + flap * 0.6);
-  ctx.lineTo(4.2, -96 + flap * 0.6);
-  ctx.fill();
-  // Hull: chocolate, curving up at both ends, with a caramel stripe.
-  ctx.beginPath();
-  ctx.moveTo(-62, -30);
-  ctx.lineTo(56, -30);
-  ctx.quadraticCurveTo(70, -32, 66, -42);
-  ctx.quadraticCurveTo(60, -10, 38, 4);
-  ctx.lineTo(-42, 4);
-  ctx.quadraticCurveTo(-58, -6, -62, -30);
-  ctx.closePath();
-  ctx.fillStyle = litFill(ctx, 0, -14, 60, CANDY.chocolate);
-  ctx.fill();
-  outline(ctx, CANDY.chocolate, 1.6);
-  ctx.save();
-  ctx.clip();
-  ctx.fillStyle = CANDY.caramel;
-  ctx.fillRect(-70, -24, 150, 6);
-  // Portholes.
-  for (const px of [-30, -6, 18]) ball(ctx, px, -11, 4.5, CANDY.vanilla, { line: 1.1 });
+  ctx.scale(0.72, 0.72);
+  drawGalleon(ctx, t, { cannon: false });
   ctx.restore();
-  gloss(ctx, -20, -18, 26, 0.35);
-  ctx.restore();
-  // The sea laps over the bottom of the hull.
-  ctx.fillStyle = rgba(SEA.mid, 0.85);
-  ctx.beginPath();
-  ctx.ellipse(-2, 4, 58, 6, 0, 0, TAU);
-  ctx.fill();
 }
 
 // ---- The whale -------------------------------------------------------------------
@@ -677,10 +618,16 @@ const DRAW = { ship: drawShip, whale: drawWhale, octopus: drawOctopus, kraken: d
 /** A strip of foam where an island's soil face meets the sea (r: the tile's top rect). */
 export function drawFoam(ctx, view, r) {
   const y = r.y + r.h + view.H;
-  ctx.fillStyle = rgba('#ffffff', 0.55);
-  ctx.beginPath();
-  ctx.ellipse(r.x + r.w / 2, y, r.w * 0.56, Math.max(1, view.H * 0.22), 0, 0, TAU);
-  ctx.fill();
+  // The island's reflection darkening the water just below it...
   ctx.fillStyle = rgba(EARTH.soilDark, 0.12);
-  ctx.fillRect(r.x, y + Math.max(1, view.H * 0.2), r.w, Math.max(1, view.H * 0.35));
+  ctx.fillRect(r.x, y + Math.max(1, view.H * 0.15), r.w, Math.max(1, view.H * 0.45));
+  // ...and soft froth where the waves lap the shore.
+  ctx.fillStyle = rgba('#ffffff', 0.32);
+  ctx.beginPath();
+  ctx.ellipse(r.x + r.w / 2, y + view.H * 0.06, r.w * 0.6, Math.max(1, view.H * 0.3), 0, 0, TAU);
+  ctx.fill();
+  ctx.fillStyle = rgba('#ffffff', 0.7);
+  ctx.beginPath();
+  ctx.ellipse(r.x + r.w / 2, y - view.H * 0.02, r.w * 0.54, Math.max(0.8, view.H * 0.13), 0, 0, TAU);
+  ctx.fill();
 }

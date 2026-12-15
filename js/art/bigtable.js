@@ -241,14 +241,47 @@ const DRAW = {
 
   /** A trampoline, with a gumdrop bouncing on it. */
   trampoline(ctx, t) {
+    // Splayed licorice legs.
+    ctx.strokeStyle = CANDY.licorice;
+    ctx.lineWidth = 2;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
     for (const lx of [-17, -6, 6, 17]) {
-      ctx.fillStyle = CANDY.licorice;
-      ctx.fillRect(lx - 1, -12, 2, 12);
+      ctx.moveTo(lx * 0.92, -12);
+      ctx.lineTo(lx * 1.08, 0);
     }
+    ctx.stroke();
     const bounce = Math.abs(Math.sin(t * 3));
     const sag = (1 - bounce) ** 6 * 3;
-    oval(ctx, 0, -13, 22, 6, CANDY.sky, { glossy: false, line: 1.2 });
-    oval(ctx, 0, -13 + sag * 0.3, 17, 4 + sag * 0.3, CANDY.bubblegum, { glossy: false, line: 1 });
+    // The rim: peppermint-striped padding.
+    oval(ctx, 0, -13, 22, 6.4, CANDY.cream, { glossy: false, line: 1.2 });
+    ctx.save();
+    ctx.beginPath();
+    ctx.ellipse(0, -13, 22, 6.4, 0, 0, Math.PI * 2);
+    ctx.clip();
+    ctx.fillStyle = CANDY.cherry;
+    for (let k = 0; k < 12; k += 2) {
+      const a0 = (k / 12) * Math.PI * 2, a1 = ((k + 1) / 12) * Math.PI * 2;
+      ctx.beginPath();
+      ctx.moveTo(0, -13);
+      ctx.lineTo(Math.cos(a0) * 30, -13 + Math.sin(a0) * 9);
+      ctx.lineTo(Math.cos(a1) * 30, -13 + Math.sin(a1) * 9);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+    // The bed, and little springs round its edge.
+    oval(ctx, 0, -13 + sag * 0.3, 17, 4 + sag * 0.3, CANDY.sky, { glossy: false, line: 1 });
+    ctx.strokeStyle = shade(CANDY.cream, 0.35);
+    ctx.lineWidth = 0.6;
+    ctx.beginPath();
+    for (let k = 0; k < 10; k++) {
+      const a = (k / 10) * Math.PI * 2;
+      ctx.moveTo(Math.cos(a) * 17, -13 + Math.sin(a) * (4 + sag * 0.3));
+      ctx.lineTo(Math.cos(a) * 20.5, -13 + Math.sin(a) * 5.8);
+    }
+    ctx.stroke();
+    gloss(ctx, -7, -14, 6, 0.35);
     // The gumdrop: up and down, squashing a bit when it lands.
     const y = -16 - bounce * 26;
     const squash = 1 + (1 - bounce) ** 6 * 0.3;
@@ -264,27 +297,52 @@ const DRAW = {
     ctx.fill();
     outline(ctx, CANDY.lime, 1);
     gloss(ctx, -1, -6, 5, 0.6);
+    // Sugar crystals and a happy face.
+    ctx.fillStyle = '#ffffff';
+    for (const [sx, sy] of [[-3, -8], [2, -9], [3.5, -4]]) ctx.fillRect(sx, sy, 0.9, 0.9);
+    ctx.fillStyle = CANDY.licorice;
+    for (const ex of [-2, 2]) ctx.fillRect(ex - 0.5, -5, 1, 1.4);
     ctx.restore();
   },
 
-  /** Rocket boots on a little stand, flames flickering. */
+  /** Rocket boots hovering over a launch pad, flames flickering. */
   boots(ctx, t) {
-    box(ctx, -18, -7, 36, 7, 2, EARTH.stone, 1.1);
+    // A caramel launch pad with a lemon target ring.
+    oval(ctx, 0, -3, 20, 5.5, CANDY.caramel, { glossy: false, line: 1.1 });
+    oval(ctx, 0, -3.5, 13, 3.4, CANDY.lemon, { glossy: false, line: 0.8 });
+    oval(ctx, 0, -3.6, 6, 1.6, CANDY.cherry, { glossy: false, line: 0.6 });
+    const hover = Math.sin(t * 3) * 1.6;
     for (const bx of [-8, 8]) {
-      // Flames under each boot.
+      const y0 = hover + (bx > 0 ? 0.8 : 0);
+      // Flames pouring down from the nozzle.
+      // Soft flickering flames (no outlines, so they glow).
       const f = 0.8 + Math.sin(t * 18 + bx) * 0.2;
-      poly(ctx, [[bx - 4, -12], [bx, -12 + 9 * f], [bx + 4, -12]], CANDY.tangerine, 0.8);
-      poly(ctx, [[bx - 2, -12], [bx, -12 + 5 * f], [bx + 2, -12]], CANDY.lemon, 0.6);
-      // Boot: leg, foot, a red rocket fin and a silver nozzle.
-      box(ctx, bx - 4.5, -33, 9, 17, 2.5, C.boot, 1.1);
-      oval(ctx, bx + 3, -15, 7, 3.6, C.boot, { line: 1.1 });
-      ctx.fillStyle = EARTH.stone;
-      ctx.fillRect(bx - 3, -13.5, 6, 2);
-      poly(ctx, [[bx - 4.5, -30], [bx - 9, -22], [bx - 4.5, -22]], CANDY.cherry, 0.8);
-      ctx.fillStyle = CANDY.gold;
-      ctx.fillRect(bx - 4.5, -29, 9, 2.2);
+      const fy = -12 + y0;
+      for (const [c, w, len] of [[CANDY.cherry, 4.2, 11], [CANDY.tangerine, 3.2, 8.5], [CANDY.lemon, 1.9, 5.5]]) {
+        ctx.beginPath();
+        ctx.moveTo(bx - w, fy);
+        ctx.quadraticCurveTo(bx - w * 0.9, fy + len * f * 0.6, bx, fy + len * f);
+        ctx.quadraticCurveTo(bx + w * 0.9, fy + len * f * 0.6, bx + w, fy);
+        ctx.closePath();
+        ctx.globalAlpha = 0.9;
+        ctx.fillStyle = c;
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+      // Boot: candy-red, with white stripes, a gold nozzle and a little fin.
+      poly(ctx, [[bx - 4.5, -31 + y0], [bx - 9.5, -21 + y0], [bx - 4.5, -22 + y0]], CANDY.lemon, 0.8);
+      box(ctx, bx - 4.5, -35 + y0, 9, 19, 3, CANDY.cherry, 1.1);
+      oval(ctx, bx + 3, -16.5 + y0, 7.5, 3.8, CANDY.cherry, { line: 1.1 });
+      ctx.fillStyle = '#ffffff';
+      for (const sy of [-31, -25]) ctx.fillRect(bx - 4.4, sy + y0, 8.8, 2);
+      rrect(ctx, bx - 5.2, -36.5 + y0, 10.4, 3.4, 1.6);
+      ctx.fillStyle = CANDY.cream;
+      ctx.fill();
+      outline(ctx, CANDY.cream, 0.8);
+      box(ctx, bx - 3, -14.5 + y0, 6, 2.6, 1, CANDY.gold, 0.8);
     }
-    sparkle(ctx, 0, -36, 2.4, t, CANDY.cream);
+    sparkle(ctx, 0, -40, 2.4, t, CANDY.cream);
+    sparkle(ctx, 14, -30, 1.8, t + 0.5, CANDY.lemon);
   },
 };
 

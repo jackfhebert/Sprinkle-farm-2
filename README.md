@@ -247,7 +247,11 @@ Live at **https://jackfhebert.github.io/Sprinkle-farm-2/**, published from
   Lemonade and Cotton Candy Fog); and **swarms** of little critters that
   run off with a crop each until you shoo them (Gummy Bees, Sugar Ants,
   Hungry Caterpillars, Runaway Balloons and Candy Mice; a shooed one drops
-  its crop back, ripe and golden). Each lasts under a minute and only
+  its crop back, ripe and golden). And **from the sea**, the Candy
+  Pirates: a jolly ship sails up and down off an island firing gumball
+  cannonballs at it. Catch them in the air (one that lands squashes a
+  crop and leaves gumballs to tidy), or tap the ship 8 times and they
+  sail away for good. Each lasts under a minute and only
   costs some crops: never land, helpers or gold. Beating one pays a bonus
   and counts on the menu. "Surprise disasters" (off by default) brings one
   every 6–12 minutes.

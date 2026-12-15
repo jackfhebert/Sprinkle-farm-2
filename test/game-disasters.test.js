@@ -224,8 +224,8 @@ const cleanAll = (s, i) => {
 };
 
 test('all the disasters have names and beaten counts, and the new ones are saved', () => {
-  assert.equal(G.DISASTERS.length, 33);
-  assert.equal(new Set(G.DISASTERS).size, 33);
+  assert.equal(G.DISASTERS.length, 34);
+  assert.equal(new Set(G.DISASTERS).size, 34);
   for (const k of NEW) {
     assert.ok(G.DISASTER_NAMES[k], k);
     assert.equal(G.newGame().disasters.beaten[k], 0);
@@ -407,9 +407,10 @@ const WAVE3 = G.WAVE3_KINDS;
 const calm = (s) => ({ ...s, foxes: [], burglars: [] });
 const kindsOf = (engine) => WAVE3.filter((k) => G.WAVE3[k].engine === engine);
 
-test('twenty more disasters: five each of giants, drops, spills and swarms, all named and saved', () => {
-  assert.equal(WAVE3.length, 20);
+test('twenty-one more disasters: five each of giants, drops, spills and swarms, and the pirates, all named and saved', () => {
+  assert.equal(WAVE3.length, 21);
   for (const engine of ['giant', 'drop', 'spill', 'swarm']) assert.equal(kindsOf(engine).length, 5, engine);
+  assert.deepEqual(kindsOf('pirates'), ['pirates']);
   for (const k of WAVE3) {
     const c = G.WAVE3[k];
     assert.ok(G.DISASTERS.includes(k));
@@ -435,7 +436,7 @@ test('every third-wave disaster ends by itself within a minute, losing nothing b
       assert.ok(s.gold >= s0.gold);
       assert.equal(Object.keys(s.tiles).length, s0.farm.land.size);
       // Only things that fell leave a mess behind to tidy.
-      const mess = G.WAVE3[kind].engine === 'drop' ? G.WAVE3[kind].mess : null;
+      const mess = ['drop', 'pirates'].includes(G.WAVE3[kind].engine) ? G.WAVE3[kind].mess : null;
       assert.ok(Object.values(s.tiles).every((t) => !t.mess || t.mess === mess), `${kind} tidies up`);
     }
   }
@@ -451,6 +452,36 @@ test('third-wave disasters can be beaten, and pay a bonus', () => {
     assert.equal(s.disasters.beaten[kind], 1);
     assert.ok(!Object.values(s.tiles).some((t) => t.mess), `${kind}: all tidy`);
   }
+});
+
+test('the candy pirates sail off the shore firing gumballs: catch them, or tap the ship to chase them off', () => {
+  const c = G.WAVE3.pirates;
+  const s0 = { ...cropFarm(), helpers: [] };
+  let s = G.startDisaster(s0, 'pirates', T0, mulberry32(3));
+  const b = G.ISLAND_BOUNDS[s.disaster.island];
+  assert.ok(s.disaster.y > b.maxY, 'out on the sea, off the shore');
+  // Left alone: it fires them all, they land (crops squashed, gumballs to tidy) and it sails off.
+  const [left, ev] = play(s, calm, 700, mulberry32(3));
+  assert.equal(ev.filter((e) => e.type === 'fire3').length, c.count);
+  const landed = ev.filter((e) => e.type === 'land3');
+  assert.equal(landed.length, c.count);
+  assert.ok(Object.values(left.tiles).some((t) => t.mess === 'gumballs'));
+  assert.ok(crops(left) < crops(s0) && crops(left) >= crops(s0) - c.count, 'only some crops squashed');
+  assert.equal(over(ev).beaten, false);
+  // A gumball in the air arcs from the ship to its tile, and can be caught.
+  [s] = play(s, calm, 200, mulberry32(3));
+  const ball = G.disasterTargets(s).find((x) => x.kind === 'cannonball');
+  assert.ok(ball && ball.arc > 0 && ball.p >= 0 && ball.p <= 1);
+  const gold = s.gold;
+  s = G.tapDisaster(s, ball.id, T0);
+  assert.ok(s.gold > gold && s.disaster.caught === 1);
+  assert.ok(!G.disasterTargets(s).some((x) => x.id === ball.id));
+  // Tap the ship enough and they sail away for good, with a chest of candy.
+  for (let i = 0; i < c.hits; i++) s = G.tapDisaster(s, 'ship', T0);
+  assert.equal(s.disaster, null);
+  const done = s.events.find((e) => e.type === 'disasterOver');
+  assert.equal(done.beaten, true);
+  assert.equal(done.chased, true);
 });
 
 test('a giant takes crops, and tapping it enough gives them back as candy', () => {

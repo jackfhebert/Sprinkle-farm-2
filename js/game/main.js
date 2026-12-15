@@ -204,6 +204,7 @@ function beaten3(e) {
   if (engine === 'giant') return e.back ? `It gave back ${plural(e.back, 'crop', 'crops')} as candy · ${gold}` : `It went off happy · ${gold}`;
   if (engine === 'drop') return `You caught ${e.caught}! · ${gold}`;
   if (engine === 'swarm') return `You shooed ${e.shooed}! · ${gold}`;
+  if (engine === 'pirates') return e.chased ? `They sailed away! · ${gold}` : `You caught ${e.caught}! · ${gold}`;
   return `All cleaned up · ${gold}`;
 }
 function left3(e) {
@@ -212,6 +213,7 @@ function left3(e) {
   if (engine === 'giant') return e.lost ? `It went off with ${plural(e.lost, 'crop', 'crops')}. Tap it faster next time!` : 'It went off home';
   if (engine === 'drop') return `You caught ${e.caught}. Tap the mess to tidy it up!`;
   if (engine === 'swarm') return e.lost ? `They ran off with ${plural(e.lost, 'crop', 'crops')}. Shoo them faster next time!` : 'They all ran home';
+  if (engine === 'pirates') return `They sailed off. You caught ${e.caught}. Tap the gumballs to tidy up!`;
   return 'It all dried up by itself';
 }
 
@@ -737,6 +739,7 @@ const DISASTER_GROUPS = [
   ['From the sky', G.WAVE3_KINDS.filter((k) => G.WAVE3[k].engine === 'drop')],
   ['Spills', G.WAVE3_KINDS.filter((k) => G.WAVE3[k].engine === 'spill')],
   ['Swarms', G.WAVE3_KINDS.filter((k) => G.WAVE3[k].engine === 'swarm')],
+  ['From the sea', G.WAVE3_KINDS.filter((k) => G.WAVE3[k].engine === 'pirates')],
 ];
 function disasterButton(kind) {
   const b = document.createElement('button');
