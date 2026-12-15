@@ -779,7 +779,7 @@ export function createScene() {
       ctx.globalAlpha = 1;
     }
     ctx.restore();
-    if (s.phase === 'won' && s.why === 'sunk') rings(ctx, s, X, Y, k, t, sink);
+    if (s.phase === 'won' && s.why === 'sunk') lifeboat(ctx, s, X, Y, k, t);
     if (s.phase === 'lost' && s.why === 'landed') {
       // Pirates wading ashore with a flag.
       for (let i = 0; i < 3; i++) {
@@ -789,25 +789,74 @@ export function createScene() {
     }
   }
 
-  function rings(ctx, s, X, Y, k, t, sink) {
-    // The crew bob off in gummy life rings, shaking their fists.
-    for (let i = 0; i < 3; i++) {
-      const x = s.ship.x + 40 + i * 50 + sink * 60 * (i + 1);
-      const y = R.SEA + Math.sin(t * 2.4 + i) * 3;
-      ctx.save();
-      ctx.translate(X(x), Y(y));
-      ctx.scale(k, k);
+  function lifeboat(ctx, s, X, Y, k, t) {
+    // The crew squeeze into a tiny lifeboat and sail off under a napkin
+    // sail, the captain shaking a fist at the island.
+    const go = Math.max(0, s.timer - 0.6);
+    const x = s.ship.x + 70 + go * go * 18 + go * 40;
+    const y = R.SEA + Math.sin(t * 2.4) * 3;
+    const skin = mix(CANDY.peanut, CANDY.vanilla, 0.4);
+    ctx.save();
+    ctx.translate(X(x), Y(y));
+    ctx.scale(k * 1.25, k * 1.25);
+    ctx.rotate(Math.sin(t * 2.4 + 1) * 0.06);
+    // Mast and the napkin sail, billowing.
+    ctx.strokeStyle = CANDY.caramel;
+    ctx.lineWidth = 2.2;
+    ctx.beginPath(); ctx.moveTo(2, -6); ctx.lineTo(2, -46); ctx.stroke();
+    const puff = 4 + Math.sin(t * 3) * 1.5;
+    ctx.beginPath();
+    ctx.moveTo(3, -44);
+    ctx.quadraticCurveTo(14 + puff, -32, 3, -16);
+    ctx.closePath();
+    ctx.fillStyle = '#ffffff';
+    ctx.fill();
+    outline(ctx, CANDY.cream, 1.2);
+    ctx.strokeStyle = rgba(CANDY.sky, 0.6);
+    ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(4, -36); ctx.lineTo(9, -35); ctx.moveTo(4, -26); ctx.lineTo(9, -25); ctx.stroke();
+    // The crew: a sailor at the back, the captain (bandana) in the middle, a sailor at the front.
+    const head = (hx, hy, hat) => {
+      ball(ctx, hx, hy, 5.5, skin, { line: 1 });
+      ctx.fillStyle = CANDY.licorice;
+      ctx.beginPath(); ctx.arc(hx - 2, hy - 0.5, 0.9, 0, TAU); ctx.arc(hx + 2, hy - 0.5, 0.9, 0, TAU); ctx.fill();
+      ctx.fillStyle = hat;
+      ctx.beginPath(); ctx.arc(hx, hy - 2, 6, Math.PI, TAU); ctx.fill();
+    };
+    rrect(ctx, -19, -15, 8, 10, 3); ctx.fillStyle = '#ffffff'; ctx.fill(); outline(ctx, CANDY.cherry, 0.9);
+    head(-15, -19, CANDY.blueberry);
+    rrect(ctx, 9, -15, 8, 10, 3); ctx.fillStyle = '#ffffff'; ctx.fill(); outline(ctx, CANDY.cherry, 0.9);
+    head(13, -19, CANDY.blueberry);
+    rrect(ctx, -6, -17, 10, 12, 3); ctx.fillStyle = CANDY.cherry; ctx.fill(); outline(ctx, CANDY.cherry, 0.9);
+    head(-1, -23, CANDY.cherry);
+    const fist = Math.sin(t * 12) * 2.5;
+    ctx.strokeStyle = CANDY.cherry; ctx.lineWidth = 2.4; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(-5, -15); ctx.lineTo(-10, -27 + fist); ctx.stroke();
+    ball(ctx, -10, -28 + fist, 2.6, skin, { glossy: false, line: 0.8 });
+    // The hull: a little chocolate boat with a cookie rim, waterline at 0.
+    ctx.beginPath();
+    ctx.moveTo(-26, -8);
+    ctx.lineTo(24, -8);
+    ctx.quadraticCurveTo(22, 4, 12, 5);
+    ctx.lineTo(-16, 5);
+    ctx.quadraticCurveTo(-24, 3, -26, -8);
+    ctx.closePath();
+    ctx.fillStyle = CANDY.chocolate;
+    ctx.fill();
+    outline(ctx, CANDY.chocolate, 1.2);
+    rrect(ctx, -27, -10, 52, 4, 2);
+    ctx.fillStyle = CANDY.cookie;
+    ctx.fill();
+    outline(ctx, CANDY.cookie, 1);
+    ctx.restore();
+    // A little wake behind it.
+    ctx.strokeStyle = rgba('#ffffff', 0.6);
+    ctx.lineWidth = 2 * k;
+    for (let i = 1; i <= 2; i++) {
       ctx.beginPath();
-      ctx.ellipse(0, 0, 16, 6, 0, 0, TAU);
-      ctx.lineWidth = 7;
-      ctx.strokeStyle = i % 2 ? CANDY.cherry : CANDY.tangerine;
+      ctx.moveTo(X(x - 30 - i * 14), Y(R.SEA + 1));
+      ctx.lineTo(X(x - 30 - i * 14 - 12), Y(R.SEA + 1));
       ctx.stroke();
-      ball(ctx, 0, -14, 8, mix(CANDY.peanut, CANDY.vanilla, 0.4), { line: 1.2 });
-      ctx.fillStyle = CANDY.cherry;
-      ctx.beginPath(); ctx.arc(0, -17, 8.5, Math.PI, TAU); ctx.fill();
-      const shake2 = Math.sin(t * 14 + i) * 3;
-      ball(ctx, 11, -24 + shake2, 3.5, mix(CANDY.peanut, CANDY.vanilla, 0.4), { glossy: false, line: 1 });
-      ctx.restore();
     }
   }
 

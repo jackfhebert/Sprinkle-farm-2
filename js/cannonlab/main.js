@@ -192,7 +192,7 @@ function finish(e) {
   }
   const TITLES = { sunk: 'Sunk!', tide: 'They give up!', landed: 'They landed!', cheer: 'Out of cheer!' };
   const LINES = {
-    sunk: 'The galleon is going down. The pirates paddle home in their gummy rings.',
+    sunk: 'The galleon is going down. The pirates sail home in a tiny lifeboat.',
     tide: 'The tide turned and the pirates sailed off home, grumbling.',
     landed: 'The pirates stormed your beach. Build a reef, or sink them sooner!',
     cheer: 'Too many gumballs! The farmer needs a sit down. Try again?',
