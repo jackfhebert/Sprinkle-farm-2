@@ -142,6 +142,14 @@ Live at **https://jackfhebert.github.io/Sprinkle-farm-2/**, published from
   Round-Up offer is waiting). Yes opens Lights On! over the farm, which
   waits; a farm's first night has 3 burglars, later ones 4. Each sack got
   back pays 15 harvests of your current crop.
+- **Candy Cannons** (`cannon-lab.html`): a prototype artillery game,
+  side-on, against the Candy Pirates. Drag back from anywhere and let go to
+  fire (or arrow keys and Space; 1–6 pick the ammo). You fire, they fire,
+  then their galleon sails closer. Blasts dig craters in the island; shots
+  that land in the sea turn it into rock candy, and a reef above the water
+  stops the ship. Sink it, or hold it off until the tide turns. Four
+  levels, unlocked one by one (`?all` opens them all, `?level=2&play`
+  starts one).
 - **The Big Table** (`strike-lab.html`): helper strikes, as a haggle,
   Monkey Island style. Pick what to say from a short list of lines (never
   more than 4; some open a smaller list, and you can tap a helper to talk to
@@ -289,6 +297,7 @@ art-lab.html         art lab
 fox-lab.html         Fox Round-Up prototype
 strike-lab.html      The Big Table (helper strike haggling; the farm opens it too)
 lights-on.html       Lights On! (the burglars' 3D bonus game; the farm opens it too)
+cannon-lab.html      Candy Cannons (artillery against the pirates; prototype)
 js/version.js        APP_VERSION, shown on screen
 js/game/             the game: rules.js (pure rules), save.js (autosave),
                      camera.js (pan/zoom maths), render.js (2.5D drawing
@@ -309,6 +318,9 @@ js/foxlab/           the Fox Round-Up prototype: round.js (pure rules),
 js/strikelab/        the Big Table: haggle.js (pure rules: dialog, offers
                      and counter-offers, votes, the ledger), scene.js (the
                      barn), haggle-main.js (the page)
+js/cannonlab/        Candy Cannons: round.js (pure rules: heightmap
+                     ground, shots, craters, rock candy, the pirates' aim),
+                     scene.js (side-on drawing), main.js (the page)
 js/lightson/         Lights On!: round.js (pure rules), world.js (the 3D
                      farmyard, built from code with three.js), main.js
 js/vendor/           three.js (MIT), bundled and minified into one file

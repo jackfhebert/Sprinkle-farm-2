@@ -6,7 +6,7 @@
 
 const MAX_VOICES = 12;
 /** Minimum ms between two plays of the same sound, so crowds don't drone. */
-const THROTTLE = { harvest: 60, plow: 60, plant: 60, ready: 400, pop: 40, tick: 30, rip: 80, blast: 80, rustle: 120, crunch: 160, wind: 1500, thunder: 6000, whistle: 200, giggle: 300 };
+const THROTTLE = { harvest: 60, plow: 60, plant: 60, ready: 400, pop: 40, tick: 30, rip: 80, blast: 80, rustle: 120, crunch: 160, wind: 1500, thunder: 6000, whistle: 200, giggle: 300, boom: 90, splash: 90, crystal: 120 };
 
 export function createSound() {
   let ctx = null;
@@ -230,6 +230,11 @@ export function createSound() {
     // (Made in code only until the recorded thunder has loaded: see RECORDED.)
     thunder: () => sample({ dur: 6, vol: 0.55, fill: fillThunder, type: 'lowpass', freq: 520 }),
     crunch: () => { noise({ dur: 0.05, freq: 1400, q: 1.5, vol: 0.22 }); noise({ at: 0.09, dur: 0.05, freq: 1100, q: 1.5, vol: 0.18 }); },
+    // Candy Cannons (cannon lab): a cannon's thump, a sugary blast, a splash, and rock candy forming.
+    cannon: () => { tone(140, { dur: 0.22, vol: 0.45, slide: 0.45 }); noise({ dur: 0.18, freq: 700, q: 0.8, vol: 0.35, type: 'lowpass' }); },
+    boom: () => { noise({ dur: 0.5, freq: 420, q: 0.7, vol: 0.7, type: 'lowpass' }); tone(90, { dur: 0.35, vol: 0.45, slide: 0.5 }); noise({ at: 0.05, dur: 0.25, freq: 4000, q: 0.8, vol: 0.12, type: 'highpass' }); },
+    splash: () => { noise({ dur: 0.35, freq: 1600, q: 0.6, vol: 0.3 }); tone(500, { dur: 0.12, vol: 0.12, slide: 0.5 }); },
+    crystal: () => [1760, 2349, 2637, 3136].forEach((f, i) => tone(f, { at: i * 0.05, dur: 0.18, type: 'triangle', vol: 0.12 })),
   };
 
   function play(name) {
