@@ -251,7 +251,7 @@ export const LEVELS = Object.freeze({
   2: Object.freeze({ spots: BIG_SPOTS, yardW: BIG_BOUNDS.x1, secs: 170, sacks: 5, walk: true, fog: true }),
 });
 /** The level-2 walk goes along the paths at this speed (units a second). */
-export const WALK_SPEED = 1.8;
+export const WALK_SPEED = 2.16;
 
 /** Where we start on the big farm: somewhere new each night. */
 function startWalk(rng) {
