@@ -77,9 +77,10 @@ export function drawPirates3(ctx, x, y, s0, t, opts = {}) {
 /**
  * The candy galleon itself, waterline at (0, 0), bow to the right, in local
  * units (about 190 wide): the Candy Pirates' ship, and the one that sails by.
- * opts: { hit, fire, cannon (default true) }
+ * opts: { hit, fire, cannon (default true), captain (default true; false
+ * once the crew have taken to the lifeboat) }
  */
-export function drawGalleon(ctx, t, { hit = 0, fire = 0, cannon: gun = true } = {}) {
+export function drawGalleon(ctx, t, { hit = 0, fire = 0, cannon: gun = true, captain: aboard = true } = {}) {
   ctx.save();
   ctx.rotate(Math.sin(t * 1.4) * 0.04 + Math.sin(hit * 14) * hit * 0.12);
   ctx.translate(0, Math.sin(t * 2) * 2);
@@ -93,7 +94,7 @@ export function drawGalleon(ctx, t, { hit = 0, fire = 0, cannon: gun = true } = 
   sail(ctx, 38, -84, -46, 54, t, 1.8);
   crowsNest(ctx, -6, -162, t);
   hull(ctx, t);
-  captain(ctx, -60, -54, t, hit);
+  if (aboard) captain(ctx, -60, -54, t, hit);
   if (gun) cannon(ctx, 50, -40, fire);
   ctx.restore();
 }

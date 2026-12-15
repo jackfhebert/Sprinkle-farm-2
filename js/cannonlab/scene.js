@@ -744,7 +744,7 @@ export function createScene() {
     ctx.rotate(tilt);
     ctx.scale(SHIP_SCALE * k, SHIP_SCALE * k);
     ctx.scale(away > 0 ? 1 : -1, 1);   // faces the island (left); turns tail when it gives up
-    drawGalleon(ctx, t, { hit: shipHit, fire: shipFire });
+    drawGalleon(ctx, t, { hit: shipHit, fire: shipFire, captain: !(s.phase === 'won' && s.why === 'sunk') });
     // Damage: patches and holes in the chocolate hull, more as it takes hits.
     const holes = Math.floor(dmg * 7);
     for (let i = 0; i < holes; i++) {
@@ -792,13 +792,14 @@ export function createScene() {
   function lifeboat(ctx, s, X, Y, k, t) {
     // The crew squeeze into a tiny lifeboat and sail off under a napkin
     // sail, the captain shaking a fist at the island.
-    const go = Math.max(0, s.timer - 0.6);
-    const x = s.ship.x + 70 + go * go * 18 + go * 40;
+    // It pushes off from the stern and sails slowly right, out of sight.
+    const go = Math.max(0, s.timer - 0.4);
+    const x = s.ship.x + 30 + go * 32;
     const y = R.SEA + Math.sin(t * 2.4) * 3;
     const skin = mix(CANDY.peanut, CANDY.vanilla, 0.4);
     ctx.save();
     ctx.translate(X(x), Y(y));
-    ctx.scale(k * 1.25, k * 1.25);
+    ctx.scale(k * 2, k * 2);
     ctx.rotate(Math.sin(t * 2.4 + 1) * 0.06);
     // Mast and the napkin sail, billowing.
     ctx.strokeStyle = CANDY.caramel;
@@ -854,8 +855,8 @@ export function createScene() {
     ctx.lineWidth = 2 * k;
     for (let i = 1; i <= 2; i++) {
       ctx.beginPath();
-      ctx.moveTo(X(x - 30 - i * 14), Y(R.SEA + 1));
-      ctx.lineTo(X(x - 30 - i * 14 - 12), Y(R.SEA + 1));
+      ctx.moveTo(X(x - 54 - i * 20), Y(R.SEA + 1));
+      ctx.lineTo(X(x - 54 - i * 20 - 18), Y(R.SEA + 1));
       ctx.stroke();
     }
   }
