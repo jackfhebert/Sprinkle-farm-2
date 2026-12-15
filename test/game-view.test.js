@@ -187,7 +187,12 @@ test('sound plays through a Web Audio context once unlocked', async () => {
     snd.unlock();
     for (const n of snd.names) assert.equal(snd.play(n), true, n);
     assert.ok(made > 20);
-    assert.equal(snd.play('harvest'), false, 'throttled right after');
+    // (A fresh one, so the time it took to play every sound above can't
+    // run past the throttle on a slow machine.)
+    const fresh = createSound();
+    fresh.unlock();
+    assert.equal(fresh.play('harvest'), true);
+    assert.equal(fresh.play('harvest'), false, 'throttled right after');
     snd.setEnabled(false);
     assert.equal(snd.play('golden'), false, 'muted');
   } finally {
