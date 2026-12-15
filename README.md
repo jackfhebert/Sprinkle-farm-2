@@ -100,8 +100,8 @@ Live at **https://jackfhebert.github.io/Sprinkle-farm-2/**, published from
   **Level 2, the big farm**: once a night ends with every sack back, the
   next nights are on the big farm, a web of paths to explore: we walk (by
   ourselves, at eye height, like sneaking round in Thief) along the paths,
-  round the bends, and where paths meet we stop and the farmer picks a way
-  with big arrows (or the arrow keys; "Turn round" goes back any time).
+  round the bends, and just before paths meet (with the crossing still in
+  view) we stop and the farmer picks a way with big arrows (or the arrow keys; "Turn round" goes back any time).
   Between the paths are fields of candy corn taller than the farmer, so you
   only see down the lanes (and can't tap through the corn), and a few open
   meadows. There's a hiding spot by every path (27), a fence, farmhouses
