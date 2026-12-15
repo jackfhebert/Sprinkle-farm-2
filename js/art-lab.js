@@ -463,7 +463,7 @@ import { WAVE3, WAVE3_KINDS } from './game/disasters3.js';
     drawBug3(ctx, x, y, small(k, s) * 1.6, t, k, { carry: true, dir: i % 2 ? -1 : 1, seed: i * 0.21 });
   }]);
   const PIRATE_LIST = [
-    ['Pirate ship', (ctx, x, y, s, t) => drawPirates3(ctx, x, y, small('pirates', s) * 0.7, t, { hits: 3, need: 8, fire: (t % 2.5) < 0.6 ? 1 - (t % 2.5) / 0.6 : 0 })],
+    ['Pirate ship', (ctx, x, y, s, t) => drawPirates3(ctx, x, y, small('pirates', s) * 0.55, t, { hits: 3, need: 8, fire: (t % 2.5) < 0.6 ? 1 - (t % 2.5) / 0.6 : 0 })],
     ['Gumball', (ctx, x, y, s, t) => drawCannonball3(ctx, x, y, small('cannonball', s), t, 40 + Math.sin(t * 2) * 10, 0.3)],
     ['Gumballs left', (ctx, x, y, s, t) => {
       const T = 64 * s;

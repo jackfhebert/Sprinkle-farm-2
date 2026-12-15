@@ -11,7 +11,6 @@
 import { ball, oval, outline, shadow, shade, sparkle, mix, rrect, sprinkle, poly } from './kit.js';
 import { CANDY, EARTH, SPRINKLES } from './palette.js';
 import { eyes, smile, meter } from './disasters.js';
-import { drawVisitor } from './sea.js';
 
 const TAU = Math.PI * 2;
 
@@ -40,7 +39,7 @@ export const TAPS3 = Object.freeze({
   bees: { up: FLY_UP.bees + 10 * SIZE3.bees, r: 26 * SIZE3.bees },
   ants: tap('ants', 8, 22), caterpillars: tap('caterpillars', 8, 24), mice: tap('mice', 10, 22),
   balloons: { up: FLY_UP.balloons + 28 * SIZE3.balloons, r: 24 * SIZE3.balloons },
-  pirates: { up: 45 * SIZE3.pirates, r: 62 * SIZE3.pirates },
+  pirates: { up: 55 * SIZE3.pirates, r: 62 * SIZE3.pirates },
   cannonball: { up: 0, r: 20 * SIZE3.cannonball },
 });
 
@@ -61,56 +60,325 @@ export function heightOf3(tg) {
  * (0..1, just tapped: it rocks), fire (0..1, just fired).
  */
 export function drawPirates3(ctx, x, y, s0, t, opts = {}) {
-  const s = s0 * SIZE3.pirates;
+  const s = s0 * SIZE3.pirates * GALLEON;
   const dir = opts.dir || 1;
   const hit = opts.hit ?? 0;
   const fire = opts.fire ?? 0;
   ctx.save();
   ctx.translate(x, y);
-  ctx.rotate(Math.sin(hit * 14) * hit * 0.12);
-  drawVisitor(ctx, 'ship', 0, 0, s, t, dir);
-  ctx.scale(s * dir, s);
-  // The captain, waving from the stern.
-  const wave = Math.sin(t * 5) * 0.5;
-  ctx.save();
-  ctx.translate(-40, -36);
-  ctx.strokeStyle = shade(CANDY.vanilla, 0.4);
-  ctx.lineWidth = 3;
-  ctx.lineCap = 'round';
-  ctx.beginPath();
-  ctx.moveTo(6, -2);
-  ctx.lineTo(13 + Math.cos(wave) * 4, -12 - Math.sin(wave + 1) * 4);
-  ctx.stroke();
-  ball(ctx, 0, -6, 10, CANDY.vanilla, { line: 1.2 });
-  // A cherry bandana with a knot.
-  ctx.beginPath();
-  ctx.arc(0, -8, 10.4, Math.PI * 1.05, Math.PI * 1.95);
-  ctx.closePath();
-  ctx.fillStyle = CANDY.cherry;
-  ctx.fill();
-  outline(ctx, CANDY.cherry, 1.1);
-  ball(ctx, -10, -12, 2.6, CANDY.cherry, { glossy: false, line: 0.8 });
-  for (const [dx, dy] of [[-4, -13], [3, -15]]) ball(ctx, dx, dy, 1.2, '#ffffff', { glossy: false, line: 0 });
-  eyes(ctx, 0, -5, 3.6, 1.6, t);
-  smile(ctx, 0, 0, 3.2, hit > 0.2);
+  ctx.scale(s, s);
+  seaAround(ctx, t);
+  ctx.scale(dir, 1);
+  ctx.rotate(Math.sin(t * 1.4) * 0.04 + Math.sin(hit * 14) * hit * 0.12);
+  ctx.translate(0, Math.sin(t * 2) * 2);
+  rigging(ctx);
+  // Masts, back to front: the mainmast amidships, the foremast nearer the bow.
+  mast(ctx, -6, -162);
+  mast(ctx, 38, -128);
+  sail(ctx, -6, -150, -114, 54, t, 0);
+  sail(ctx, -6, -108, -50, 68, t, 0.6);
+  sail(ctx, 38, -120, -90, 42, t, 1.2);
+  sail(ctx, 38, -84, -46, 54, t, 1.8);
+  crowsNest(ctx, -6, -162, t);
+  hull(ctx, t);
+  captain(ctx, -60, -54, t, hit);
+  cannon(ctx, 50, -40, fire);
   ctx.restore();
-  // The cannon, pointing up at the island, on a little caramel cart.
+  meter(ctx, x, y + 22 * s0, s0, opts.hits ?? 0, opts.need ?? 8, CANDY.cherry);
+}
+
+/** The galleon is drawn bigger than the sea visitors' ship, so it's scaled down to match. */
+const GALLEON = 0.78;
+
+function seaAround(ctx, t) {
+  // Soft rings and a frothy wake (unflipped: the wake trails behind whichever way it sails).
+  ctx.strokeStyle = 'rgba(255,255,255,0.45)';
+  ctx.lineWidth = 2;
+  for (let i = 0; i < 2; i++) {
+    const q = (t * 0.5 + i / 2) % 1;
+    ctx.globalAlpha = 1 - q;
+    ctx.beginPath();
+    ctx.ellipse(0, 4, 80 + q * 30, 9 + q * 4, 0, 0, TAU);
+    ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+}
+
+function mast(ctx, mx, top) {
+  rrect(ctx, mx - 3.5, top, 7, -top - 30, 3);
+  ctx.fillStyle = mix(CANDY.caramel, '#ffffff', 0.1);
+  ctx.fill();
+  outline(ctx, CANDY.caramel, 1.3);
+  ctx.fillStyle = 'rgba(255,255,255,0.4)';
+  ctx.fillRect(mx - 2, top + 4, 1.6, -top - 40);
+}
+
+function rigging(ctx) {
+  ctx.strokeStyle = shade(CANDY.caramel, 0.25);
+  ctx.lineWidth = 1;
+  ctx.globalAlpha = 0.7;
+  ctx.beginPath();
+  for (const [x0, y0, x1, y1] of [[-6, -158, 100, -66], [38, -124, 100, -66], [-6, -158, -70, -54], [-6, -120, -64, -54], [38, -124, -6, -110]]) {
+    ctx.moveTo(x0, y0);
+    ctx.lineTo(x1, y1);
+  }
+  ctx.stroke();
+  ctx.globalAlpha = 1;
+}
+
+/** A square sail on a yard, bellied by the wind, with peppermint stripes. */
+function sail(ctx, mx, top, bot, w, t, ph) {
+  const puff = 6 + Math.sin(t * 1.8 + ph) * 1.5;
+  const path = () => {
+    ctx.beginPath();
+    ctx.moveTo(mx - w / 2, top);
+    ctx.lineTo(mx + w / 2, top);
+    ctx.quadraticCurveTo(mx + w / 2 + puff, (top + bot) / 2, mx + w / 2 - 2, bot);
+    ctx.quadraticCurveTo(mx, bot + puff * 1.4, mx - w / 2 + 2, bot);
+    ctx.quadraticCurveTo(mx - w / 2 - puff * 0.6, (top + bot) / 2, mx - w / 2, top);
+    ctx.closePath();
+  };
+  path();
+  ctx.fillStyle = CANDY.cream;
+  ctx.fill();
   ctx.save();
-  ctx.translate(30, -34);
-  rrect(ctx, -9, -2, 18, 7, 3);
+  ctx.clip();
+  ctx.fillStyle = CANDY.cherry;
+  const n = 5;
+  const sw = w / n;
+  for (let k = 0; k < n; k += 2) ctx.fillRect(mx - w / 2 + (k + 0.5) * sw - sw / 2 + sw, top - 2, sw, bot - top + 20);
+  // Light from the top-left: the far side of the belly is in shade.
+  const g = ctx.createLinearGradient(mx - w / 2, top, mx + w / 2, bot);
+  g.addColorStop(0, 'rgba(255,255,255,0.35)');
+  g.addColorStop(0.55, 'rgba(255,255,255,0)');
+  g.addColorStop(1, 'rgba(74,38,23,0.18)');
+  ctx.fillStyle = g;
+  ctx.fillRect(mx - w, top - 4, w * 2, bot - top + 24);
+  ctx.restore();
+  path();
+  outline(ctx, CANDY.berryRed, 1.3);
+  // The yard it hangs from.
+  rrect(ctx, mx - w / 2 - 5, top - 4, w + 10, 5, 2.5);
   ctx.fillStyle = CANDY.caramel;
   ctx.fill();
-  outline(ctx, CANDY.caramel, 1.1);
-  ctx.rotate(-1.05 - fire * 0.25);
-  const kick = fire * 4;
-  rrect(ctx, -6 - kick, -5, 26, 10, 5);
-  ctx.fillStyle = mix(CANDY.licorice, CANDY.grape, 0.25);
+  outline(ctx, CANDY.caramel, 1);
+}
+
+function crowsNest(ctx, mx, top, t) {
+  // A licorice flag with a pink wrapped sweet on it, flapping.
+  const f = Math.sin(t * 6);
+  ctx.beginPath();
+  ctx.moveTo(mx, top - 22);
+  ctx.quadraticCurveTo(mx + 14, top - 26 + f * 3, mx + 30, top - 21 + f * 2);
+  ctx.lineTo(mx + 30, top - 5 + f * 2);
+  ctx.quadraticCurveTo(mx + 14, top - 10 + f * 3, mx, top - 6);
+  ctx.closePath();
+  ctx.fillStyle = CANDY.licorice;
   ctx.fill();
-  outline(ctx, CANDY.licorice, 1.2);
+  outline(ctx, CANDY.licorice, 1.1);
+  const cx = mx + 15, cy = top - 14 + f * 2.4;
+  ctx.fillStyle = CANDY.bubblegum;
+  for (const sgn of [-1, 1]) {
+    ctx.beginPath();
+    ctx.moveTo(cx + sgn * 3, cy);
+    ctx.lineTo(cx + sgn * 9, cy - 4);
+    ctx.lineTo(cx + sgn * 9, cy + 4);
+    ctx.closePath();
+    ctx.fill();
+  }
+  ball(ctx, cx, cy, 4.2, CANDY.bubblegum, { line: 0.8 });
+  // The pole and the little lookout basket.
+  ctx.fillStyle = CANDY.caramel;
+  ctx.fillRect(mx - 1, top - 24, 2, 24);
+  rrect(ctx, mx - 11, top - 2, 22, 11, 3);
+  ctx.fillStyle = CANDY.cookie;
+  ctx.fill();
+  outline(ctx, CANDY.caramel, 1.1);
+  ctx.strokeStyle = shade(CANDY.cookie, 0.2);
+  ctx.lineWidth = 0.8;
+  ctx.beginPath();
+  for (let i = -6; i <= 6; i += 4) { ctx.moveTo(mx + i, top); ctx.lineTo(mx + i, top + 8); }
+  ctx.stroke();
+}
+
+function hull(ctx, t) {
+  // The bowsprit and its lollipop, behind the hull.
+  ctx.strokeStyle = CANDY.caramel;
+  ctx.lineWidth = 5;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(62, -44);
+  ctx.lineTo(100, -66);
+  ctx.stroke();
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(100, -66);
+  ctx.lineTo(100, -76);
+  ctx.stroke();
+  ball(ctx, 100, -80, 6, CANDY.strawberry, { line: 1 });
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.arc(100, -80, 3, 0, Math.PI * 1.4);
+  ctx.stroke();
+  // Hull: chocolate, a tall stern castle at the back, rising to the bow.
+  const shape = () => {
+    ctx.beginPath();
+    ctx.moveTo(-74, -54);
+    ctx.lineTo(-42, -54);
+    ctx.lineTo(-38, -38);
+    ctx.lineTo(50, -38);
+    ctx.quadraticCurveTo(66, -40, 76, -52);
+    ctx.quadraticCurveTo(70, -14, 44, 6);
+    ctx.lineTo(-50, 6);
+    ctx.quadraticCurveTo(-66, -6, -70, -26);
+    ctx.closePath();
+  };
+  shape();
+  const g = ctx.createLinearGradient(-60, -54, 30, 10);
+  g.addColorStop(0, mix(CANDY.chocolate, '#ffffff', 0.18));
+  g.addColorStop(1, shade(CANDY.chocolate, 0.15));
+  ctx.fillStyle = g;
+  ctx.fill();
+  ctx.save();
+  ctx.clip();
+  // Planks.
+  ctx.strokeStyle = shade(CANDY.chocolate, 0.3);
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  for (const py of [-44, -22, -3]) { ctx.moveTo(-80, py); ctx.lineTo(90, py - 2); }
+  ctx.stroke();
+  // A caramel wale and a mint stripe.
+  ctx.fillStyle = CANDY.caramel;
+  ctx.fillRect(-80, -36, 170, 6);
+  ctx.fillStyle = CANDY.mint;
+  ctx.fillRect(-80, -19, 170, 3.5);
+  // Gun ports: licorice, with gold rims.
+  for (const px of [-26, -4, 18, 40]) {
+    ball(ctx, px, -9, 4.8, CANDY.gold, { glossy: false, line: 0.9 });
+    ball(ctx, px, -9, 3, CANDY.licorice, { glossy: false, line: 0 });
+  }
+  // Stern windows, lit up warm.
+  for (const wx of [-66, -56]) {
+    rrect(ctx, wx - 3.5, -50, 7, 9, 3.5);
+    ctx.fillStyle = CANDY.lemon;
+    ctx.fill();
+    outline(ctx, CANDY.caramel, 0.9);
+  }
+  ctx.restore();
+  shape();
+  outline(ctx, CANDY.darkChocolate, 1.6);
+  // Rails with little vanilla posts.
+  const rail = (x0, x1, y0) => {
+    ctx.fillStyle = CANDY.vanilla;
+    for (let px = x0 + 3; px < x1; px += 7) ctx.fillRect(px - 1, y0 - 7, 2.2, 7);
+    rrect(ctx, x0, y0 - 9, x1 - x0, 3.5, 1.7);
+    ctx.fillStyle = CANDY.caramel;
+    ctx.fill();
+    outline(ctx, CANDY.caramel, 0.9);
+  };
+  rail(-74, -42, -54);
+  rail(-36, 56, -38);
+  // A lantern hanging off the stern.
+  ctx.strokeStyle = CANDY.licorice;
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(-74, -60);
+  ctx.lineTo(-80, -60);
+  ctx.lineTo(-80, -56);
+  ctx.stroke();
+  ctx.globalAlpha = 0.35 + Math.sin(t * 3) * 0.1;
+  ball(ctx, -80, -50, 9, CANDY.lemon, { glossy: false, line: 0 });
+  ctx.globalAlpha = 1;
+  ball(ctx, -80, -50, 4, CANDY.lemon, { line: 0.9 });
+  // Gloss along the top-left of the hull.
+  ctx.fillStyle = 'rgba(255,255,255,0.22)';
+  ctx.beginPath();
+  ctx.ellipse(-20, -27, 34, 3, -0.02, 0, TAU);
+  ctx.fill();
+  // The sea laps over the bottom, with a splash at the bow.
+  ctx.fillStyle = 'rgba(124,198,255,0.85)';
+  ctx.beginPath();
+  ctx.ellipse(-2, 6, 62, 6, 0, 0, TAU);
+  ctx.fill();
+  for (let i = 0; i < 3; i++) {
+    const q = (t * 1.3 + i / 3) % 1;
+    ctx.globalAlpha = 1 - q;
+    ball(ctx, 56 + q * 12, 0 - q * 8 + i * 2, 3 + q * 2, '#ffffff', { glossy: false, line: 0 });
+  }
+  ctx.globalAlpha = 1;
+}
+
+/** The captain, up on the stern castle in a tricorn hat, waving. */
+function captain(ctx, cx, cy, t, hit) {
+  ctx.save();
+  ctx.translate(cx, cy);
+  // Coat.
+  rrect(ctx, -7, -16, 14, 16, 5);
+  ctx.fillStyle = CANDY.cherry;
+  ctx.fill();
+  outline(ctx, CANDY.berryRed, 1);
+  ctx.fillStyle = CANDY.gold;
+  for (const by of [-12, -7]) ctx.fillRect(-0.8, by, 1.6, 1.6);
+  // Waving arm.
+  const wave = Math.sin(t * 5) * 0.5;
+  ctx.strokeStyle = CANDY.cherry;
+  ctx.lineWidth = 4;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(5, -13);
+  ctx.lineTo(11 + Math.cos(wave) * 3, -24 - Math.sin(wave + 1) * 3);
+  ctx.stroke();
+  ball(ctx, 11 + Math.cos(wave) * 3, -26 - Math.sin(wave + 1) * 3, 2.6, CANDY.vanilla, { glossy: false, line: 0.8 });
+  // Head.
+  ball(ctx, 0, -25, 9, CANDY.vanilla, { line: 1.1 });
+  eyes(ctx, 0, -25, 3.4, 1.5, t);
+  smile(ctx, 0, -20.5, 3, hit > 0.2);
+  // Rosy cheeks.
+  ctx.fillStyle = 'rgba(255,111,156,0.35)';
+  for (const sx of [-5, 5]) { ctx.beginPath(); ctx.arc(sx, -21.5, 1.8, 0, TAU); ctx.fill(); }
+  // Tricorn hat: licorice with a gold trim and a pink feather.
+  ctx.beginPath();
+  ctx.moveTo(-13, -31);
+  ctx.quadraticCurveTo(-8, -46, 0, -44);
+  ctx.quadraticCurveTo(8, -46, 13, -31);
+  ctx.quadraticCurveTo(0, -36, -13, -31);
+  ctx.closePath();
+  ctx.fillStyle = CANDY.licorice;
+  ctx.fill();
+  ctx.strokeStyle = CANDY.gold;
+  ctx.lineWidth = 1.4;
+  ctx.stroke();
+  ctx.strokeStyle = CANDY.bubblegum;
+  ctx.lineWidth = 2.4;
+  ctx.beginPath();
+  ctx.moveTo(-4, -43);
+  ctx.quadraticCurveTo(-14, -50, -16, -44);
+  ctx.stroke();
+  ctx.restore();
+}
+
+/** A licorice cannon with gold bands on a little wheeled cart, aimed up at the island. */
+function cannon(ctx, cx, cy, fire) {
+  ctx.save();
+  ctx.translate(cx, cy);
+  rrect(ctx, -9, -6, 18, 6, 2);
+  ctx.fillStyle = CANDY.caramel;
+  ctx.fill();
+  outline(ctx, CANDY.caramel, 1);
+  for (const wx of [-5, 5]) ball(ctx, wx, 0, 3.2, CANDY.cookie, { glossy: false, line: 0.9 });
+  ctx.translate(0, -6);
+  ctx.rotate(-1.0 - fire * 0.2);
+  const kick = fire * 4;
+  rrect(ctx, -5 - kick, -5, 24, 10, 5);
+  ctx.fillStyle = mix(CANDY.licorice, CANDY.grape, 0.2);
+  ctx.fill();
+  outline(ctx, CANDY.licorice, 1.1);
+  ctx.fillStyle = CANDY.gold;
+  for (const bx of [2, 12]) ctx.fillRect(bx - kick, -5, 2, 10);
   ctx.fillStyle = 'rgba(255,255,255,0.35)';
-  ctx.fillRect(-3 - kick, -3.5, 18, 2);
-  ball(ctx, 20 - kick, 0, 4, CANDY.licorice, { glossy: false, line: 0 });
-  // Pink smoke puffs out as it fires.
+  ctx.fillRect(-2 - kick, -3.5, 18, 1.6);
+  ball(ctx, 19 - kick, 0, 4.2, CANDY.licorice, { glossy: false, line: 0 });
   if (fire > 0) {
     ctx.globalAlpha = fire;
     for (const [px, r, c] of [[26, 7, CANDY.bubblegum], [36, 9, '#ffffff'], [46, 6, CANDY.bubblegum]]) {
@@ -119,8 +387,6 @@ export function drawPirates3(ctx, x, y, s0, t, opts = {}) {
     ctx.globalAlpha = 1;
   }
   ctx.restore();
-  ctx.restore();
-  meter(ctx, x, y + 22 * s0, s0, opts.hits ?? 0, opts.need ?? 8, CANDY.cherry);
 }
 
 /** A gumball cannonball on ground point (x, y), arc art units up, with a puffy trail. */
