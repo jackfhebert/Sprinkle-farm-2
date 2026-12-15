@@ -11,6 +11,8 @@ import { APP_VERSION } from './version.js';
 import { drawSea, drawVisitor, VISITOR_KINDS, VISITOR_NAMES } from './art/sea.js';
 import { drawMoflin, drawMoflinGlow, MOFLIN_FUR } from './art/moflin.js';
 import { drawGiant3, drawDrop3, drawBug3, drawPirates3, drawCannonball3, drawMess3Ground, drawMess3Pile, PILE3, SIZE3 } from './art/disasters3.js';
+// rules.js first, in the same order as the game (disasters.js and disasters3.js import each other through it).
+import './game/rules.js';
 import { WAVE3, WAVE3_KINDS } from './game/disasters3.js';
 
 {

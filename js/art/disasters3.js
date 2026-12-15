@@ -20,7 +20,7 @@ export const SIZE3 = Object.freeze({
   whale: 5.5, pinata: 5.5, bunny: 5.5, sneezer: 5.5, gumball: 5,
   cupcakes: 3.6, hail: 3.4, popcorn: 3.4, donuts: 3.8, stars: 3.6,
   bees: 2.4, ants: 2.4, caterpillars: 2.4, balloons: 2.4, mice: 2.4,
-  pirates: 1.5, cannonball: 2.4,
+  pirates: 1.25, cannonball: 2.4,
 });
 /** How high the Sky Whale floats (art units, like the UFO). */
 export const WHALE_HOVER = 190;

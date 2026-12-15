@@ -176,7 +176,7 @@ function giveBack(tiles, island, from, cropType, now) {
 }
 
 /** How far off the island's bottom shore the pirate ship sails (tiles). */
-export const SHIP_OFF = 2.6;
+export const SHIP_OFF = 4;
 /** A cannonball's flight: how high it arcs (art units), from the ship's deck. */
 export const BALL_ARC = 220, DECK = 60;
 /** Where a cannonball is, p (0..1) of the way from the ship to its tile. */
