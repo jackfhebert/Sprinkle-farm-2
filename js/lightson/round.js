@@ -40,6 +40,7 @@ export const GUIDE_FIRST = 4;
 export const GUIDE_STUCK = 15;
 export const TRAIL_EVERY = 0.22;   // seconds between sprinkles dropped
 export const TRAIL_LIFE = 11;      // seconds a sprinkle stays on the ground
+export const TRAIL_LIFE_RAIN = 5;  // (the rain washes them away sooner)
 export const SACKS = 4;            // burglars (one sack each) in a night
 export const FIRST_SACKS = 3;      // a farm's first night has fewer
 /** A burglar won't step into a lit lamp's pool of light this big... */
@@ -92,129 +93,277 @@ const at = (kind, x, z, ry = 0) => {
   return o;
 };
 
-// ---- The big farm (level 2): a walk round a winding loop path ----------------------
+// ---- The big farm (level 2): a web of paths to explore --------------------------------
 //
-// We walk the path at eye height, like sneaking round a farm at night, with
-// hiding spots along both sides facing the path (so a burglar hides on the
-// far side of each from us). Inside the loop is a candy field; round it all
-// is a fence, then trees.
+// We walk the paths at eye height, like sneaking round a farm at night.
+// Where paths meet we stop, and the farmer picks which way to go (there's
+// no going wrong: every way leads round). Between the paths are fields of
+// candy corn taller than the farmer, so you only see down the lanes, and a
+// few open meadows. Hiding spots sit by the paths, facing them. Round it all
+// is a fence, then trees. The layout is the same every night (so it can be
+// learned); where we start, and where the burglars go, changes.
 
-/** The loop path's corners (a closed curve is drawn smoothly through them). */
-const LOOP = [[-38, 9], [-20, 10.5], [-4, 8], [12, 10], [30, 8.5], [41, 4], [42, -5], [33, -12], [16, -13.5], [0, -11], [-15, -13.5], [-32, -12], [-42, -5], [-42, 3]];
 /** The big farm's fence. */
-export const BIG_BOUNDS = Object.freeze({ x0: -55, x1: 55, z0: -25, z1: 22 });
+export const BIG_BOUNDS = Object.freeze({ x0: -60, x1: 60, z0: -42, z1: 42 });
+const NODE_XS = [-48, -24, 0, 24, 48];
+const NODE_ZS = [-30, -10, 10, 30];
+const COLS = NODE_XS.length;
+/** Where paths meet (and bend at the corners): [x, z], a little uneven. */
+export const NODES = Object.freeze(NODE_ZS.flatMap((z, r) => NODE_XS.map((x, c) => {
+  const i = r * COLS + c;
+  return Object.freeze([x + (((i * 7) % 5) - 2) * 0.9, z + (((i * 3) % 5) - 2) * 0.8]);
+})));
+// Paths between neighbouring meeting points, along each row and down each
+// column, with a few left out so it's not just a grid.
+const SKIP = new Set(['h1,1', 'h2,2', 'v1,1', 'v0,3']); // (row or column, index)
+const LINKS = [];
+for (let r = 0; r < NODE_ZS.length; r++) for (let c = 0; c + 1 < COLS; c++) if (!SKIP.has(`h${r},${c}`)) LINKS.push([r * COLS + c, r * COLS + c + 1]);
+for (let c = 0; c < COLS; c++) for (let r = 0; r + 1 < NODE_ZS.length; r++) if (!SKIP.has(`v${r},${c}`)) LINKS.push([r * COLS + c, (r + 1) * COLS + c]);
 const PATH_STEP = 0.5;
-/** The loop, as points every PATH_STEP along it: { x, z, tx, tz } (t: the way forward). */
-export const PATH = (() => {
-  const n = LOOP.length, fine = [];
-  for (let i = 0; i < n; i++) {
-    const [p0, p1, p2, p3] = [LOOP[(i + n - 1) % n], LOOP[i], LOOP[(i + 1) % n], LOOP[(i + 2) % n]];
-    for (let k = 0; k < 60; k++) {
-      const t = k / 60, t2 = t * t, t3 = t2 * t;
-      const f = (a, b, c, d) => 0.5 * (2 * b + (-a + c) * t + (2 * a - 5 * b + 4 * c - d) * t2 + (-a + 3 * b - 3 * c + d) * t3);
-      fine.push([f(p0[0], p1[0], p2[0], p3[0]), f(p0[1], p1[1], p2[1], p3[1])]);
-    }
+/**
+ * The paths: { a, b (the meeting points at each end), pts (every PATH_STEP
+ * from a to b: { x, z, tx, tz }, t the way from a to b), len }. Each bends
+ * gently.
+ */
+export const EDGES = Object.freeze(LINKS.map(([a, b], e) => {
+  const [ax, az] = NODES[a], [bx, bz] = NODES[b];
+  const len0 = Math.hypot(bx - ax, bz - az);
+  const bend = (((e * 5) % 7) - 3) * 0.9;
+  const cx = (ax + bx) / 2 - ((bz - az) / len0) * bend, cz = (az + bz) / 2 + ((bx - ax) / len0) * bend;
+  const fine = [];
+  for (let k = 0; k <= 200; k++) {
+    const t = k / 200, u = 1 - t;
+    fine.push([u * u * ax + 2 * u * t * cx + t * t * bx, u * u * az + 2 * u * t * cz + t * t * bz]);
   }
-  fine.push(fine[0]);
-  // Even steps along it.
-  const out = [];
+  const pts = [];
   let acc = 0, next = 0;
   for (let i = 1; i < fine.length; i++) {
-    const [ax, az] = fine[i - 1], [bx, bz] = fine[i];
-    const seg = Math.hypot(bx - ax, bz - az);
-    while (next <= acc + seg) {
+    const [px, pz] = fine[i - 1], [qx, qz] = fine[i];
+    const seg = Math.hypot(qx - px, qz - pz);
+    while (next <= acc + seg + 1e-9) {
       const u = (next - acc) / seg;
-      out.push({ x: ax + (bx - ax) * u, z: az + (bz - az) * u, tx: (bx - ax) / seg, tz: (bz - az) / seg });
+      pts.push(Object.freeze({ x: px + (qx - px) * u, z: pz + (qz - pz) * u, tx: (qx - px) / seg, tz: (qz - pz) / seg }));
       next += PATH_STEP;
     }
     acc += seg;
   }
-  return Object.freeze(out.map(Object.freeze));
-})();
-export const PATH_LEN = PATH.length * PATH_STEP;
-/** Where on the loop we are d along it (wraps round): { x, z, tx, tz }. */
-export function pathAt(d) {
-  const L = PATH_LEN;
-  const u = (((d % L) + L) % L) / PATH_STEP;
-  const i = Math.floor(u), f = u - i;
-  const a = PATH[i % PATH.length], b = PATH[(i + 1) % PATH.length];
-  const tx = a.tx + (b.tx - a.tx) * f, tz = a.tz + (b.tz - a.tz) * f, tl = Math.hypot(tx, tz) || 1;
-  return { x: a.x + (b.x - a.x) * f, z: a.z + (b.z - a.z) * f, tx: tx / tl, tz: tz / tl };
+  const last = fine[fine.length - 1];
+  pts.push(Object.freeze({ x: last[0], z: last[1], tx: pts[pts.length - 1].tx, tz: pts[pts.length - 1].tz }));
+  return Object.freeze({ a, b, pts: Object.freeze(pts), len: acc, i: e });
+}));
+/** Every path point, all together (for drawing and "how far from a path"). */
+export const PATH = Object.freeze(EDGES.flatMap((e) => e.pts));
+/** The paths at each meeting point. */
+const AT_NODE = NODES.map((_, n) => EDGES.filter((e) => e.a === n || e.b === n).map((e) => e.i));
+/** Where on path e we are, d along it from its a end: { x, z, tx, tz }. */
+export function edgeAt(e, d) {
+  const E = EDGES[e];
+  const dd = Math.max(0, Math.min(E.len, d));
+  const i = Math.min(E.pts.length - 2, Math.floor(dd / PATH_STEP));
+  // (the last step up to the end is shorter than the rest)
+  const f = Math.min(1, (dd - i * PATH_STEP) / (i === E.pts.length - 2 ? Math.max(1e-6, E.len - i * PATH_STEP) : PATH_STEP));
+  const p = E.pts[i], q = E.pts[i + 1];
+  const tx = p.tx + (q.tx - p.tx) * f, tz = p.tz + (q.tz - p.tz) * f, tl = Math.hypot(tx, tz) || 1;
+  return { x: p.x + (q.x - p.x) * f, z: p.z + (q.z - p.z) * f, tx: tx / tl, tz: tz / tl };
 }
-/** How far (x, z) is from the path, and how far along the loop that nearest point is. */
+/** How far (x, z) is from the nearest path. */
 export function nearestOnPath(x, z) {
-  let best = Infinity, at = 0;
-  PATH.forEach((p, i) => { const d = (p.x - x) ** 2 + (p.z - z) ** 2; if (d < best) { best = d; at = i; } });
-  return { dist: Math.sqrt(best), d: at * PATH_STEP };
+  let best = Infinity;
+  for (const p of PATH) { const d = (p.x - x) ** 2 + (p.z - z) ** 2; if (d < best) best = d; }
+  return { dist: Math.sqrt(best) };
+}
+// How far apart the meeting points are, along the paths (for the guide).
+const NODE_DIST = (() => {
+  const n = NODES.length, D = NODES.map((_, i) => NODES.map((__, j) => (i === j ? 0 : Infinity)));
+  for (const e of EDGES) { D[e.a][e.b] = Math.min(D[e.a][e.b], e.len); D[e.b][e.a] = D[e.a][e.b]; }
+  for (let k = 0; k < n; k++) for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) if (D[i][k] + D[k][j] < D[i][j]) D[i][j] = D[i][k] + D[k][j];
+  return D;
+})();
+
+/**
+ * The fields between the paths: each block, and whether it's tall candy
+ * corn (you can't see through) or an open meadow (sheep graze there).
+ */
+const MEADOWS = new Set(['1,1', '0,3', '2,0']);
+export const FIELDS = Object.freeze(NODE_ZS.slice(1).flatMap((z1, r) => NODE_XS.slice(1).map((x1, c) => Object.freeze({
+  x0: NODE_XS[c], x1, z0: NODE_ZS[r], z1, tall: !MEADOWS.has(`${r},${c}`),
+}))));
+/** Is (x, z) in a field of tall corn (and well off the paths)? */
+export function inTallCorn(x, z, margin = 3.2) {
+  return FIELDS.some((f) => f.tall && x > f.x0 && x < f.x1 && z > f.z0 && z < f.z1) && nearestOnPath(x, z).dist > margin;
 }
 
-// Spots round the loop, every so often, taking turns outside and inside it.
-const OUTSIDE = ['barn', 'shed', 'haystack', 'tractor', 'cart'];
-const INSIDE = ['bush', 'well', 'crates', 'haystack', 'cart', 'bush'];
-const BIG_COUNT = 22;
+// One hiding spot by each path, half way along, taking turns which side.
+const KINDS_BIG = ['barn', 'bush', 'shed', 'well', 'haystack', 'crates', 'tractor', 'cart', 'bush', 'haystack'];
 const BIG_SET_BACK = 4.8;
-export const BIG_SPOTS = Object.freeze(Array.from({ length: BIG_COUNT }, (_, i) => {
-  const d = (i + 0.5) * (PATH_LEN / BIG_COUNT);
-  const p = pathAt(d);
-  // Left of the way forward is (tz, -tx)... which side is inside? Towards the middle.
-  let nx = p.tz, nz = -p.tx;
-  if (nx * (0 - p.x) + nz * (-1.5 - p.z) < 0) { nx = -nx; nz = -nz; } // n points inside
-  const inside = i % 2 === 1;
-  const side = inside ? 1 : -1;
-  const kind = inside ? INSIDE[(i >> 1) % INSIDE.length] : OUTSIDE[(i >> 1) % OUTSIDE.length];
+export const BIG_SPOTS = Object.freeze(EDGES.map((E, i) => {
+  const ed = E.len * (0.42 + ((i * 3) % 5) * 0.04);
+  const p = edgeAt(i, ed);
+  const side = i % 2 ? 1 : -1;
+  const nx = p.tz * side, nz = -p.tx * side; // across the path, to this side
+  const kind = KINDS_BIG[i % KINDS_BIG.length];
   const back = BIG_SET_BACK + (kind === 'barn' ? 1.2 : 0);
-  const x = p.x + nx * side * back, z = p.z + nz * side * back;
-  // Face the path: local +z points back at it.
-  const fx = -nx * side, fz = -nz * side;
-  const spot = at(kind, x, z, Math.atan2(fx, fz));
-  return Object.freeze({ ...spot, pathD: d, i });
+  const spot = at(kind, p.x + nx * back, p.z + nz * back, Math.atan2(-nx, -nz)); // facing the path
+  return Object.freeze({ ...spot, edge: i, ed, i });
 }));
 
 /**
  * Banks of thick fog on the big farm, that the walk goes in and out of:
- * [centre x, half width]. Everywhere else is a little misty.
+ * [x, z, radius]. Everywhere else is a little misty.
  */
-export const FOG_BANKS = Object.freeze([[-30, 9], [-4, 8], [24, 10]]);
-const FOG_BASE = 0.25;
+export const FOG_BANKS = Object.freeze([[-36, -30, 13], [0, 0, 11], [36, -10, 12], [24, 22, 12]].map(Object.freeze));
 const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-/** How thick the fog is at x on a level: 0 (clear) to 1 (thick). */
-export function fogAt(level, x) {
+
+/**
+ * The weather, different from night to night on the big farm:
+ * - clear: moonlight and stars, a little mist, thin fog in the banks.
+ * - fog: thick fog everywhere (you only see, and reach, what's close).
+ * - rain: rainy and windy: gusts blow the corn about, thunder rumbles
+ *   softly far away, and the rain
+ *   washes the burglars' sprinkle trails away sooner.
+ * The little yard is always a calm night.
+ */
+export const WEATHER = Object.freeze(['clear', 'fog', 'rain']);
+/** How the night starts ("A foggy night!"). */
+export const WEATHER_SAY = Object.freeze({ clear: 'A clear, moonlit night!', fog: 'A foggy night! Stay close to see.', rain: 'A rainy, windy night!' });
+/** Mist everywhere, and how thick the banks get, in each weather. */
+const WEATHER_FOG = { clear: [0.15, 0.7], fog: [0.75, 1], rain: [0.3, 0.55] };
+export function pickWeather(rng = Math.random) {
+  const r = rng();
+  return r < 0.4 ? 'clear' : r < 0.7 ? 'fog' : 'rain';
+}
+/** How thick the fog is at (x, z) on a level, in a weather: 0 (clear) to 1 (thick). */
+export function fogAt(level, x, z = 0, weather = 'clear') {
   if (!LEVELS[level]?.fog) return 0;
-  let k = FOG_BASE;
-  for (const [c, w] of FOG_BANKS) k = Math.max(k, 1 - smooth(0.35, 1, Math.abs(x - c) / w));
+  const [base, peak] = WEATHER_FOG[weather] ?? WEATHER_FOG.clear;
+  let k = base;
+  for (const [cx, cz, r] of FOG_BANKS) k = Math.max(k, peak * (1 - smooth(0.35, 1, Math.hypot(x - cx, z - cz) / r)));
   return k;
 }
+/** Seconds between gusts of wind on a rainy night. */
+const GUST_GAP = [5, 11];
+/** Seconds between soft rumbles of far-off thunder on a rainy night. */
+const THUNDER_GAP = [16, 30];
 
 /** Each level: its spots, how wide the farm is, how long the night, how many sacks. */
 export const LEVELS = Object.freeze({
   1: Object.freeze({ spots: SPOTS, yardW: YARD_W, secs: ROUND_SECS, sacks: SACKS, walk: false }),
-  2: Object.freeze({ spots: BIG_SPOTS, yardW: BIG_BOUNDS.x1, secs: 140, sacks: 5, walk: true, fog: true }),
+  2: Object.freeze({ spots: BIG_SPOTS, yardW: BIG_BOUNDS.x1, secs: 170, sacks: 5, walk: true, fog: true }),
 });
-/** The level-2 walk goes round the loop at this speed (units a second)... */
-export const WALK_SPEED = 1.5;
+/** The level-2 walk goes along the paths at this speed (units a second). */
+export const WALK_SPEED = 1.8;
+
+/** Where we start on the big farm: somewhere new each night. */
+function startWalk(rng) {
+  const e = Math.floor(rng() * EDGES.length);
+  return { e, fwd: rng() < 0.5, d: EDGES[e].len * (0.15 + rng() * 0.2), v: 0 };
+}
 /** Where the walk has got to: { x, z, tx, tz } (t: the way we're facing as we go). */
 export function walkerPos(s) {
-  if (!LEVELS[s.level]?.walk) return { x: 0, z: 0, tx: 0, tz: -1 };
-  const p = pathAt(s.wd);
-  return { ...p, tx: p.tx * s.wdir, tz: p.tz * s.wdir };
+  if (!LEVELS[s.level]?.walk || !s.walk) return { x: 0, z: 0, tx: 0, tz: -1 };
+  const w = s.walk, E = EDGES[w.e];
+  const p = edgeAt(w.e, w.fwd ? w.d : E.len - w.d);
+  return w.fwd ? p : { ...p, tx: -p.tx, tz: -p.tz };
 }
 /** Just the x of it (0 on the little yard). */
 export const walkerX = (s) => walkerPos(s).x;
+/** The meeting point at the end we're walking towards. */
+const aheadNode = (w) => (w.fwd ? EDGES[w.e].b : EDGES[w.e].a);
+/** How far along the walk spot i is, if it's by the path we're on (else null). */
+function spotAlong(s, i) {
+  const p = s.spots[i], w = s.walk;
+  if (p.edge !== w.e) return null;
+  return w.fwd ? p.ed : EDGES[w.e].len - p.ed;
+}
 
-// The walk. Round and round the loop; when the guide shows a spot, we walk
-// to the bit of path by it (the short way) and wait there.
+// The walk. On along the path; round a bend where it just turns a corner;
+// where paths meet, stop and wait for the farmer to pick a way. When the
+// guide shows a spot by this path, ahead of us, we stop by it and wait.
 function stepWalk(s, dt) {
   if (!LEVELS[s.level]?.walk) return;
-  let v;
-  if (s.guide !== null) {
-    let d = s.spots[s.guide].pathD - s.wd;
-    d = ((d % PATH_LEN) + PATH_LEN * 1.5) % PATH_LEN - PATH_LEN / 2; // the short way round
-    v = Math.abs(d) < 0.4 ? 0 : Math.sign(d) * Math.min(WALK_SPEED * 1.5, Math.abs(d) * 1.2 + 0.4);
-    if (v) s.wdir = Math.sign(v);
-  } else v = s.wdir * WALK_SPEED;
+  const w = s.walk;
+  let v = s.fork ? 0 : WALK_SPEED;
+  if (!s.fork && s.guide !== null) {
+    const at = spotAlong(s, s.guide);
+    if (at !== null && at > w.d - 0.5) v = at - w.d < 0.3 ? 0 : Math.min(WALK_SPEED, (at - w.d) * 1.2 + 0.3);
+  }
   // Ease into the new speed (no sudden lurches).
-  s.wv += (v - s.wv) * Math.min(1, dt * 2);
-  s.wd = (((s.wd + s.wv * dt) % PATH_LEN) + PATH_LEN) % PATH_LEN;
+  w.v += (v - w.v) * Math.min(1, dt * 3);
+  if (s.fork) { w.v = Math.max(0, w.v - dt * 4); return; }
+  w.d += w.v * dt;
+  const E = EDGES[w.e];
+  if (w.d < E.len) return;
+  const n = aheadNode(w);
+  const ways = AT_NODE[n].filter((e) => e !== w.e);
+  if (ways.length === 1) {
+    // Just a bend: round the corner and on.
+    const next = EDGES[ways[0]];
+    w.d -= E.len;
+    w.e = next.i;
+    w.fwd = next.a === n;
+    return;
+  }
+  w.d = E.len;
+  s.fork = { node: n };
+  s.events.push({ type: 'fork', node: n });
+}
+
+/**
+ * At a fork: each way we could go (the way we came included), with the way
+ * to head ({ x, z } on the ground), turn (radians from straight ahead; + is
+ * right), back (the way we came) and guide (the quickest way to the spot
+ * the guide shows).
+ */
+export function forkWays(s) {
+  if (!s.fork) return [];
+  const n = s.fork.node, here = walkerPos(s);
+  const ways = AT_NODE[n].map((e) => {
+    const E = EDGES[e], fwd = E.a === n;
+    const p = edgeAt(e, fwd ? 2 : E.len - 2);
+    const dx = p.x - NODES[n][0], dz = p.z - NODES[n][1], dl = Math.hypot(dx, dz) || 1;
+    const x = dx / dl, z = dz / dl;
+    // Right of the way we face is (-tz, tx).
+    const turn = Math.atan2(x * -here.tz + z * here.tx, x * here.tx + z * here.tz);
+    return { e, fwd, x, z, turn, back: e === s.walk.e, guide: false };
+  });
+  if (s.guide !== null) {
+    const P = s.spots[s.guide];
+    const cost = (w) => {
+      const E = EDGES[w.e];
+      if (w.e === P.edge) return w.fwd ? P.ed : E.len - P.ed;
+      const m = w.fwd ? E.b : E.a, PE = EDGES[P.edge];
+      return E.len + Math.min(NODE_DIST[m][PE.a] + P.ed, NODE_DIST[m][PE.b] + PE.len - P.ed);
+    };
+    let best = ways[0];
+    for (const w of ways) if (cost(w) < cost(best)) best = w;
+    best.guide = true;
+  }
+  return ways;
+}
+
+/** Pick way k at a fork (an index into forkWays). */
+export function chooseWay(s, k) {
+  if (!s.fork || s.phase !== 'play') return;
+  const way = forkWays(s)[k];
+  if (!way) return;
+  s.walk = { e: way.e, fwd: way.fwd, d: 0, v: s.walk.v };
+  s.fork = null;
+  s.events.push({ type: 'way', back: way.back });
+}
+
+/** Turn round and walk back the way we came (any time, on the big farm). */
+export function turnAround(s) {
+  if (!LEVELS[s.level]?.walk || s.phase !== 'play') return;
+  const w = s.walk;
+  if (s.fork) {
+    const back = forkWays(s).findIndex((x) => x.back);
+    if (back >= 0) chooseWay(s, back);
+    return;
+  }
+  w.fwd = !w.fwd;
+  w.d = EDGES[w.e].len - w.d;
+  w.v = 0;
+  s.events.push({ type: 'way', back: true });
 }
 
 /**
@@ -248,7 +397,7 @@ const dist = (ax, az, bx, bz) => Math.hypot(ax - bx, az - bz);
  * firstNight: the guide points out the first burglar soon after he hides.
  * easy: burglars don't hear lamps next door (for a farm's first few nights).
  */
-export function newRound(rng = Math.random, { sacks = null, firstNight = false, easy = false, guide = true, level = 1, critters = true } = {}) {
+export function newRound(rng = Math.random, { sacks = null, firstNight = false, easy = false, guide = true, level = 1, critters = true, weather = null } = {}) {
   const lv = LEVELS[level] ? Number(level) : 1;
   const L = LEVELS[lv];
   const total = Math.max(1, Math.min(6, Math.floor(sacks) || L.sacks));
@@ -257,7 +406,8 @@ export function newRound(rng = Math.random, { sacks = null, firstNight = false, 
     spots: L.spots,
     secs: L.secs,
     edge: L.yardW + 2.5,  // where burglars come in and run off
-    wd: 0, wv: 0, wdir: 1, // the walk round the loop (level 2)
+    walk: L.walk ? startWalk(rng) : null, // where we are on the big farm's paths
+    fork: null,         // stopped where paths meet, waiting to pick a way: { node }
     firstNight: Boolean(firstNight),
     easy: Boolean(easy),
     guideOn: Boolean(guide),
@@ -277,6 +427,10 @@ export function newRound(rng = Math.random, { sacks = null, firstNight = false, 
     events: [],
     // Night creatures that get in the way (the big farm only): see stepCritters.
     critters: critters && L.walk ? newCritters(rng) : null,
+    // The weather (the big farm; see WEATHER), and the next gust of wind.
+    weather: !L.walk ? 'clear' : WEATHER.includes(weather) ? weather : pickWeather(rng),
+    gustIn: GUST_GAP[0],
+    thunderIn: 8,
   };
 }
 
@@ -407,7 +561,15 @@ export function step(s, dt, rng = Math.random) {
       if (lamp.on === 0) { lamp.cool = LAMP_COOL; lamp.found = null; }
     } else if (lamp.cool > 0) lamp.cool = Math.max(0, lamp.cool - dt);
   }
-  s.trail = s.trail.filter((p) => s.t - p.t < TRAIL_LIFE);
+  const life = s.weather === 'rain' ? TRAIL_LIFE_RAIN : TRAIL_LIFE;
+  s.trail = s.trail.filter((p) => s.t - p.t < life);
+  // Gusts of wind on a rainy night (the corn whooshes about).
+  if (s.weather === 'rain' && s.phase === 'play') {
+    s.gustIn -= dt;
+    if (s.gustIn <= 0) { s.gustIn = between(GUST_GAP, rng); s.events.push({ type: 'gust' }); }
+    s.thunderIn -= dt;
+    if (s.thunderIn <= 0) { s.thunderIn = between(THUNDER_GAP, rng); s.events.push({ type: 'thunder' }); }
+  }
 
   // Dawn: everyone still about runs off home with their sack.
   if (s.phase === 'play' && (s.t >= s.secs || s.allBack)) {
@@ -620,16 +782,20 @@ export const CRITTER_SAY = { raccoon: 'Not me!', sheep: 'Baa!', bunny: 'Boing!' 
 
 function newCritters(rng) {
   const c = { list: [], nextId: 1, raccoonIn: between([6, 10], rng), bunnyIn: between([5, 9], rng), hedgehog: null, hedgehogIn: between([10, 16], rng) };
-  // Two sheep in the middle field.
-  for (let k = 0; k < 2; k++) {
-    const [x, z] = fieldPoint(rng);
-    c.list.push({ id: c.nextId++, kind: 'sheep', state: 'roam', x, z, tx: x, tz: z, wait: between([1, 4], rng), dir: 1 });
-  }
+  // A few sheep, out in the meadows.
+  MEADOW_FIELDS.forEach((home, k) => {
+    for (let j = 0; j < (k === 0 ? 2 : 1); j++) {
+      const [x, z] = fieldPoint(rng, home);
+      c.list.push({ id: c.nextId++, kind: 'sheep', state: 'roam', x, z, tx: x, tz: z, wait: between([1, 4], rng), dir: 1, home });
+    }
+  });
   return c;
 }
 
-/** Somewhere in the candy field in the middle of the loop. */
-const fieldPoint = (rng) => [between([-28, 28], rng), between([-4.5, 1.2], rng)];
+/** The open meadows (where sheep graze). */
+const MEADOW_FIELDS = FIELDS.filter((f) => !f.tall);
+/** Somewhere in a meadow, well off the paths. */
+const fieldPoint = (rng, f = MEADOW_FIELDS[0]) => [between([f.x0 + 5, f.x1 - 5], rng), between([f.z0 + 5, f.z1 - 5], rng)];
 /** Somewhere on the farm, not on the path. */
 function roamPoint(rng) {
   const B = BIG_BOUNDS;
@@ -671,7 +837,8 @@ function stepCritters(s, dt, rng) {
     C.bunnyIn -= dt;
     if (C.bunnyIn <= 0) {
       C.bunnyIn = between(BUNNY_GAP, rng);
-      const p = pathAt(s.wd + s.wdir * between([8, 13], rng));
+      const w = s.walk, ahead = Math.min(EDGES[w.e].len, w.d + between([8, 13], rng));
+      const p = edgeAt(w.e, w.fwd ? ahead : EDGES[w.e].len - ahead);
       const side = rng() < 0.5 ? -1 : 1, nx = p.tz * side, nz = -p.tx * side;
       C.list.push({ id: C.nextId++, kind: 'bunny', state: 'roam', x: p.x + nx * 4, z: p.z + nz * 4, tx: p.x - nx * 5, tz: p.z - nz * 5, wait: 0, dir: 1, cross: true });
     }
@@ -714,7 +881,7 @@ function stepCritters(s, dt, rng) {
     if (walkTo(c, c.tx, c.tz, speed, dt)) {
       c.wait = c.kind === 'sheep' ? between([3, 8], rng) : between([1, 3], rng);
       // The next place: near by (sheep stay in the field).
-      const [nx, nz] = c.kind === 'sheep' ? fieldPoint(rng) : roamPoint(rng);
+      const [nx, nz] = c.kind === 'sheep' ? fieldPoint(rng, c.home) : roamPoint(rng);
       const k = c.kind === 'sheep' ? 0.35 : 0.5;
       c.tx = c.x + (nx - c.x) * k; c.tz = c.z + (nz - c.z) * k;
     }

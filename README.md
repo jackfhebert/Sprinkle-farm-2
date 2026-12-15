@@ -98,16 +98,26 @@ Live at **https://jackfhebert.github.io/Sprinkle-farm-2/**, published from
   comes back if nobody has been caught for 15 seconds, and the burglar it
   points at stays put until he's caught.
   **Level 2, the big farm**: once a night ends with every sack back, the
-  next nights are on the big farm: we walk (by ourselves, at eye height,
-  like sneaking round in Thief) along a winding loop path round the farm,
-  with 22 hiding spots facing the path on both sides, a candy field in the
-  middle, a fence, farmhouses and gumdrop trees all round. The view looks
-  where we're going, turns the corners and bobs a little with each step;
-  it walks into and out of three banks of thick fog (big drifting clouds,
-  a hazy sky, lamps glowing through). When the guide shows a spot, the
-  walk goes there (the short way) and turns to look at it. 5 burglars, two
-  about at once, creep in over the nearest fence and run off that way. The
-  night lasts 2 minutes 20. Taps work just the same.
+  next nights are on the big farm, a web of paths to explore: we walk (by
+  ourselves, at eye height, like sneaking round in Thief) along the paths,
+  round the bends, and where paths meet we stop and the farmer picks a way
+  with big arrows (or the arrow keys; "Turn round" goes back any time).
+  Between the paths are fields of candy corn taller than the farmer, so you
+  only see down the lanes (and can't tap through the corn), and a few open
+  meadows. There's a hiding spot by every path (27), a fence, farmhouses
+  and gumdrop trees all round. The layout is the same every night; where
+  we start, and where the burglars go, changes. A little map in the corner
+  shows where we are and ripples where a noise comes from (a burglar
+  climbing in, a giggle, a crunch), but not the paths. Each night has its
+  weather: clear (a little mist, four banks of thick fog), foggy (thick fog
+  everywhere, still air) or rainy and windy (clouds over the moon, rain
+  streaking down with the sound of real rain on a roof, the corn blowing
+  about in gusts of wind, thunder rolling far away now and then, and
+  sprinkle trails washing away faster; the rain, wind and thunder are free
+  recordings in `sounds/`, see its CREDITS.md). `?weather=clear|fog|rain` picks one for testing. When the
+  guide shows a spot, the way to it glows at each fork and the walk stops
+  by it. 5 burglars, two about at once, creep in over the nearest fence and
+  run off that way. The night lasts 2 minutes 50. Taps work just the same.
   Night creatures get in the way on the big farm: a raccoon (masked, just
   like a burglar) and two sheep wander about, a bunny hops across the path
   ahead now and then, and a hedgehog makes a free spot wobble and rustle

@@ -195,6 +195,65 @@ test('sound plays through a Web Audio context once unlocked', async () => {
   }
 });
 
+test('recorded sounds: fetched once unlocked, played in place of the made-in-code one, and looped with a fade', async () => {
+  const { createSound } = await import('../js/game/sound.js');
+  const started = [], stopped = [];
+  const param = () => ({ value: 0, setValueAtTime() {}, exponentialRampToValueAtTime() {}, setTargetAtTime() {}, cancelScheduledValues() {} });
+  const node = () => ({ connect: (n) => n ?? node(), gain: param(), frequency: param(), Q: { value: 0 },
+    start() { started.push(this.buffer?.name ?? 'synth'); }, stop() { stopped.push(this.buffer?.name); }, set onended(f) { f(); } });
+  globalThis.AudioContext = class {
+    constructor() { this.state = 'running'; this.currentTime = 0; this.sampleRate = 8000; this.destination = node(); }
+    createGain() { return node(); }
+    createOscillator() { return node(); }
+    createBiquadFilter() { return node(); }
+    createBufferSource() { return node(); }
+    createBuffer(c, len) { return { getChannelData: () => new Float32Array(len) }; }
+    decodeAudioData(b, ok) { ok({ name: b.name, duration: 20 }); }
+    resume() {}
+  };
+  const realFetch = globalThis.fetch;
+  const asked = [];
+  globalThis.fetch = async (url) => { asked.push(url); return { arrayBuffer: async () => ({ name: url }) }; };
+  try {
+    const snd = createSound();
+    snd.useRecorded({ rain: { urls: ['r.mp3'], vol: 0.4 }, thunder: { urls: ['t.mp3'], vol: 0.6 } });
+    assert.deepEqual(asked, [], 'nothing fetched before the first tap');
+    assert.equal(snd.loop('rain', true), false, 'no context yet: no rain');
+    snd.unlock();
+    assert.deepEqual(asked.sort(), ['r.mp3', 't.mp3']);
+    assert.equal(snd.play('thunder'), true);
+    assert.equal(started.at(-1), 'synth', 'made in code until the recording has loaded');
+    await new Promise((r) => setTimeout(r, 0));
+    assert.equal(snd.play('thunder'), false, 'throttled');
+    started.length = 0;
+    const later = createSound();
+    later.useRecorded({ thunder: { urls: ['t.mp3'], vol: 0.6 }, rain: { urls: ['r.mp3'], vol: 0.4 } });
+    later.unlock();
+    await new Promise((r) => setTimeout(r, 0));
+    assert.equal(later.play('thunder'), true);
+    assert.deepEqual(started, ['t.mp3'], 'the recording, once loaded');
+    assert.equal(later.loop('rain', true), true);
+    assert.equal(later.loop('rain', true), true, 'keeps going (not started twice)');
+    assert.equal(started.filter((n) => n === 'r.mp3').length, 1);
+    assert.equal(later.loop('rain', false), false);
+    assert.deepEqual(stopped, ['r.mp3']);
+    later.loop('rain', true);
+    later.setEnabled(false);
+    assert.equal(later.loop('rain', true), false, 'sound off: the rain stops');
+    // Two rain recordings loop together (heavy and light, drifting).
+    started.length = 0;
+    const two = createSound();
+    two.useRecorded({ rain: { urls: ['heavy.mp3', 'light.mp3'], vol: 0.4 } });
+    two.unlock();
+    await new Promise((r) => setTimeout(r, 0));
+    assert.equal(two.loop('rain', true), true);
+    assert.deepEqual(started.sort(), ['heavy.mp3', 'light.mp3']);
+  } finally {
+    delete globalThis.AudioContext;
+    globalThis.fetch = realFetch;
+  }
+});
+
 test('sound unlock resumes a suspended context and asks iOS for playback audio', async () => {
   const { createSound } = await import('../js/game/sound.js');
   const node = () => ({ connect: (n) => n ?? node(), gain: { value: 0 }, start() { blips++; } });

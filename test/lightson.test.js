@@ -311,58 +311,104 @@ test('any night: the guide only comes when nobody has been caught for a while', 
   assert.ok(h, 'points at someone hiding');
 });
 
-test('level 2, the big farm: spots along both sides of a loop path, facing it; a longer night, 5 sacks, two at once', () => {
+test('level 2, the big farm: a web of paths, a spot by each, tall corn between; a longer night, 5 sacks, two at once', () => {
   const L = R.LEVELS[2];
-  assert.equal(L.spots.length, 22);
-  assert.ok(R.PATH_LEN > 150, 'a long walk round');
+  assert.equal(L.spots.length, R.EDGES.length);
+  assert.ok(R.EDGES.length >= 24 && R.PATH.length * 0.5 > 500, 'lots of paths to explore');
+  // Paths meet at forks (3 or more ways) and bend round corners (2); no dead ends.
+  const degree = R.NODES.map((_, n) => R.EDGES.filter((e) => e.a === n || e.b === n).length);
+  assert.ok(degree.every((d) => d >= 2), 'no dead ends');
+  assert.ok(degree.filter((d) => d >= 3).length >= 10, 'plenty of forks');
   const B = R.BIG_BOUNDS;
-  let inside = 0;
   for (const p of L.spots) {
     const at = R.nearestOnPath(p.x, p.z).dist;
     assert.ok(at > 3.5, `${p.i} ${p.kind}: off the path`);
     assert.ok(R.nearestOnPath(...p.hide).dist > at, `${p.i} ${p.kind}: hides on the far side from the path`);
     assert.ok(R.nearestOnPath(...p.out).dist < at, `${p.i} ${p.kind}: leaps out towards the path`);
     for (const q of [[p.x, p.z], p.hide, p.out]) assert.ok(q[0] > B.x0 + 1 && q[0] < B.x1 - 1 && q[1] > B.z0 + 1 && q[1] < B.z1 - 1, `${p.i}: inside the fence`);
-    if (Math.hypot(p.x, p.z + 1.5) < Math.hypot(R.pathAt(p.pathD).x, R.pathAt(p.pathD).z + 1.5)) inside++;
   }
-  assert.ok(inside >= 8 && inside <= 14, `both sides of the path (${inside} inside)`);
   for (const a of L.spots) for (const b of L.spots) if (a !== b) assert.ok(Math.hypot(a.x - b.x, a.z - b.z) > 5, `${a.i} and ${b.i}`);
+  // Mostly tall corn between the paths, a few open meadows.
+  const tall = R.FIELDS.filter((f) => f.tall).length;
+  assert.ok(tall >= 8 && tall < R.FIELDS.length, `${tall} of ${R.FIELDS.length} fields are tall corn`);
+  assert.ok(!R.inTallCorn(R.PATH[40].x, R.PATH[40].z), 'not on a path');
   const rng = seeded(81);
   const s = playing(rng, { level: 2 });
   assert.equal(s.level, 2);
   assert.equal(s.total, 5);
-  assert.equal(s.lamps.length, 22);
+  assert.equal(s.lamps.length, L.spots.length);
   run(s, 12, rng);
   assert.equal(s.burglars.length, 2, 'two about at once');
   assert.equal(R.newRound(rng, { level: 7 }).level, 1, 'an unknown level is the little yard');
 });
 
-test('level 2: we walk on round the loop, steadily, along the path; the little yard stays put', () => {
+test('level 2: we walk on along the paths, round the bends, and stop where paths meet for the farmer to pick a way', () => {
   const rng = seeded(1);
   const s = playing(rng, { level: 2, guide: false });
-  let prev = R.walkerPos(s), walked = 0;
-  for (let i = 0; i < 100 / DT; i++) {
+  let prev = R.walkerPos(s), walked = 0, forks = 0, bends = 0, edge = s.walk.e;
+  for (let i = 0; i < 110 / DT; i++) {
     R.step(s, DT, rng);
     const w = R.walkerPos(s);
     const stepLen = Math.hypot(w.x - prev.x, w.z - prev.z);
-    assert.ok(stepLen <= R.WALK_SPEED * 1.5 * DT + 1e-6, 'a gentle walk');
+    assert.ok(stepLen <= R.WALK_SPEED * DT + 1e-6, 'a gentle walk');
     assert.ok(R.nearestOnPath(w.x, w.z).dist < 0.3, 'on the path');
     walked += stepLen;
     prev = w;
+    if (s.walk.e !== edge && !s.fork) { bends++; edge = s.walk.e; }
+    for (const e of R.takeEvents(s)) {
+      if (e.type !== 'fork') continue;
+      forks++;
+      const ways = R.forkWays(s);
+      assert.ok(ways.length >= 3, 'a real fork');
+      assert.equal(ways.filter((x) => x.back).length, 1, 'one way is back');
+      assert.ok(Math.abs(Math.abs(ways.find((x) => x.back).turn) - Math.PI) < 0.8, 'back is behind us');
+      // It waits for us.
+      run(s, 3, rng);
+      assert.ok(s.fork && s.walk.v < 0.01, 'waits at the fork');
+      const pick = ways.findIndex((x) => !x.back);
+      R.chooseWay(s, pick);
+      assert.equal(s.fork, null);
+      assert.equal(s.walk.e, ways[pick].e, 'off the way we picked');
+      edge = s.walk.e;
+      prev = R.walkerPos(s);
+    }
   }
-  assert.ok(walked > 100 * R.WALK_SPEED * 0.9, `kept walking (${walked.toFixed(1)})`);
+  assert.ok(forks >= 3, `picked a way ${forks} times`);
+  assert.ok(bends >= 1, 'went round a bend by itself');
+  assert.ok(walked > 60, `kept walking (${walked.toFixed(1)})`);
+  // Turn round, any time.
+  const before = R.walkerPos(s);
+  R.turnAround(s);
+  const after = R.walkerPos(s);
+  assert.ok(Math.hypot(before.x - after.x, before.z - after.z) < 1e-6 && before.tx * after.tx + before.tz * after.tz < -0.99, 'facing back');
+  // A new night starts somewhere else.
+  const starts = new Set([11, 2222, 33333, 444444, 5555555, 66666666].map((n) => R.newRound(seeded(n), { level: 2 }).walk.e));
+  assert.ok(starts.size >= 3, 'different starting spots');
   const small = run(R.newRound(rng), 30, rng);
   assert.equal(R.walkerX(small), 0);
 });
 
-test('level 2: when the guide shows a spot, the walk goes there (the short way) and waits', () => {
+test('level 2: when the guide shows a spot, the way to it glows at each fork, and we stop by it', () => {
   const rng = seeded(84);
   const s = playing(rng, { level: 2 });
-  for (let i = 0; i < 60 / DT && s.guide === null; i++) R.step(s, DT, rng);
+  for (let i = 0; i < 80 / DT && s.guide === null; i++) {
+    R.step(s, DT, rng);
+    if (s.fork) R.chooseWay(s, R.forkWays(s).findIndex((x) => !x.back));
+  }
   assert.notEqual(s.guide, null);
-  run(s, 40, rng);
-  const w = R.walkerPos(s), want = R.pathAt(s.spots[s.guide].pathD);
-  assert.ok(Math.hypot(w.x - want.x, w.z - want.z) < 0.8, `by the spot`);
+  const want = s.spots[s.guide];
+  for (let i = 0; i < 120 / DT; i++) {
+    R.step(s, DT, rng);
+    if (s.fork) {
+      const ways = R.forkWays(s);
+      assert.equal(ways.filter((x) => x.guide).length, 1, 'one way glows');
+      R.chooseWay(s, ways.findIndex((x) => x.guide));
+    }
+  }
+  const w = R.walkerPos(s);
+  assert.equal(s.walk.e, want.edge, 'on the path by the spot');
+  assert.ok(Math.hypot(w.x - want.x, w.z - want.z) < 6.5, 'by the spot');
+  assert.ok(s.walk.v < 0.05, 'waiting there');
 });
 
 test('level 2: catching them all ends the night; at dawn the rest run off over the fence', () => {
@@ -430,15 +476,45 @@ test('farm: a night with every sack back opens the big farm (level 2) for good, 
   assert.equal(G.lightsOnLevel(deserialize(serialize(s, T))), 2, 'saved');
 });
 
-test('level 2: banks of thick fog along the walk, a little mist between, none on the little yard', () => {
-  for (const [c] of R.FOG_BANKS) assert.equal(R.fogAt(2, c), 1);
-  const between = (R.FOG_BANKS[0][0] + R.FOG_BANKS[1][0]) / 2;
-  assert.ok(R.fogAt(2, between) < 0.5 && R.fogAt(2, between) > 0);
-  assert.equal(R.fogAt(1, R.FOG_BANKS[0][0]), 0);
-  // The walk goes through every bank.
-  for (const [c] of R.FOG_BANKS) assert.ok(R.PATH.some((p) => Math.abs(p.x - c) < 1));
+test('level 2: banks of fog the paths go through, a little mist between, none on the little yard', () => {
+  for (const [x, z] of R.FOG_BANKS) assert.equal(R.fogAt(2, x, z, 'fog'), 1);
+  const [a, b] = R.FOG_BANKS;
+  const mid = R.fogAt(2, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, 'clear');
+  assert.ok(mid < 0.5 && mid > 0);
+  assert.equal(R.fogAt(1, a[0], a[1], 'fog'), 0);
+  for (const [x, z, r] of R.FOG_BANKS) assert.ok(R.PATH.some((p) => Math.hypot(p.x - x, p.z - z) < r * 0.5), 'a path goes through');
 });
 
+test('weather: clear, foggy or rainy and windy nights on the big farm; the little yard stays calm', () => {
+  const seen = new Set();
+  for (let n = 1; n <= 40; n++) seen.add(R.newRound(seeded(n * 7919), { level: 2 }).weather);
+  assert.deepEqual([...seen].sort(), ['clear', 'fog', 'rain']);
+  assert.equal(R.newRound(seeded(3), { level: 1, weather: 'rain' }).weather, 'clear');
+  assert.equal(R.newRound(seeded(3), { level: 2, weather: 'fog' }).weather, 'fog');
+  for (const w of R.WEATHER) assert.ok(R.WEATHER_SAY[w]);
+  // Foggy nights are thick everywhere; clear ones thin.
+  const [x, z] = [R.NODES[0][0], R.NODES[0][1]];
+  assert.ok(R.fogAt(2, x, z, 'fog') > 0.7 && R.fogAt(2, x, z, 'clear') < 0.2);
+  for (const [bx, bz] of R.FOG_BANKS) assert.ok(R.fogAt(2, bx, bz, 'clear') < R.fogAt(2, bx, bz, 'fog'));
+  // Rainy nights: gusts of wind now and then, and the rain washes sprinkle trails away sooner.
+  const rng = seeded(55);
+  const wet = playing(rng, { level: 2, weather: 'rain', guide: false });
+  const dry = playing(seeded(55), { level: 2, weather: 'clear', guide: false });
+  let gusts = 0, thunder = 0;
+  for (let i = 0; i < 40 / DT; i++) {
+    R.step(wet, DT, rng);
+    R.step(dry, DT, rng);
+    for (const st of [wet, dry]) if (st.fork) R.chooseWay(st, R.forkWays(st).findIndex((w) => !w.back));
+    const evs = R.takeEvents(wet);
+    gusts += evs.filter((e) => e.type === 'gust').length;
+    thunder += evs.filter((e) => e.type === 'thunder').length;
+    assert.ok(!R.takeEvents(dry).some((e) => e.type === 'gust' || e.type === 'thunder'), 'no gusts or thunder on a clear night');
+    for (const p of wet.trail) assert.ok(wet.t - p.t < R.TRAIL_LIFE_RAIN + 1e-9);
+  }
+  assert.ok(gusts >= 3, `${gusts} gusts`);
+  assert.ok(thunder >= 1 && thunder <= 3, `${thunder} rumbles of thunder (now and then, not all the time)`);
+  assert.ok(R.TRAIL_LIFE_RAIN < R.TRAIL_LIFE);
+});
 test('one lamp at a time: switching one on switches the others off, ready to tap again', () => {
   const rng = seeded(91);
   const s = playing(rng, { guide: false });
@@ -464,9 +540,10 @@ test('night creatures: only on the big farm; sheep, a raccoon and bunnies wander
   let bunnyNearPath = false;
   for (let i = 0; i < 60 / DT; i++) {
     R.step(s, DT, rng);
+    if (s.fork) R.chooseWay(s, R.forkWays(s).findIndex((x) => !x.back));
     for (const c of R.crittersAbout(s)) {
       seen.add(c.kind);
-      if (c.kind === 'sheep') assert.ok(Math.abs(c.x) < 30 && c.z > -6 && c.z < 2, 'sheep stay in the field');
+      if (c.kind === 'sheep') assert.ok(R.FIELDS.some((f) => !f.tall && c.x > f.x0 && c.x < f.x1 && c.z > f.z0 && c.z < f.z1), 'sheep stay in the meadows');
       if (c.kind === 'bunny' && R.nearestOnPath(c.x, c.z).dist < 1) {
         const w = R.walkerPos(s);
         if (Math.hypot(c.x - w.x, c.z - w.z) < 16) bunnyNearPath = true;

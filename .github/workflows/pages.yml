@@ -33,7 +33,7 @@ jobs:
         run: |
           mkdir _site
           cp index.html play.html v1.html art-lab.html fox-lab.html strike-lab.html lights-on.html _site/
-          cp -r js _site/
+          cp -r js sounds _site/
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
