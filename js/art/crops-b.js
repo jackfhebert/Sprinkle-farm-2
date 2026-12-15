@@ -333,7 +333,7 @@ function frond(ctx, len, angle, k, tip, t, i) {
     for (const s of [-1, 1]) {
       // Green fronds, dipped in chocolate at the tips once it's ripe.
       const green = mix(EARTH.leaf, EARTH.leafDark, 0.2 + u * 0.35);
-      const color = u > 0.55 ? mix(green, CANDY.chocolate, tip * 0.9) : green;
+      const color = u > 0.78 ? mix(green, CANDY.chocolate, tip * 0.75) : green;
       oval(ctx, x + s * size * 0.8, y, size, size * 0.42, color, { rot: s * 0.5, glossy: false, line: 0.8 });
     }
   }

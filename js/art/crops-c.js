@@ -5,10 +5,9 @@ import { early, readySparkles } from './crop-kit.js';
 import { bush, dripCap } from './crops-a.js';
 
 /** A tree trunk with a lit canopy of balls; returns the canopy centre y. */
-function tree(ctx, h, R, trunkW, trunkColor, leafColor) {
+function tree(ctx, h, R, trunkW, trunkColor, leafColor, dark = mix(leafColor, EARTH.leafDark, 0.45)) {
   stem(ctx, 0, 0, h + R * 0.3, trunkW, trunkColor);
   const cy = -h - R * 0.5;
-  const dark = mix(leafColor, EARTH.leafDark, 0.45);
   ball(ctx, -R * 0.62, cy + R * 0.18, R * 0.72, dark, { glossy: false });
   ball(ctx, R * 0.62, cy + R * 0.18, R * 0.72, dark, { glossy: false });
   ball(ctx, 0, cy - R * 0.22, R * 0.88, leafColor, { glossy: false });
@@ -214,8 +213,18 @@ export function sherbetShelf(ctx, p, t, o) {
   const top = ease.back(range(p, 0.8, 1));
   scoop(ctx, 0, -h - 6 * top, 8 * top, CANDY.tangerine);
   if (top > 0.3) {
-    ball(ctx, -3 * top, -h - 9 * top, 3 * top, CANDY.bubblegum, { glossy: false, line: 0 });
-    ball(ctx, 3 * top, -h - 10 * top, 2.6 * top, CANDY.lime, { glossy: false, line: 0 });
+    // Rainbow ripples through the scoop.
+    ctx.strokeStyle = CANDY.bubblegum;
+    ctx.lineWidth = 1.6 * top;
+    ctx.beginPath();
+    ctx.moveTo(-6 * top, -h - 5 * top);
+    ctx.quadraticCurveTo(0, -h - 10 * top, 6 * top, -h - 6 * top);
+    ctx.stroke();
+    ctx.strokeStyle = CANDY.lime;
+    ctx.beginPath();
+    ctx.moveTo(-5 * top, -h - 9 * top);
+    ctx.quadraticCurveTo(0, -h - 13 * top, 5 * top, -h - 10 * top);
+    ctx.stroke();
   }
   if (o.ready) readySparkles(ctx, t, -h - 14, 20);
 }
@@ -262,17 +271,18 @@ export function marzipanMaple(ctx, p, t, o) {
   if (g <= 0) return;
   const h = 12 + 34 * ease.out(range(p, 0.25, 0.8));
   const R = 5 + 18 * ease.out(range(p, 0.3, 0.85));
-  stem(ctx, 0, 0, h + R * 0.3, 7 + 3 * g, EARTH.bark);
-  const cy = -h - R * 0.5;
   const autumn = range(p, 0.75, 1);
-  const leaves = [[-0.65, 0.2, 0.75, -0.3], [0.65, 0.2, 0.75, 0.3], [0, -0.35, 0.95, 0], [-0.35, 0.45, 0.6, -0.1], [0.35, 0.45, 0.6, 0.15]];
-  leaves.forEach(([dx, dy, s, rot], i) => {
-    const fall = [CANDY.cherry, CANDY.tangerine, CANDY.lemon, CANDY.tangerine, CANDY.strawberry][i];
-    const color = mix(i % 2 ? EARTH.leaf : mix(EARTH.leaf, EARTH.leafDark, 0.3), fall, autumn * 0.85);
-    mapleLeaf(ctx, dx * R, cy + dy * R, R * s, rot + Math.sin(t * 1.3 + i) * 0.04, color);
+  // A round canopy that warms from green to tangerine...
+  const cy = tree(ctx, h, R, 7 + 3 * g, EARTH.bark, mix(EARTH.leaf, mix(CANDY.tangerine, CANDY.lemon, 0.3), autumn), mix(mix(EARTH.leaf, EARTH.leafDark, 0.45), CANDY.toffee, autumn));
+  // ...dotted with little maple leaves in candy autumn colours.
+  const leaves = [[-0.6, -0.1, -0.3], [0.55, -0.2, 0.4], [-0.1, -0.7, 0.1], [0.3, 0.35, -0.2], [-0.45, 0.45, 0.3], [0.75, 0.3, 0.2], [0.05, 0.05, -0.4]];
+  const fall = [CANDY.cherry, CANDY.lemon, CANDY.strawberry, CANDY.cherry, CANDY.lemon, CANDY.strawberry, CANDY.cherry];
+  leaves.forEach(([dx, dy, rot], i) => {
+    const color = mix(mix(EARTH.leaf, EARTH.leafDark, 0.25), fall[i], autumn * 0.9);
+    mapleLeaf(ctx, dx * R, cy + dy * R, R * 0.32, rot + Math.sin(t * 1.3 + i) * 0.05, color);
   });
   const f = ease.back(range(p, 0.6, 1));
-  [[-0.55, 0.65], [0.15, 0.8], [0.7, 0.55], [-0.1, 0.25]].forEach(([dx, dy], i) => marzipanFruit(ctx, dx * R, cy + dy * R, 4.6 * f, i));
+  [[-0.55, 0.65], [0.15, 0.8], [0.7, 0.55], [-0.15, 0.35]].forEach(([dx, dy], i) => marzipanFruit(ctx, dx * R, cy + dy * R, 4.6 * f, i));
   if (o.ready) readySparkles(ctx, t, cy - R, R * 1.3);
 }
 

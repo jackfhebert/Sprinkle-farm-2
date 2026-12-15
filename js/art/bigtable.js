@@ -315,9 +315,20 @@ const DRAW = {
     for (const bx of [-8, 8]) {
       const y0 = hover + (bx > 0 ? 0.8 : 0);
       // Flames pouring down from the nozzle.
+      // Soft flickering flames (no outlines, so they glow).
       const f = 0.8 + Math.sin(t * 18 + bx) * 0.2;
-      poly(ctx, [[bx - 3.6, -13 + y0], [bx - 1, -13 + y0 + 10 * f], [bx + 1, -13 + y0 + 11 * f], [bx + 3.6, -13 + y0]], CANDY.tangerine, 0.8);
-      poly(ctx, [[bx - 2, -13 + y0], [bx, -13 + y0 + 6 * f], [bx + 2, -13 + y0]], CANDY.lemon, 0.6);
+      const fy = -12 + y0;
+      for (const [c, w, len] of [[CANDY.cherry, 4.2, 11], [CANDY.tangerine, 3.2, 8.5], [CANDY.lemon, 1.9, 5.5]]) {
+        ctx.beginPath();
+        ctx.moveTo(bx - w, fy);
+        ctx.quadraticCurveTo(bx - w * 0.9, fy + len * f * 0.6, bx, fy + len * f);
+        ctx.quadraticCurveTo(bx + w * 0.9, fy + len * f * 0.6, bx + w, fy);
+        ctx.closePath();
+        ctx.globalAlpha = 0.9;
+        ctx.fillStyle = c;
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
       // Boot: candy-red, with white stripes, a gold nozzle and a little fin.
       poly(ctx, [[bx - 4.5, -31 + y0], [bx - 9.5, -21 + y0], [bx - 4.5, -22 + y0]], CANDY.lemon, 0.8);
       box(ctx, bx - 4.5, -35 + y0, 9, 19, 3, CANDY.cherry, 1.1);
