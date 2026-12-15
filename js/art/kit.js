@@ -38,41 +38,69 @@ export function hash(...n) {
 /** Soft oval ground shadow. */
 export function shadow(ctx, x, y, rx, ry, alpha = 0.22) {
   ctx.save();
-  const g = ctx.createRadialGradient(x, y, 0, x, y, rx);
+  // A wide, soft shadow, nudged down-right (the light is top-left)...
+  const g = ctx.createRadialGradient(x + rx * 0.08, y, 0, x + rx * 0.08, y, rx);
   g.addColorStop(0, `rgba(40,20,30,${alpha})`);
+  g.addColorStop(0.6, `rgba(40,20,30,${alpha * 0.45})`);
   g.addColorStop(1, 'rgba(40,20,30,0)');
   ctx.fillStyle = g;
   ctx.beginPath();
-  ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
+  ctx.ellipse(x + rx * 0.08, y, rx, ry, 0, 0, Math.PI * 2);
+  ctx.fill();
+  // ...and a tighter, darker contact shadow right underneath.
+  const c = ctx.createRadialGradient(x, y, 0, x, y, rx * 0.5);
+  c.addColorStop(0, `rgba(40,20,30,${alpha * 0.8})`);
+  c.addColorStop(1, 'rgba(40,20,30,0)');
+  ctx.fillStyle = c;
+  ctx.beginPath();
+  ctx.ellipse(x, y, rx * 0.5, ry * 0.55, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
 }
 
 /** Lit fill: lighter at top-left, base in the middle, darker bottom-right. */
 export function litFill(ctx, x, y, r, color) {
-  const g = ctx.createRadialGradient(x - r * 0.4, y - r * 0.5, r * 0.1, x, y, r * 1.25);
-  g.addColorStop(0, shade(color, -0.35));
+  const g = ctx.createRadialGradient(x - r * 0.38, y - r * 0.46, r * 0.04, x - r * 0.1, y - r * 0.12, r * 1.32);
+  g.addColorStop(0, shade(color, -0.42));
+  g.addColorStop(0.22, shade(color, -0.16));
   g.addColorStop(0.55, color);
-  g.addColorStop(1, shade(color, 0.28));
+  g.addColorStop(0.82, shade(color, 0.26));
+  // Reflected light just inside the shadowed edge makes it read as round.
+  g.addColorStop(1, mix(shade(color, 0.18), '#fff3d6', 0.22));
   return g;
 }
 
 /** Outline the current path with the sticker style. */
 export function outline(ctx, color, w = 1.6) {
-  ctx.lineWidth = w;
+  ctx.lineWidth = w * 0.85;
   ctx.lineJoin = 'round';
-  ctx.strokeStyle = shade(color, 0.45);
+  ctx.strokeStyle = shade(color, 0.44);
+  ctx.globalAlpha *= 0.92;
   ctx.stroke();
+  ctx.globalAlpha /= 0.92;
 }
 
 /** Glossy highlight spot. */
 export function gloss(ctx, x, y, r, alpha = 0.75) {
   ctx.save();
-  ctx.fillStyle = `rgba(255,255,255,${alpha})`;
+  const hx = x - r * 0.36, hy = y - r * 0.4;
+  ctx.translate(hx, hy);
+  ctx.rotate(-0.6);
+  ctx.scale(1, 0.62);
+  const g = ctx.createRadialGradient(0, 0, 0, 0, 0, r * 0.42);
+  g.addColorStop(0, `rgba(255,255,255,${alpha * 0.8})`);
+  g.addColorStop(0.45, `rgba(255,255,255,${alpha * 0.35})`);
+  g.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = g;
   ctx.beginPath();
-  ctx.ellipse(x - r * 0.35, y - r * 0.42, r * 0.28, r * 0.17, -0.6, 0, Math.PI * 2);
+  ctx.arc(0, 0, r * 0.42, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
+  // The glint.
+  ctx.fillStyle = `rgba(255,255,255,${Math.min(1, alpha * 1.15)})`;
+  ctx.beginPath();
+  ctx.ellipse(hx - r * 0.04, hy - r * 0.03, r * 0.11, r * 0.07, -0.6, 0, Math.PI * 2);
+  ctx.fill();
 }
 
 /** A round, lit, outlined ball — the basic candy/leaf blob. */
@@ -113,6 +141,15 @@ export function stem(ctx, x, y, h, w, color, bend = 0) {
   ctx.fillStyle = g;
   ctx.fill();
   outline(ctx, color, 1.3);
+  if (w >= 2.5) {
+    ctx.beginPath();
+    ctx.moveTo(x - w * 0.22, y - h * 0.08);
+    ctx.quadraticCurveTo(x - w * 0.22 + bend * 0.6, y - h * 0.55, tx - w * 0.12, ty + h * 0.08);
+    ctx.strokeStyle = 'rgba(255,255,255,0.28)';
+    ctx.lineWidth = Math.max(0.6, w * 0.16);
+    ctx.lineCap = 'round';
+    ctx.stroke();
+  }
 }
 
 /** A leaf at (x,y) pointing at angle a (radians, 0 = right), length len. */
@@ -125,18 +162,33 @@ export function leaf(ctx, x, y, len, a, color) {
   ctx.moveTo(0, 0);
   ctx.quadraticCurveTo(len * 0.5, -len * 0.42, len, 0);
   ctx.quadraticCurveTo(len * 0.5, len * 0.42, 0, 0);
-  const g = ctx.createLinearGradient(0, -len * 0.4, 0, len * 0.4);
-  g.addColorStop(0, shade(color, -0.25));
-  g.addColorStop(1, shade(color, 0.15));
+  const g = ctx.createLinearGradient(len * 0.2, -len * 0.4, len * 0.6, len * 0.4);
+  g.addColorStop(0, shade(color, -0.32));
+  g.addColorStop(0.5, color);
+  g.addColorStop(1, shade(color, 0.22));
   ctx.fillStyle = g;
   ctx.fill();
-  outline(ctx, color, 1.2);
+  outline(ctx, color, 1.1);
+  // Midrib and side veins.
   ctx.beginPath();
-  ctx.moveTo(len * 0.1, 0);
-  ctx.lineTo(len * 0.8, 0);
-  ctx.strokeStyle = shade(color, 0.25);
-  ctx.lineWidth = 0.8;
+  ctx.moveTo(len * 0.06, 0);
+  ctx.quadraticCurveTo(len * 0.5, -len * 0.05, len * 0.86, 0);
+  for (const k of [0.3, 0.5, 0.7]) {
+    ctx.moveTo(len * k, -len * 0.02);
+    ctx.lineTo(len * (k + 0.12), -len * 0.15 * (1 - k * 0.6));
+    ctx.moveTo(len * k, len * 0.0);
+    ctx.lineTo(len * (k + 0.12), len * 0.15 * (1 - k * 0.6));
+  }
+  ctx.strokeStyle = shade(color, 0.28);
+  ctx.globalAlpha *= 0.7;
+  ctx.lineWidth = 0.7;
   ctx.stroke();
+  ctx.globalAlpha /= 0.7;
+  // A soft shine on the upper half.
+  ctx.beginPath();
+  ctx.ellipse(len * 0.42, -len * 0.12, len * 0.2, len * 0.05, -0.12, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(255,255,255,0.28)';
+  ctx.fill();
   ctx.restore();
 }
 
@@ -178,7 +230,26 @@ export function sprinkle(ctx, x, y, len, a, color) {
 export function paint(ctx, color, cx, cy, r, line = 1.4) {
   ctx.fillStyle = litFill(ctx, cx, cy, r, color);
   ctx.fill();
+  volume(ctx, cx, cy, r);
   outline(ctx, color, line);
+}
+
+/**
+ * Soft shading inside the current path: a lit top edge and a shaded
+ * underside, so flat shapes read as rounded, pillowy solids. Keeps the path.
+ */
+export function volume(ctx, cx, cy, r) {
+  if (r < 2) return;
+  ctx.save();
+  ctx.clip();
+  const g = ctx.createLinearGradient(cx - r * 0.3, cy - r, cx + r * 0.3, cy + r);
+  g.addColorStop(0, 'rgba(255,255,255,0.3)');
+  g.addColorStop(0.3, 'rgba(255,255,255,0.06)');
+  g.addColorStop(0.62, 'rgba(42,16,32,0)');
+  g.addColorStop(1, 'rgba(42,16,32,0.2)');
+  ctx.fillStyle = g;
+  ctx.fillRect(cx - r * 2, cy - r * 2, r * 4, r * 4);
+  ctx.restore();
 }
 
 /** Closed polygon from [x,y] points, painted with the lit style. */
@@ -210,5 +281,25 @@ export function tube(ctx, buildPath, color, w) {
   ctx.save();
   ctx.translate(-w * 0.18, -w * 0.18);
   ctx.stroke();
+  ctx.restore();
+}
+
+/**
+ * Light over a whole scene: a soft warm wash of sunlight from the top-left
+ * and a gentle darkening toward the far corner, so everything sits in one light.
+ */
+export function sunlight(ctx, w, h) {
+  ctx.save();
+  const g = ctx.createRadialGradient(w * 0.12, -h * 0.1, 0, w * 0.12, -h * 0.1, Math.max(w, h) * 0.9);
+  g.addColorStop(0, 'rgba(255,243,214,0.22)');
+  g.addColorStop(0.5, 'rgba(255,243,214,0.06)');
+  g.addColorStop(1, 'rgba(255,243,214,0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, w, h);
+  const d = ctx.createLinearGradient(w * 0.3, h * 0.3, w, h);
+  d.addColorStop(0, 'rgba(40,20,60,0)');
+  d.addColorStop(1, 'rgba(40,20,60,0.08)');
+  ctx.fillStyle = d;
+  ctx.fillRect(0, 0, w, h);
   ctx.restore();
 }

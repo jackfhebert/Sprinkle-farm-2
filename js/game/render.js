@@ -25,7 +25,7 @@ import { drawGiant3, drawDrop3, drawBug3, drawPirates3, drawCannonball3, drawTar
 import { makeView, drawTile, drawHover, drawBridge, DEPTH } from '../art/tiles.js';
 import { CROP_BY_ID, BRAMBLE, drawCrop } from '../art/crops.js';
 import { drawFarmer, drawHelper, drawFox, drawBurglar } from '../art/characters.js';
-import { sparkle } from '../art/kit.js';
+import { sparkle, sunlight } from '../art/kit.js';
 import { CANDY, EARTH, SPRINKLES } from '../art/palette.js';
 
 const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
@@ -748,6 +748,7 @@ function drawConfetti(ctx, list, now) {
 }
 
 function drawVignette(ctx, w, h) {
+  sunlight(ctx, w, h);
   const g = ctx.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.45, w / 2, h / 2, Math.max(w, h) * 0.75);
   g.addColorStop(0, 'rgba(40,20,60,0)');
   g.addColorStop(1, 'rgba(40,20,60,0.12)');

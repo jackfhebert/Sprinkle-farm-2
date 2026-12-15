@@ -5,7 +5,7 @@ import { makeView, drawTile, drawHover, DEPTH, BLOCK } from './art/tiles.js';
 import { CROPS, PLANTS, BRAMBLE, CROP_BY_ID, drawCrop } from './art/crops.js';
 import { drawFarmer, drawBurglar, drawFox, drawHelper } from './art/characters.js';
 import { PALETTE_GROUPS, SPRINKLES, EARTH } from './art/palette.js';
-import { sprinkle } from './art/kit.js';
+import { sprinkle, sunlight } from './art/kit.js';
 import { PROPS, PROP_NAMES, drawProp, drawNote } from './art/bigtable.js';
 import { APP_VERSION } from './version.js';
 import { drawSea, drawVisitor, VISITOR_KINDS, VISITOR_NAMES } from './art/sea.js';
@@ -301,6 +301,7 @@ import { WAVE3, WAVE3_KINDS } from './game/disasters3.js';
       ctx.fillText(f.text, f.x, f.y - age * 40);
       ctx.globalAlpha = 1;
     }
+    sunlight(ctx, w, h);
   }
 
   // ── Crop gallery: all 26, click to choose ──────────────────────────────
