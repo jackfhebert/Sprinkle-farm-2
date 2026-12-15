@@ -405,6 +405,25 @@ test('level 2: we walk on along the paths, round the bends, and stop where paths
   assert.equal(R.walkerX(small), 0);
 });
 
+test('level 2: the view looks a little way on along the route, so it turns before the corner', () => {
+  const rng = seeded(1);
+  const s = playing(rng, { level: 2, guide: false });
+  for (let i = 0; i < 60 / DT && !s.fork; i++) R.step(s, DT, rng);
+  assert.ok(s.fork);
+  const node = R.NODES[s.fork.node];
+  // No way picked yet: look no further than the crossing.
+  const a = R.routeAhead(s, 20);
+  assert.ok(Math.hypot(a.x - node[0], a.z - node[1]) < 1e-6, 'up to the fork');
+  // Picked: the look runs on into that way before we get there.
+  const ways = R.forkWays(s), k = ways.findIndex((x) => !x.back && Math.abs(x.turn) > 0.6);
+  R.chooseWay(s, k);
+  const b = R.routeAhead(s, R.FORK_AHEAD + 4);
+  assert.equal(R.nearestOnPath(b.x, b.z).dist < 0.3, true);
+  const into = (b.x - node[0]) * ways[k].x + (b.z - node[1]) * ways[k].z;
+  assert.ok(into > 3, `looks ${into.toFixed(1)} on into the way we picked`);
+  assert.deepEqual(R.routeAhead(R.newRound(rng), 5), { x: 0, z: -1 }, 'the little yard: just ahead');
+});
+
 test('level 2: when the guide shows a spot, the way to it glows at each fork after a little wait, and we stop by it', () => {
   const rng = seeded(84);
   const s = playing(rng, { level: 2 });
