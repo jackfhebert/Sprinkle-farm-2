@@ -357,7 +357,7 @@ export function createScene() {
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, W, seaY + 2);
     // The sun, top left.
-    const sx = X(170), sy = Math.max(70 * k, Y(R.SEA + 560));
+    const sx = X(430), sy = Math.max(90 * k, Y(R.SEA + 470));
     const sg = ctx.createRadialGradient(sx, sy, 0, sx, sy, 160 * k);
     sg.addColorStop(0, rgba(CANDY.cream, 0.95));
     sg.addColorStop(0.3, rgba(CANDY.vanilla, 0.6));
@@ -550,12 +550,15 @@ export function createScene() {
       while (j < n && s.crystal[j] > 0.5) j++;
       // One lump from column i to j-1.
       const x0 = i * R.COL, x1 = j * R.COL;
-      ctx.beginPath();
-      ctx.moveTo(X(x0), Y(s.land[i]));
-      for (let c = i; c < j; c++) ctx.lineTo(X(c * R.COL + R.COL / 2), Y(s.land[c] + s.crystal[c]));
-      ctx.lineTo(X(x1), Y(s.land[j - 1]));
-      for (let c = j - 1; c >= i; c--) ctx.lineTo(X(c * R.COL + R.COL / 2), Y(s.land[c]));
-      ctx.closePath();
+      const lump = () => {
+        ctx.beginPath();
+        ctx.moveTo(X(x0), Y(s.land[i]));
+        for (let c = i; c < j; c++) ctx.lineTo(X(c * R.COL + R.COL / 2), Y(s.land[c] + s.crystal[c]));
+        ctx.lineTo(X(x1), Y(s.land[j - 1]));
+        for (let c = j - 1; c >= i; c--) ctx.lineTo(X(c * R.COL + R.COL / 2), Y(s.land[c]));
+        ctx.closePath();
+      };
+      lump();
       let top = 0;
       for (let c = i; c < j; c++) top = Math.max(top, s.land[c] + s.crystal[c]);
       const g = ctx.createLinearGradient(X(x0), Y(top), X(x1), Y(top - 160));
@@ -579,6 +582,7 @@ export function createScene() {
         ctx.fill();
       }
       ctx.restore();
+      lump(); // (the facets left their own path behind)
       outline(ctx, mix(CRYSTAL, CANDY.grape, 0.6), 2 * k);
       // Pointy tips poking out of the top.
       for (let c = i + 1; c < j - 1; c += 3) {
