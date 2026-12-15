@@ -10,7 +10,7 @@ import { PROPS, PROP_NAMES, drawProp, drawNote } from './art/bigtable.js';
 import { APP_VERSION } from './version.js';
 import { drawSea, drawVisitor, VISITOR_KINDS, VISITOR_NAMES } from './art/sea.js';
 import { drawMoflin, drawMoflinGlow, MOFLIN_FUR } from './art/moflin.js';
-import { drawGiant3, drawDrop3, drawBug3, drawMess3Ground, drawMess3Pile, PILE3, SIZE3 } from './art/disasters3.js';
+import { drawGiant3, drawDrop3, drawBug3, drawPirates3, drawCannonball3, drawMess3Ground, drawMess3Pile, PILE3, SIZE3 } from './art/disasters3.js';
 import { WAVE3, WAVE3_KINDS } from './game/disasters3.js';
 
 {
@@ -460,7 +460,15 @@ import { WAVE3, WAVE3_KINDS } from './game/disasters3.js';
   const SWARM_LIST = wave('swarm').map((k, i) => [WAVE3[k].name, (ctx, x, y, s, t) => {
     drawBug3(ctx, x, y, small(k, s) * 1.6, t, k, { carry: true, dir: i % 2 ? -1 : 1, seed: i * 0.21 });
   }]);
-  const boards3 = [['giants3', GIANT_LIST], ['drops3', DROP_LIST], ['spills3', SPILL_LIST], ['swarms3', SWARM_LIST]]
+  const PIRATE_LIST = [
+    ['Pirate ship', (ctx, x, y, s, t) => drawPirates3(ctx, x, y, small('pirates', s) * 0.7, t, { hits: 3, need: 8, fire: (t % 2.5) < 0.6 ? 1 - (t % 2.5) / 0.6 : 0 })],
+    ['Gumball', (ctx, x, y, s, t) => drawCannonball3(ctx, x, y, small('cannonball', s), t, 40 + Math.sin(t * 2) * 10, 0.3)],
+    ['Gumballs left', (ctx, x, y, s, t) => {
+      const T = 64 * s;
+      drawMess3Ground(ctx, { x: x - T / 2, y: y - T * DEPTH / 2, w: T, h: T * DEPTH }, 'gumballs', 1, t);
+    }],
+  ];
+  const boards3 = [['giants3', GIANT_LIST], ['drops3', DROP_LIST], ['spills3', SPILL_LIST], ['swarms3', SWARM_LIST], ['pirates3', PIRATE_LIST]]
     .map(([id, list]) => [setup(document.getElementById(id)), list]);
   // ── At sea ──────────────────────────────────────────────────────────────
   const seaBoard = setup(document.getElementById('sea'));

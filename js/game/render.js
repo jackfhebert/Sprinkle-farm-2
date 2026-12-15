@@ -21,7 +21,7 @@ import {
   drawTornado, drawMessGround, drawMessPile, PILE_MESSES, drawMeteor, drawSnail, drawLettuce, drawVolcano, drawBubble,
   drawRobot, drawCloud, drawBolt, drawEgg, drawDino, PET_COLORS, TAPS,
 } from '../art/disasters2.js';
-import { drawGiant3, drawDrop3, drawBug3, drawMess3Ground, drawMess3Pile, PILE3, MESS3_FX, FX3 } from '../art/disasters3.js';
+import { drawGiant3, drawDrop3, drawBug3, drawPirates3, drawCannonball3, drawTarget3, drawMess3Ground, drawMess3Pile, PILE3, MESS3_FX, FX3 } from '../art/disasters3.js';
 import { makeView, drawTile, drawHover, drawBridge, DEPTH } from '../art/tiles.js';
 import { CROP_BY_ID, BRAMBLE, drawCrop } from '../art/crops.js';
 import { drawFarmer, drawHelper, drawFox, drawBurglar } from '../art/characters.js';
@@ -276,6 +276,22 @@ function pushDisaster3(items, ctx, game, view, at, on, t, now, ui) {
   const d = game.disaster;
   const cfg = WAVE3[d.kind];
   const s = view.s;
+  if (cfg.engine === 'pirates') {
+    // The ship out on the sea, and gumballs flying in (each with a ring where it'll land).
+    for (const tg of disasterTargets(game)) {
+      const c = at(tg.x, tg.y);
+      if (tg.id === 'ship') {
+        const hit = ui.hit3At ? Math.max(0, 1 - (now - ui.hit3At) / 400) : 0;
+        const fire = ui.fire3At ? Math.max(0, 1 - (now - ui.fire3At) / 600) : 0;
+        items.push({ gy: tg.y + 0.6, draw: () => drawPirates3(ctx, c.x, c.y, s, t, { dir: d.dir, hits: d.hits, need: cfg.hits, hit, fire }) });
+      } else {
+        const tc = at(tg.tx, tg.ty);
+        items.push({ gy: tg.ty + 0.05, draw: () => drawTarget3(ctx, tc.x, tc.y, s, tg.p) });
+        items.push({ gy: tg.y + 60, draw: () => drawCannonball3(ctx, c.x, c.y, s, t, tg.arc, tg.spin) });
+      }
+    }
+    return;
+  }
   for (const tg of disasterTargets(game)) {
     if (!on(tg.x, tg.y)) continue;
     const c = at(tg.x, tg.y);
@@ -647,13 +663,15 @@ export function spawnEffects(ui, e, now, reduced = false) {
       const cfg = WAVE3[e.kind];
       ui.hit3At = now;
       burst(e.x, e.y - 1.2, FX3[e.kind], 10, 200);
-      text(e.x, e.y - 1.6, e.left > 0 ? cfg.tap : `${cfg.tap} ${cfg.tap}`, '#be185d', e.left <= 0);
+      const word = cfg.hit ?? cfg.tap;
+      text(e.x, e.y - 1.6, e.left > 0 ? word : `${word} ${word}`, '#be185d', e.left <= 0);
       break;
     }
     case 'take3': burst(e.x, e.y, [...FX3[e.kind], ...SPRINKLES], 10, 180); text(e.x, e.y, WAVE3[e.kind].take, '#9a3412'); break;
     case 'catch3': burst(e.x, e.y - 1.5, FX3[e.kind], 14, 240); text(e.x, e.y - 1.8, `${WAVE3[e.kind].tap} +${e.goldText ?? e.gold}`, '#c2410c'); break;
     case 'land3': burst(e.x, e.y, FX3[e.kind], 12, 200, 3); text(e.x, e.y, WAVE3[e.kind].land, '#a16207'); break;
     case 'spread3': burst(e.x, e.y, FX3[e.kind], 5, 100); break;
+    case 'fire3': ui.fire3At = now; text(e.x, e.y - 1.4, 'boom!', '#be185d'); break;
     case 'shoo3':
       burst(e.x, e.y - 0.4, e.back ? [CANDY.gold, '#fff7c2', ...FX3[e.kind]] : FX3[e.kind], e.back ? 16 : 10, 200);
       text(e.x, e.y - 0.8, e.back ? `${WAVE3[e.kind].tap} golden!` : WAVE3[e.kind].tap, e.back ? '#b45309' : '#15803d', e.back);

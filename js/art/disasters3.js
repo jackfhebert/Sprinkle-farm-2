@@ -3,13 +3,15 @@
 // Dragon and a Giant Gumball), five things that fall from the sky (cupcakes,
 // jawbreakers, popcorn, donuts, shooting stars), five spills (syrup, whipped
 // cream, grape jelly, lemonade, cotton candy fog) and five swarms (gummy bees,
-// sugar ants, caterpillars, runaway balloons, candy mice).
+// sugar ants, caterpillars, runaway balloons, candy mice), and the Candy
+// Pirates (their ship, gumball cannonballs and the gumballs left behind).
 //
 // Friendly faces only: nothing scary. Sizes are in art units (a tile is 64
 // wide); callers pass the scale s. Tile messes take the tile's screen rect.
 import { ball, oval, outline, shadow, shade, sparkle, mix, rrect, sprinkle, poly } from './kit.js';
 import { CANDY, EARTH, SPRINKLES } from './palette.js';
 import { eyes, smile, meter } from './disasters.js';
+import { drawVisitor } from './sea.js';
 
 const TAU = Math.PI * 2;
 
@@ -18,6 +20,7 @@ export const SIZE3 = Object.freeze({
   whale: 5.5, pinata: 5.5, bunny: 5.5, sneezer: 5.5, gumball: 5,
   cupcakes: 3.6, hail: 3.4, popcorn: 3.4, donuts: 3.8, stars: 3.6,
   bees: 2.4, ants: 2.4, caterpillars: 2.4, balloons: 2.4, mice: 2.4,
+  pirates: 1.5, cannonball: 2.4,
 });
 /** How high the Sky Whale floats (art units, like the UFO). */
 export const WHALE_HOVER = 190;
@@ -37,12 +40,125 @@ export const TAPS3 = Object.freeze({
   bees: { up: FLY_UP.bees + 10 * SIZE3.bees, r: 26 * SIZE3.bees },
   ants: tap('ants', 8, 22), caterpillars: tap('caterpillars', 8, 24), mice: tap('mice', 10, 22),
   balloons: { up: FLY_UP.balloons + 28 * SIZE3.balloons, r: 24 * SIZE3.balloons },
+  pirates: { up: 45 * SIZE3.pirates, r: 62 * SIZE3.pirates },
+  cannonball: { up: 0, r: 20 * SIZE3.cannonball },
 });
 
 /** How high a target is drawn above its ground spot (art units). */
 export function heightOf3(tg) {
+  if (tg.arc !== undefined) return tg.arc;
   if (tg.fall !== undefined) return 14 + tg.fall * DROP_SKY;
   return (TAPS3[tg.kind]?.up ?? 30) + (tg.hop ?? 0) * 30 * (SIZE3[tg.kind] ?? 1);
+}
+
+// ---- Candy pirates ---------------------------------------------------------------------
+
+/**
+ * The Candy Pirates' ship on ground point (x, y) (out on the sea): the
+ * jolly pirate ship from the sea (peppermint sails, a heart on the flag),
+ * with a smiling captain in a cherry bandana and a licorice cannon that
+ * puffs pink smoke as it fires. opts: dir, hits/need (tap meter), hit
+ * (0..1, just tapped: it rocks), fire (0..1, just fired).
+ */
+export function drawPirates3(ctx, x, y, s0, t, opts = {}) {
+  const s = s0 * SIZE3.pirates;
+  const dir = opts.dir || 1;
+  const hit = opts.hit ?? 0;
+  const fire = opts.fire ?? 0;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(Math.sin(hit * 14) * hit * 0.12);
+  drawVisitor(ctx, 'ship', 0, 0, s, t, dir);
+  ctx.scale(s * dir, s);
+  // The captain, waving from the stern.
+  const wave = Math.sin(t * 5) * 0.5;
+  ctx.save();
+  ctx.translate(-40, -36);
+  ctx.strokeStyle = shade(CANDY.vanilla, 0.4);
+  ctx.lineWidth = 3;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(6, -2);
+  ctx.lineTo(13 + Math.cos(wave) * 4, -12 - Math.sin(wave + 1) * 4);
+  ctx.stroke();
+  ball(ctx, 0, -6, 10, CANDY.vanilla, { line: 1.2 });
+  // A cherry bandana with a knot.
+  ctx.beginPath();
+  ctx.arc(0, -8, 10.4, Math.PI * 1.05, Math.PI * 1.95);
+  ctx.closePath();
+  ctx.fillStyle = CANDY.cherry;
+  ctx.fill();
+  outline(ctx, CANDY.cherry, 1.1);
+  ball(ctx, -10, -12, 2.6, CANDY.cherry, { glossy: false, line: 0.8 });
+  for (const [dx, dy] of [[-4, -13], [3, -15]]) ball(ctx, dx, dy, 1.2, '#ffffff', { glossy: false, line: 0 });
+  eyes(ctx, 0, -5, 3.6, 1.6, t);
+  smile(ctx, 0, 0, 3.2, hit > 0.2);
+  ctx.restore();
+  // The cannon, pointing up at the island, on a little caramel cart.
+  ctx.save();
+  ctx.translate(30, -34);
+  rrect(ctx, -9, -2, 18, 7, 3);
+  ctx.fillStyle = CANDY.caramel;
+  ctx.fill();
+  outline(ctx, CANDY.caramel, 1.1);
+  ctx.rotate(-1.05 - fire * 0.25);
+  const kick = fire * 4;
+  rrect(ctx, -6 - kick, -5, 26, 10, 5);
+  ctx.fillStyle = mix(CANDY.licorice, CANDY.grape, 0.25);
+  ctx.fill();
+  outline(ctx, CANDY.licorice, 1.2);
+  ctx.fillStyle = 'rgba(255,255,255,0.35)';
+  ctx.fillRect(-3 - kick, -3.5, 18, 2);
+  ball(ctx, 20 - kick, 0, 4, CANDY.licorice, { glossy: false, line: 0 });
+  // Pink smoke puffs out as it fires.
+  if (fire > 0) {
+    ctx.globalAlpha = fire;
+    for (const [px, r, c] of [[26, 7, CANDY.bubblegum], [36, 9, '#ffffff'], [46, 6, CANDY.bubblegum]]) {
+      ball(ctx, px + (1 - fire) * 16, Math.sin(px) * 3, r * (1.6 - fire * 0.6), c, { glossy: false, line: 0 });
+    }
+    ctx.globalAlpha = 1;
+  }
+  ctx.restore();
+  ctx.restore();
+  meter(ctx, x, y + 22 * s0, s0, opts.hits ?? 0, opts.need ?? 8, CANDY.cherry);
+}
+
+/** A gumball cannonball on ground point (x, y), arc art units up, with a puffy trail. */
+export function drawCannonball3(ctx, x, y, s0, t, arc, spin = 0) {
+  const s = s0 * SIZE3.cannonball;
+  ctx.save();
+  // Its shadow on the ground, sharper as it comes down.
+  ctx.globalAlpha = Math.max(0.08, 0.3 - arc / 900);
+  ctx.fillStyle = CANDY.licorice;
+  ctx.beginPath();
+  ctx.ellipse(x, y, 9 * s, 3.5 * s, 0, 0, TAU);
+  ctx.fill();
+  ctx.globalAlpha = 1;
+  ctx.translate(x, y - arc * s0);
+  ctx.scale(s, s);
+  for (let i = 1; i <= 3; i++) {
+    ctx.globalAlpha = 0.5 - i * 0.12;
+    ball(ctx, -i * 7, i * 6, 6 - i, i % 2 ? '#ffffff' : CANDY.bubblegum, { glossy: false, line: 0 });
+  }
+  ctx.globalAlpha = 1;
+  const color = SPRINKLES[Math.floor(spin * SPRINKLES.length) % SPRINKLES.length];
+  ball(ctx, 0, 0, 8, color, { line: 1.3 });
+  ctx.rotate(t * 6 + spin * TAU);
+  ball(ctx, 3, -2, 1.4, '#ffffff', { glossy: false, line: 0 });
+  ctx.restore();
+}
+
+/** Where a gumball will land: a dashed ring on its tile, tightening as it comes. */
+export function drawTarget3(ctx, x, y, s0, p) {
+  ctx.save();
+  ctx.globalAlpha = 0.35 + p * 0.4;
+  ctx.beginPath();
+  ctx.ellipse(x, y, 30 * s0 * (1.3 - p * 0.5), 12 * s0 * (1.3 - p * 0.5), 0, 0, TAU);
+  ctx.strokeStyle = CANDY.cherry;
+  ctx.lineWidth = Math.max(1.5, 2.5 * s0);
+  ctx.setLineDash([5 * s0, 5 * s0]);
+  ctx.stroke();
+  ctx.restore();
 }
 
 // ---- Giants ------------------------------------------------------------------------------
@@ -428,6 +544,7 @@ const PUDDLE = {
   butter: mix(CANDY.lemon, CANDY.cream, 0.5),
   glaze: mix(CANDY.strawberry, '#ffffff', 0.25),
   stardust: null,
+  gumballs: null,
   syrup: CANDY.caramel,
   cream: mix(CANDY.cream, '#ffffff', 0.5),
   jelly: mix(CANDY.grape, '#ffffff', 0.15),
@@ -475,6 +592,11 @@ export function drawMess3Ground(ctx, r, mess, left, t) {
       ctx.arc(cx + Math.sin(i * 2.3) * r.w * 0.3, cy + Math.cos(i * 1.7) * r.h * 0.25, Math.max(1.2, r.w * 0.04), 0, TAU);
       ctx.fillStyle = i % 2 ? CANDY.grape : CANDY.lemon;
       ctx.fill();
+    }
+  } else if (mess === 'gumballs') {
+    // Gumballs bounced all over.
+    for (let i = 0; i < 6; i++) {
+      ball(ctx, cx + Math.sin(i * 2.4 + 0.5) * r.w * 0.27, cy + Math.cos(i * 1.8) * r.h * 0.22, Math.max(2, r.w * 0.075), SPRINKLES[i % SPRINKLES.length], { line: Math.max(0.6, r.w * 0.012) });
     }
   } else if (mess === 'stardust') {
     for (let i = 0; i < 6; i++) {
@@ -544,6 +666,7 @@ export const MESS3_FX = Object.freeze({
   jelly: [[CANDY.grape, '#ffffff'], 'wobble!'],
   lemonade: [[CANDY.lemon, '#ffffff'], 'sponge!'],
   fog: [[CANDY.bubblegum, CANDY.sky, '#ffffff'], 'whoosh!'],
+  gumballs: [SPRINKLES, 'pick up!'],
 });
 /** Colours for each disaster's pops and bursts. */
 export const FX3 = Object.freeze({
@@ -554,4 +677,5 @@ export const FX3 = Object.freeze({
   syrup: [CANDY.caramel], cream: ['#ffffff'], jelly: [CANDY.grape], lemonade: [CANDY.lemon], fog: [CANDY.bubblegum, '#ffffff'],
   bees: [CANDY.lemon, CANDY.licorice], ants: [CANDY.berryRed], caterpillars: [CANDY.lime, CANDY.pistachio],
   balloons: SPRINKLES, mice: [CANDY.peanut, CANDY.bubblegum],
+  pirates: [CANDY.cherry, '#ffffff', ...SPRINKLES],
 });
