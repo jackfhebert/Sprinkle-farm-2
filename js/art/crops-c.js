@@ -53,7 +53,15 @@ function truffle(ctx, x, y, r, i) {
   ctx.moveTo(x, y - r - 4);
   ctx.lineTo(x, y - r);
   ctx.stroke();
-  ball(ctx, x, y, r, CANDY.darkChocolate, { glossy: i !== 1 });
+  // A frilly gold foil cup.
+  ctx.beginPath();
+  ctx.moveTo(x - r * 1.15, y);
+  for (let k = 0; k <= 6; k++) ctx.lineTo(x - r * 1.15 + k * r * 0.383, y + r * (k % 2 ? 0.95 : 0.75));
+  ctx.lineTo(x + r * 1.15, y);
+  ctx.closePath();
+  paint(ctx, CANDY.gold, x, y + r * 0.4, r, 0.8);
+  i %= 3;
+  ball(ctx, x, y, r, i === 0 ? CANDY.darkChocolate : i === 1 ? CANDY.chocolate : mix(CANDY.chocolate, CANDY.strawberry, 0.35), { glossy: i !== 1 });
   if (i === 1) {
     // Cocoa-dusted.
     ctx.fillStyle = CANDY.chocolate;
@@ -75,9 +83,9 @@ export function truffleTree(ctx, p, t, o) {
   if (g <= 0) return;
   const h = 12 + 34 * ease.out(range(p, 0.25, 0.8));
   const R = 5 + 17 * ease.out(range(p, 0.3, 0.85));
-  const cy = tree(ctx, h, R, 7 + 4 * g, shade(EARTH.bark, 0.2), mix(EARTH.leafDark, CANDY.darkChocolate, 0.2));
+  const cy = tree(ctx, h, R, 7 + 4 * g, shade(EARTH.bark, 0.2), mix(EARTH.leaf, EARTH.leafDark, 0.35));
   const k = ease.back(range(p, 0.6, 1));
-  [[-0.6, 0.7], [0.1, 0.85], [0.7, 0.6]].forEach(([dx, dy], i) => truffle(ctx, dx * R, cy + dy * R, 4.5 * k, i));
+  [[-0.62, 0.55], [0.05, 0.72], [0.68, 0.5], [-0.3, -0.1], [0.38, -0.25]].forEach(([dx, dy], i) => truffle(ctx, dx * R, cy + dy * R, 5.8 * k, i));
   if (o.ready) readySparkles(ctx, t, cy - R, R * 1.3, 3, CANDY.gold);
 }
 
@@ -87,16 +95,16 @@ function nougat(ctx, x, y, k, rot) {
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(rot);
-  const w = 7 * k, h = 11 * k;
+  const w = 10 * k, h = 15 * k;
   rrect(ctx, -w / 2, -h, w, h, 1.6);
   paint(ctx, CANDY.cream, 0, -h / 2, h);
   // Chocolate-dipped bottom.
   rrect(ctx, -w / 2, -h * 0.4, w, h * 0.4, [0, 0, 1.6, 1.6]);
   paint(ctx, CANDY.chocolate, 0, -h * 0.2, w, 1);
   ctx.fillStyle = CANDY.caramel;
-  for (let i = 0; i < 4; i++) ctx.fillRect(-w * 0.3 + hash(i, 4) * w * 0.5, -h * 0.9 + i * h * 0.12, 1.5, 1.2);
-  ctx.fillStyle = CANDY.pistachio;
-  ctx.fillRect(w * 0.1, -h * 0.75, 1.5, 1.2);
+  for (let i = 0; i < 4; i++) ball(ctx, -w * 0.25 + hash(i, 4) * w * 0.5, -h * 0.9 + i * h * 0.12, 1.2, CANDY.caramel, { glossy: false, line: 0 });
+  for (let i = 0; i < 3; i++) ball(ctx, -w * 0.2 + hash(i, 7) * w * 0.45, -h * 0.82 + i * h * 0.14, 1.1, CANDY.pistachio, { glossy: false, line: 0 });
+  ball(ctx, w * 0.18, -h * 0.95, 1, CANDY.cherry, { glossy: false, line: 0 });
   ctx.restore();
 }
 
@@ -200,9 +208,16 @@ export function sherbetShelf(ctx, p, t, o) {
   ctx.beginPath();
   ctx.ellipse(0, -h, w / 4, 1.2, 0, 0, Math.PI * 2);
   ctx.stroke();
-  const shelves = [[w / 2, -h * 0.3, 11, 1], [-w / 2, -h * 0.55, 10, -1], [w / 2, -h * 0.8, 8, 1], [-w / 2, -h * 0.95, 7, -1]];
+  const shelves = [[w / 2, -h * 0.25, 15, 1], [-w / 2, -h * 0.45, 14, -1], [w / 2, -h * 0.68, 12, 1], [-w / 2, -h * 0.88, 10, -1]];
   shelves.forEach(([x, y, r, dir], i) => shelf(ctx, x, y, r, dir, ease.back(range(p, 0.45 + i * 0.1, 0.7 + i * 0.1))));
-  if (o.ready) readySparkles(ctx, t, -h - 6, 18);
+  // A rainbow-sherbet scoop on top once it's ripe.
+  const top = ease.back(range(p, 0.8, 1));
+  scoop(ctx, 0, -h - 6 * top, 8 * top, CANDY.tangerine);
+  if (top > 0.3) {
+    ball(ctx, -3 * top, -h - 9 * top, 3 * top, CANDY.bubblegum, { glossy: false, line: 0 });
+    ball(ctx, 3 * top, -h - 10 * top, 2.6 * top, CANDY.lime, { glossy: false, line: 0 });
+  }
+  if (o.ready) readySparkles(ctx, t, -h - 14, 20);
 }
 
 // 23 ── Marzipan Maple ───────────────────────────────────────────────────────
@@ -252,11 +267,12 @@ export function marzipanMaple(ctx, p, t, o) {
   const autumn = range(p, 0.75, 1);
   const leaves = [[-0.65, 0.2, 0.75, -0.3], [0.65, 0.2, 0.75, 0.3], [0, -0.35, 0.95, 0], [-0.35, 0.45, 0.6, -0.1], [0.35, 0.45, 0.6, 0.15]];
   leaves.forEach(([dx, dy, s, rot], i) => {
-    const color = mix(i % 2 ? EARTH.leaf : EARTH.leafDark, i % 2 ? CANDY.tangerine : CANDY.cherry, autumn * 0.65);
+    const fall = [CANDY.cherry, CANDY.tangerine, CANDY.lemon, CANDY.tangerine, CANDY.strawberry][i];
+    const color = mix(i % 2 ? EARTH.leaf : mix(EARTH.leaf, EARTH.leafDark, 0.3), fall, autumn * 0.85);
     mapleLeaf(ctx, dx * R, cy + dy * R, R * s, rot + Math.sin(t * 1.3 + i) * 0.04, color);
   });
   const f = ease.back(range(p, 0.6, 1));
-  [[-0.55, 0.65], [0.15, 0.8], [0.7, 0.55], [-0.1, 0.25]].forEach(([dx, dy], i) => marzipanFruit(ctx, dx * R, cy + dy * R, 3.6 * f, i));
+  [[-0.55, 0.65], [0.15, 0.8], [0.7, 0.55], [-0.1, 0.25]].forEach(([dx, dy], i) => marzipanFruit(ctx, dx * R, cy + dy * R, 4.6 * f, i));
   if (o.ready) readySparkles(ctx, t, cy - R, R * 1.3);
 }
 
@@ -290,12 +306,14 @@ export function toffeeThistle(ctx, p, t, o) {
   const g = range(p, 0.22, 0.85);
   if (g <= 0) return;
   const h = 10 + 38 * ease.out(g);
-  stem(ctx, 0, 0, h, 3.4, EARTH.leafDark);
-  ctx.save();
-  ctx.rotate(0.45);
-  stem(ctx, 0, 0, h * 0.6, 2.6, EARTH.leafDark);
-  thistleHead(ctx, 0, -h * 0.6, ease.back(range(p, 0.65, 1)) * 0.7, t, 1);
-  ctx.restore();
+  stem(ctx, 0, 0, h, 4.2, EARTH.leafDark);
+  for (const [rot, len, kk, i] of [[0.5, 0.62, 0.9, 1], [-0.55, 0.5, 0.8, 2]]) {
+    ctx.save();
+    ctx.rotate(rot);
+    stem(ctx, 0, 0, h * len, 3, EARTH.leafDark);
+    thistleHead(ctx, 0, -h * len, ease.back(range(p, 0.65, 1)) * kk, t, i);
+    ctx.restore();
+  }
   // Spiky leaves.
   const lk = ease.back(range(p, 0.3, 0.65));
   for (const [y, a] of [[-h * 0.25, -2.7], [-h * 0.4, -0.45]]) {
@@ -310,8 +328,8 @@ export function toffeeThistle(ctx, p, t, o) {
       ctx.stroke();
     }
   }
-  thistleHead(ctx, 0, -h, ease.back(range(p, 0.55, 1)), t, 0);
-  if (o.ready) readySparkles(ctx, t, -h - 12, 16, 3, '#fff7d6');
+  thistleHead(ctx, 0, -h, ease.back(range(p, 0.55, 1)) * 1.3, t, 0);
+  if (o.ready) readySparkles(ctx, t, -h - 16, 20, 3, '#fff7d6');
 }
 
 // 25 ── Brittle Bush ─────────────────────────────────────────────────────────
