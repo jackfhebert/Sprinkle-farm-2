@@ -100,6 +100,9 @@ if (level === 2) {
   li.style.setProperty('--dot', '#7cc6ff');
   li.textContent = 'The map shows where you are, and ripples where a noise is.';
   tips[3]?.after(li);
+  const look = document.createElement('li');
+  look.textContent = 'Drag to look round.';
+  li.after(look);
   $('mapBox').hidden = false;
 }
 function roundOptions() {
@@ -233,16 +236,44 @@ function handle(e) {
 
 // ---- Input -------------------------------------------------------------------------
 
-canvas.addEventListener('pointerdown', (e) => {
+function tapAt(x, y) {
   if (!world || !playing || paused || round.phase !== 'play') return;
   const r = canvas.getBoundingClientRect();
-  const hit = world.hitTest(round, e.clientX - r.left, e.clientY - r.top);
+  const hit = world.hitTest(round, x - r.left, y - r.top);
   if (!hit) return;
   if (hit.kind === 'burglar') R.tapBurglar(round, hit.id);
   else if (hit.kind === 'critter') R.tapCritter(round, hit.id);
   else R.tapSpot(round, hit.i);
   if (!guiding) hint(false);
+}
+// The little yard: a tap acts straight away. The big farm: a drag looks
+// round (side to side), so a tap acts when the finger lifts without having
+// dragged.
+const DRAG_PX = 12;
+let press = null;       // { id, x, y, lastX, dragging }
+canvas.addEventListener('pointerdown', (e) => {
+  if (level !== 2) { tapAt(e.clientX, e.clientY); return; }
+  if (press) return;
+  press = { id: e.pointerId, x: e.clientX, y: e.clientY, lastX: e.clientX, dragging: false };
+  canvas.setPointerCapture?.(e.pointerId);
 });
+canvas.addEventListener('pointermove', (e) => {
+  if (!press || e.pointerId !== press.id) return;
+  if (!press.dragging && Math.hypot(e.clientX - press.x, e.clientY - press.y) > DRAG_PX) {
+    press.dragging = true;
+    world?.lookHold(true);
+  }
+  if (press.dragging) world?.lookBy(e.clientX - press.lastX);
+  press.lastX = e.clientX;
+});
+function release(e, tap) {
+  if (!press || e.pointerId !== press.id) return;
+  if (press.dragging) world?.lookHold(false);
+  else if (tap) tapAt(press.x, press.y);
+  press = null;
+}
+canvas.addEventListener('pointerup', (e) => release(e, true));
+canvas.addEventListener('pointercancel', (e) => release(e, false));
 canvas.addEventListener('pointermove', (e) => {
   if (!world || e.pointerType !== 'mouse') return;
   const r = canvas.getBoundingClientRect();

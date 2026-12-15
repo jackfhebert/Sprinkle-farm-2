@@ -18,7 +18,7 @@
 import * as THREE from '../vendor/three.min.js';
 import { CANDY, EARTH, CHARACTER, SPRINKLES } from '../art/palette.js';
 import { mix } from '../art/kit.js';
-import { LEVELS, LIGHT_SECS, CAUGHT_SECS, INTRO_SECS, WALK_SPEED, FOG_BANKS, BIG_BOUNDS, PATH, FIELDS, inTheOpen, walkerPos, fogAt, crittersAbout } from './round.js';
+import { LEVELS, LIGHT_SECS, CAUGHT_SECS, INTRO_SECS, WALK_SPEED, FOG_BANKS, BIG_BOUNDS, PATH, FIELDS, inTheOpen, walkerPos, routeAhead, fogAt, crittersAbout } from './round.js';
 
 const TAU = Math.PI * 2;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -667,7 +667,7 @@ const SURPRISE_SAY = { cat: 'meow!', owl: 'hoo!', frog: 'ribbit!', hedgehog: 'sn
 /**
  * Build the farmyard on a canvas. level 2: the big farm, with the view
  * strolling along the path in front. Returns { resize, update, render,
- * hitTest, onEvent, setHover, dispose }.
+ * hitTest, onEvent, setHover, lookBy, lookHold, dispose }.
  */
 export function createWorld(canvas, { level = 1 } = {}) {
   const LV = LEVELS[level] ?? LEVELS[1];
@@ -1560,6 +1560,10 @@ export function createWorld(canvas, { level = 1 } = {}) {
   // going, turning the corners, with a gentle step bob. When the guide shows
   // a spot, we stop there and turn to look at it.
   let camX = 0, camZ = 0, camYaw = null, stepPhase = 0;
+  // Looking round (dragging): how far to the side we look, on top of the
+  // way we're going (radians; + is left), and whether a finger holds it.
+  let lookYaw = 0, lookHeld = false, lookFree = 0;
+  const LOOK_MAX = 1.9;
   function walkCamera(round, introP, now, dt) {
     const tall = camera.aspect < 1;
     const fov = tall ? 76 : 62;
@@ -1567,8 +1571,13 @@ export function createWorld(canvas, { level = 1 } = {}) {
     const w = walkerPos(round);
     const speed = Math.abs(round.walk?.v ?? 0);
     const walking = Math.min(1, speed / WALK_SPEED);
-    // Which way to look: ahead along the path, or at the spot the guide shows.
-    let lx = w.tx, lz = w.tz;
+    // Which way to look: a little way on along the route (so we turn into a
+    // bend or the way we picked before we get there), or at the spot the
+    // guide shows.
+    const ahead = routeAhead(round, 7);
+    let lx = ahead.x - w.x, lz = ahead.z - w.z;
+    const al = Math.hypot(lx, lz);
+    if (al < 1.5) { lx = w.tx; lz = w.tz; } else { lx /= al; lz /= al; }
     if (round.guide !== null && round.guide !== undefined && speed < 0.5) {
       const sp = SPOTS[round.guide];
       const dx = sp.x - w.x, dz = sp.z - w.z, dl = Math.hypot(dx, dz) || 1;
@@ -1580,7 +1589,12 @@ export function createWorld(canvas, { level = 1 } = {}) {
     while (d > Math.PI) d -= TAU;
     while (d < -Math.PI) d += TAU;
     camYaw += d * Math.min(1, dt * 2.2);
-    const fx = Math.sin(camYaw), fz = Math.cos(camYaw);
+    // Looking round: let go, and a moment later the view drifts back ahead.
+    if (!lookHeld) {
+      lookFree += dt;
+      if (lookFree > 1.2) lookYaw *= 1 - Math.min(1, dt * 1.6);
+    }
+    const fx = Math.sin(camYaw + lookYaw), fz = Math.cos(camYaw + lookYaw);
     // Steps: a bob up and down, and a little sway side to side.
     stepPhase += speed * dt * 2.4;
     const bob = Math.abs(Math.sin(stepPhase)) * 0.07 * walking;
@@ -1969,5 +1983,18 @@ export function createWorld(canvas, { level = 1 } = {}) {
     composer.render();
   }
 
-  return { resize, update, render, hitTest, onEvent, setHover, renderer };
+  /** Looking round on the big farm: a finger (or mouse) drags the view
+   *  side to side by dx pixels, the scene following the finger. */
+  function lookBy(dx) {
+    if (!BIG) return;
+    const hfov = 2 * Math.atan(Math.tan((camera.fov * Math.PI) / 360) * camera.aspect);
+    const wpx = renderer.domElement.clientWidth || 1;
+    lookYaw = clamp(lookYaw + (dx * hfov) / wpx, -LOOK_MAX, LOOK_MAX);
+  }
+  function lookHold(on) {
+    lookHeld = on;
+    lookFree = 0;
+  }
+
+  return { resize, update, render, hitTest, onEvent, setHover, lookBy, lookHold, renderer };
 }

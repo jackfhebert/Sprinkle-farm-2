@@ -271,6 +271,28 @@ export function walkerPos(s) {
   const p = edgeAt(w.e, w.fwd ? w.d : E.len - w.d);
   return w.fwd ? p : { ...p, tx: -p.tx, tz: -p.tz };
 }
+/**
+ * The point `dist` further on along the way we're going: round a bend, on
+ * into the way picked at a fork, or (no way picked yet) no further than the
+ * fork. The view looks towards it, so it starts to turn before a corner.
+ */
+export function routeAhead(s, dist) {
+  const w = s.walk;
+  if (!LEVELS[s.level]?.walk || !w) return { x: 0, z: -1 };
+  const at = (e, fwd, d) => edgeAt(e, fwd ? d : EDGES[e].len - d);
+  let { e, fwd } = w, d = w.d + dist, then = w.then;
+  for (let k = 0; k < 4 && d > EDGES[e].len; k++) {
+    const n = fwd ? EDGES[e].b : EDGES[e].a;
+    const others = AT_NODE[n].filter((x) => x !== e);
+    const next = then ? then.e : others.length === 1 ? others[0] : null;
+    if (next === null) return at(e, fwd, EDGES[e].len);
+    d -= EDGES[e].len;
+    e = next;
+    fwd = EDGES[next].a === n;
+    then = null;
+  }
+  return at(e, fwd, Math.min(d, EDGES[e].len));
+}
 /** Just the x of it (0 on the little yard). */
 export const walkerX = (s) => walkerPos(s).x;
 /** The meeting point at the end we're walking towards. */
