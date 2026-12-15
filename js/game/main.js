@@ -6,7 +6,7 @@ import { drawWorld, burstConfetti, spawnEffects } from './render.js';
 import { createSound, soundFor } from './sound.js';
 import { UFO_TAP, MONSTER_TAP } from '../art/disasters.js';
 import { TAPS, heightOf } from '../art/disasters2.js';
-import { TAPS3, heightOf3 } from '../art/disasters3.js';
+import { TAPS3, heightOf3, drawGalleon } from '../art/disasters3.js';
 import { walkTo } from './farmer.js';
 import { fmt } from './format.js';
 import { ISLANDS } from '../farmgrowth.js';
@@ -161,7 +161,7 @@ factoryPanel.refresh();
 let readyCount = 0;
 let tickN = 0;
 setInterval(() => {
-  if (document.hidden || roundupOpen || strikeOpen || lightsOpen) return; // the farm waits during a Round-Up, a Big Table or Lights On!
+  if (document.hidden || roundupOpen || strikeOpen || lightsOpen || cannonsOpen) return; // the farm waits during a Round-Up, a Big Table, Lights On! or Candy Cannons
   set(G.tick(game, Date.now()));
   factoryPanel.ticked();
   // A tiny twinkle when crops become ready (rate-limited in the sound module).
@@ -255,6 +255,19 @@ function handleEvent(e) {
     case 'lightson':
       showLightsOffer(e.island);
       break;
+    case 'cannons':
+      showCannonsOffer(e.island);
+      break;
+    case 'cannonsReward':
+      if (e.won) {
+        showBanner(e.why === 'sunk' ? 'Sunk!' : 'They gave up!', `${'★'.repeat(e.stars)} · +${fmt(e.gold)} gold`);
+        burstConfetti(ui.confetti, W, H, now, reduced ? 40 : 120);
+        sound.play('fanfare');
+      } else {
+        showBanner('The pirates sailed off', 'Nothing lost. Try again next time they come!');
+      }
+      persist();
+      break;
     case 'lightsonReward':
       showBanner('Lights On!', e.caught
         ? `${e.caught} ${e.caught === 1 ? 'sack' : 'sacks'} of candy back · +${fmt(e.gold)} gold`
@@ -314,6 +327,7 @@ function handleEvent(e) {
       break;
     }
     case 'disasterOver': {
+      if (e.kind === 'pirates') hideCannonsOffer(); // gone before anyone answered
       const name = G.DISASTER_NAMES[e.kind];
       if (e.beaten) {
         const sub = {
@@ -487,6 +501,62 @@ function answerLights(yes) {
 $('lightsYes').onclick = () => answerLights(true);
 $('lightsNo').onclick = () => answerLights(false);
 
+// ---- Candy Cannons -----------------------------------------------------------------------
+// When the Candy Pirates turn up, a card offers to fire back with Candy
+// Cannons (in a frame over the farm, which waits). "Not now" leaves the
+// disaster to play out as usual; the card goes if the pirates leave first.
+
+let cannonsOpen = false;
+let cannonsTimer = 0;
+
+function showCannonsOffer(island) {
+  const name = ISLANDS[island]?.shape.name ?? 'your';
+  $('cannonsSub').textContent = `They're firing gumballs at ${name} island! Fire back from your candy cannon?`;
+  $('cannonsOffer').hidden = false;
+  $('cannonsOffer').dataset.island = name;
+  const art = $('cannonsArt').getContext('2d');
+  if (art) {
+    art.clearRect(0, 0, 168, 120);
+    art.save();
+    art.translate(90, 104);
+    art.scale(-0.62, 0.62); // facing left, at the island
+    drawGalleon(art, 0.6);
+    art.restore();
+  }
+  let nudges = 0;
+  clearInterval(cannonsTimer);
+  cannonsTimer = setInterval(() => {
+    const card = $('cannonsOffer');
+    if (card.hidden) return clearInterval(cannonsTimer);
+    card.classList.remove('nudge');
+    void card.offsetWidth;
+    card.classList.add('nudge');
+    if (nudges++ < NUDGE_YIPS) sound.play('blast');
+  }, NUDGE_MS);
+}
+
+function hideCannonsOffer() {
+  clearInterval(cannonsTimer);
+  $('cannonsOffer').hidden = true;
+}
+
+function answerCannons(yes) {
+  const card = $('cannonsOffer');
+  if (card.hidden) return;
+  hideCannonsOffer();
+  if (!yes || !game.cannons?.offer) return set(G.declineCannons(game));
+  set(G.acceptCannons(game, Date.now()));
+  persist();
+  cannonsOpen = true;
+  rFrame.title = 'Candy Cannons';
+  rFrame.style.background = '#7cc6ff';
+  rFrame.src = `cannon-lab.html?embed=1&level=${G.cannonsLevel(game)}&island=${encodeURIComponent(card.dataset.island)}`;
+  rFrame.hidden = false;
+  rFrame.focus();
+}
+$('cannonsYes').onclick = () => answerCannons(true);
+$('cannonsNo').onclick = () => answerCannons(false);
+
 // ---- Helper strikes (the Big Table) ---------------------------------------------------
 // On a strike farm, a crew of helpers sometimes stops work. A card offers the
 // Big Table (strike-lab) over the farm; "Later" leaves a badge to come back.
@@ -495,7 +565,7 @@ let strikeOpen = false;
 
 function showStrike() {
   const n = G.striking(game).length;
-  if (!$('roundupOffer').hidden || !$('lightsOffer').hidden || strikeOpen || roundupOpen || lightsOpen) return; // the badge will do
+  if (!$('roundupOffer').hidden || !$('lightsOffer').hidden || !$('cannonsOffer').hidden || strikeOpen || roundupOpen || lightsOpen || cannonsOpen) return; // the badge will do
   $('strikeSub').textContent = `${n} helpers put down their tools. They want to talk!`;
   $('strikeOffer').hidden = false;
   const art = $('strikeArt').getContext('2d');
@@ -509,7 +579,7 @@ function showStrike() {
 function openTable() {
   $('strikeOffer').hidden = true;
   renderHud();
-  if (!G.striking(game).length || roundupOpen || strikeOpen || lightsOpen) return;
+  if (!G.striking(game).length || roundupOpen || strikeOpen || lightsOpen || cannonsOpen) return;
   persist();
   strikeOpen = true;
   rFrame.title = 'The Big Table';
@@ -542,6 +612,12 @@ window.addEventListener('message', (e) => {
     closeFrame();
     if (e.data.type === 'strike-done') set(G.settleStrike(game, e.data));
     else renderHud(game);
+    return;
+  }
+  if (cannonsOpen && e.data?.type === 'cannons-done') {
+    cannonsOpen = false;
+    closeFrame();
+    set(G.finishCannons(game, e.data, Date.now()));
     return;
   }
   if (lightsOpen && e.data?.type === 'lightson-done') {

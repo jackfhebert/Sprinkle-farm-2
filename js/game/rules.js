@@ -19,7 +19,7 @@
 // in so tests can control time and chance. Things the UI should react to
 // (sounds, effects) are queued in `state.events`.
 import { ISLANDS, newFarm, grow, currentIsland, progressOf, setLayout, CLASSIC_ISLANDS } from '../farmgrowth.js';
-import { disasterTick, newDisasters } from './disasters.js';
+import { disasterTick, newDisasters, shooPirates } from './disasters.js';
 import { moflinNear, moveMoflins, MOFLIN_MULT } from './moflins.js';
 export * from './moflins.js';
 import { newFactory, offerHarvest, factoryTick } from './factory.js';
@@ -180,6 +180,7 @@ export function newGame() {
     brambleTimer: BRAMBLE_ARRIVAL_TICKS[0], // ticks until a bramble may sprout
     roundup: newRoundup(), // Fox Round-Up offers (see "Fox Round-Up" below)
     lightson: newLightsOn(), // Lights On! offers (see "Lights On!" below)
+    cannons: newCannons(), // Candy Cannons, offered by the Candy Pirates (see "Candy Cannons" below)
     strikes: newStrikes(), // helper strikes, for some farmers (see "Helper strikes" below)
     disasters: newDisasters(), // the Disasters menu (see disasters.js)
     pets: 0,           // baby dinos caught after a Dino Egg (they follow the farmer)
@@ -1230,5 +1231,66 @@ export function finishLightsOn(s, result, now) {
       cleared: Boolean(s.lightson?.cleared) || ((result?.total ?? 0) > 0 && (result?.caught ?? 0) >= result.total),
     },
     events: [...s.events, { type: 'lightsonReward', gold, caught: result?.caught ?? 0, total: result?.total ?? 0 }],
+  };
+}
+
+// ---- Candy Cannons ------------------------------------------------------------------
+// When the Candy Pirates disaster starts, a card offers Candy Cannons
+// (cannon-lab.html, in a frame over the farm, which waits): fire back at
+// their galleon from the island. Yes sends the pirates off the farm; Not now
+// leaves the disaster to play out as usual. Winning pays gold by stars and
+// opens the next of its levels for this farm; losing costs nothing.
+
+/** How many levels Candy Cannons has (js/cannonlab/round.js LEVELS). */
+export const CANNONS_LEVELS = 4;
+/** Reward: this many harvests of your current crop per star (1 to 3 for a win). */
+export const CANNONS_PER_STAR = 15;
+
+export function newCannons() {
+  return { played: 0, level: 0, offer: null };
+}
+
+/** The level this farm plays next: the first one it hasn't beaten yet (the last, once all are). */
+export const cannonsLevel = (s) => Math.max(0, Math.min(CANNONS_LEVELS - 1, s.cannons?.level ?? 0));
+
+/** Yes, fire the cannons: the pirates leave the farm for the sea battle. */
+export function acceptCannons(s, now) {
+  const offer = s.cannons?.offer;
+  if (!offer) return s;
+  const s2 = shooPirates(s);
+  return { ...s2, cannons: { ...s2.cannons, offer: null, playing: { island: offer.island, at: now } } };
+}
+
+/** Not now: the pirates stay, and it's tap-the-ship as usual. */
+export function declineCannons(s) {
+  if (!s.cannons?.offer) return s;
+  return { ...s, cannons: { ...s.cannons, offer: null } };
+}
+
+/** Gold for a Candy Cannons win: scales with the farm (your current crop and Plow). */
+export function cannonsReward(s, { won = false, stars = 0 } = {}) {
+  if (!won) return 0;
+  const n = Math.max(1, Math.min(3, Math.floor(stars) || 1));
+  return Math.round(harvestValue(activeCrop(s), s.plowLevel) * CANNONS_PER_STAR * n);
+}
+
+/**
+ * Back from Candy Cannons. result: { won, why, stars, level }. A win pays,
+ * counts as beating the pirates, and opens the next level.
+ */
+export function finishCannons(s, result, now) {
+  const c = s.cannons ?? newCannons();
+  const won = result?.won === true;
+  const gold = cannonsReward(s, result ?? {});
+  const level = cannonsLevel(s);
+  const next = won && (result?.level ?? level) >= level ? Math.min(CANNONS_LEVELS - 1, level + 1) : level;
+  const beaten = won ? { ...s.disasters.beaten, pirates: (s.disasters.beaten.pirates || 0) + 1 } : s.disasters.beaten;
+  void now;
+  return {
+    ...s,
+    gold: s.gold + gold,
+    cannons: { ...c, offer: null, playing: null, played: (c.played ?? 0) + 1, level: next },
+    disasters: { ...s.disasters, beaten },
+    events: [...s.events, { type: 'cannonsReward', gold, won, why: result?.why ?? null, stars: won ? Math.max(1, Math.min(3, result?.stars || 1)) : 0 }],
   };
 }

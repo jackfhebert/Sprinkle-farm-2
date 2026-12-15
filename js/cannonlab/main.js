@@ -15,6 +15,15 @@ for (const ev of ['contextmenu', 'dragstart']) {
 
 const params = new URLSearchParams(location.search);
 
+// Embedded in the farm game (play.html opens us in a frame when the Candy
+// Pirates turn up): one round at the farm's level, then "Back to the farm"
+// hands the result to the farm, which pays. Standalone, it's the free-play
+// prototype page with its own levels.
+const embedded = params.has('embed') && window.parent !== window;
+function backToFarm(result) {
+  window.parent.postMessage({ type: 'cannons-done', ...result }, location.origin);
+}
+
 // ---- Progress: which levels are open, and the best stars on each ----------------------
 
 const SAVE_KEY = 'sprinkle-cannon-lab';
@@ -65,7 +74,7 @@ resize();
 
 // ---- The round --------------------------------------------------------------------------------
 
-let level = Math.min(R.LEVELS.length - 1, Number(params.get('level')) || 0);
+let level = Math.max(0, Math.min(R.LEVELS.length - 1, Number(params.get('level')) || 0));
 let round = R.newRound(Math.random, level);
 let playing = false;
 let endAt = 0;
@@ -84,6 +93,15 @@ function start(i = level) {
 }
 
 function showLevels() {
+  if (embedded) {
+    // The farm picks the level: just a start button.
+    $('levels').hidden = true;
+    $('startBtn').hidden = false;
+    $('startBtn').textContent = playing ? 'Back to the battle' : `Fire away! (${R.LEVELS[level].name})`;
+    $('end').hidden = true;
+    $('intro').hidden = false;
+    return;
+  }
   const box = $('levels');
   box.replaceChildren(...R.LEVELS.map((L, i) => {
     const b = document.createElement('button');
@@ -105,6 +123,20 @@ function showLevels() {
   $('intro').hidden = false;
 }
 $('levelsBtn').onclick = showLevels;
+// (Opened again from ? mid-round, it only closes: one round per visit.)
+$('startBtn').onclick = () => { if (playing) $('intro').hidden = true; else start(level); };
+let result = null; // the round's result, once it's over (embedded)
+$('toFarmBtn').onclick = () => backToFarm(result ?? { won: false, why: 'left', stars: 0, level });
+if (embedded) {
+  document.body.classList.add('embedded');
+  for (const id of ['restartBtn', 'levelsBtn', 'againBtn', 'nextBtn']) $(id).hidden = true;
+  $('toFarmBtn').hidden = false;
+  $('homeBtn').removeAttribute('href');
+  // Leaving early: the pirates sail off, and nothing is lost.
+  $('homeBtn').onclick = (e) => { e.preventDefault(); backToFarm(result ?? { won: false, why: 'left', stars: 0, level }); };
+  const island = params.get('island');
+  if (island) document.title = `Candy Pirates at ${island} island!`;
+}
 $('helpBtn').onclick = () => { if ($('end').hidden) showLevels(); $('helpBtn').blur(); };
 $('againBtn').onclick = () => start(level);
 $('nextBtn').onclick = () => start(level + 1);
@@ -186,7 +218,8 @@ function handle(e) {
 
 function finish(e) {
   const sum = R.summary(round);
-  if (sum.won) {
+  result = { won: sum.won, why: e.why, stars: sum.stars, level };
+  if (sum.won && !embedded) {
     progress.best[level] = Math.max(progress.best[level] ?? 0, sum.stars);
     saveProgress();
   }
@@ -200,7 +233,8 @@ function finish(e) {
   $('endTitle').textContent = TITLES[e.why];
   $('endLine').textContent = LINES[e.why] + (sum.won ? ` (${sum.shots} shots, ${sum.turns} turns)` : '');
   $('endStars').innerHTML = sum.won ? `${'★'.repeat(sum.stars)}<i>${'★'.repeat(3 - sum.stars)}</i>` : '';
-  $('nextBtn').hidden = !sum.won || level >= R.LEVELS.length - 1;
+  $('nextBtn').hidden = embedded || !sum.won || level >= R.LEVELS.length - 1;
+  if (embedded) $('endLine').textContent += sum.won ? ' Your farm gets a reward!' : ' Nothing is lost on the farm.';
   $('againBtn').textContent = sum.won ? 'Play again' : 'Try again';
   endAt = performance.now() + (e.why === 'sunk' ? 3200 : 2400);
   status(sum.won ? 'You did it!' : 'Arr! They got you this time', 2400);
@@ -272,7 +306,7 @@ function frame(now) {
 buildAmmo();
 hud();
 showLevels();
-if (params.has('play')) start(level);
+if (params.has('play') && !embedded) start(level);
 requestAnimationFrame(frame);
 document.addEventListener('visibilitychange', () => { last = performance.now(); });
 

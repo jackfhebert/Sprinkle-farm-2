@@ -150,6 +150,11 @@ Live at **https://jackfhebert.github.io/Sprinkle-farm-2/**, published from
   stops the ship. Sink it, or hold it off until the tide turns. Four
   levels, unlocked one by one (`?all` opens them all, `?level=2&play`
   starts one).
+  On the farm, the Candy Pirates disaster asks "Fire the cannons?". Yes
+  sends the pirates off the farm (their gumballs are tidied) and opens
+  Candy Cannons over the farm, which waits, at that farm's level; "Not
+  now" leaves the disaster as usual. A win pays 15 harvests of your
+  current crop per star and opens the next level; losing costs nothing.
 - **The Big Table** (`strike-lab.html`): helper strikes, as a haggle,
   Monkey Island style. Pick what to say from a short list of lines (never
   more than 4; some open a smaller list, and you can tap a helper to talk to
@@ -297,7 +302,7 @@ art-lab.html         art lab
 fox-lab.html         Fox Round-Up prototype
 strike-lab.html      The Big Table (helper strike haggling; the farm opens it too)
 lights-on.html       Lights On! (the burglars' 3D bonus game; the farm opens it too)
-cannon-lab.html      Candy Cannons (artillery against the pirates; prototype)
+cannon-lab.html      Candy Cannons (artillery against the pirates; the farm opens it too)
 js/version.js        APP_VERSION, shown on screen
 js/game/             the game: rules.js (pure rules), save.js (autosave),
                      camera.js (pan/zoom maths), render.js (2.5D drawing

@@ -116,7 +116,26 @@ export function startDisaster(s, kind, now, rng = Math.random) {
     const pad = Math.max(2, Math.ceil((MONSTER_WALK - (b.maxX - b.minX)) / 2));
     disaster = { kind, island, t: 0, x: b.minX - pad, y, toX: b.maxX + pad, fed: 0, squished: 0 };
   }
-  return { ...s, tiles, events, disasters, disaster };
+  // The Candy Pirates come with an offer: fire back from the candy cannon
+  // (Candy Cannons, cannon-lab.html, in a frame over the farm).
+  let cannons = s.cannons;
+  if (kind === 'pirates') {
+    cannons = { ...(s.cannons ?? { played: 0, level: 0 }), offer: { island } };
+    events.push({ type: 'cannons', island });
+  }
+  return { ...s, tiles, events, disasters, disaster, cannons };
+}
+
+/**
+ * Yes, fire the cannons: the pirates sail off the farm to meet you at sea
+ * (no banner, no bonus here: Candy Cannons pays its own), and their
+ * gumballs are tidied away.
+ */
+export function shooPirates(s) {
+  const d = s.disaster;
+  if (d?.kind !== 'pirates') return s;
+  const left = Object.values(s.tiles).filter((t) => t.mess && ISLAND_OF.get(key(t.x, t.y)) === d.island);
+  return { ...s, tiles: clearMess(s.tiles, left), disaster: null };
 }
 
 function endDisaster(s, beaten, extra = {}) {
@@ -125,6 +144,8 @@ function endDisaster(s, beaten, extra = {}) {
   return {
     ...s,
     disaster: null,
+    // Pirates gone before anyone answered: the Candy Cannons offer goes with them.
+    cannons: d.kind === 'pirates' && s.cannons?.offer ? { ...s.cannons, offer: null } : s.cannons,
     disasters: { ...s.disasters, beaten: beatenCounts },
     events: [...s.events, { type: 'disasterOver', kind: d.kind, beaten, ...spotOf(d), ...extra }],
   };

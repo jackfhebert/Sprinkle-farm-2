@@ -4,7 +4,7 @@
 // so they carry on growing while the game is closed. Version 1 saves from
 // before M5 load fine: the newer fields (collection, crop pick, sound,
 // brambles, golden crops) just take their defaults.
-import { newGame, makeHelper, TILE, ISLAND_OF, CROP_ORDER, GROW_MS, DISASTERS, PROP_IDS, MOFLIN_COLORS, MOFLIN_PER_COLOR, MOFLIN_ISLANDS, key } from './rules.js';
+import { newGame, makeHelper, TILE, ISLAND_OF, CROP_ORDER, GROW_MS, DISASTERS, PROP_IDS, MOFLIN_COLORS, MOFLIN_PER_COLOR, MOFLIN_ISLANDS, CANNONS_LEVELS, key } from './rules.js';
 import { ISLANDS, LAYOUT, newFarm, grow } from '../farmgrowth.js';
 import { readFactory } from './factory.js';
 
@@ -42,6 +42,7 @@ export function serialize(s, now) {
     brambleTimer: s.brambleTimer,
     roundup: s.roundup ? { groups: s.roundup.groups, every: s.roundup.every, restUntil: s.roundup.restUntil, played: s.roundup.played } : undefined,
     lightson: s.lightson ? { burglars: s.lightson.burglars, every: s.lightson.every, restUntil: s.lightson.restUntil, played: s.lightson.played, cleared: s.lightson.cleared || undefined } : undefined,
+    cannons: s.cannons?.played || s.cannons?.level ? { played: s.cannons.played, level: s.cannons.level } : undefined,
     pets: s.pets || undefined,
     moflins: s.moflins?.length ? s.moflins.map((m) => [m.color, m.x, m.y]) : undefined,
     factory: s.factory?.on || s.factory?.done ? { ...s.factory, order: undefined } : undefined,
@@ -108,6 +109,13 @@ export function deserialize(text) {
       restUntil: num(data.lightson.restUntil, 0, 0),
       played: Math.floor(num(data.lightson.played, 0, 0)),
       cleared: data.lightson.cleared === true,
+    };
+  }
+  if (data.cannons && typeof data.cannons === 'object') {
+    s.cannons = {
+      ...s.cannons,
+      played: Math.floor(num(data.cannons.played, 0, 0)),
+      level: Math.min(CANNONS_LEVELS - 1, Math.floor(num(data.cannons.level, 0, 0))),
     };
   }
   if (data.roundup && typeof data.roundup === 'object') {
