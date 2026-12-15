@@ -249,12 +249,13 @@ function tapAt(x, y) {
 // The little yard: a tap acts straight away. The big farm: a drag looks
 // round (side to side), so a tap acts when the finger lifts without having
 // dragged.
-const DRAG_PX = 12;
-let press = null;       // { id, x, y, lastX, dragging }
+// (Little fingers wobble: a quick tap that slides a bit is still a tap.)
+const DRAG_PX = 24, QUICK_MS = 300, QUICK_PX = 45;
+let press = null;       // { id, x, y, lastX, at, dragging }
 canvas.addEventListener('pointerdown', (e) => {
   if (level !== 2) { tapAt(e.clientX, e.clientY); return; }
   if (press) return;
-  press = { id: e.pointerId, x: e.clientX, y: e.clientY, lastX: e.clientX, dragging: false };
+  press = { id: e.pointerId, x: e.clientX, y: e.clientY, lastX: e.clientX, at: performance.now(), dragging: false };
   canvas.setPointerCapture?.(e.pointerId);
 });
 canvas.addEventListener('pointermove', (e) => {
@@ -268,8 +269,9 @@ canvas.addEventListener('pointermove', (e) => {
 });
 function release(e, tap) {
   if (!press || e.pointerId !== press.id) return;
+  const quick = performance.now() - press.at < QUICK_MS && Math.hypot(e.clientX - press.x, e.clientY - press.y) < QUICK_PX;
   if (press.dragging) world?.lookHold(false);
-  else if (tap) tapAt(press.x, press.y);
+  if (tap && (!press.dragging || quick)) tapAt(press.x, press.y);
   press = null;
 }
 canvas.addEventListener('pointerup', (e) => release(e, true));

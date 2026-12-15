@@ -105,7 +105,10 @@ Live at **https://jackfhebert.github.io/Sprinkle-farm-2/**, published from
   keys; "Turn round" goes back any time). The view turns into a bend, or
   the way picked, a few steps before the corner. Dragging looks round side
   to side (the view drifts back ahead once let go); on the big farm a tap
-  acts when the finger lifts without having dragged.
+  acts when the finger lifts without having dragged (a quick tap that
+  slides a little still counts). A burglar you can see can be tapped:
+  out and about (even between the corn plants, or far off in the mist as
+  long as he can still be made out), or peeking out of his hiding spot.
   Between the paths are fields of candy corn taller than the farmer, so you
   only see down the lanes (and can't tap through the corn), and a few open
   meadows. There's a hiding spot by every path (27), a fence, farmhouses

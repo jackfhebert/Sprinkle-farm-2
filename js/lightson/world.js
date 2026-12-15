@@ -1112,6 +1112,7 @@ export function createWorld(canvas, { level = 1 } = {}) {
   // ---- The big farm: trees beyond the fields, flowers by the path, and fog banks --------
   const puffs = [];
   const walls = []; // the corn: taps don't go through it
+  const cornMeshes = []; // (and the plants themselves, to see if a burglar shows between them)
   let fogK = 0;
   if (BIG) {
     // Gumdrop trees in the dark beyond the crops and past the fence ends.
@@ -1222,6 +1223,7 @@ export function createWorld(canvas, { level = 1 } = {}) {
         inst.castShadow = !touch;
         inst.receiveShadow = true;
         scene.add(inst);
+        cornMeshes.push(inst);
         // An invisible wall inside it: taps don't go through the corn. (Kept
         // back from every path, so it never stands on one.)
         let m = 3.5;
@@ -1931,43 +1933,59 @@ export function createWorld(canvas, { level = 1 } = {}) {
   // ---- Taps ---------------------------------------------------------------------------
 
   const ray = new THREE.Raycaster();
-  const behind = new THREE.Raycaster();
   const tmpV = new THREE.Vector3();
   const ndc = new THREE.Vector2();
   /** What's under a tap at (px, py) in CSS pixels: a burglar in the open, or a spot. */
   /** On the big farm, taps only reach what you can see through the fog. */
   const tapReach = () => (BIG ? scene.fog.far * 0.7 : Infinity);
+  // A burglar can be tapped as far off as he can still be made out in the
+  // fog (further than a spot: he's what you're looking for).
+  const burglarReach = () => (BIG ? scene.fog.near + (scene.fog.far - scene.fog.near) * 0.85 : Infinity);
+  const sightRay = new THREE.Raycaster();
+  /** Can we see any of him (his legs, middle or head) past the corn? If so,
+   *  a tap on him counts, wherever he's standing. */
+  function seen(b) {
+    if (!cornMeshes.length) return true;
+    for (const y of [0.5, 1.2, 1.9]) {
+      tmpV.set(b.x, y, b.z).sub(camera.position);
+      const far = tmpV.length();
+      sightRay.set(camera.position, tmpV.normalize());
+      sightRay.far = Math.max(0, far - 0.5);
+      if (!sightRay.intersectObjects(cornMeshes, false).length) return true;
+    }
+    return false;
+  }
+  // Who can be tapped: anyone out and about, and anyone peeking out of a
+  // hiding spot (a tap on him counts as a tap on his spot).
+  const tappable = (b) => inTheOpen(b) || (b.state === 'hide' && b.tell?.kind === 'peek');
   function hitTest(round, px, py) {
     ndc.set((px / W) * 2 - 1, -(py / H) * 2 + 1);
     ray.setFromCamera(ndc, camera);
+    const reach = burglarReach();
+    const near = (b) => Math.hypot(b.x - camera.position.x, b.z - camera.position.z) <= reach;
+    // A burglar we can see: a tap on him counts, even standing in the corn.
+    const them = round.burglars.filter((b) => tappable(b) && near(b));
+    ray.far = reach;
+    const hits = ray.intersectObjects(them.map((b) => burglars.get(b.id)?.hit).filter(Boolean), false);
+    for (const h of hits) {
+      const b = them.find((x) => x.id === h.object.userData.burglar);
+      if (b && seen(b)) return { kind: 'burglar', id: b.id };
+    }
     ray.far = tapReach();
-    // Nothing behind the corn can be tapped.
+    // Nothing else behind the corn can be tapped.
     const wall = walls.length ? ray.intersectObjects(walls, false)[0] : null;
     if (wall) ray.far = Math.min(ray.far, wall.distance);
-    const open = round.burglars.filter(inTheOpen).map((b) => burglars.get(b.id)?.hit).filter(Boolean);
-    const hb = ray.intersectObjects(open, false)[0];
-    if (hb) return { kind: 'burglar', id: hb.object.userData.burglar };
     const hc = ray.intersectObjects([...critters.values()].map((v) => v.hit), false)[0];
     if (hc) return { kind: 'critter', id: hc.object.userData.critter };
-    // A near miss on a burglar in the open still counts: little hands are wobbly.
-    const reach = Math.max(70, Math.min(W, H) * 0.08);
-    let best = null, bestD = reach;
-    for (const b of round.burglars.filter(inTheOpen)) {
-      const v = burglars.get(b.id);
-      if (!v) continue;
-      if (Math.hypot(b.x - camera.position.x, b.z - camera.position.z) > tapReach()) continue; // lost in the fog
-      if (walls.length) {
-        // Hidden in the corn?
-        tmpV.set(b.x, 0.9, b.z).sub(camera.position);
-        const far = tmpV.length();
-        behind.set(camera.position, tmpV.normalize());
-        behind.far = far;
-        if (behind.intersectObjects(walls, false).length) continue;
-      }
-      tmpV.set(b.x, 0.9, b.z).project(camera);
+    // A near miss on a burglar still counts: little hands are wobbly.
+    const miss = Math.max(70, Math.min(W, H) * 0.08);
+    let best = null, bestD = miss;
+    for (const b of them) {
+      if (!burglars.get(b.id)) continue;
+      tmpV.set(b.x, 1.1, b.z).project(camera);
       if (tmpV.z > 1) continue; // behind us
       const d = Math.hypot((tmpV.x + 1) / 2 * W - px, (1 - tmpV.y) / 2 * H - py);
-      if (d < bestD) { bestD = d; best = b; }
+      if (d < bestD && seen(b)) { bestD = d; best = b; }
     }
     if (best) return { kind: 'burglar', id: best.id };
     const hs = ray.intersectObjects(spots.map((s) => s.hitBox), false)[0];
