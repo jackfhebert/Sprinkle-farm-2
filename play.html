@@ -125,7 +125,10 @@ button:focus-visible,summary:focus-visible{outline:3px solid #d97706;outline-off
 .menu .disasters b{font:800 17px "Baloo 2",system-ui,sans-serif;color:#b45309}
 .menu #disasterBtns{display:flex;flex-direction:column;gap:6px}
 .menu #disasterBtns h4{margin:6px 0 0;font:800 14px "Baloo 2",system-ui,sans-serif;color:#92400e}
-.menu #disasterBtns .dgroup{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.menu #disasterBtns .dgroup{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:6px}
+/* A wide menu: more disasters on a row, less scrolling. (Its own buttons keep their size.) */
+.menu .panel{width:min(760px,calc(100vw - 32px));box-sizing:border-box}
+.menu .panel > button{align-self:flex-start;min-width:240px}
 .menu #disasterBtns button{display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:0;padding:6px 10px;min-height:52px;text-align:left;font-size:14px;line-height:1.15}
 .menu #disasterBtns button:disabled{opacity:.5;cursor:default}
 .menu .disasters .beaten{font-size:12px;color:#15803d;font-weight:800}
