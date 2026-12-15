@@ -29,14 +29,20 @@ export function early(ctx, p, t, color, until) {
   sprout(ctx, p, color, until);
 }
 
-/** Twinkles scattered around a ripe crop. */
+/**
+ * Now-and-then twinkles round a ripe crop: each one flashes briefly and then
+ * rests, so a whole field of ripe crops shimmers instead of glittering nonstop.
+ */
 export function readySparkles(ctx, t, top, w, n = 3, color = '#ffffff') {
-  for (let i = 0; i < n; i++) {
-    const ph = t * 2.2 + i * 2.1;
-    const cyc = Math.floor(ph / Math.PI);
+  for (let i = 0; i < Math.min(n, 2); i++) {
+    const ph = t * 1.6 + i * 2.9 + top * 0.37;
+    const cyc = Math.floor(ph / (Math.PI * 2));
+    const k = Math.max(0, Math.sin(ph)) ** 4;
+    if (k < 0.05) continue;
     const x = Math.sin(i * 7.3 + cyc * 1.7) * w;
     const y = top + Math.cos(i * 3.1 + cyc) * w * 0.5;
-    sparkle(ctx, x, y, 4, ph, color);
+    // sparkle() pulses with sin(t); pass π/2 so its size is just k.
+    sparkle(ctx, x, y, 4.2 * k, Math.PI / 2, color);
   }
 }
 

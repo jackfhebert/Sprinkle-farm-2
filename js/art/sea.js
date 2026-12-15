@@ -8,6 +8,7 @@
 // outlines, soft shadows.
 import { CANDY, EARTH, SPRINKLES } from './palette.js';
 import { ball, outline, litFill, shade, mix, rrect, gloss, sparkle, hash } from './kit.js';
+import { drawGalleon } from './disasters3.js';
 
 const TAU = Math.PI * 2;
 
@@ -109,11 +110,9 @@ export function drawVisitor(ctx, kind, x, y, s, t, dir = 1) {
 }
 
 // ---- The pirate ship -----------------------------------------------------------
-// A jolly candy pirate ship: a chocolate hull with a caramel stripe,
-// peppermint-striped sails and a bubblegum flag with a heart on it.
+// A jolly candy galleon (drawn in disasters3.js, shared with the Candy Pirates).
 
 function drawShip(ctx, t) {
-  const rock = Math.sin(t * 1.4) * 0.05;
   ripples(ctx, 0, 0, 62, t);
   // Wake behind it.
   ctx.fillStyle = rgba('#ffffff', 0.45);
@@ -123,86 +122,11 @@ function drawShip(ctx, t) {
     ctx.ellipse(-70 - q * 60, 2 + q * 2, 8 * (1 - q) + 2, 3 * (1 - q) + 1, 0, 0, TAU);
     ctx.fill();
   }
+  // The same candy galleon the Candy Pirates sail, minus the cannon: just passing by.
   ctx.save();
-  ctx.rotate(rock);
-  ctx.translate(0, Math.sin(t * 2) * 2);
-  // Masts.
-  for (const [mx, mh] of [[-14, 96], [24, 78]]) {
-    ctx.fillStyle = litFill(ctx, mx, -mh / 2, 6, CANDY.caramel);
-    rrect(ctx, mx - 2.5, -mh - 6, 5, mh, 2);
-    ctx.fill();
-    outline(ctx, CANDY.caramel, 1.2);
-  }
-  // Sails: peppermint stripes, bellied out by the wind.
-  const sail = (mx, top, bot, wid) => {
-    ctx.save();
-    ctx.beginPath();
-    ctx.moveTo(mx - wid / 2, top);
-    ctx.quadraticCurveTo(mx + wid * 0.15, (top + bot) / 2, mx - wid / 2, bot);
-    ctx.lineTo(mx + wid / 2, bot);
-    ctx.quadraticCurveTo(mx + wid * 0.85, (top + bot) / 2, mx + wid / 2, top);
-    ctx.closePath();
-    ctx.fillStyle = '#ffffff';
-    ctx.fill();
-    ctx.clip();
-    ctx.fillStyle = CANDY.cherry;
-    for (let k = 0; k < 5; k++) ctx.fillRect(mx - wid, top + k * ((bot - top) / 5) + (bot - top) / 10, wid * 2, (bot - top) / 10);
-    ctx.restore();
-    ctx.beginPath();
-    ctx.moveTo(mx - wid / 2, top);
-    ctx.quadraticCurveTo(mx + wid * 0.15, (top + bot) / 2, mx - wid / 2, bot);
-    ctx.lineTo(mx + wid / 2, bot);
-    ctx.quadraticCurveTo(mx + wid * 0.85, (top + bot) / 2, mx + wid / 2, top);
-    ctx.closePath();
-    outline(ctx, CANDY.cherry, 1.3);
-  };
-  sail(-14, -92, -30, 40);
-  sail(24, -74, -30, 32);
-  // Flag: bubblegum, with a heart, flapping.
-  const flap = Math.sin(t * 6) * 3;
-  ctx.beginPath();
-  ctx.moveTo(-12, -102);
-  ctx.quadraticCurveTo(0, -106 + flap, 12, -100 + flap * 0.5);
-  ctx.lineTo(12, -88 + flap * 0.5);
-  ctx.quadraticCurveTo(0, -94 + flap, -12, -90);
-  ctx.closePath();
-  ctx.fillStyle = CANDY.bubblegum;
-  ctx.fill();
-  outline(ctx, CANDY.bubblegum, 1.2);
-  ctx.fillStyle = CANDY.strawberry;
-  ctx.beginPath();
-  ctx.arc(-2, -97 + flap * 0.6, 2.4, 0, TAU);
-  ctx.arc(2, -97 + flap * 0.6, 2.4, 0, TAU);
-  ctx.moveTo(-4.2, -96 + flap * 0.6);
-  ctx.lineTo(0, -91 + flap * 0.6);
-  ctx.lineTo(4.2, -96 + flap * 0.6);
-  ctx.fill();
-  // Hull: chocolate, curving up at both ends, with a caramel stripe.
-  ctx.beginPath();
-  ctx.moveTo(-62, -30);
-  ctx.lineTo(56, -30);
-  ctx.quadraticCurveTo(70, -32, 66, -42);
-  ctx.quadraticCurveTo(60, -10, 38, 4);
-  ctx.lineTo(-42, 4);
-  ctx.quadraticCurveTo(-58, -6, -62, -30);
-  ctx.closePath();
-  ctx.fillStyle = litFill(ctx, 0, -14, 60, CANDY.chocolate);
-  ctx.fill();
-  outline(ctx, CANDY.chocolate, 1.6);
-  ctx.save();
-  ctx.clip();
-  ctx.fillStyle = CANDY.caramel;
-  ctx.fillRect(-70, -24, 150, 6);
-  // Portholes.
-  for (const px of [-30, -6, 18]) ball(ctx, px, -11, 4.5, CANDY.vanilla, { line: 1.1 });
+  ctx.scale(0.72, 0.72);
+  drawGalleon(ctx, t, { cannon: false });
   ctx.restore();
-  gloss(ctx, -20, -18, 26, 0.35);
-  ctx.restore();
-  // The sea laps over the bottom of the hull.
-  ctx.fillStyle = rgba(SEA.mid, 0.85);
-  ctx.beginPath();
-  ctx.ellipse(-2, 4, 58, 6, 0, 0, TAU);
-  ctx.fill();
 }
 
 // ---- The whale -------------------------------------------------------------------

@@ -69,6 +69,18 @@ export function drawPirates3(ctx, x, y, s0, t, opts = {}) {
   ctx.scale(s, s);
   seaAround(ctx, t);
   ctx.scale(dir, 1);
+  drawGalleon(ctx, t, { hit, fire });
+  ctx.restore();
+  meter(ctx, x, y + 22 * s0, s0, opts.hits ?? 0, opts.need ?? 8, CANDY.cherry);
+}
+
+/**
+ * The candy galleon itself, waterline at (0, 0), bow to the right, in local
+ * units (about 190 wide): the Candy Pirates' ship, and the one that sails by.
+ * opts: { hit, fire, cannon (default true) }
+ */
+export function drawGalleon(ctx, t, { hit = 0, fire = 0, cannon: gun = true } = {}) {
+  ctx.save();
   ctx.rotate(Math.sin(t * 1.4) * 0.04 + Math.sin(hit * 14) * hit * 0.12);
   ctx.translate(0, Math.sin(t * 2) * 2);
   rigging(ctx);
@@ -82,9 +94,8 @@ export function drawPirates3(ctx, x, y, s0, t, opts = {}) {
   crowsNest(ctx, -6, -162, t);
   hull(ctx, t);
   captain(ctx, -60, -54, t, hit);
-  cannon(ctx, 50, -40, fire);
+  if (gun) cannon(ctx, 50, -40, fire);
   ctx.restore();
-  meter(ctx, x, y + 22 * s0, s0, opts.hits ?? 0, opts.need ?? 8, CANDY.cherry);
 }
 
 /** The galleon is drawn bigger than the sea visitors' ship, so it's scaled down to match. */
