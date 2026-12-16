@@ -5,7 +5,7 @@ import { createScene, drawThing, drawGumBall, drawSpaceThing } from '../js/gumla
 import { fakeCtx } from './fake-ctx.js';
 
 /** Roll with the robot player; returns the events. */
-function play(s, secs = 200) {
+function play(s, secs = 400) {
   const ev = [];
   for (let i = 0; i < secs * 60 && s.phase === 'run'; i++) {
     G.autoplay(s);
@@ -24,7 +24,8 @@ test('every level can be finished by the robot player, in a good time for a kid'
     const want = i === G.LEVELS.length - 1 ? 'galaxy' : L.goal === G.PLANET_GOAL ? 'planet' : 'goal';
     assert.ok(ev.some((e) => e.type === want), L.name);
     assert.equal(G.inSpace(s), !!L.space, L.name);
-    assert.ok(s.t > 15 && s.t < 120, `${L.name} takes ${s.t.toFixed(1)}s`);
+    // About two minutes each: long enough to grow a lot, short enough for a kid.
+    assert.ok(s.t > 50 && s.t < 300, `${L.name} takes ${s.t.toFixed(1)}s`);
     assert.ok(G.stars(s) >= 1);
     assert.ok(L.say.length < 45);
   }
@@ -103,7 +104,7 @@ test('sizes read nicely', () => {
   assert.equal(G.sizeText(250), '50 cm');
   assert.equal(G.sizeText(1500), '3.0 m');
   assert.equal(G.sizeText(G.PLANET_GOAL), '300 m');
-  assert.equal(G.sizeText(G.GALAXY_GOAL), '200 km');
+  assert.equal(G.sizeText(G.GALAXY_GOAL), '300 km');
 });
 
 test('rolling turns the ball, and what is stuck on turns with it', () => {
@@ -116,6 +117,26 @@ test('rolling turns the ball, and what is stuck on turns with it', () => {
   while (s.x < (Math.PI / 2) * s.r) G.step(s, 1 / 240);
   const [x, y, z] = G.stuckAt(s, st);
   assert.ok(x > 0.95 && Math.abs(y) < 0.01 && Math.abs(z) < 0.2, `at ${x.toFixed(2)},${y.toFixed(2)},${z.toFixed(2)}`);
+});
+
+test('boxed in by big things, the gum squishes and squeezes out', () => {
+  const s = G.newRound(0);
+  s.world.picked = { has: () => false, add() {} };
+  // A ring of candy canes too big to roll up, with gaps narrower than the ball.
+  const ring = [];
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2;
+    ring.push({ id: `r${i}`, tier: 9, kind: 'cane', x: Math.cos(a) * 50, y: Math.sin(a) * 50, s: 18, v: 0 });
+  }
+  const gap = Math.hypot(ring[0].x - ring[1].x, ring[0].y - ring[1].y) / 2;
+  assert.ok(gap < s.r + 18 * G.SOLID, 'too narrow to roll through');
+  // The ring is the whole world (every cell of its tier holds it; nothing else anywhere).
+  s.world.cells = { get: (k) => (k.startsWith('9,') ? ring : []), set() {}, size: 0, clear() {} };
+  // Push towards a gap, like a kid would.
+  G.setAim(s, Math.cos(Math.PI / 8), Math.sin(Math.PI / 8));
+  for (let i = 0; i < 60 * 12 && Math.hypot(s.x, s.y) < 70; i++) G.step(s, 1 / 60);
+  assert.ok(Math.hypot(s.x, s.y) >= 70, `got out to ${Math.hypot(s.x, s.y).toFixed(0)} mm`);
+  assert.ok(s.squish > 0);
 });
 
 test('Free Roll floats off into space once the planet is rolled up, and keeps going', () => {

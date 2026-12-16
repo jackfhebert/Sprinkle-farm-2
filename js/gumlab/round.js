@@ -83,7 +83,7 @@ export const ABSORB = 0.68;
 /** Things smaller than this share of the ball are too tiny to bother with (or draw). */
 export const TINY = 0.045;
 /** Growing: the ball's area goes up by this share of each thing's area. */
-export const GROW = 0.12;
+export const GROW = 0.055;
 /** Top speed: this many ball-radii a second, so it feels the same at every size. */
 export const SPEED = 3.4;
 export const ACCEL = 6;         // how quickly it gets up to speed (and slows down)
@@ -92,6 +92,12 @@ export const PICK_REACH = 0.7;
 /** ...and something too big stops the ball at this share of its size. */
 export const SOLID = 0.9;
 export const BUMP_SECS = 0.5;   // no new bump sound for this long
+/**
+ * Boxed in? After this long pushing on big things without rolling anything
+ * up, the gum starts to squish, so it can squeeze through gaps (it can
+ * never get stuck for good). SQUISH: how far into big things it can go.
+ */
+export const SQUISH_AFTER = 2.5, SQUISH_RATE = 0.6, SQUISH = 0.6;
 export const STUCK_SHOWN = 90;  // things drawn stuck on the ball
 
 /** The planet's radius: the world is really a sphere this big. */
@@ -99,7 +105,7 @@ export const PLANET_R = 400000; // 400 m
 /** Level 6 ends when the ball is this big: big enough to roll up the planet. */
 export const PLANET_GOAL = 150000;
 /** The last level ends when the ball is this big: big enough to roll up a galaxy. */
-export const GALAXY_GOAL = 100e6; // 100 km
+export const GALAXY_GOAL = 150e6; // 150 km
 
 /** World layout: a tier's things sit in a grid of cells this many sizes wide. */
 const CELL = 7;
@@ -111,16 +117,16 @@ const FILL = 0.62, PATCH = 3;
  * ends. par: seconds for 3 stars (a good roll; checked by the robot player).
  */
 export const LEVELS = Object.freeze([
-  { name: 'Picnic Patch', say: 'Roll over the little sweets!', start: 10, goal: 40, par: 70 },
-  { name: 'Cupcake Corner', say: 'Bigger now. Get the cupcakes!', start: 40, goal: 250, par: 60 },
-  { name: 'Gumdrop Town', say: 'Roll up a whole candy town!', start: 250, goal: 1500, par: 60 },
-  { name: 'Lollipop Woods', say: 'Trees are candy too!', start: 1500, goal: 9000, par: 70 },
-  { name: 'Candy Mountains', say: 'Look, the ground is curving!', start: 9000, goal: 50000, par: 75 },
-  { name: 'The Whole Planet', say: 'Grow big enough to roll it up!', start: 50000, goal: PLANET_GOAL, par: 45 },
-  { name: 'Star Candy Sky', say: 'Up in space! Grab the star candy.', start: PLANET_GOAL, goal: 700e3, par: 60, space: true },
-  { name: 'Comet Chase', say: 'Roll up rockets and comets!', start: 700e3, goal: 3.5e6, par: 60, space: true },
-  { name: 'Moon Hop', say: 'Moons and little planets!', start: 3.5e6, goal: 12e6, par: 60, space: true },
-  { name: 'Candy Galaxy', say: 'Planets, suns... a whole galaxy!', start: 12e6, goal: GALAXY_GOAL, par: 60, space: true },
+  { name: 'Picnic Patch', say: 'Roll over the little sweets!', start: 10, goal: 40, par: 145 },
+  { name: 'Cupcake Corner', say: 'Bigger now. Get the cupcakes!', start: 40, goal: 250, par: 150 },
+  { name: 'Gumdrop Town', say: 'Roll up a whole candy town!', start: 250, goal: 1500, par: 120 },
+  { name: 'Lollipop Woods', say: 'Trees are candy too!', start: 1500, goal: 9000, par: 140 },
+  { name: 'Candy Mountains', say: 'Look, the ground is curving!', start: 9000, goal: 30000, par: 115 },
+  { name: 'The Whole Planet', say: 'Grow big enough to roll it up!', start: 30000, goal: PLANET_GOAL, par: 110 },
+  { name: 'Star Candy Sky', say: 'Up in space! Grab the star candy.', start: PLANET_GOAL, goal: 700e3, par: 145, space: true },
+  { name: 'Comet Chase', say: 'Roll up rockets and comets!', start: 700e3, goal: 3.5e6, par: 130, space: true },
+  { name: 'Moon Hop', say: 'Moons and little planets!', start: 3.5e6, goal: 16e6, par: 125, space: true },
+  { name: 'Candy Galaxy', say: 'Planets, suns... a whole galaxy!', start: 16e6, goal: GALAXY_GOAL, par: 130, space: true },
 ]);
 /** Free roll: from a tiny gumball to the planet, then on through space, no clock. */
 export const FREE = Object.freeze({ name: 'Free Roll', say: 'Start tiny. Grow as big as a galaxy!', start: 10, goal: GALAXY_GOAL, par: Infinity });
@@ -229,6 +235,7 @@ export function newRound(index, opts = {}) {
     spin: [1, 0, 0, 0, 1, 0, 0, 0, 1], // the ball's turn (a 3x3 matrix), for drawing what's stuck on it
     stuck: [],                     // the latest things stuck on: { kind, s, v, at: [x, y, z] on the ball }
     got: 0, bumpT: 0, bumps: 0,
+    since: 0, squish: 0, touching: false, // seconds since the last roll-up; how squished; pushing on something
     top: topTier(r, realm),        // the biggest tier it can roll up so far
     phase: 'run', t: 0, events: [],
   };
@@ -257,6 +264,10 @@ export function step(s, dt) {
   if (s.phase !== 'run') return;
   s.t += dt;
   s.bumpT = Math.max(0, s.bumpT - dt);
+  s.since += dt;
+  if (s.touching && s.since > SQUISH_AFTER) s.squish = Math.min(1, s.squish + dt * SQUISH_RATE);
+  else if (!s.touching) s.squish = Math.max(0, s.squish - dt * 0.3);
+  s.touching = false;
   const top = SPEED * s.r;
   const k = Math.min(1, dt * ACCEL);
   s.vx += (s.aim.x * top - s.vx) * k;
@@ -288,10 +299,11 @@ function touch(s) {
       const d = Math.hypot(o.x - s.x, o.y - s.y);
       if (canTake(s.r, o)) {
         if (d < s.r + o.s * PICK_REACH) pick(s, o);
-      } else if (d < s.r + o.s * SOLID) {
+      } else if (d < s.r + o.s * SOLID * (1 - SQUISH * s.squish)) {
         // Too big: slide off it.
+        s.touching = true;
         const nx = d ? (s.x - o.x) / d : 1, ny = d ? (s.y - o.y) / d : 0;
-        const want = s.r + o.s * SOLID;
+        const want = s.r + o.s * SOLID * (1 - SQUISH * s.squish);
         s.x = o.x + nx * want;
         s.y = o.y + ny * want;
         const into = s.vx * nx + s.vy * ny;
@@ -313,6 +325,7 @@ function pick(s, o) {
   const w = s.world;
   w.picked.add(o.id);
   s.got++;
+  s.since = 0;
   s.r = Math.sqrt(s.r * s.r + GROW * o.s * o.s);
   // Where it sticks: the side of the ball it touched, turned into the ball's own frame.
   const d = Math.hypot(o.x - s.x, o.y - s.y) || 1;
@@ -416,6 +429,10 @@ export function autoplay(s) {
     setAim(s, Math.cos(s.wander), Math.sin(s.wander));
     return;
   }
+  // Chasing the same thing for ages (sliding round something in the way)? Give up on it.
+  if (s.target && s.target === s.chasing) {
+    if (++s.chaseT > 240) { s.skip.add(s.target.id); s.target = null; s.chaseT = 0; }
+  } else { s.chasing = s.target; s.chaseT = 0; }
   let tgt = s.target && !w.picked.has(s.target.id) && s.targetT > 0 ? s.target : null;
   s.targetT = (s.targetT ?? 0) - 1;
   if (!tgt) {

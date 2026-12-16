@@ -792,7 +792,7 @@ export function createScene() {
           ctx.beginPath(); ctx.arc(cx, cy - rp * 0.92, rp * (1.1 + g.t * 0.9), 0, TAU);
           ctx.strokeStyle = rgba(CANDY.lemon, 1 - g.t / 0.8); ctx.lineWidth = 4; ctx.stroke();
         }
-        drawGumBall(ctx, cx, cy, rp, t, round, squash);
+        drawGumBall(ctx, cx, cy, rp, t, round, Math.max(squash, round.squish * 0.7));
         continue;
       }
       const fade = Math.min(1, (HALF_PI - it.p.th) / 0.06);
@@ -868,7 +868,7 @@ export function createScene() {
         ctx.strokeStyle = rgba(CANDY.lemon, Math.max(0, 1 - ring.t / 0.8)); ctx.lineWidth = 4; ctx.stroke();
       }
       ctx.save(); ctx.translate(cx, cy); glow(ctx, rp * 1.35, CANDY.bubblegum, 0.3); ctx.restore();
-      drawGumBall(ctx, cx, cy, rp, t, round, squash, true);
+      drawGumBall(ctx, cx, cy, rp, t, round, Math.max(squash, round.squish * 0.7), true);
       ballDone = true;
     };
     for (const o of things) {

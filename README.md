@@ -230,9 +230,11 @@ Live at **https://jackfhebert.github.io/Sprinkle-farm-2/**, published from
   space: star candy, space rocks, friendly aliens, rockets, comets,
   satellites, flying saucers, moons, cookie and ringed planets, candy suns
   and galaxies. Ten levels, each starting the size the last one ended
-  (2 cm up to 200 km), stars for time, plus a Free Roll from tiny all the
+  (2 cm up to 300 km, about two minutes each), stars for time, plus a Free Roll from tiny all the
   way to a galaxy with no clock (`?all`,
-  `?level=3&play`, `?demo` for a robot player).
+  `?level=3&play`, `?demo` for a robot player). If the ball is ever boxed
+  in by things too big to roll up, the gum squishes after a few seconds
+  and squeezes out through the gaps.
   On the farm, the Bubblegum Blob disaster asks "Roll it up?". Yes rolls
   the blob (and all its gum) off the farm and opens Gum Roll over the
   farm, which waits, at that farm's next level; "Not now" leaves the
