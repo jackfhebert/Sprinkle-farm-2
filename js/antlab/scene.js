@@ -356,6 +356,57 @@ function board(ctx, s, t) {
       ctx.restore();
     }
   });
+  // Candy rocks: nothing can be built on them.
+  for (const [c, r] of s.rockList ?? []) drawRock(ctx, (c + 0.5) * T, (r + 0.5) * T, T, c * 31 + r * 17, t);
+}
+
+const ROCK_CANDY = [CANDY.bubblegum, CANDY.sky, CANDY.mint, CANDY.grape, CANDY.lemon];
+
+/** A big grey boulder with rock-candy crystals poking out, filling a tile of size T. */
+export function drawRock(ctx, x, y, T, n = 0, t = 0) {
+  const k = T / 56;
+  shadow(ctx, x + 4 * k, y + 14 * k, 25 * k, 9 * k, 0.3);
+  // A lumpy outline: points round a circle, pushed in and out a bit.
+  const pts = [];
+  for (let i = 0; i < 9; i++) {
+    const a = (i / 9) * TAU - 0.3;
+    const rr = (19 + hash(n, i, 3) * 5) * k;
+    pts.push([x + Math.cos(a) * rr * 1.08, y + 2 * k + Math.sin(a) * rr * 0.86]);
+  }
+  ctx.beginPath();
+  pts.forEach(([px, py], i) => {
+    const [qx, qy] = pts[(i + 1) % pts.length];
+    if (i === 0) ctx.moveTo((px + qx) / 2, (py + qy) / 2);
+    else ctx.quadraticCurveTo(px, py, (px + qx) / 2, (py + qy) / 2);
+  });
+  ctx.quadraticCurveTo(pts[0][0], pts[0][1], (pts[0][0] + pts[1][0]) / 2, (pts[0][1] + pts[1][1]) / 2);
+  ctx.closePath();
+  const g = ctx.createLinearGradient(x - 18 * k, y - 18 * k, x + 18 * k, y + 20 * k);
+  g.addColorStop(0, mix(EARTH.stone, CANDY.cream, 0.45));
+  g.addColorStop(1, shade(EARTH.stone, 0.18));
+  ctx.fillStyle = g; ctx.fill();
+  outline(ctx, EARTH.stone, 1.8);
+  // A crack and a soft top-left shine.
+  ctx.strokeStyle = shade(EARTH.stone, 0.3); ctx.lineWidth = 1.4 * k; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(x + 6 * k, y + 14 * k); ctx.lineTo(x + 9 * k, y + 7 * k); ctx.lineTo(x + 14 * k, y + 5 * k); ctx.stroke();
+  ctx.fillStyle = rgba(CANDY.cream, 0.45);
+  ctx.beginPath(); ctx.ellipse(x - 8 * k, y - 7 * k, 7 * k, 4 * k, -0.6, 0, TAU); ctx.fill();
+  // Rock-candy crystals growing out of the top.
+  const m = 2 + Math.floor(hash(n, 9, 1) * 2);
+  for (let i = 0; i < m; i++) {
+    const col = ROCK_CANDY[Math.floor(hash(n, i, 5) * ROCK_CANDY.length)];
+    const cx = x + (-8 + i * 9 + hash(n, i, 6) * 4) * k, cy = y - 4 * k + hash(n, i, 7) * 6 * k;
+    const h = (9 + hash(n, i, 8) * 6) * k, w = 4.2 * k, tilt = (i - (m - 1) / 2) * 0.35;
+    ctx.save(); ctx.translate(cx, cy); ctx.rotate(tilt);
+    ctx.beginPath();
+    ctx.moveTo(-w, 0); ctx.lineTo(-w, -h * 0.7); ctx.lineTo(0, -h); ctx.lineTo(w, -h * 0.7); ctx.lineTo(w, 0); ctx.closePath();
+    ctx.fillStyle = col; ctx.fill();
+    outline(ctx, col, 1.4);
+    ctx.fillStyle = rgba(CANDY.cream, 0.6);
+    ctx.beginPath(); ctx.moveTo(-w * 0.6, -1 * k); ctx.lineTo(-w * 0.6, -h * 0.66); ctx.lineTo(-w * 0.1, -h * 0.86); ctx.lineTo(-w * 0.1, -1 * k); ctx.closePath(); ctx.fill();
+    ctx.restore();
+  }
+  sparkle(ctx, x - 6 * k, y - 16 * k, 3.5 * k, t * 2 + n);
 }
 
 function anthill(ctx, x, y, t, s, pile = true) {

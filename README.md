@@ -177,7 +177,10 @@ Live at **https://jackfhebert.github.io/Sprinkle-farm-2/**, published from
   getting through every wave; lose if they carry off all 10 candies. Nine
   levels (`?all`, `?level=2&play`): from level 5 the path forks, a second
   anthill turns up, or the basket sits in the middle, and each ant takes
-  its own route. On a phone held upright the board is turned on its side.
+  its own route. Every game the layout changes: the level may be mirrored,
+  and candy rocks land on some of the grass (often on the best inside
+  corners, never all of them), where nothing can be built. On a phone
+  held upright the board is turned on its side.
   On the farm, the Sugar Ants disaster asks "Build towers?". Yes sends
   the ants off the farm (dropping the crops they carry) and opens Sugar
   Ants over the farm, which waits, at that farm's level; "Not now" leaves

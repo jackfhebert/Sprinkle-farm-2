@@ -77,7 +77,9 @@ const pad = () => ({ top: $('dock').offsetHeight > 90 ? 64 : 70, bottom: $('dock
 let level = Math.max(0, Math.min(R.LEVELS.length - 1, Number(params.get('level')) || 0));
 // A phone held upright gets the board turned on its side.
 const tall = () => H > W * 1.1;
-let round = R.newRound(level, { tall: tall() });
+// Every game gets its own layout (mirrored or not, rocks somewhere new).
+const seed = () => Math.floor(Math.random() * 1e9);
+let round = R.newRound(level, { tall: tall(), seed: seed() });
 let playing = false;
 let paused = false;
 let fast = false;
@@ -86,7 +88,7 @@ let result = null;
 
 function start(i = level) {
   level = i;
-  round = R.newRound(level, { tall: tall() });
+  round = R.newRound(level, { tall: tall(), seed: seed() });
   scene.reset();
   scene.picked = null;
   playing = true;
@@ -308,6 +310,8 @@ canvas.addEventListener('pointerdown', (e) => {
     if (round.sugar < R.TOWERS[kind].cost) scene.picked = null;
   } else if (round.path.keys.has(`${c},${r}`)) {
     status('Not on the path! Build on the grass beside it', 1800);
+  } else if (R.isRock(round, c, r)) {
+    status('A rock is in the way! Build somewhere else', 1800);
   } else if (round.sugar < R.TOWERS[kind].cost) {
     status('Not enough sugar yet. Pop some ants!', 1800);
   }

@@ -18,6 +18,11 @@
 // anthill. Each ant takes one route (they take turns, unless a wave says
 // which), there and back.
 //
+// Every game the layout changes a little: the level may be mirrored (left
+// to right, top to bottom), and candy rocks land on some of the grass, where
+// nothing can be built. Rocks like the inside corners of the path (the best
+// tower spots), but never take all of them.
+//
 // World: a grid of COLS x ROWS tiles (TILE px each), x right, y down. On a
 // phone held upright the level is turned on its side (tall: ROWS x COLS).
 
@@ -31,6 +36,8 @@ export const WAVE_BONUS = 4;        // sugar for finishing a wave (+ the wave nu
 export const MAX_LEVEL = 3;
 export const BLOWN_SECS = 4;        // after a gust, an ant can't be blown back again for this long
 export const WAVE_TOUGHER = 0.15;   // each wave's ants have this much more hp than the last
+export const ROCKS = Object.freeze([2, 2, 3, 3, 4, 4, 5, 5, 6]); // rocks per level
+export const CORNER_SHARE = 0.35;   // at most this share of the inside corners get a rock
 
 /** The ants. hp, speed (px/s), sugar for popping it, candies it can carry, size. */
 export const ANTS = Object.freeze({
@@ -128,7 +135,7 @@ export const LEVELS = Object.freeze([
     ],
   },
   {
-    name: 'The Fork', sugar: 50, tough: 5.0,
+    name: 'The Fork', sugar: 50, tough: 4.6,
     paths: [
       [[0, 4], [4, 4], [4, 1], [11, 1], [11, 4], [14, 4]],
       [[0, 4], [4, 4], [4, 8], [11, 8], [11, 4], [14, 4]],
@@ -144,7 +151,7 @@ export const LEVELS = Object.freeze([
     ],
   },
   {
-    name: 'Two Anthills', sugar: 52, tough: 4.4,
+    name: 'Two Anthills', sugar: 52, tough: 3.9,
     paths: [
       [[0, 1], [7, 1], [7, 5], [14, 5]],
       [[0, 8], [10, 8], [10, 5], [14, 5]],
@@ -161,7 +168,7 @@ export const LEVELS = Object.freeze([
     ],
   },
   {
-    name: 'Three Ways', sugar: 56, tough: 5.0,
+    name: 'Three Ways', sugar: 56, tough: 4.7,
     paths: [
       [[0, 5], [3, 5], [3, 1], [12, 1], [12, 5], [14, 5]],
       [[0, 5], [14, 5]],
@@ -179,7 +186,7 @@ export const LEVELS = Object.freeze([
     ],
   },
   {
-    name: 'Both Sides', sugar: 58, tough: 3.5,
+    name: 'Both Sides', sugar: 58, tough: 3.2,
     paths: [
       [[0, 1], [13, 1], [13, 4], [8, 4]],
       [[15, 8], [2, 8], [2, 6], [8, 6], [8, 4]],
@@ -196,7 +203,7 @@ export const LEVELS = Object.freeze([
     ],
   },
   {
-    name: 'Queen\'s Return', sugar: 62, tough: 3.3,
+    name: 'Queen\'s Return', sugar: 62, tough: 3.0,
     paths: [
       [[0, 1], [7, 1], [7, 3], [11, 3], [11, 5], [14, 5]],
       [[0, 8], [7, 8], [7, 6], [11, 6], [11, 5], [14, 5]],
@@ -237,14 +244,76 @@ function walk(points) {
 /** A level's routes: [[col, row], ...] each. */
 export const routesOf = (L) => L.paths ?? [L.path];
 
+/** A small seeded random number maker (0..1), so a layout can be made again. */
+export function rng(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/**
+ * Grass tiles where rocks go: some inside corners of the path (never all of
+ * them), then tiles beside the path. Returns [[c, r], ...].
+ */
+function placeRocks(levelIndex, routeCells, keys, cols, rows, rand) {
+  const want = ROCKS[levelIndex] ?? ROCKS[ROCKS.length - 1];
+  const grass = (c, r) => c >= 0 && r >= 0 && c < cols && r < rows && !keys.has(`${c},${r}`);
+  const corners = [], seen = new Set();
+  for (const cells of routeCells) {
+    for (let i = 1; i < cells.length - 1; i++) {
+      const [pc, pr] = cells[i - 1], [c, r] = cells[i], [nc, nr] = cells[i + 1];
+      if (pc === nc || pr === nr) continue; // not a turn
+      const ic = pc + nc - c, ir = pr + nr - r;
+      const k = `${ic},${ir}`;
+      if (grass(ic, ir) && !seen.has(k)) { seen.add(k); corners.push([ic, ir]); }
+    }
+  }
+  const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const maxCorners = Math.min(want, Math.floor(corners.length * CORNER_SHARE));
+  const rocks = shuffle(corners).slice(0, maxCorners);
+  const taken = new Set([...seen]); // the free corners stay free
+  const beside = [];
+  for (let c = 0; c < cols; c++) for (let r = 0; r < rows; r++) {
+    if (!grass(c, r) || taken.has(`${c},${r}`)) continue;
+    let near = false;
+    for (let dc = -1; dc <= 1 && !near; dc++) for (let dr = -1; dr <= 1; dr++) if (keys.has(`${c + dc},${r + dr}`)) { near = true; break; }
+    if (near) beside.push([c, r]);
+  }
+  shuffle(beside);
+  // Spread them out: no two rocks side by side.
+  for (const p of beside) {
+    if (rocks.length >= want) break;
+    if (rocks.some(([c, r]) => Math.abs(c - p[0]) <= 1 && Math.abs(r - p[1]) <= 1)) continue;
+    rocks.push(p);
+  }
+  return rocks;
+}
+
+/**
+ * A new round of a level. opts: tall (phone upright: the level turned on its
+ * side); seed (a number: picks the mirroring and where the rocks go; leave it
+ * out for the level as drawn, with the same rocks every time).
+ */
 export function newRound(levelIndex = 0, opts = {}) {
-  const base = LEVELS[Math.max(0, Math.min(LEVELS.length - 1, levelIndex))];
+  levelIndex = Math.max(0, Math.min(LEVELS.length - 1, levelIndex));
+  const base = LEVELS[levelIndex];
   const tall = Boolean(opts.tall);
   const cols = tall ? ROWS : COLS, rows = tall ? COLS : ROWS;
+  const seeded = opts.seed != null;
+  const rand = rng(seeded ? opts.seed : 1 + levelIndex);
+  const flipX = opts.flipX ?? (seeded && rand() < 0.5);
+  const flipY = opts.flipY ?? (seeded && rand() < 0.5);
   const centre = ([c, r]) => ({ x: (c + 0.5) * TILE, y: (r + 0.5) * TILE });
   // Each route as a polyline through the waypoint centres, with its lengths.
   const routes = routesOf(base).map((path) => {
-    const pts = path.map(([c, r]) => (tall ? [r, c] : [c, r]));
+    const pts = path
+      .map(([c, r]) => [flipX ? COLS - 1 - c : c, flipY ? ROWS - 1 - r : r])
+      .map(([c, r]) => (tall ? [r, c] : [c, r]));
     const line = pts.map(centre);
     const seg = [0];
     for (let i = 1; i < line.length; i++) seg.push(seg[i - 1] + Math.hypot(line[i].x - line[i - 1].x, line[i].y - line[i - 1].y));
@@ -255,9 +324,13 @@ export function newRound(levelIndex = 0, opts = {}) {
   const hills = [];
   for (const rt of routes) if (!hills.some((h) => h.x === rt.points[0].x && h.y === rt.points[0].y)) hills.push(rt.points[0]);
   const first = routes[0];
+  const rockList = placeRocks(levelIndex, routes.map((rt) => rt.cells), keys, cols, rows, rand);
   return {
     levelIndex, level: base, tall, cols, rows,
     W: cols * TILE, H: rows * TILE,
+    seed: seeded ? opts.seed : null, flipX, flipY,
+    rocks: new Set(rockList.map(([c, r]) => `${c},${r}`)),
+    rockList,
     // path: every route, plus the first one's line (and every tile on any route).
     path: { routes, points: first.points, seg: first.seg, length: first.length, cells, keys },
     hill: hills[0],
@@ -308,10 +381,13 @@ export const routeLength = (s, a) => (s.path.routes[a.route ?? 0] ?? s.path.rout
 export const cellAt = (x, y) => [Math.floor(x / TILE), Math.floor(y / TILE)];
 export const towerOn = (s, c, r) => s.towers.find((t) => t.c === c && t.r === r) ?? null;
 
-/** Can a tower go on this tile? (grass, on the board, free.) */
+export const isRock = (s, c, r) => Boolean(s.rocks?.has(`${c},${r}`));
+
+/** Can a tower go on this tile? (grass, on the board, no rock, free.) */
 export function canBuildHere(s, c, r) {
   if (c < 0 || r < 0 || c >= s.cols || r >= s.rows) return false;
   if (s.path.keys.has(`${c},${r}`)) return false;
+  if (isRock(s, c, r)) return false;
   return !towerOn(s, c, r);
 }
 

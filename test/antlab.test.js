@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as R from '../js/antlab/round.js';
-import { createScene, drawAnt, drawTower, gumdrop } from '../js/antlab/scene.js';
+import { createScene, drawAnt, drawRock, drawTower, gumdrop } from '../js/antlab/scene.js';
 import { fakeCtx } from './fake-ctx.js';
 
 /** Run the current wave to its end (or give up), collecting events. */
@@ -23,8 +23,8 @@ function bestSpots(s, range = 100) {
 
 test('every level: a path from the anthill to the basket, on the board, in straight runs', () => {
   for (const [i, L] of R.LEVELS.entries()) {
-    for (const tall of [false, true]) {
-      const s = R.newRound(i, { tall });
+    for (const [tall, seed] of [[false], [true], [false, 11], [true, 12], [false, 13], [false, 14]]) {
+      const s = R.newRound(i, { tall, seed });
       assert.equal(s.cols * s.rows, R.COLS * R.ROWS);
       for (const [c, r] of s.path.cells) assert.ok(c >= 0 && r >= 0 && c < s.cols && r < s.rows, `${L.name} ${c},${r}`);
       for (const rt of s.path.routes) {
@@ -44,6 +44,61 @@ test('every level: a path from the anthill to the basket, on the board, in strai
       assert.ok(bestSpots(s).filter((p) => p.n > 0).length >= 20);
     }
   }
+});
+
+test('rocks: on the grass, never on every inside corner, and nothing builds on them', () => {
+  // The inside corner of each turn of the path: the best tower spots.
+  const corners = (s) => {
+    const out = new Set();
+    for (const rt of s.path.routes) {
+      for (let i = 1; i < rt.cells.length - 1; i++) {
+        const [p, c, n] = [rt.cells[i - 1], rt.cells[i], rt.cells[i + 1]];
+        if (p[0] === n[0] || p[1] === n[1]) continue;
+        const k = `${p[0] + n[0] - c[0]},${p[1] + n[1] - c[1]}`;
+        if (!s.path.keys.has(k) && p[0] + n[0] - c[0] >= 0 && p[1] + n[1] - c[1] >= 0 && p[0] + n[0] - c[0] < s.cols && p[1] + n[1] - c[1] < s.rows) out.add(k);
+      }
+    }
+    return out;
+  };
+  let blockedSome = 0;
+  for (const [i, L] of R.LEVELS.entries()) {
+    for (let seed = 1; seed <= 20; seed++) {
+      const s = R.newRound(i, { seed, tall: seed % 2 === 0 });
+      assert.equal(s.rockList.length, R.ROCKS[i], `${L.name} seed ${seed}`);
+      const cs = corners(s);
+      let onCorner = 0;
+      for (const [c, r] of s.rockList) {
+        const k = `${c},${r}`;
+        assert.ok(c >= 0 && r >= 0 && c < s.cols && r < s.rows, L.name);
+        assert.ok(!s.path.keys.has(k), `${L.name}: no rock on the path`);
+        assert.equal(R.canBuildHere(s, c, r), false);
+        assert.equal(R.build(s, 'lollipop', c, r), false, 'nothing builds on a rock');
+        if (cs.has(k)) onCorner++;
+      }
+      assert.ok(onCorner < cs.size, `${L.name}: some inside corners stay free`);
+      if (onCorner) blockedSome++;
+    }
+  }
+  assert.ok(blockedSome > 100, 'rocks usually take some inside corners');
+});
+
+test('layouts: the same seed gives the same layout; new seeds mirror it and move the rocks', () => {
+  const key = (s) => JSON.stringify([s.flipX, s.flipY, s.rockList, s.path.routes.map((rt) => rt.cells)]);
+  assert.equal(key(R.newRound(4, { seed: 99 })), key(R.newRound(4, { seed: 99 })));
+  assert.equal(key(R.newRound(4)), key(R.newRound(4)), 'no seed: the level as drawn');
+  assert.equal(R.newRound(4).flipX, false);
+  const layouts = new Set(), flips = new Set();
+  for (let seed = 1; seed <= 30; seed++) {
+    const s = R.newRound(0, { seed });
+    layouts.add(key(s));
+    flips.add(`${s.flipX},${s.flipY}`);
+  }
+  assert.ok(layouts.size > 20, 'lots of different layouts');
+  assert.equal(flips.size, 4, 'every way of mirroring turns up');
+  // Mirrored left to right: the anthill is on the other side.
+  const a = R.newRound(0, { flipX: false }), b = R.newRound(0, { flipX: true });
+  assert.equal(b.hill.x, a.W - a.hill.x);
+  assert.equal(b.basket.y, a.basket.y);
 });
 
 test('forking levels: ants take turns down the routes (or the one a wave names), there and back', () => {
@@ -228,8 +283,9 @@ test('a sensible player wins the first level with every candy; later waves have 
 test('the scene draws everything cleanly', () => {
   const scene = createScene();
   const ctx = fakeCtx();
-  for (const [li, tall] of [[0, false], [3, true]]) {
-    const s = R.newRound(li, { tall });
+  for (const [li, tall, seed] of [[0, false], [3, true], [8, false, 5]]) {
+    const s = R.newRound(li, { tall, seed });
+    assert.ok(s.rockList.length > 0, 'rocks to draw');
     s.sugar = 1000;
     bestSpots(s).slice(0, 8).forEach((p, i) => { const t = R.build(s, R.TOWER_KINDS[i % 4], p.c, p.r); if (i > 3) R.upgrade(s, t); });
     scene.picked = 'fizzer';
@@ -250,5 +306,6 @@ test('the scene draws everything cleanly', () => {
   for (const kind of Object.keys(R.ANTS)) drawAnt(ctx, 0, 0, 1, R.ANTS[kind].r, kind, 1, { carry: 3, hit: 1, id: 2 });
   for (const kind of R.TOWER_KINDS) for (const level of [1, 2, 3]) drawTower(ctx, kind, 0, 0, 56, 1, { level, recoil: 0.2 });
   gumdrop(ctx, 0, 0, 5, '#ff6f9c');
+  for (const T of [56, 20]) drawRock(ctx, 30, 30, T, 7, 2);
   assert.deepEqual(ctx.__bad, []);
 });
