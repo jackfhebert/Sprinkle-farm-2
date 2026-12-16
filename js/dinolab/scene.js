@@ -1,0 +1,392 @@
+// Dino Dash: drawing. Side-on, the baby candy dino runs left to right over a
+// grassy track with candy hills behind (parallax). Gumdrops, gumdrop towers,
+// chocolate puddles and flying lollipops are in the way; wrapped sweets and
+// golden eggs to grab; a candy-stripe flag at the end.
+// Style (PRD §8.0): palette colours only, light from the top-left, darker
+// outlines, soft shadows.
+import * as D from './round.js';
+import { CANDY, EARTH, SPRINKLES } from '../art/palette.js';
+import { ball, oval, outline, shade, mix, sparkle, hash, shadow, sprinkle, gloss } from '../art/kit.js';
+import { eyes, smile } from '../art/disasters.js';
+
+const TAU = Math.PI * 2;
+const rgba = (hex, a) => {
+  const n = parseInt(hex.slice(1), 16);
+  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
+};
+
+const THEMES = {
+  meadow: { sky: [CANDY.sky, CANDY.cream], hills: [CANDY.mint, CANDY.lime, CANDY.pistachio], far: CANDY.sky, grass: EARTH.grass, soil: EARTH.soil },
+  lolly: { sky: [CANDY.bubblegum, CANDY.cream], hills: [CANDY.grape, CANDY.bubblegum, CANDY.strawberry], far: CANDY.grape, grass: CANDY.mint, soil: CANDY.cookie },
+  river: { sky: [CANDY.tangerine, CANDY.vanilla], hills: [CANDY.caramel, CANDY.toffee, CANDY.cookie], far: CANDY.caramel, grass: EARTH.grassLight, soil: CANDY.chocolate },
+  castle: { sky: [CANDY.grape, CANDY.bubblegum], hills: [CANDY.blueberry, CANDY.grape, CANDY.sky], far: CANDY.blueberry, grass: EARTH.grassDark, soil: EARTH.soilDark },
+};
+const SWEETS = [CANDY.cherry, CANDY.sky, CANDY.lemon, CANDY.mint, CANDY.grape, CANDY.tangerine];
+
+// ---- The dino ----------------------------------------------------------------------------------
+
+/**
+ * The baby candy dino, side-on, facing right, feet at (x, y), size s.
+ * opts: run (leg phase, radians), duck, air (in the air), blink (hide this frame),
+ * dizzy, happy, color.
+ */
+export function drawRunner(ctx, x, y, s, t, opts = {}) {
+  const c = opts.color ?? CANDY.lime;
+  shadow(ctx, x, y + 2, 24 * s * (opts.shadow ?? 1), 6 * s * (opts.shadow ?? 1), 0.22);
+  if (opts.blink) return;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(s, s);
+  const duck = !!opts.duck;
+  const ph = opts.run ?? t * 14;
+  const legA = opts.air ? 0.6 : Math.sin(ph), legB = opts.air ? -0.2 : Math.sin(ph + Math.PI);
+  // Back leg, tail, body, front leg, head.
+  const leg = (dx, k) => {
+    ctx.save();
+    ctx.translate(dx, duck ? -8 : -12);
+    ctx.rotate(k * 0.7);
+    oval(ctx, 0, 7, 5, 8, shade(c, 0.12), { glossy: false, line: 1 });
+    oval(ctx, 2, 14, 6, 3.4, shade(c, 0.22), { glossy: false, line: 0.8 });
+    ctx.restore();
+  };
+  leg(-6, legB);
+  const bodyY = duck ? -16 : -26, bodyRy = duck ? 12 : 17;
+  ctx.beginPath();
+  ctx.moveTo(-14, bodyY - 2);
+  ctx.quadraticCurveTo(-34, bodyY - 4 + Math.sin(t * 9) * 3, -40, bodyY + 6 + Math.sin(t * 9) * 4);
+  ctx.quadraticCurveTo(-28, bodyY + 8, -12, bodyY + 8);
+  ctx.closePath();
+  ctx.fillStyle = c; ctx.fill(); outline(ctx, c, 1.3);
+  oval(ctx, 0, bodyY, duck ? 24 : 20, bodyRy, c);
+  oval(ctx, 5, bodyY + 4, duck ? 13 : 10, duck ? 7 : 10, CANDY.vanilla, { glossy: false, line: 0.8 });
+  for (let i = 0; i < 4; i++) ball(ctx, -14 + i * 7, bodyY - bodyRy + 1 + Math.abs(i - 1.5) * 1.6, 3.2, CANDY.strawberry, { glossy: false, line: 0.7 });
+  leg(8, legA);
+  // Head (out in front when ducking).
+  const hx = duck ? 26 : 16, hy = duck ? -20 : -50;
+  ball(ctx, hx, hy, 14, c);
+  oval(ctx, hx + 9, hy + 5, 8, 6, mix(c, CANDY.vanilla, 0.35), { glossy: false, line: 0.9 });
+  if (opts.dizzy) {
+    ctx.strokeStyle = CANDY.licorice; ctx.lineWidth = 1.6; ctx.lineCap = 'round';
+    for (const ex of [hx + 1, hx + 9]) { ctx.beginPath(); ctx.arc(ex, hy - 3, 3, 0, 5); ctx.stroke(); }
+  } else {
+    eyes(ctx, hx + 5, hy - 4, 4, 2.8, t);
+  }
+  smile(ctx, hx + 11, hy + 5, 3.4, !!opts.happy || !!opts.air);
+  ball(ctx, hx - 2, hy + 4, 2.2, CANDY.bubblegum, { glossy: false, line: 0 });
+  // The bit of eggshell it still wears.
+  ctx.beginPath();
+  const sx = hx - 9, sy = hy - 10;
+  ctx.moveTo(sx, sy); ctx.lineTo(sx + 3, sy - 6); ctx.lineTo(sx + 6, sy - 2); ctx.lineTo(sx + 9, sy - 7); ctx.lineTo(sx + 12, sy - 2); ctx.lineTo(sx + 15, sy - 6); ctx.lineTo(sx + 18, sy + 1);
+  ctx.quadraticCurveTo(sx + 9, sy + 4, sx, sy);
+  ctx.fillStyle = mix(CANDY.mint, '#ffffff', 0.5); ctx.fill(); outline(ctx, CANDY.mint, 1);
+  ctx.restore();
+}
+
+// ---- Things on the track ----------------------------------------------------------------------
+
+/** A sugared gumdrop (w wide, sitting at (x, y)). */
+function gumdrop(ctx, x, y, w, h, color, seed) {
+  ctx.beginPath();
+  ctx.moveTo(x - w / 2, y);
+  ctx.bezierCurveTo(x - w / 2, y - h * 0.9, x - w * 0.28, y - h, x, y - h);
+  ctx.bezierCurveTo(x + w * 0.28, y - h, x + w / 2, y - h * 0.9, x + w / 2, y);
+  ctx.closePath();
+  const g = ctx.createLinearGradient(x - w / 2, y - h, x + w / 2, y);
+  g.addColorStop(0, mix(color, '#ffffff', 0.35)); g.addColorStop(1, shade(color, 0.15));
+  ctx.fillStyle = g; ctx.fill(); outline(ctx, color, 1.6);
+  ctx.fillStyle = 'rgba(255,255,255,0.75)';
+  for (let i = 0; i < 9; i++) {
+    const px = x + (hash(seed, i) - 0.5) * w * 0.75, py = y - h * (0.15 + hash(i, seed) * 0.7);
+    ctx.fillRect(px, py, 1.8, 1.8);
+  }
+  gloss(ctx, x - w * 0.18, y - h * 0.7, w * 0.16);
+}
+
+export function drawObstacle(ctx, o, x, y, t) {
+  const seed = Math.floor(o.x);
+  if (o.kind === 'gumdrop') {
+    shadow(ctx, x + o.w / 2 + 3, y + 2, o.w * 0.6, 5, 0.25);
+    gumdrop(ctx, x + o.w / 2, y, o.w + 6, o.top + 2, [CANDY.cherry, CANDY.grape, CANDY.tangerine, CANDY.mint][seed % 4], seed);
+  } else if (o.kind === 'tall') {
+    shadow(ctx, x + o.w / 2 + 3, y + 2, o.w * 0.6, 5, 0.25);
+    gumdrop(ctx, x + o.w / 2, y, o.w + 8, o.top * 0.55, CANDY.blueberry, seed);
+    gumdrop(ctx, x + o.w / 2, y - o.top * 0.48, o.w - 2, o.top * 0.52, CANDY.strawberry, seed + 1);
+  } else if (o.kind === 'puddle') {
+    ctx.beginPath();
+    ctx.ellipse(x + o.w / 2, y + 2, o.w / 2 + 6, 9, 0, 0, TAU);
+    const g = ctx.createRadialGradient(x + o.w * 0.35, y - 2, 2, x + o.w / 2, y + 2, o.w / 2);
+    g.addColorStop(0, mix(CANDY.chocolate, CANDY.caramel, 0.45)); g.addColorStop(1, CANDY.chocolate);
+    ctx.fillStyle = g; ctx.fill(); outline(ctx, CANDY.darkChocolate, 1.4);
+    ctx.beginPath(); ctx.ellipse(x + o.w * 0.3, y, 12, 3, 0, 0, TAU); ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.fill();
+    // A bubble that pops now and then.
+    const k = (t * 0.8 + hash(seed) * 3) % 1;
+    if (k < 0.6) { ctx.beginPath(); ctx.arc(x + o.w * 0.65, y - k * 6, 2 + k * 4, 0, TAU); ctx.strokeStyle = rgba(CANDY.caramel, 0.8 - k); ctx.lineWidth = 1.2; ctx.stroke(); }
+  } else if (o.kind === 'lolly') {
+    // A flying lollipop: swirly disc on a stick, with little wings.
+    const cx = x + o.w / 2, cy = y - (o.bottom + o.top) / 2 + Math.sin(t * 5 + seed) * 3;
+    shadow(ctx, cx, y + 2, 16, 4, 0.18);
+    const flap = Math.sin(t * 22 + seed) * 0.6;
+    for (const d of [-1, 1]) {
+      ctx.save(); ctx.translate(cx, cy - 4); ctx.rotate(d * (0.5 + flap * 0.5)); ctx.scale(d, 1);
+      ctx.beginPath(); ctx.ellipse(16, -6, 13, 6, -0.4, 0, TAU);
+      ctx.fillStyle = 'rgba(255,255,255,0.8)'; ctx.fill(); outline(ctx, CANDY.sky, 1);
+      ctx.restore();
+    }
+    ctx.strokeStyle = CANDY.cream; ctx.lineWidth = 4; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(cx - 2, cy + 6); ctx.lineTo(cx - 6, cy + 26); ctx.stroke();
+    outline(ctx, CANDY.vanilla, 0.6);
+    ball(ctx, cx, cy, 17, CANDY.bubblegum);
+    ctx.save(); ctx.beginPath(); ctx.arc(cx, cy, 15, 0, TAU); ctx.clip();
+    ctx.strokeStyle = CANDY.strawberry; ctx.lineWidth = 3.5;
+    ctx.beginPath();
+    for (let a = 0; a < 14; a += 0.2) { const r = a * 1.1; const px = cx + Math.cos(a + t * 3) * r, py = cy + Math.sin(a + t * 3) * r; if (a) ctx.lineTo(px, py); else ctx.moveTo(px, py); }
+    ctx.stroke(); ctx.restore();
+    gloss(ctx, cx - 6, cy - 7, 6);
+    eyes(ctx, cx, cy - 1, 5, 2.6, t);
+  }
+}
+
+/** A wrapped sweet, or a golden egg. */
+export function drawSweet(ctx, x, y, t, gold, seed = 0) {
+  const bob = Math.sin(t * 4 + seed) * 2.5;
+  if (gold) {
+    const glow = ctx.createRadialGradient(x, y + bob, 2, x, y + bob, 30);
+    glow.addColorStop(0, rgba(CANDY.lemon, 0.6)); glow.addColorStop(1, rgba(CANDY.lemon, 0));
+    ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(x, y + bob, 30, 0, TAU); ctx.fill();
+    oval(ctx, x, y + bob, 11, 14, CANDY.gold);
+    for (const [dx, dy, c] of [[-4, -4, CANDY.cherry], [4, 2, CANDY.sky], [-2, 6, CANDY.mint]]) ball(ctx, x + dx, y + bob + dy, 2, c, { glossy: false, line: 0.5 });
+    sparkle(ctx, x + 10, y + bob - 12, 5, t * 3);
+    return;
+  }
+  const c = SWEETS[seed % SWEETS.length];
+  ctx.save();
+  ctx.translate(x, y + bob);
+  ctx.rotate(Math.sin(t * 2 + seed) * 0.25);
+  for (const d of [-1, 1]) {
+    ctx.beginPath(); ctx.moveTo(d * 7, 0); ctx.lineTo(d * 15, -6); ctx.lineTo(d * 13, 0); ctx.lineTo(d * 15, 6); ctx.closePath();
+    ctx.fillStyle = mix(c, '#ffffff', 0.3); ctx.fill(); outline(ctx, c, 1);
+  }
+  ball(ctx, 0, 0, 8.5, c);
+  ctx.restore();
+}
+
+function flag(ctx, x, y, t) {
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(x - 3, y - 150, 6, 150);
+  ctx.save(); ctx.beginPath(); ctx.rect(x - 3, y - 150, 6, 150); ctx.clip();
+  ctx.strokeStyle = CANDY.cherry; ctx.lineWidth = 4;
+  for (let i = -2; i < 20; i++) { ctx.beginPath(); ctx.moveTo(x - 6, y - 150 + i * 10); ctx.lineTo(x + 6, y - 150 + i * 10 - 8); ctx.stroke(); }
+  ctx.restore();
+  ball(ctx, x, y - 154, 6, CANDY.gold);
+  ctx.beginPath();
+  ctx.moveTo(x + 3, y - 148);
+  for (let i = 0; i <= 8; i++) ctx.lineTo(x + 3 + i * 8, y - 148 + Math.sin(t * 6 + i * 0.8) * 3);
+  for (let i = 8; i >= 0; i--) ctx.lineTo(x + 3 + i * 8, y - 112 + Math.sin(t * 6 + i * 0.8) * 3);
+  ctx.closePath();
+  ctx.fillStyle = CANDY.lemon; ctx.fill(); outline(ctx, CANDY.gold, 1.4);
+  ball(ctx, x + 36, y - 130, 7, CANDY.lime, { line: 1 });
+}
+
+// ---- The scene ----------------------------------------------------------------------------------
+
+export function createScene() {
+  const fx = [];
+  const view = { k: 1, ground: 0, camX: 0, dinoX: 0 };
+  let blinkT = 0;
+
+  function burst(x, h, n, colors, speed = 160) {
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * TAU, v = speed * (0.3 + Math.random());
+      fx.push({ kind: 'bit', x, h, vx: Math.cos(a) * v, vh: Math.sin(a) * v + 80, life: 0, max: 0.5 + Math.random() * 0.4, color: colors[i % colors.length], a: Math.random() * TAU });
+    }
+  }
+  const text = (x, h, t, color, size = 22) => fx.push({ kind: 'text', x, h, vh: 60, life: 0, max: 0.9, text: t, color, r: size });
+
+  return {
+    view,
+    reset() { fx.length = 0; },
+    onEvent(e) {
+      if (e.type === 'candy') burst(e.cx, e.ch, 6, SPRINKLES, 120);
+      if (e.type === 'golden') { burst(e.cx, e.ch, 22, [CANDY.gold, CANDY.lemon, '#ffffff'], 220); text(e.cx, e.ch + 20, '+5!', CANDY.lemon, 26); }
+      if (e.type === 'land') fx.push({ kind: 'puff', x: e.x - 10, h: 0, life: 0, max: 0.35 });
+      if (e.type === 'jump2') fx.push({ kind: 'ring', x: e.x, h: e.h, life: 0, max: 0.4 });
+      if (e.type === 'bump') {
+        burst(e.x + 24, 30, 10, e.kind === 'puddle' ? [CANDY.chocolate, CANDY.darkChocolate] : [CANDY.cream, CANDY.vanilla], 140);
+        text(e.x + 10, 110, e.kind === 'puddle' ? 'Splat!' : 'Oof!', CANDY.cream);
+      }
+      if (e.type === 'finish') { burst(e.x, 120, 50, SPRINKLES, 280); text(e.x, 180, 'Made it!', CANDY.lemon, 30); }
+      if (e.type === 'tired') text(e.x, 120, 'Zzz…', CANDY.cream, 28);
+    },
+    update(dt) {
+      blinkT += dt;
+      for (const p of fx) {
+        p.life += dt;
+        if (p.kind === 'bit') { p.vh -= 500 * dt; p.x += p.vx * dt; p.h += p.vh * dt; p.a += dt * 9; }
+        if (p.kind === 'text') { p.h += p.vh * dt; p.vh *= 0.96; }
+      }
+      for (let i = fx.length - 1; i >= 0; i--) if (fx[i].life >= fx[i].max) fx.splice(i, 1);
+    },
+
+    /** Draw the round. pad: room the HUD (top) and buttons (bottom) take. */
+    draw(ctx, s, W, H, now, pad = { top: 70, bottom: 110 }) {
+      const t = now / 1000;
+      const th = THEMES[s.level.theme] ?? THEMES.meadow;
+      // Big enough to see the dino well, small enough to see what's coming
+      // (and room above for a double jump).
+      const k = Math.max(0.6, Math.min(1.7, (H - pad.top - pad.bottom - 30) / 300, W / 600));
+      const ground = Math.min(H - pad.bottom - 10, Math.max(pad.top + 60 + 330 * k, H * 0.7));
+      const dinoX = W > H ? Math.min(W * 0.22, 280) : W * 0.16;
+      const camX = s.x - dinoX / k;
+      Object.assign(view, { k, ground, camX, dinoX });
+      const X = (wx) => (wx - camX) * k;
+      const Y = (h) => ground - h * k;
+      // Sky.
+      const g = ctx.createLinearGradient(0, 0, 0, ground);
+      g.addColorStop(0, th.sky[0]); g.addColorStop(1, th.sky[1]);
+      ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+      // Clouds, slowly.
+      for (let i = 0; i < 6; i++) {
+        const cx = ((hash(i, 3) * 1600 - s.x * 0.05 * k - t * 8) % 1600 + 1600) % 1600 - 200;
+        const cy = pad.top + 20 + hash(i, 9) * (ground - pad.top) * 0.35;
+        ctx.fillStyle = 'rgba(255,255,255,0.75)';
+        for (const [dx, dy, r] of [[0, 0, 22], [22, -8, 26], [46, 2, 20]]) { ctx.beginPath(); ctx.arc(cx + dx * k, cy + dy * k, r * k, 0, TAU); ctx.fill(); }
+      }
+      // Far hills, then near hills (parallax).
+      const hills = (speed, base, amp, colors, step) => {
+        const off = s.x * speed * k;
+        const first = Math.floor(off / step) - 1;
+        for (let i = first; i < first + W / step + 3; i++) {
+          const hx = i * step - off, hh = amp * (0.6 + hash(i, amp) * 0.6);
+          const c = colors[((i % colors.length) + colors.length) % colors.length];
+          ctx.beginPath(); ctx.ellipse(hx, ground - base, step * 0.75, hh, 0, Math.PI, 0); ctx.closePath();
+          const hg = ctx.createLinearGradient(hx - step, ground - base - hh, hx + step, ground);
+          hg.addColorStop(0, mix(c, '#ffffff', 0.35)); hg.addColorStop(1, c);
+          ctx.fillStyle = hg; ctx.fill();
+        }
+      };
+      ctx.globalAlpha = 0.55; hills(0.1, 10 * k, 140 * k, [th.far, mix(th.far, '#ffffff', 0.3)], 260 * k); ctx.globalAlpha = 1;
+      if (s.level.theme === 'castle') castle(ctx, W * 0.78 - (s.x * 0.04 * k) % (W * 1.6), ground - 40 * k, k, t);
+      hills(0.3, 0, 90 * k, th.hills, 200 * k);
+      // Cotton candy trees in the middle distance (soft, so the things in
+      // the way stand out).
+      const off = s.x * 0.6 * k, stepT = 300 * k;
+      ctx.globalAlpha = 0.85;
+      for (let i = Math.floor(off / stepT) - 1; i < Math.floor(off / stepT) + W / stepT + 2; i++) {
+        const tx = i * stepT - off + hash(i, 4) * 120 * k;
+        const tc = [CANDY.bubblegum, CANDY.sky, CANDY.grape, CANDY.mint][((i % 4) + 4) % 4];
+        const th2 = (70 + hash(i, 8) * 40) * k;
+        ctx.fillStyle = CANDY.cookie; ctx.fillRect(tx - 3 * k, ground - th2, 6 * k, th2);
+        for (const [dx, dy, r] of [[-14, 6, 16], [14, 6, 16], [0, -8, 20], [-6, 14, 13], [8, 16, 12]]) {
+          ctx.beginPath(); ctx.arc(tx + dx * k, ground - th2 + dy * k, r * k, 0, TAU);
+          ctx.fillStyle = mix(tc, '#ffffff', 0.35); ctx.fill();
+        }
+        ctx.beginPath(); ctx.arc(tx - 6 * k, ground - th2 - 12 * k, 8 * k, 0, TAU); ctx.fillStyle = 'rgba(255,255,255,0.55)'; ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+      if (s.level.theme === 'river') {
+        // A chocolate river runs behind the track.
+        ctx.fillStyle = CANDY.chocolate; ctx.fillRect(0, ground - 22 * k, W, 22 * k);
+        ctx.strokeStyle = rgba(CANDY.caramel, 0.6); ctx.lineWidth = 2;
+        for (let i = 0; i < 12; i++) { const wx = ((i * 140 - s.x * 0.8 * k - t * 40) % (W + 140) + W + 140) % (W + 140) - 70; ctx.beginPath(); ctx.moveTo(wx, ground - 11 * k); ctx.quadraticCurveTo(wx + 15, ground - 15 * k, wx + 30, ground - 11 * k); ctx.stroke(); }
+      }
+      // The track: grass on top of candy soil.
+      ctx.fillStyle = th.soil; ctx.fillRect(0, ground, W, H - ground);
+      ctx.fillStyle = shade(th.soil, 0.15);
+      const so = s.x * k;
+      for (let i = 0; i < W / 40 + 2; i++) {
+        const sx = i * 40 - (so % 40);
+        ctx.beginPath(); ctx.arc(sx + hash(Math.floor(so / 40) + i) * 20, ground + 24 + hash(i, Math.floor(so / 40)) * 30, 3, 0, TAU); ctx.fill();
+      }
+      // Candy layers in the soil, deeper down.
+      for (const [d, c] of [[60, CANDY.caramel], [130, CANDY.vanilla], [210, CANDY.strawberry]]) {
+        if (ground + d * k > H) break;
+        ctx.beginPath(); ctx.moveTo(0, H);
+        for (let x = 0; x <= W + 20; x += 20) ctx.lineTo(x, ground + d * k + Math.sin((x + so * 0.999) / 60 + d) * 5 * k);
+        ctx.lineTo(W, H); ctx.closePath();
+        ctx.fillStyle = mix(c, th.soil, 0.45); ctx.fill();
+      }
+      ctx.fillStyle = th.grass; ctx.fillRect(0, ground - 2, W, 12);
+      ctx.fillStyle = shade(th.grass, 0.15); ctx.fillRect(0, ground + 8, W, 3);
+      ctx.fillStyle = mix(th.grass, '#ffffff', 0.3);
+      for (let i = 0; i < W / 18 + 2; i++) { const gx = i * 18 - (so % 18); ctx.beginPath(); ctx.moveTo(gx, ground); ctx.lineTo(gx + 4, ground - 6); ctx.lineTo(gx + 8, ground); ctx.fill(); }
+      // The flag.
+      if (!s.endless) {
+        const fxp = X(s.level.length);
+        if (fxp < W + 100) { ctx.save(); ctx.translate(fxp, ground); ctx.scale(k, k); flag(ctx, 0, 0, t); ctx.restore(); }
+      }
+      // Things in the way, candy.
+      for (const o of s.obstacles) {
+        const ox = X(o.x);
+        if (ox > W + 120 || ox + o.w * k < -120) continue;
+        ctx.save(); ctx.translate(ox, ground); ctx.scale(k, k);
+        drawObstacle(ctx, o, 0, 0, t);
+        ctx.restore();
+      }
+      for (const c of s.candies) {
+        if (c.got) continue;
+        const cx = X(c.x);
+        if (cx > W + 40 || cx < -40) continue;
+        ctx.save(); ctx.translate(cx, Y(c.h)); ctx.scale(k, k);
+        drawSweet(ctx, 0, 0, t, c.gold, Math.floor(c.x / 7));
+        ctx.restore();
+      }
+      // The dino.
+      const blink = s.bumpT > 0 && Math.floor(blinkT * 14) % 2 === 0;
+      ctx.save(); ctx.translate(X(s.x), ground); ctx.scale(k, k);
+      // Its shadow stays on the ground; it rises above.
+      shadow(ctx, 0, 2, 24 * Math.max(0.4, 1 - s.h / 300), 6 * Math.max(0.4, 1 - s.h / 300), 0.22);
+      drawRunner(ctx, 0, -s.h, 1.1, t, {
+        run: s.x / 22, duck: s.duck && s.h <= 0, air: s.h > 0, blink, shadow: 0,
+        dizzy: s.phase === 'tired' || (s.slowT > 0.5), happy: s.phase === 'won',
+      });
+      ctx.restore();
+      for (const p of fx) drawFx(ctx, p, X, Y, k);
+      // Speed lines when it's going fast.
+      if (s.speed > 520 && s.phase === 'run') {
+        ctx.strokeStyle = 'rgba(255,255,255,0.5)'; ctx.lineWidth = 2;
+        for (let i = 0; i < 5; i++) { const ly = pad.top + 40 + hash(i, Math.floor(t * 6)) * (ground - pad.top - 60); const lx = hash(Math.floor(t * 6), i) * W; ctx.beginPath(); ctx.moveTo(lx, ly); ctx.lineTo(lx - 60, ly); ctx.stroke(); }
+      }
+    },
+  };
+}
+
+function castle(ctx, x, y, k, t) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(k, k);
+  ctx.globalAlpha = 0.7;
+  const c = mix(CANDY.grape, '#ffffff', 0.25);
+  ctx.fillStyle = c;
+  ctx.fillRect(-70, -90, 140, 90);
+  for (const [tx, w, h] of [[-80, 34, 150], [46, 34, 150], [-18, 36, 190]]) {
+    ctx.fillRect(tx, -h, w, h);
+    ctx.beginPath(); ctx.moveTo(tx - 6, -h); ctx.lineTo(tx + w / 2, -h - 40); ctx.lineTo(tx + w + 6, -h); ctx.closePath();
+    ctx.fillStyle = CANDY.strawberry; ctx.fill(); ctx.fillStyle = c;
+  }
+  ctx.fillStyle = mix(CANDY.lemon, '#ffffff', 0.2);
+  for (const [wx, wy] of [[-68, -110], [58, -110], [-4, -150], [-30, -50], [20, -50]]) { ctx.fillRect(wx, wy, 10, 14 + Math.sin(t + wx) * 0.5); }
+  ctx.restore();
+}
+
+function drawFx(ctx, p, X, Y, k) {
+  const q = p.life / p.max;
+  ctx.save();
+  if (p.kind === 'bit') {
+    ctx.globalAlpha = 1 - q;
+    sprinkle(ctx, X(p.x), Y(p.h), 8 * k, p.a, p.color);
+  } else if (p.kind === 'text') {
+    ctx.globalAlpha = Math.min(1, (1 - q) * 2.5);
+    ctx.font = `800 ${p.r * k}px "Baloo 2", system-ui, sans-serif`;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.lineWidth = 4; ctx.strokeStyle = CANDY.chocolate; ctx.lineJoin = 'round';
+    ctx.strokeText(p.text, X(p.x), Y(p.h));
+    ctx.fillStyle = p.color; ctx.fillText(p.text, X(p.x), Y(p.h));
+  } else if (p.kind === 'puff') {
+    ctx.globalAlpha = (1 - q) * 0.7;
+    ctx.fillStyle = CANDY.cream;
+    for (const d of [-1, 1]) { ctx.beginPath(); ctx.arc(X(p.x) + d * q * 30 * k, Y(4), (5 + q * 8) * k, 0, TAU); ctx.fill(); }
+  } else if (p.kind === 'ring') {
+    ctx.globalAlpha = 1 - q;
+    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.ellipse(X(p.x), Y(p.h), (14 + q * 30) * k, (5 + q * 10) * k, 0, 0, TAU); ctx.stroke();
+  }
+  ctx.restore();
+}

@@ -1,0 +1,294 @@
+// Dino Dash prototype page: loop, input, sound and HUD.
+import * as D from './round.js';
+import { createScene } from './scene.js';
+import { createSound } from '../game/sound.js';
+import { APP_VERSION } from '../version.js';
+
+const $ = (id) => document.getElementById(id);
+const canvas = $('field');
+const ctx = canvas.getContext('2d');
+const scene = createScene();
+$('ver').textContent = `v${APP_VERSION}`;
+for (const ev of ['contextmenu', 'dragstart', 'selectstart']) document.addEventListener(ev, (e) => e.preventDefault());
+
+const params = new URLSearchParams(location.search);
+// Embedded in the farm (play.html opens us in a frame when the Dino Egg
+// hatches): one level, then "Back to the farm" hands the result to the
+// farm, which pays. Standalone, it's the free-play page.
+const embedded = params.has('embed') && window.parent !== window;
+function backToFarm(res) {
+  window.parent.postMessage({ type: 'dino-done', ...res }, location.origin);
+}
+
+// ---- Progress ------------------------------------------------------------------------------------
+
+const SAVE_KEY = 'sprinkle-dino-lab';
+function loadProgress() {
+  try { return { best: [], endless: 0, ...JSON.parse(localStorage.getItem(SAVE_KEY) || '{}') }; } catch { return { best: [], endless: 0 }; }
+}
+let progress = loadProgress();
+function saveProgress() {
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(progress)); } catch { /* private mode */ }
+}
+const unlocked = (i) => i === 0 || (progress.best[i - 1] ?? 0) > 0 || params.has('all');
+
+// ---- Sound -----------------------------------------------------------------------------------------
+
+const sound = createSound();
+const SOUND_KEY = 'sprinkle-dino-lab-sound';
+sound.setEnabled(localStorage.getItem(SOUND_KEY) !== 'off');
+for (const ev of ['pointerdown', 'keydown']) window.addEventListener(ev, () => sound.unlock(), { capture: true, passive: true });
+function showSound() {
+  $('soundBtn').classList.toggle('off', !sound.enabled);
+  $('soundBtn').setAttribute('aria-pressed', String(sound.enabled));
+}
+$('soundBtn').onclick = () => {
+  sound.setEnabled(!sound.enabled);
+  try { localStorage.setItem(SOUND_KEY, sound.enabled ? 'on' : 'off'); } catch { /* private mode */ }
+  sound.unlock();
+  showSound();
+  $('soundBtn').blur();
+};
+showSound();
+const SOUND_FOR = { jump: 'tick', jump2: 'whistle', candy: 'pop', golden: 'golden', finish: 'fanfare', tired: 'sneak' };
+
+// ---- Size -------------------------------------------------------------------------------------------
+
+let W = 0, H = 0, dpr = 1;
+function resize() {
+  dpr = Math.min(2, window.devicePixelRatio || 1);
+  W = window.innerWidth;
+  H = window.innerHeight;
+  canvas.width = Math.round(W * dpr);
+  canvas.height = Math.round(H * dpr);
+}
+window.addEventListener('resize', resize);
+resize();
+const pad = () => ({ top: W < 560 ? 64 : 72, bottom: (W < 560 ? 76 : 86) + 28 });
+
+// ---- The run ----------------------------------------------------------------------------------------
+
+let level = params.get('level') === 'endless' ? 'endless' : Math.max(0, Math.min(D.LEVELS.length - 1, Number(params.get('level')) || 0));
+let round = D.newRound(level);
+let ready = true;   // waiting for the first tap
+let paused = true;
+let endAt = 0;
+let result = null;
+let demo = params.has('demo');
+
+function start(i = level) {
+  level = i;
+  round = D.newRound(level);
+  scene.reset();
+  ready = true;
+  paused = false;
+  endAt = 0;
+  result = null;
+  $('intro').hidden = true;
+  $('end').hidden = true;
+  $('tapGo').hidden = false;
+  status(H > W * 1.2 ? 'Tip: turn your phone sideways to see further' : round.level.say, 3500);
+  hud();
+}
+
+function go() {
+  ready = false;
+  $('tapGo').hidden = true;
+}
+
+const BLURBS = ['Jump the gumdrops.', 'Puddles too.', 'Duck the lollipops!', 'Jump high!', 'Everything, fast!'];
+function showLevels() {
+  paused = true;
+  if (embedded) {
+    $('levels').hidden = true;
+    $('startBtn').hidden = false;
+    $('startBtn').textContent = `Let's go! (${round.level.name})`;
+    $('end').hidden = true;
+    $('intro').hidden = false;
+    return;
+  }
+  $('startBtn').hidden = ready || round.phase !== 'run';
+  $('startBtn').textContent = 'Keep running';
+  const buttons = D.LEVELS.map((L, i) => {
+    const b = document.createElement('button');
+    b.className = 'lv';
+    b.type = 'button';
+    b.disabled = !unlocked(i);
+    const best = progress.best[i] ?? 0;
+    b.innerHTML = `<b>${i + 1}. ${L.name}</b><span>${b.disabled ? '🔒 Finish the one before' : BLURBS[i]}</span><div class="stars">${'★'.repeat(best)}${'☆'.repeat(3 - best)}</div>`;
+    b.onclick = () => start(i);
+    return b;
+  });
+  const e = document.createElement('button');
+  e.className = 'lv endless';
+  e.type = 'button';
+  e.disabled = !unlocked(1);
+  e.innerHTML = `<b>∞ Endless</b><span>${e.disabled ? '🔒 Finish level 1' : 'Faster and faster!'}</span><div class="stars">${progress.endless ? `Best ${progress.endless}` : '&nbsp;'}</div>`;
+  e.onclick = () => start('endless');
+  $('levels').replaceChildren(...buttons, e);
+  $('end').hidden = true;
+  $('intro').hidden = false;
+}
+$('levelsBtn').onclick = showLevels;
+$('startBtn').onclick = () => {
+  if (!ready && round.phase === 'run' && !embedded) { $('intro').hidden = true; paused = false; } else start(level);
+};
+$('toFarmBtn').onclick = () => backToFarm(result ?? { won: false, why: 'left', stars: 0, level });
+if (embedded) {
+  document.body.classList.add('embedded');
+  for (const id of ['levelsBtn', 'nextBtn']) $(id).hidden = true;
+  $('toFarmBtn').hidden = false;
+  $('homeBtn').removeAttribute('href');
+  $('homeBtn').onclick = (e) => { e.preventDefault(); backToFarm(result ?? { won: false, why: 'left', stars: 0, level }); };
+  const island = params.get('island');
+  if (island) document.title = `Dino Dash on ${island} island!`;
+}
+$('helpBtn').onclick = () => { if ($('end').hidden) showLevels(); $('helpBtn').blur(); };
+$('againBtn').onclick = () => start(level);
+$('nextBtn').onclick = () => start(level === 'endless' ? 'endless' : level + 1);
+
+// ---- HUD ----------------------------------------------------------------------------------------------------
+
+let statusTimer = 0;
+function status(text, ms = 2200) {
+  $('status').textContent = text;
+  $('status').classList.remove('fade');
+  clearTimeout(statusTimer);
+  if (ms) statusTimer = setTimeout(() => $('status').classList.add('fade'), ms);
+}
+
+function hud() {
+  const s = round;
+  $('hearts').innerHTML = '❤️'.repeat(Math.max(0, s.hearts)) + `<i>${'❤️'.repeat(D.HEARTS - Math.max(0, s.hearts))}</i>`;
+  $('candyNum').textContent = s.got;
+  $('lvlName').textContent = s.endless ? 'Endless Run' : `${s.index + 1}. ${s.level.name}`;
+  $('bar').hidden = s.endless;
+  $('distLine').hidden = !s.endless;
+  if (s.endless) $('distLine').textContent = `${D.metres(s)} m · best ${progress.endless}`;
+  else {
+    const k = Math.min(1, s.x / s.level.length);
+    $('barFill').style.width = `${k * 100}%`;
+    $('barDino').style.left = `${k * 100}%`;
+  }
+}
+
+// ---- Events ----------------------------------------------------------------------------------------------------
+
+function handle(e) {
+  scene.onEvent(e);
+  const name = e.type === 'bump' ? (e.kind === 'puddle' ? 'splash' : 'crunch') : SOUND_FOR[e.type];
+  if (name) sound.play(name);
+  if (e.type === 'bump') {
+    const tip = { gumdrop: 'Jump the gumdrops!', tall: 'Tall one! Jump early, or jump twice', puddle: 'Jump the puddles!', lolly: 'Hold Duck for the lollipops!' }[e.kind];
+    status(e.hearts === 1 ? `${tip} Last heart!` : tip, 1800);
+  }
+  if (e.type === 'golden') status('A golden egg! +5', 1400);
+  if (e.type === 'finish' || e.type === 'tired') finish(e);
+}
+
+function finish(e) {
+  const sum = D.summary(round);
+  setDuck(false);
+  if (round.endless) {
+    const best = sum.score > (progress.endless ?? 0);
+    if (best) { progress.endless = sum.score; saveProgress(); }
+    result = { won: false, why: 'endless', stars: 0, level, score: sum.score };
+    $('endTitle').textContent = best ? 'New best!' : 'Nap time!';
+    $('endStars').innerHTML = '';
+    $('endLine').textContent = `You ran ${sum.metres} m and grabbed ${sum.got} candy: ${sum.score} points.${best ? '' : ` Best: ${progress.endless}.`}`;
+    $('againBtn').textContent = 'Run again';
+    $('nextBtn').hidden = true;
+  } else {
+    result = { won: sum.won, why: e.type === 'finish' ? 'flag' : 'tired', stars: sum.stars, got: sum.got, total: sum.total, level };
+    if (sum.won && !embedded) {
+      progress.best[level] = Math.max(progress.best[level] ?? 0, sum.stars);
+      saveProgress();
+    }
+    $('endTitle').textContent = sum.won ? (sum.stars === 3 ? 'Super dash!' : 'Made it!') : 'Nap time!';
+    $('endStars').innerHTML = sum.won ? `${'★'.repeat(sum.stars)}<i>${'★'.repeat(3 - sum.stars)}</i>` : '';
+    $('endLine').textContent = sum.won
+      ? `The dino made it to the flag with ${sum.got} of ${sum.total} candy!${sum.stars < 3 ? ' Grab more for more stars.' : ''}`
+      : 'The dino bumped too many things and needs a little nap. Have another go!';
+    if (embedded) $('endLine').textContent += sum.won ? ' Your farm gets a reward!' : ' Nothing is lost on the farm.';
+    $('againBtn').textContent = sum.won ? 'Run again' : 'Try again';
+    $('againBtn').hidden = embedded && sum.won;
+    $('nextBtn').hidden = embedded || !sum.won || level >= D.LEVELS.length - 1;
+  }
+  endAt = performance.now() + 1500;
+}
+
+// ---- Input ---------------------------------------------------------------------------------------------------------
+
+function tapJump() {
+  if (paused || !$('end').hidden) return;
+  if (ready) { go(); return; }
+  if (D.jump(round)) flush();
+}
+function setDuck(on) {
+  $('duckBtn').classList.toggle('on', on);
+  if (ready && on) go();
+  D.setDuck(round, on);
+  flush();
+}
+const flush = () => { for (const e of D.takeEvents(round)) handle(e); };
+
+canvas.addEventListener('pointerdown', (e) => { e.preventDefault(); tapJump(); });
+$('jumpBtn').addEventListener('pointerdown', (e) => { e.preventDefault(); $('jumpBtn').classList.add('on'); tapJump(); });
+for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) $('jumpBtn').addEventListener(ev, () => $('jumpBtn').classList.remove('on'));
+$('duckBtn').addEventListener('pointerdown', (e) => { e.preventDefault(); $('duckBtn').setPointerCapture?.(e.pointerId); setDuck(true); });
+for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) $('duckBtn').addEventListener(ev, () => setDuck(false));
+
+const JUMP_KEYS = new Set([' ', 'ArrowUp', 'w', 'W']);
+const DUCK_KEYS = new Set(['ArrowDown', 's', 'S']);
+window.addEventListener('keydown', (e) => {
+  if (!$('intro').hidden || !$('end').hidden) {
+    if (e.key === 'Enter' && !$('end').hidden && !$('againBtn').hidden) $('againBtn').click();
+    return;
+  }
+  if (JUMP_KEYS.has(e.key)) { if (!e.repeat) tapJump(); }
+  else if (DUCK_KEYS.has(e.key)) { if (!e.repeat) setDuck(true); }
+  else if (e.key === 'Escape' || e.key === 'p') { showLevels(); }
+  else return;
+  e.preventDefault();
+});
+window.addEventListener('keyup', (e) => { if (DUCK_KEYS.has(e.key)) setDuck(false); });
+window.addEventListener('blur', () => setDuck(false));
+
+// ---- Loop ------------------------------------------------------------------------------------------------------------
+
+let last = performance.now();
+let hudAt = 0;
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000);
+  last = now;
+  const running = !paused && !ready && document.visibilityState === 'visible';
+  if (running) {
+    if (demo) D.autoplay(round);
+    D.step(round, dt);
+    flush();
+    if (now - hudAt > 100) { hudAt = now; hud(); }
+  }
+  scene.update(paused ? 0 : dt);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  scene.draw(ctx, round, W, H, now, pad());
+  if (endAt && now >= endAt) {
+    endAt = 0;
+    hud();
+    $('end').hidden = false;
+  }
+  requestAnimationFrame(frame);
+}
+hud();
+showLevels();
+if (params.has('play') && !embedded) start(level);
+requestAnimationFrame(frame);
+document.addEventListener('visibilitychange', () => { last = performance.now(); setDuck(false); });
+
+// For screenshots and trying things out.
+window.dino = {
+  D, scene, start, go, hud,
+  get round() { return round; },
+  set demo(on) { demo = on; },
+  /** Jump ahead: run the robot player for `secs` without drawing. */
+  skip(secs) { for (let i = 0; i < secs * 60 && round.phase === 'run'; i++) { D.autoplay(round); D.step(round, 1 / 60); flush(); } hud(); },
+};

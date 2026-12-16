@@ -196,6 +196,15 @@ Live at **https://jackfhebert.github.io/Sprinkle-farm-2/**, published from
   usual. Solving it pays 15 harvests of your current crop per star, brings
   the robot back to help on the farm for a day, and opens the next
   puzzle; leaving costs nothing.
+- **Dino Dash** (`dino-lab.html`): a prototype runner game. The baby
+  candy dino runs along a side-on track: tap (or Space) to jump, tap again
+  in the air to jump higher, hold Duck (or Down) to duck. Jump the
+  gumdrops, gumdrop towers and chocolate puddles, duck the flying
+  lollipops, grab the candy (golden eggs up high are worth 5). A bump
+  costs a heart and slows the dino; three and it needs a nap (try
+  again). Reach the flag to win; stars for the candy. Five levels plus
+  an Endless run for a high score (`?all`, `?level=2&play`). Not on the
+  farm yet.
 - **The Big Table** (`strike-lab.html`): helper strikes, as a haggle,
   Monkey Island style. Pick what to say from a short list of lines (never
   more than 4; some open a smaller list, and you can tap a helper to talk to
@@ -347,6 +356,7 @@ cannon-lab.html      Candy Cannons (artillery against the pirates; the farm open
 invaders-lab.html    Gumdrop Invaders (space invaders against the UFO fleet; the farm opens it too)
 ants-lab.html        Sugar Ants (tower defense against the ants; the farm opens it too)
 robot-lab.html       Robot Rescue (card programming against the robot; the farm opens it too)
+dino-lab.html        Dino Dash (a runner with the baby dino)
 js/version.js        APP_VERSION, shown on screen
 js/game/             the game: rules.js (pure rules), save.js (autosave),
                      camera.js (pan/zoom maths), render.js (2.5D drawing
@@ -377,6 +387,9 @@ js/antlab/           Sugar Ants: round.js (pure rules: path, waves, towers,
 js/robotlab/         Robot Rescue: round.js (pure rules: levels, cards,
                      running a program, the fewest-cards solver),
                      scene.js (the board and robot), main.js
+js/dinolab/          Dino Dash: round.js (pure rules: the course, jumps,
+                     bumps, candy, a robot player), scene.js (side-on
+                     parallax drawing), main.js
 js/lightson/         Lights On!: round.js (pure rules), world.js (the 3D
                      farmyard, built from code with three.js), main.js
 js/vendor/           three.js (MIT), bundled and minified into one file
