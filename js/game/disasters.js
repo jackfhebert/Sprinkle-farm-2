@@ -160,7 +160,13 @@ export function startDisaster(s, kind, now, rng = Math.random) {
     choc = { ...(s.choc ?? { played: 0, level: 0 }), offer: { island } };
     events.push({ type: 'choc', island });
   }
-  return { ...s, tiles, events, disasters, disaster, cannons, invaders, ants, rescue, dash, gum, choc };
+  // Hungry Caterpillars: steer one to the leaves instead (Caterpillar Crawl, crawl-lab.html).
+  let crawl = s.crawl;
+  if (kind === 'caterpillars') {
+    crawl = { ...(s.crawl ?? { played: 0, level: 0 }), offer: { island } };
+    events.push({ type: 'crawl', island });
+  }
+  return { ...s, tiles, events, disasters, disaster, cannons, invaders, ants, rescue, dash, gum, choc, crawl };
 }
 
 /**
@@ -202,8 +208,21 @@ export function shooUfo(s, now) {
  * were carrying.
  */
 export function shooAnts(s, now) {
+  return shooSwarm(s, now, 'ants');
+}
+
+/**
+ * Yes, crawl: the Hungry Caterpillars wiggle off the farm to the garden (no
+ * banner, no bonus here: Caterpillar Crawl pays its own), dropping the
+ * crops they were carrying.
+ */
+export function shooCaterpillars(s, now) {
+  return shooSwarm(s, now, 'caterpillars');
+}
+
+function shooSwarm(s, now, kind) {
   const d = s.disaster;
-  if (d?.kind !== 'ants') return s;
+  if (d?.kind !== kind) return s;
   const carried = d.bugs.filter((g) => g.carry);
   const b = ISLAND_BOUNDS[d.island];
   const { tiles } = giveBack(s, {
@@ -288,6 +307,7 @@ function endDisaster(s, beaten, extra = {}) {
     dash: d.kind === 'dino' && s.dash?.offer ? { ...s.dash, offer: null } : s.dash,
     gum: d.kind === 'blob' && s.gum?.offer ? { ...s.gum, offer: null } : s.gum,
     choc: d.kind === 'flood' && s.choc?.offer ? { ...s.choc, offer: null } : s.choc,
+    crawl: d.kind === 'caterpillars' && s.crawl?.offer ? { ...s.crawl, offer: null } : s.crawl,
     disasters: { ...s.disasters, beaten: beatenCounts },
     events: [...s.events, { type: 'disasterOver', kind: d.kind, beaten, ...spotOf(d), ...extra }],
   };

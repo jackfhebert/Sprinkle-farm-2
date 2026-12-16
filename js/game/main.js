@@ -13,6 +13,7 @@ import { drawRobot as drawLabRobot, drawCardIcon } from '../robotlab/scene.js';
 import { drawRunner, drawSweet } from '../dinolab/scene.js';
 import { drawGumBall, drawThing } from '../gumlab/scene.js';
 import { drawMould, drawWafer, drawSpout, drawDrops } from '../choclab/scene.js';
+import { drawSegment, drawLeaf, drawButterfly } from '../crawllab/scene.js';
 import { walkTo } from './farmer.js';
 import { fmt } from './format.js';
 import { ISLANDS } from '../farmgrowth.js';
@@ -167,7 +168,7 @@ factoryPanel.refresh();
 let readyCount = 0;
 let tickN = 0;
 setInterval(() => {
-  if (document.hidden || roundupOpen || strikeOpen || lightsOpen || cannonsOpen || invadersOpen || antsOpen || rescueOpen || dashOpen || gumOpen || chocOpen) return; // the farm waits while a bonus game is open over it
+  if (document.hidden || roundupOpen || strikeOpen || lightsOpen || cannonsOpen || invadersOpen || antsOpen || rescueOpen || dashOpen || gumOpen || chocOpen || crawlOpen) return; // the farm waits while a bonus game is open over it
   set(G.tick(game, Date.now()));
   factoryPanel.ticked();
   // A tiny twinkle when crops become ready (rate-limited in the sound module).
@@ -281,6 +282,19 @@ function handleEvent(e) {
       break;
     case 'choc':
       showChocOffer(e.island);
+      break;
+    case 'crawl':
+      showCrawlOffer(e.island);
+      break;
+    case 'crawlReward':
+      if (e.won) {
+        showBanner(e.stars === 3 ? 'A beautiful butterfly!' : 'It turned into a butterfly!', `${'★'.repeat(e.stars)} · +${fmt(e.gold)} gold`);
+        burstConfetti(ui.confetti, W, H, now, reduced ? 40 : 120);
+        sound.play('fanfare');
+      } else {
+        showBanner('The caterpillar crawled away', 'Nothing lost. Try again next time they come!');
+      }
+      persist();
       break;
     case 'chocReward':
       if (e.won) {
@@ -418,6 +432,7 @@ function handleEvent(e) {
       if (e.kind === 'dino') hideDashOffer();
       if (e.kind === 'blob') hideGumOffer();
       if (e.kind === 'flood') hideChocOffer();
+      if (e.kind === 'caterpillars') hideCrawlOffer();
       const name = G.DISASTER_NAMES[e.kind];
       if (e.beaten) {
         const sub = {
@@ -979,6 +994,61 @@ function answerChoc(yes) {
 $('chocYes').onclick = () => answerChoc(true);
 $('chocNo').onclick = () => answerChoc(false);
 
+// ---- Caterpillar Crawl --------------------------------------------------------------------------
+// When Hungry Caterpillars turn up, a card offers to steer one to the
+// leaves (Caterpillar Crawl, in a frame over the farm, which waits). "Not
+// now" leaves the disaster to play out as usual; the card goes when they do.
+
+let crawlOpen = false;
+let crawlTimer = 0;
+
+function showCrawlOffer(island) {
+  const name = ISLANDS[island]?.shape.name ?? 'your';
+  $('crawlSub').textContent = `Hungry Caterpillars on ${name} island! Help one eat its fill of leaves and turn into a butterfly?`;
+  $('crawlOffer').hidden = false;
+  $('crawlOffer').dataset.island = name;
+  const art = $('crawlArt').getContext('2d');
+  if (art) {
+    art.clearRect(0, 0, 168, 120);
+    drawLeaf(art, 140, 92, 30, 0);
+    for (let i = 4; i >= 1; i--) drawSegment(art, 104 - i * 22, 88 + Math.sin(i) * 4, 30, i, 0);
+    drawSegment(art, 104, 86, 30, 0, 0, { dx: 1, dy: 0 });
+    drawButterfly(art, 128, 34, 26, 0.1);
+  }
+  let nudges = 0;
+  clearInterval(crawlTimer);
+  crawlTimer = setInterval(() => {
+    const card = $('crawlOffer');
+    if (card.hidden) return clearInterval(crawlTimer);
+    card.classList.remove('nudge');
+    void card.offsetWidth;
+    card.classList.add('nudge');
+    if (nudges++ < NUDGE_YIPS) sound.play('pop');
+  }, NUDGE_MS);
+}
+
+function hideCrawlOffer() {
+  clearInterval(crawlTimer);
+  $('crawlOffer').hidden = true;
+}
+
+function answerCrawl(yes) {
+  const card = $('crawlOffer');
+  if (card.hidden) return;
+  hideCrawlOffer();
+  if (!yes || !game.crawl?.offer) return set(G.declineCrawl(game));
+  set(G.acceptCrawl(game, Date.now()));
+  persist();
+  crawlOpen = true;
+  rFrame.title = 'Caterpillar Crawl';
+  rFrame.style.background = '#6cb64d';
+  rFrame.src = `crawl-lab.html?embed=1&level=${G.crawlLevel(game)}&island=${encodeURIComponent(card.dataset.island)}`;
+  rFrame.hidden = false;
+  rFrame.focus();
+}
+$('crawlYes').onclick = () => answerCrawl(true);
+$('crawlNo').onclick = () => answerCrawl(false);
+
 // ---- Helper strikes (the Big Table) ---------------------------------------------------
 // On a strike farm, a crew of helpers sometimes stops work. A card offers the
 // Big Table (strike-lab) over the farm; "Later" leaves a badge to come back.
@@ -987,7 +1057,7 @@ let strikeOpen = false;
 
 function showStrike() {
   const n = G.striking(game).length;
-  if (!$('roundupOffer').hidden || !$('lightsOffer').hidden || !$('cannonsOffer').hidden || !$('invadersOffer').hidden || !$('antsOffer').hidden || !$('rescueOffer').hidden || !$('dashOffer').hidden || !$('gumOffer').hidden || !$('chocOffer').hidden || strikeOpen || roundupOpen || lightsOpen || cannonsOpen || invadersOpen || antsOpen || rescueOpen || dashOpen || gumOpen || chocOpen) return; // the badge will do
+  if (!$('roundupOffer').hidden || !$('lightsOffer').hidden || !$('cannonsOffer').hidden || !$('invadersOffer').hidden || !$('antsOffer').hidden || !$('rescueOffer').hidden || !$('dashOffer').hidden || !$('gumOffer').hidden || !$('chocOffer').hidden || !$('crawlOffer').hidden || strikeOpen || roundupOpen || lightsOpen || cannonsOpen || invadersOpen || antsOpen || rescueOpen || dashOpen || gumOpen || chocOpen || crawlOpen) return; // the badge will do
   $('strikeSub').textContent = `${n} helpers put down their tools. They want to talk!`;
   $('strikeOffer').hidden = false;
   const art = $('strikeArt').getContext('2d');
@@ -1001,7 +1071,7 @@ function showStrike() {
 function openTable() {
   $('strikeOffer').hidden = true;
   renderHud();
-  if (!G.striking(game).length || roundupOpen || strikeOpen || lightsOpen || cannonsOpen || invadersOpen || antsOpen || rescueOpen || dashOpen || gumOpen || chocOpen) return;
+  if (!G.striking(game).length || roundupOpen || strikeOpen || lightsOpen || cannonsOpen || invadersOpen || antsOpen || rescueOpen || dashOpen || gumOpen || chocOpen || crawlOpen) return;
   persist();
   strikeOpen = true;
   rFrame.title = 'The Big Table';
@@ -1034,6 +1104,12 @@ window.addEventListener('message', (e) => {
     closeFrame();
     if (e.data.type === 'strike-done') set(G.settleStrike(game, e.data));
     else renderHud(game);
+    return;
+  }
+  if (crawlOpen && e.data?.type === 'crawl-done') {
+    crawlOpen = false;
+    closeFrame();
+    set(G.finishCrawl(game, e.data));
     return;
   }
   if (chocOpen && e.data?.type === 'choc-done') {

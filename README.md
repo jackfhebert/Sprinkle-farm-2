@@ -259,6 +259,23 @@ Live at **https://jackfhebert.github.io/Sprinkle-farm-2/**, published from
   disaster as usual. A pour with at least one star pays 15 harvests of
   your current crop per star, counts as beating the flood, and opens the
   next level; leaving costs nothing.
+- **Caterpillar Crawl** (`crawl-lab.html`): a prototype snake game. Steer
+  the hungry caterpillar round a garden grid with the arrow keys or WASD
+  (swipe, tap or the arrow pad on touch). Each leaf makes it a segment
+  longer; eat enough and it curls into a cocoon and a butterfly flies out.
+  Hedges, rocks and the edge just stop it; crawling into its own tail or a
+  ladybug costs one of 3 lives (it pops back to the start, short again,
+  leaves still counted). Out of lives, try again. Stars for lives left.
+  Ten levels: open lawn, rocks, hedge rows, wrap-around edges, two leaves
+  at once, tunnels, ladybugs, a hedge maze, a faster one, and everything.
+  Boxed in nose-first, press back to turn round. `?all`, `?level=3&play`,
+  `?demo` for a robot player (the tests check it finishes every level).
+  On the farm, the Hungry Caterpillars disaster asks "Crawl?". Yes sends
+  them off the farm (dropping the crops they carried) and opens
+  Caterpillar Crawl over the farm, which waits, at that farm's next level;
+  "Not now" leaves the disaster as usual. A win pays 15 harvests of your
+  current crop per star, counts as beating the caterpillars, and opens the
+  next level; running out of lives or leaving costs nothing.
 - **The Big Table** (`strike-lab.html`): helper strikes, as a haggle,
   Monkey Island style. Pick what to say from a short list of lines (never
   more than 4; some open a smaller list, and you can tap a helper to talk to
@@ -413,6 +430,7 @@ robot-lab.html       Robot Rescue (card programming against the robot; the farm 
 dino-lab.html        Dino Dash (a runner with the baby dino; the farm opens it too)
 gum-lab.html         Gum Roll (roll up candy, then the planet; the farm opens it too)
 choc-lab.html        Choc Drop (planks and pen lines steer a chocolate pour; the farm opens it too)
+crawl-lab.html       Caterpillar Crawl (a snake game; the farm opens it too)
 js/version.js        APP_VERSION, shown on screen
 js/game/             the game: rules.js (pure rules), save.js (autosave),
                      camera.js (pan/zoom maths), render.js (2.5D drawing

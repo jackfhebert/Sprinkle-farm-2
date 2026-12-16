@@ -19,7 +19,7 @@
 // in so tests can control time and chance. Things the UI should react to
 // (sounds, effects) are queued in `state.events`.
 import { ISLANDS, newFarm, grow, currentIsland, progressOf, setLayout, CLASSIC_ISLANDS } from '../farmgrowth.js';
-import { disasterTick, newDisasters, shooPirates, shooUfo, shooAnts, shooRobot, friendlyRobot, shooDino, shooBlob, shooFlood } from './disasters.js';
+import { disasterTick, newDisasters, shooPirates, shooUfo, shooAnts, shooRobot, friendlyRobot, shooDino, shooBlob, shooFlood, shooCaterpillars } from './disasters.js';
 import { moflinNear, moveMoflins, MOFLIN_MULT } from './moflins.js';
 export * from './moflins.js';
 import { newFactory, offerHarvest, factoryTick } from './factory.js';
@@ -185,6 +185,7 @@ export function newGame() {
     ants: newAnts(), // Sugar Ants (tower defense), offered by the Sugar Ants (see "Sugar Ants" below)
     dash: newDash(), // Dino Dash (a runner), offered by the Dino Egg (see "Dino Dash" below)
     gum: newGum(), // Gum Roll (roll up a planet), offered by the Bubblegum Blob (see "Gum Roll" below)
+    crawl: newCrawl(), // Caterpillar Crawl (a snake game), offered by the Hungry Caterpillars (see "Caterpillar Crawl" below)
     choc: newChoc(), // Choc Drop (catch the chocolate), offered by the Chocolate Flood (see "Choc Drop" below)
     rescue: newRescue(), // Robot Rescue (card programming), offered by the Gingerbread Robot (see "Robot Rescue" below)
     strikes: newStrikes(), // helper strikes, for some farmers (see "Helper strikes" below)
@@ -1674,5 +1675,67 @@ export function finishChoc(s, result) {
     choc: { ...d, offer: null, playing: null, played: (d.played ?? 0) + 1, level: next },
     disasters: { ...s.disasters, beaten },
     events: [...s.events, { type: 'chocReward', gold, won, stars: won ? Math.max(1, Math.min(3, result?.stars || 1)) : 0 }],
+  };
+}
+
+// ---- Caterpillar Crawl ---------------------------------------------------------------------
+// When Hungry Caterpillars turn up, a card offers Caterpillar Crawl
+// (crawl-lab.html: a snake game, steer the caterpillar to the leaves until
+// it turns into a butterfly, in a frame over the farm, which waits). Yes
+// sends the caterpillars off the farm, dropping the crops they carried;
+// Not now leaves the disaster to play out as usual. A win pays gold by
+// stars (lives left), counts as beating the caterpillars, and opens the
+// next level; running out of lives or leaving costs nothing.
+
+/** How many levels Caterpillar Crawl has (js/crawllab/round.js LEVELS). */
+export const CRAWL_LEVELS = 10;
+/** Reward: this many harvests of your current crop per star (1 to 3 for a win). */
+export const CRAWL_PER_STAR = 15;
+
+export function newCrawl() {
+  return { played: 0, level: 0, offer: null };
+}
+
+/** The level this farm plays next: the first it hasn't finished yet (the last, once all are). */
+export const crawlLevel = (s) => Math.max(0, Math.min(CRAWL_LEVELS - 1, s.crawl?.level ?? 0));
+
+/** Yes, crawl: the caterpillars wiggle off the farm, dropping what they carried. */
+export function acceptCrawl(s, now) {
+  const offer = s.crawl?.offer;
+  if (!offer) return s;
+  const s2 = shooCaterpillars(s, now);
+  return { ...s2, crawl: { ...(s2.crawl ?? newCrawl()), offer: null, playing: { island: offer.island, at: now } } };
+}
+
+/** Not now: the caterpillars munch on as usual. */
+export function declineCrawl(s) {
+  if (!s.crawl?.offer) return s;
+  return { ...s, crawl: { ...s.crawl, offer: null } };
+}
+
+/** Gold for a Caterpillar Crawl win: scales with the farm (your current crop and Plow). */
+export function crawlReward(s, { won = false, stars = 0 } = {}) {
+  if (!won) return 0;
+  const n = Math.max(1, Math.min(3, Math.floor(stars) || 1));
+  return Math.round(harvestValue(activeCrop(s), s.plowLevel) * CRAWL_PER_STAR * n);
+}
+
+/**
+ * Back from Caterpillar Crawl. result: { won, stars, lives, level }. A win
+ * pays, counts as beating the Hungry Caterpillars, and opens the next level.
+ */
+export function finishCrawl(s, result) {
+  const d = s.crawl ?? newCrawl();
+  const won = result?.won === true;
+  const gold = crawlReward(s, result ?? {});
+  const level = crawlLevel(s);
+  const next = won && (result?.level ?? level) >= level ? Math.min(CRAWL_LEVELS - 1, level + 1) : level;
+  const beaten = won ? { ...s.disasters.beaten, caterpillars: (s.disasters.beaten.caterpillars || 0) + 1 } : s.disasters.beaten;
+  return {
+    ...s,
+    gold: s.gold + gold,
+    crawl: { ...d, offer: null, playing: null, played: (d.played ?? 0) + 1, level: next },
+    disasters: { ...s.disasters, beaten },
+    events: [...s.events, { type: 'crawlReward', gold, won, stars: won ? Math.max(1, Math.min(3, result?.stars || 1)) : 0 }],
   };
 }

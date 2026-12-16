@@ -421,7 +421,7 @@ export function autoplay(s) {
     if (s.target) s.skip.add(s.target.id);
     s.target = null;
     s.detour = 40;
-    s.wander = Math.atan2(s.aim.y, s.aim.x) + (Math.random() < 0.5 ? 1.9 : -1.9);
+    s.wander = Math.atan2(s.aim.y, s.aim.x) + ((s.detours = (s.detours ?? 0) + 1) % 3 ? 1.9 : -1.9); // the same every run
     s.slowT = 0;
   }
   if (s.detour > 0) {
