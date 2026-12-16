@@ -303,3 +303,18 @@ test('100 islands: a new island\'s bonus is one chunk, so islands never pay for 
     assert.ok(spent - back >= 2 * G.landCost(s), `island ${start + 1} costs more than its bonus`);
   }
 });
+
+test('the Plow: ×1.5 a level early on, capped late at (level + 2) harvests of the best crop', () => {
+  assert.equal(G.plowCost({ plowLevel: 1 }), 10);
+  assert.equal(G.plowCost({ plowLevel: 2 }), 15);
+  assert.equal(G.plowCost({ plowLevel: 10 }), Math.floor(10 * 1.5 ** 9));
+  let prev = 0;
+  for (let L = 1; L <= 150; L++) {
+    const c = G.plowCost({ plowLevel: L });
+    assert.ok(c > prev, `rises at ${L}`);
+    assert.ok(c <= G.harvestValue(G.bestCrop(L), L) * (L + G.PLOW_CAP_EXTRA), `capped at ${L}`);
+    prev = c;
+  }
+  // Late on, far cheaper than the old runaway price (1.3Q at Plow 81).
+  assert.ok(G.plowCost({ plowLevel: 81 }) < 1e14);
+});

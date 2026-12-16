@@ -8,6 +8,7 @@ import { UFO_TAP, MONSTER_TAP } from '../art/disasters.js';
 import { TAPS, heightOf } from '../art/disasters2.js';
 import { TAPS3, heightOf3, drawGalleon } from '../art/disasters3.js';
 import { drawSaucer } from '../invaderslab/scene.js';
+import { drawAnt, drawTower as drawAntTower } from '../antlab/scene.js';
 import { walkTo } from './farmer.js';
 import { fmt } from './format.js';
 import { ISLANDS } from '../farmgrowth.js';
@@ -162,7 +163,7 @@ factoryPanel.refresh();
 let readyCount = 0;
 let tickN = 0;
 setInterval(() => {
-  if (document.hidden || roundupOpen || strikeOpen || lightsOpen || cannonsOpen || invadersOpen) return; // the farm waits during a Round-Up, a Big Table, Lights On!, Candy Cannons or Gumdrop Invaders
+  if (document.hidden || roundupOpen || strikeOpen || lightsOpen || cannonsOpen || invadersOpen || antsOpen) return; // the farm waits while a bonus game is open over it
   set(G.tick(game, Date.now()));
   factoryPanel.ticked();
   // A tiny twinkle when crops become ready (rate-limited in the sound module).
@@ -262,6 +263,19 @@ function handleEvent(e) {
     case 'invaders':
       showInvadersOffer(e.island);
       break;
+    case 'ants':
+      showAntsOffer(e.island);
+      break;
+    case 'antsReward':
+      if (e.won) {
+        showBanner('The ants gave up!', `${'★'.repeat(e.stars)} · +${fmt(e.gold)} gold`);
+        burstConfetti(ui.confetti, W, H, now, reduced ? 40 : 120);
+        sound.play('fanfare');
+      } else {
+        showBanner('The ants went home', 'Nothing lost. Try again next time they come!');
+      }
+      persist();
+      break;
     case 'invadersReward':
       if (e.won) {
         showBanner('All popped!', `${'★'.repeat(e.stars)} · +${fmt(e.gold)} gold`);
@@ -343,6 +357,7 @@ function handleEvent(e) {
     case 'disasterOver': {
       if (e.kind === 'pirates') hideCannonsOffer(); // gone before anyone answered
       if (e.kind === 'ufo') hideInvadersOffer();
+      if (e.kind === 'ants') hideAntsOffer();
       const name = G.DISASTER_NAMES[e.kind];
       if (e.beaten) {
         const sub = {
@@ -625,6 +640,59 @@ function answerInvaders(yes) {
 $('invadersYes').onclick = () => answerInvaders(true);
 $('invadersNo').onclick = () => answerInvaders(false);
 
+// ---- Sugar Ants ---------------------------------------------------------------------------
+// When the Sugar Ants turn up, a card offers to stop them with candy towers
+// (Sugar Ants, in a frame over the farm, which waits). "Not now" leaves the
+// disaster to play out as usual; the card goes if the ants leave first.
+
+let antsOpen = false;
+let antsTimer = 0;
+
+function showAntsOffer(island) {
+  const name = ISLANDS[island]?.shape.name ?? 'your';
+  $('antsSub').textContent = `They're marching off with crops from ${name} island! Build candy towers to stop them?`;
+  $('antsOffer').hidden = false;
+  $('antsOffer').dataset.island = name;
+  const art = $('antsArt').getContext('2d');
+  if (art) {
+    art.clearRect(0, 0, 168, 120);
+    drawAntTower(art, 'lollipop', 40, 52, 64, 0.4);
+    for (let i = 0; i < 3; i++) drawAnt(art, 76 + i * 30, 92 - i * 4, -0.1, 11, i === 1 ? 'soldier' : 'worker', i, { carry: i === 2 ? 1 : 0, id: i });
+  }
+  let nudges = 0;
+  clearInterval(antsTimer);
+  antsTimer = setInterval(() => {
+    const card = $('antsOffer');
+    if (card.hidden) return clearInterval(antsTimer);
+    card.classList.remove('nudge');
+    void card.offsetWidth;
+    card.classList.add('nudge');
+    if (nudges++ < NUDGE_YIPS) sound.play('yip');
+  }, NUDGE_MS);
+}
+
+function hideAntsOffer() {
+  clearInterval(antsTimer);
+  $('antsOffer').hidden = true;
+}
+
+function answerAnts(yes) {
+  const card = $('antsOffer');
+  if (card.hidden) return;
+  hideAntsOffer();
+  if (!yes || !game.ants?.offer) return set(G.declineAnts(game));
+  set(G.acceptAnts(game, Date.now()));
+  persist();
+  antsOpen = true;
+  rFrame.title = 'Sugar Ants';
+  rFrame.style.background = '#8fd46a';
+  rFrame.src = `ants-lab.html?embed=1&level=${G.antsLevel(game)}&island=${encodeURIComponent(card.dataset.island)}`;
+  rFrame.hidden = false;
+  rFrame.focus();
+}
+$('antsYes').onclick = () => answerAnts(true);
+$('antsNo').onclick = () => answerAnts(false);
+
 // ---- Helper strikes (the Big Table) ---------------------------------------------------
 // On a strike farm, a crew of helpers sometimes stops work. A card offers the
 // Big Table (strike-lab) over the farm; "Later" leaves a badge to come back.
@@ -633,7 +701,7 @@ let strikeOpen = false;
 
 function showStrike() {
   const n = G.striking(game).length;
-  if (!$('roundupOffer').hidden || !$('lightsOffer').hidden || !$('cannonsOffer').hidden || !$('invadersOffer').hidden || strikeOpen || roundupOpen || lightsOpen || cannonsOpen || invadersOpen) return; // the badge will do
+  if (!$('roundupOffer').hidden || !$('lightsOffer').hidden || !$('cannonsOffer').hidden || !$('invadersOffer').hidden || !$('antsOffer').hidden || strikeOpen || roundupOpen || lightsOpen || cannonsOpen || invadersOpen || antsOpen) return; // the badge will do
   $('strikeSub').textContent = `${n} helpers put down their tools. They want to talk!`;
   $('strikeOffer').hidden = false;
   const art = $('strikeArt').getContext('2d');
@@ -647,7 +715,7 @@ function showStrike() {
 function openTable() {
   $('strikeOffer').hidden = true;
   renderHud();
-  if (!G.striking(game).length || roundupOpen || strikeOpen || lightsOpen || cannonsOpen || invadersOpen) return;
+  if (!G.striking(game).length || roundupOpen || strikeOpen || lightsOpen || cannonsOpen || invadersOpen || antsOpen) return;
   persist();
   strikeOpen = true;
   rFrame.title = 'The Big Table';
@@ -680,6 +748,12 @@ window.addEventListener('message', (e) => {
     closeFrame();
     if (e.data.type === 'strike-done') set(G.settleStrike(game, e.data));
     else renderHud(game);
+    return;
+  }
+  if (antsOpen && e.data?.type === 'ants-done') {
+    antsOpen = false;
+    closeFrame();
+    set(G.finishAnts(game, e.data));
     return;
   }
   if (invadersOpen && e.data?.type === 'invaders-done') {

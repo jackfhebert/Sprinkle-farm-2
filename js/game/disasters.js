@@ -130,10 +130,19 @@ export function startDisaster(s, kind, now, rng = Math.random) {
     invaders = { ...(s.invaders ?? { played: 0, level: 0 }), offer: { island } };
     events.push({ type: 'invaders', island });
   }
-  return { ...s, tiles, events, disasters, disaster, cannons, invaders };
+  // The Sugar Ants: build towers to stop them (Sugar Ants, ants-lab.html).
+  let ants = s.ants;
+  if (kind === 'ants') {
+    ants = { ...(s.ants ?? { played: 0, level: 0 }), offer: { island } };
+    events.push({ type: 'ants', island });
+  }
+  return { ...s, tiles, events, disasters, disaster, cannons, invaders, ants };
 }
 
-/** Put crops a UFO took back on empty spots near it: ripe (and golden, when it was beaten). */
+/**
+ * Put crops a disaster took (d.taken: [{ cropType, golden }]) back on empty
+ * spots near (d.x, d.y): ripe, and golden when it was beaten.
+ */
 function giveBack(s, d, now, golden) {
   const tiles = { ...s.tiles };
   const spots = onIsland(tiles, d.island)
@@ -164,6 +173,25 @@ export function shooUfo(s, now) {
 }
 
 /**
+ * Yes, build the towers: the Sugar Ants march off the farm to meet you (no
+ * banner, no bonus here: Sugar Ants pays its own), dropping the crops they
+ * were carrying.
+ */
+export function shooAnts(s, now) {
+  const d = s.disaster;
+  if (d?.kind !== 'ants') return s;
+  const carried = d.bugs.filter((g) => g.carry);
+  const b = ISLAND_BOUNDS[d.island];
+  const { tiles } = giveBack(s, {
+    island: d.island,
+    x: carried[0]?.x ?? (b.minX + b.maxX) / 2,
+    y: carried[0]?.y ?? (b.minY + b.maxY) / 2,
+    taken: carried.map((g) => ({ cropType: g.carry, golden: false })),
+  }, now, false);
+  return { ...s, tiles, disaster: null };
+}
+
+/**
  * Yes, fire the cannons: the pirates sail off the farm to meet you at sea
  * (no banner, no bonus here: Candy Cannons pays its own), and their
  * gumballs are tidied away.
@@ -184,6 +212,7 @@ function endDisaster(s, beaten, extra = {}) {
     // Pirates gone before anyone answered: the Candy Cannons offer goes with them.
     cannons: d.kind === 'pirates' && s.cannons?.offer ? { ...s.cannons, offer: null } : s.cannons,
     invaders: d.kind === 'ufo' && s.invaders?.offer ? { ...s.invaders, offer: null } : s.invaders,
+    ants: d.kind === 'ants' && s.ants?.offer ? { ...s.ants, offer: null } : s.ants,
     disasters: { ...s.disasters, beaten: beatenCounts },
     events: [...s.events, { type: 'disasterOver', kind: d.kind, beaten, ...spotOf(d), ...extra }],
   };

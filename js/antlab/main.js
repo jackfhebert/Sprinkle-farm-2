@@ -14,8 +14,9 @@ for (const ev of ['contextmenu', 'dragstart']) {
 }
 
 const params = new URLSearchParams(location.search);
-// Embedded in the farm (later: the Sugar Ants disaster offers it): one
-// round, then "Back to the farm" hands the result over.
+// Embedded in the farm (play.html opens us in a frame when the Sugar Ants
+// turn up): one round at the farm's level, then "Back to the farm" hands
+// the result to the farm, which pays. Standalone, it's the free-play page.
 const embedded = params.has('embed') && window.parent !== window;
 function backToFarm(result) {
   window.parent.postMessage({ type: 'ants-done', ...result }, location.origin);
@@ -139,6 +140,8 @@ if (embedded) {
   $('toFarmBtn').hidden = false;
   $('homeBtn').removeAttribute('href');
   $('homeBtn').onclick = (e) => { e.preventDefault(); backToFarm(result ?? { won: false, why: 'left', stars: 0, level }); };
+  const island = params.get('island');
+  if (island) document.title = `Sugar Ants on ${island} island!`;
 }
 $('helpBtn').onclick = () => { if ($('end').hidden) showLevels(); $('helpBtn').blur(); };
 $('againBtn').onclick = () => start(level);

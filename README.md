@@ -176,7 +176,12 @@ Live at **https://jackfhebert.github.io/Sprinkle-farm-2/**, published from
   Send each wave when you're ready (Space), ×2 to speed up (F). Win by
   getting through every wave; lose if they carry off all 10 candies. Four
   levels (`?all`, `?level=2&play`); on a phone held upright the board is
-  turned on its side. Not on the farm yet.
+  turned on its side.
+  On the farm, the Sugar Ants disaster asks "Build towers?". Yes sends
+  the ants off the farm (dropping the crops they carry) and opens Sugar
+  Ants over the farm, which waits, at that farm's level; "Not now" leaves
+  the disaster as usual. A win pays 15 harvests of your current crop per
+  star and opens the next level; losing costs nothing.
 - **The Big Table** (`strike-lab.html`): helper strikes, as a haggle,
   Monkey Island style. Pick what to say from a short list of lines (never
   more than 4; some open a smaller list, and you can tap a helper to talk to
@@ -326,7 +331,7 @@ strike-lab.html      The Big Table (helper strike haggling; the farm opens it to
 lights-on.html       Lights On! (the burglars' 3D bonus game; the farm opens it too)
 cannon-lab.html      Candy Cannons (artillery against the pirates; the farm opens it too)
 invaders-lab.html    Gumdrop Invaders (space invaders against the UFO fleet; the farm opens it too)
-ants-lab.html        Sugar Ants prototype (tower defense against the ants)
+ants-lab.html        Sugar Ants (tower defense against the ants; the farm opens it too)
 js/version.js        APP_VERSION, shown on screen
 js/game/             the game: rules.js (pure rules), save.js (autosave),
                      camera.js (pan/zoom maths), render.js (2.5D drawing

@@ -19,7 +19,7 @@
 // in so tests can control time and chance. Things the UI should react to
 // (sounds, effects) are queued in `state.events`.
 import { ISLANDS, newFarm, grow, currentIsland, progressOf, setLayout, CLASSIC_ISLANDS } from '../farmgrowth.js';
-import { disasterTick, newDisasters, shooPirates, shooUfo } from './disasters.js';
+import { disasterTick, newDisasters, shooPirates, shooUfo, shooAnts } from './disasters.js';
 import { moflinNear, moveMoflins, MOFLIN_MULT } from './moflins.js';
 export * from './moflins.js';
 import { newFactory, offerHarvest, factoryTick } from './factory.js';
@@ -182,6 +182,7 @@ export function newGame() {
     lightson: newLightsOn(), // Lights On! offers (see "Lights On!" below)
     cannons: newCannons(), // Candy Cannons, offered by the Candy Pirates (see "Candy Cannons" below)
     invaders: newInvaders(), // Gumdrop Invaders, offered by the Gumdrop UFO (see "Gumdrop Invaders" below)
+    ants: newAnts(), // Sugar Ants (tower defense), offered by the Sugar Ants (see "Sugar Ants" below)
     strikes: newStrikes(), // helper strikes, for some farmers (see "Helper strikes" below)
     disasters: newDisasters(), // the Disasters menu (see disasters.js)
     pets: 0,           // baby dinos caught after a Dino Egg (they follow the farmer)
@@ -224,7 +225,17 @@ export const toggleSound = (s) => ({ ...s, sound: !s.sound });
 
 // ---- Costs -----------------------------------------------------------------
 
-export const plowCost = (s) => Math.floor(PLOW_BASE * Math.pow(1.5, s.plowLevel - 1));
+/**
+ * The Plow: ×1.5 a level (as in v1) while that's cheap, but never more than
+ * (level + PLOW_CAP_EXTRA) harvests of the best crop at this level. Without
+ * the cap it ran away late on (about 1,700 harvests a level at Plow 80, and
+ * 80,000 by Plow 97), far faster than income.
+ */
+export const PLOW_CAP_EXTRA = 2;
+export const plowCost = (s) => Math.floor(Math.min(
+  PLOW_BASE * Math.pow(1.5, s.plowLevel - 1),
+  harvestValue(bestCrop(s.plowLevel), s.plowLevel) * (s.plowLevel + PLOW_CAP_EXTRA),
+));
 export const speedCost = (s) => Math.floor(SPEED_BASE * Math.pow(2, s.helperSpeedLevel - 1));
 export const helperCost = (s) => Math.floor(Math.min(
   HELPER_BASE * Math.pow(HELPER_GROWTH, s.helpers.filter((h) => !h.robot).length),
@@ -1353,5 +1364,65 @@ export function finishInvaders(s, result) {
     invaders: { ...v, offer: null, playing: null, played: (v.played ?? 0) + 1, level: next },
     disasters: { ...s.disasters, beaten },
     events: [...s.events, { type: 'invadersReward', gold, won, why: result?.why ?? null, stars: won ? Math.max(1, Math.min(3, result?.stars || 1)) : 0 }],
+  };
+}
+
+// ---- Sugar Ants -----------------------------------------------------------------------
+// When the Sugar Ants disaster starts, a card offers Sugar Ants (ants-lab.html,
+// a tower defense game, in a frame over the farm, which waits). Yes sends the
+// ants off the farm (dropping any crops they carry); Not now leaves the
+// disaster to play out as usual. Winning pays gold by stars and opens the
+// next of its levels for this farm; losing costs nothing.
+
+/** How many levels Sugar Ants has (js/antlab/round.js LEVELS). */
+export const ANTS_LEVELS = 4;
+/** Reward: this many harvests of your current crop per star (1 to 3 for a win). */
+export const ANTS_PER_STAR = 15;
+
+export function newAnts() {
+  return { played: 0, level: 0, offer: null };
+}
+
+/** The level this farm plays next: the first one it hasn't beaten yet (the last, once all are). */
+export const antsLevel = (s) => Math.max(0, Math.min(ANTS_LEVELS - 1, s.ants?.level ?? 0));
+
+/** Yes, build the towers: the ants leave the farm for the battle on the path. */
+export function acceptAnts(s, now) {
+  const offer = s.ants?.offer;
+  if (!offer) return s;
+  const s2 = shooAnts(s, now);
+  return { ...s2, ants: { ...s2.ants, offer: null, playing: { island: offer.island, at: now } } };
+}
+
+/** Not now: the ants stay, and it's tap-to-shoo as usual. */
+export function declineAnts(s) {
+  if (!s.ants?.offer) return s;
+  return { ...s, ants: { ...s.ants, offer: null } };
+}
+
+/** Gold for a Sugar Ants win: scales with the farm (your current crop and Plow). */
+export function antsReward(s, { won = false, stars = 0 } = {}) {
+  if (!won) return 0;
+  const n = Math.max(1, Math.min(3, Math.floor(stars) || 1));
+  return Math.round(harvestValue(activeCrop(s), s.plowLevel) * ANTS_PER_STAR * n);
+}
+
+/**
+ * Back from Sugar Ants. result: { won, why, stars, kept, level }. A win pays,
+ * counts as beating the ants, and opens the next level.
+ */
+export function finishAnts(s, result) {
+  const a = s.ants ?? newAnts();
+  const won = result?.won === true;
+  const gold = antsReward(s, result ?? {});
+  const level = antsLevel(s);
+  const next = won && (result?.level ?? level) >= level ? Math.min(ANTS_LEVELS - 1, level + 1) : level;
+  const beaten = won ? { ...s.disasters.beaten, ants: (s.disasters.beaten.ants || 0) + 1 } : s.disasters.beaten;
+  return {
+    ...s,
+    gold: s.gold + gold,
+    ants: { ...a, offer: null, playing: null, played: (a.played ?? 0) + 1, level: next },
+    disasters: { ...s.disasters, beaten },
+    events: [...s.events, { type: 'antsReward', gold, won, why: result?.why ?? null, stars: won ? Math.max(1, Math.min(3, result?.stars || 1)) : 0 }],
   };
 }
