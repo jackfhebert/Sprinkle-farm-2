@@ -91,7 +91,7 @@ function start(i = level) {
   hud();
 }
 
-const BLURBS = ['Little sweets.', 'Cupcakes!', 'A candy town.', 'Candy trees.', 'Mountains!', 'The whole planet!'];
+const BLURBS = ['Little sweets.', 'Cupcakes!', 'A candy town.', 'Candy trees.', 'Mountains!', 'The whole planet!', 'Star candy in space.', 'Rockets and comets!', 'Moons!', 'Suns and galaxies!'];
 function showLevels() {
   paused = true;
   if (embedded) {
@@ -118,7 +118,7 @@ function showLevels() {
   e.className = 'lv endless';
   e.type = 'button';
   e.disabled = !unlocked(1);
-  e.innerHTML = `<b>🌍 Free Roll</b><span>${e.disabled ? '🔒 Finish level 1' : 'Tiny to planet, no clock'}</span><div class="stars">${progress.free ? 'Rolled up a planet!' : '&nbsp;'}</div>`;
+  e.innerHTML = `<b>🌍 Free Roll</b><span>${e.disabled ? '🔒 Finish level 1' : 'Tiny to galaxy, no clock'}</span><div class="stars">${progress.free ? 'Rolled up a galaxy!' : '&nbsp;'}</div>`;
   e.onclick = () => start('free');
   $('levels').replaceChildren(...buttons, e);
   $('end').hidden = true;
@@ -163,7 +163,7 @@ function hud() {
   const k = G.progress(s);
   $('barFill').style.width = `${k * 100}%`;
   $('barBall').style.left = `${k * 100}%`;
-  $('barGoal').textContent = s.level.goal >= G.PLANET_GOAL ? '🌍' : '🏁';
+  $('barGoal').textContent = s.level.goal >= G.GALAXY_GOAL ? '🌌' : s.level.goal === G.PLANET_GOAL ? '🌍' : '🏁';
   $('barGoal').title = `Grow to ${G.sizeText(s.level.goal)}`;
 }
 
@@ -185,28 +185,32 @@ function handle(e) {
     sound.play('unlock');
     status(`You can roll up ${e.name} now!`, 2200);
   }
-  if (e.type === 'goal' || e.type === 'planet') finish(e);
+  if (e.type === 'planet' && e.on) {
+    sound.play('fanfare');
+    status('You rolled up the planet! Off into space!', 3500);
+  } else if (e.type === 'goal' || e.type === 'planet' || e.type === 'galaxy') finish(e);
 }
 
 function finish(e) {
   const sum = G.summary(round);
   const planet = e.type === 'planet';
+  const galaxy = e.type === 'galaxy';
   sound.play('fanfare');
   if (round.free) {
     progress.free = 1;
     saveProgress();
     result = { won: false, why: 'free', stars: 0, level };
-    $('endTitle').textContent = 'You rolled up the planet!';
+    $('endTitle').textContent = 'You rolled up a galaxy!';
     $('endStars').innerHTML = '';
     $('endLine').textContent = `From a tiny gumball to ${sum.size} wide in ${clock(sum.secs)}, with ${sum.got} things stuck on!`;
     $('nextBtn').hidden = true;
   } else {
-    result = { won: true, why: planet ? 'planet' : 'goal', stars: sum.stars, got: sum.got, level };
+    result = { won: true, why: galaxy ? 'galaxy' : planet ? 'planet' : 'goal', stars: sum.stars, got: sum.got, level };
     if (!embedded) {
       progress.best[level] = Math.max(progress.best[level] ?? 0, sum.stars);
       saveProgress();
     }
-    $('endTitle').textContent = planet ? 'You rolled up the planet!' : sum.stars === 3 ? 'Super sticky!' : 'So big!';
+    $('endTitle').textContent = galaxy ? 'You rolled up a galaxy!' : planet ? 'You rolled up the planet!' : sum.stars === 3 ? 'Super sticky!' : 'So big!';
     $('endStars').innerHTML = `${'★'.repeat(sum.stars)}<i>${'★'.repeat(3 - sum.stars)}</i>`;
     $('endLine').textContent = `${sum.size} wide in ${clock(sum.secs)}, with ${sum.got} things stuck on!${sum.stars < 3 ? ' Roll faster for more stars.' : ''}`;
     if (embedded) $('endLine').textContent += ' Your farm gets a reward!';
@@ -214,7 +218,7 @@ function finish(e) {
     $('nextBtn').hidden = embedded || level >= G.LEVELS.length - 1;
   }
   setAim(0, 0);
-  endAt = performance.now() + (planet ? 3200 : 1200);
+  endAt = performance.now() + (planet ? 3200 : galaxy ? 2200 : 1200);
 }
 
 // ---- Input ---------------------------------------------------------------------------------------------------------
@@ -301,5 +305,5 @@ window.gum = {
   /** Jump ahead: run the robot player for `secs` without drawing. */
   skip(secs) { for (let i = 0; i < secs * 60 && round.phase === 'run'; i++) { G.autoplay(round); G.step(round, 1 / 60); flush(); } hud(); },
   /** Grow the ball straight to radius r (mm), to look at a size. */
-  grow(r) { round.r = r; round.top = G.topTier(r); hud(); },
+  grow(r) { round.r = r; round.top = G.topTier(r, round.world.realm); hud(); },
 };

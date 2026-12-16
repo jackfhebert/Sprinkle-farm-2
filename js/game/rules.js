@@ -1563,7 +1563,7 @@ export function finishDash(s, result) {
 // level; leaving early costs nothing.
 
 /** How many levels Gum Roll has (js/gumlab/round.js LEVELS). */
-export const GUM_LEVELS = 6;
+export const GUM_LEVELS = 10;
 /** Reward: this many harvests of your current crop per star (1 to 3 for a win). */
 export const GUM_PER_STAR = 15;
 
@@ -1611,6 +1611,6 @@ export function finishGum(s, result) {
     gold: s.gold + gold,
     gum: { ...d, offer: null, playing: null, played: (d.played ?? 0) + 1, level: next },
     disasters: { ...s.disasters, beaten },
-    events: [...s.events, { type: 'gumReward', gold, won, why: result?.why ?? null, stars: won ? Math.max(1, Math.min(3, result?.stars || 1)) : 0, planet: result?.why === 'planet' }],
+    events: [...s.events, { type: 'gumReward', gold, won, why: result?.why ?? null, stars: won ? Math.max(1, Math.min(3, result?.stars || 1)) : 0, planet: result?.why === 'planet', galaxy: result?.why === 'galaxy' }],
   };
 }

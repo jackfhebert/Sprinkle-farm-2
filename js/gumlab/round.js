@@ -6,7 +6,9 @@
 // trees, then mountains. The world goes on for ever (it's made up as you
 // roll, the same every time), but it's really a little planet: once the
 // ball is huge the drawing shows the curve and then the whole planet, and
-// the last level ends by rolling up the planet itself.
+// rolling up the planet itself. Then the ball floats off into space and
+// keeps going: star candy, space rocks, friendly aliens, comets, moons,
+// other planets, candy suns, and at last a whole galaxy.
 //
 // Units: mm on the ground. x, y: the ball's middle (where it touches the
 // ground); r: its radius. Everything in the world has a size s (about its
@@ -42,11 +44,39 @@ export const KINDS = Object.freeze([
   { kind: 'mountain', name: 'mountains' },
   { kind: 'peak', name: 'big mountains' },
 ]);
+/** Out in space, after the planet: the same idea, much bigger. */
+export const SPACE_KINDS = Object.freeze([
+  { kind: 'starcandy', name: 'star candies' },
+  { kind: 'spacegum', name: 'space gumballs' },
+  { kind: 'rock', name: 'space rocks' },
+  { kind: 'alien', name: 'aliens' },
+  { kind: 'rocket', name: 'rockets' },
+  { kind: 'comet', name: 'comets' },
+  { kind: 'satellite', name: 'satellites' },
+  { kind: 'asteroid', name: 'asteroids' },
+  { kind: 'ufo', name: 'flying saucers' },
+  { kind: 'moonlet', name: 'little moons' },
+  { kind: 'moon', name: 'moons' },
+  { kind: 'cookieplanet', name: 'cookie planets' },
+  { kind: 'planet', name: 'planets' },
+  { kind: 'ringplanet', name: 'ringed planets' },
+  { kind: 'jellyplanet', name: 'jelly planets' },
+  { kind: 'giant', name: 'giant planets' },
+  { kind: 'sun', name: 'candy suns' },
+  { kind: 'bigsun', name: 'big suns' },
+  { kind: 'galaxy', name: 'galaxies' },
+]);
 export const TIERS = KINDS.length;
 export const TIER_BASE = 2.5;   // mm: a sprinkle
 export const TIER_STEP = 1.75;
+/** The two places: the candy planet (mm, from a sprinkle) and space (from a 2 m star candy). */
+export const REALMS = Object.freeze({
+  ground: { kinds: KINDS, base: TIER_BASE },
+  space: { kinds: SPACE_KINDS, base: 2000 },
+});
 /** The size of a thing of this tier (each one varies a little around it). */
-export const tierSize = (i) => TIER_BASE * TIER_STEP ** i;
+export const tierSize = (i, realm = 'ground') => REALMS[realm].base * TIER_STEP ** i;
+export const tierCount = (realm = 'ground') => REALMS[realm].kinds.length;
 
 /** Roll up things up to this share of the ball's radius; bigger ones are in the way. */
 export const ABSORB = 0.68;
@@ -66,8 +96,10 @@ export const STUCK_SHOWN = 90;  // things drawn stuck on the ball
 
 /** The planet's radius: the world is really a sphere this big. */
 export const PLANET_R = 400000; // 400 m
-/** The last level ends when the ball is this big: big enough to roll up the planet. */
+/** Level 6 ends when the ball is this big: big enough to roll up the planet. */
 export const PLANET_GOAL = 150000;
+/** The last level ends when the ball is this big: big enough to roll up a galaxy. */
+export const GALAXY_GOAL = 100e6; // 100 km
 
 /** World layout: a tier's things sit in a grid of cells this many sizes wide. */
 const CELL = 7;
@@ -85,9 +117,13 @@ export const LEVELS = Object.freeze([
   { name: 'Lollipop Woods', say: 'Trees are candy too!', start: 1500, goal: 9000, par: 70 },
   { name: 'Candy Mountains', say: 'Look, the ground is curving!', start: 9000, goal: 50000, par: 75 },
   { name: 'The Whole Planet', say: 'Grow big enough to roll it up!', start: 50000, goal: PLANET_GOAL, par: 45 },
+  { name: 'Star Candy Sky', say: 'Up in space! Grab the star candy.', start: PLANET_GOAL, goal: 700e3, par: 60, space: true },
+  { name: 'Comet Chase', say: 'Roll up rockets and comets!', start: 700e3, goal: 3.5e6, par: 60, space: true },
+  { name: 'Moon Hop', say: 'Moons and little planets!', start: 3.5e6, goal: 12e6, par: 60, space: true },
+  { name: 'Candy Galaxy', say: 'Planets, suns... a whole galaxy!', start: 12e6, goal: GALAXY_GOAL, par: 60, space: true },
 ]);
-/** Free roll: from a tiny gumball all the way to the planet, no clock. */
-export const FREE = Object.freeze({ name: 'Free Roll', say: 'Start tiny. Grow as big as the world!', start: 10, goal: PLANET_GOAL, par: Infinity });
+/** Free roll: from a tiny gumball to the planet, then on through space, no clock. */
+export const FREE = Object.freeze({ name: 'Free Roll', say: 'Start tiny. Grow as big as a galaxy!', start: 10, goal: GALAXY_GOAL, par: Infinity });
 
 // ---- The world ------------------------------------------------------------------------------
 
@@ -104,11 +140,11 @@ export function hash(a, b, c, d) {
  * A new world. seed: which world; clear: keep things too big to roll up
  * away from the start, this far out (so the ball isn't boxed in).
  */
-export function newWorld(seed = 1, clear = 0, startR = 10) {
-  return { seed, clear, startR, cells: new Map(), picked: new Set() };
+export function newWorld(seed = 1, clear = 0, startR = 10, realm = 'ground') {
+  return { seed, clear, startR, realm, cells: new Map(), picked: new Set() };
 }
 
-const cellSize = (i) => tierSize(i) * CELL;
+const cellSize = (i, realm) => tierSize(i, realm) * CELL;
 
 /** The things in one cell of one tier (picked ones included; check w.picked). */
 export function cellItems(w, i, cx, cy) {
@@ -117,7 +153,8 @@ export function cellItems(w, i, cx, cy) {
   if (list) return list;
   if (w.cells.size > 80000) w.cells.clear(); // it's all made again the same way
   list = [];
-  const C = cellSize(i), base = tierSize(i), sd = w.seed * 31 + i;
+  const kinds = REALMS[w.realm].kinds;
+  const C = cellSize(i, w.realm), base = tierSize(i, w.realm), sd = w.seed * 31 + i;
   if (hash(sd, cx, cy, 1) < FILL) {
     const n = 1 + Math.floor(hash(sd, cx, cy, 2) * PATCH);
     const mx = cx * C + C * (0.25 + hash(sd, cx, cy, 3) * 0.5);
@@ -129,7 +166,7 @@ export function cellItems(w, i, cx, cy) {
       const x = mx + Math.cos(a) * d, y = my + Math.sin(a) * d;
       if (w.clear && s > w.startR * ABSORB && Math.hypot(x, y) < w.clear + s) continue;
       if (underBigger(w, i, x, y, s)) continue;
-      list.push({ id: `${k},${j}`, tier: i, kind: KINDS[i].kind, x, y, s, v: hash(sd, cx, cy, 40 + j) });
+      list.push({ id: `${k},${j}`, tier: i, kind: kinds[i].kind, x, y, s, v: hash(sd, cx, cy, 40 + j) });
     }
   }
   w.cells.set(k, list);
@@ -138,8 +175,8 @@ export function cellItems(w, i, cx, cy) {
 
 /** Is a spot under something bigger (so nothing smaller is put there)? */
 function underBigger(w, i, x, y, s) {
-  for (let j = i + 1; j < TIERS; j++) {
-    const C = cellSize(j);
+  for (let j = i + 1; j < tierCount(w.realm); j++) {
+    const C = cellSize(j, w.realm);
     const cx = Math.floor(x / C), cy = Math.floor(y / C);
     for (let dy = -1; dy <= 1; dy++) {
       for (let dx = -1; dx <= 1; dx++) {
@@ -154,7 +191,7 @@ function underBigger(w, i, x, y, s) {
 
 /** Every thing (not yet rolled up) of tier i within the box x0..x1, y0..y1. */
 export function itemsIn(w, i, x0, y0, x1, y1, out = []) {
-  const C = cellSize(i), pad = tierSize(i) * 4;
+  const C = cellSize(i, w.realm), pad = tierSize(i, w.realm) * 4;
   const ax = Math.floor((x0 - pad) / C), bx = Math.floor((x1 + pad) / C);
   const ay = Math.floor((y0 - pad) / C), by = Math.floor((y1 + pad) / C);
   for (let cy = ay; cy <= by; cy++) {
@@ -168,9 +205,11 @@ export function itemsIn(w, i, x0, y0, x1, y1, out = []) {
 }
 
 /** The smallest tier worth bothering with for a ball of radius r. */
-export const tinyTier = (r) => Math.max(0, Math.ceil(Math.log((r * TINY) / (TIER_BASE * 1.18)) / Math.log(TIER_STEP)));
+export const tinyTier = (r, realm = 'ground') => Math.max(0, Math.ceil(Math.log((r * TINY) / (REALMS[realm].base * 1.18)) / Math.log(TIER_STEP)));
 /** The biggest tier a ball of radius r can roll up (some of them: they vary). */
-export const topTier = (r) => Math.floor(Math.log((r * ABSORB) / (TIER_BASE * 0.82)) / Math.log(TIER_STEP));
+export const topTier = (r, realm = 'ground') => Math.floor(Math.log((r * ABSORB) / (REALMS[realm].base * 0.82)) / Math.log(TIER_STEP));
+/** Is the round out in space? */
+export const inSpace = (s) => s.world.realm === 'space';
 /** Can a ball of radius r roll this up? */
 export const canTake = (r, o) => o.s <= r * ABSORB;
 
@@ -181,15 +220,16 @@ export function newRound(index, opts = {}) {
   const level = free ? FREE : LEVELS[index];
   const r = level.start;
   const seed = opts.seed ?? (free ? 7 : 11 + index * 13);
+  const realm = level.space ? 'space' : 'ground';
   const s = {
     index, level, free,
-    world: newWorld(seed, r * 5, r),
+    world: newWorld(seed, r * 5, r, realm),
     x: 0, y: 0, vx: 0, vy: 0, r,
     aim: { x: 0, y: 0 },          // where the player wants to go (length 0..1)
     spin: [1, 0, 0, 0, 1, 0, 0, 0, 1], // the ball's turn (a 3x3 matrix), for drawing what's stuck on it
     stuck: [],                     // the latest things stuck on: { kind, s, v, at: [x, y, z] on the ball }
     got: 0, bumpT: 0, bumps: 0,
-    top: topTier(r),               // the biggest tier it can roll up so far
+    top: topTier(r, realm),        // the biggest tier it can roll up so far
     phase: 'run', t: 0, events: [],
   };
   return s;
@@ -238,12 +278,13 @@ function move(s, dx, dy) {
 /** Roll things up, and get stopped by the ones that are too big. */
 function touch(s) {
   const w = s.world;
-  const from = tinyTier(s.r);
-  for (let i = from; i < TIERS; i++) {
-    const big = tierSize(i) * 1.2;
+  const from = tinyTier(s.r, w.realm), n = tierCount(w.realm);
+  for (let i = from; i < n; i++) {
+    const big = tierSize(i, w.realm) * 1.2;
     const reach = s.r + big;
     const near = itemsIn(w, i, s.x - reach, s.y - reach, s.x + reach, s.y + reach);
     for (const o of near) {
+      if (s.phase !== 'run') return;
       const d = Math.hypot(o.x - s.x, o.y - s.y);
       if (canTake(s.r, o)) {
         if (d < s.r + o.s * PICK_REACH) pick(s, o);
@@ -282,15 +323,29 @@ function pick(s, o) {
   s.stuck.push({ kind: o.kind, tier: o.tier, s: o.s, v: o.v, at: at.map((c) => c / al) });
   if (s.stuck.length > STUCK_SHOWN * 2) s.stuck.splice(0, s.stuck.length - STUCK_SHOWN);
   s.events.push({ type: 'pick', kind: o.kind, tier: o.tier, x: o.x, y: o.y, s: o.s });
-  const top = topTier(s.r);
+  const kinds = REALMS[w.realm].kinds;
+  const top = topTier(s.r, w.realm);
   if (top > s.top) {
     s.top = top;
-    if (top < TIERS) s.events.push({ type: 'grow', tier: top, name: KINDS[top].name });
+    if (top < kinds.length) s.events.push({ type: 'grow', tier: top, name: kinds[top].name });
   }
   if (s.r >= s.level.goal) {
     s.phase = 'won';
-    s.events.push({ type: s.level.goal >= PLANET_GOAL ? 'planet' : 'goal', t: s.t });
+    s.events.push({ type: s.level.goal >= GALAXY_GOAL ? 'galaxy' : s.level.goal === PLANET_GOAL ? 'planet' : 'goal', t: s.t });
+  } else if (w.realm === 'ground' && s.r >= PLANET_GOAL) {
+    // Free Roll: the planet's rolled up; off into space we go.
+    s.events.push({ type: 'planet', t: s.t, on: true });
+    toSpace(s);
   }
+}
+
+/** Float off into space (keeping everything stuck on). */
+export function toSpace(s) {
+  s.world = newWorld(s.world.seed + 1, s.r * 5, s.r, 'space');
+  s.x = 0; s.y = 0; s.vx = 0; s.vy = 0;
+  s.top = topTier(s.r, 'space');
+  s.target = null;
+  s.skip = new Set();
 }
 
 /** Turn the ball as it rolls (for drawing the things stuck on it). */
@@ -327,11 +382,12 @@ export function summary(s) {
   return { won: s.phase === 'won', stars: stars(s), got: s.got, secs: Math.round(s.t), size: sizeText(s.r) };
 }
 
-/** The ball's size for people: its width, in cm or m. */
+/** The ball's size for people: its width, in cm, m or km. */
 export function sizeText(r) {
   const mm = r * 2;
   if (mm < 1000) return `${mm < 100 ? (mm / 10).toFixed(1) : Math.round(mm / 10)} cm`;
-  return `${mm < 10000 ? (mm / 1000).toFixed(1) : Math.round(mm / 1000)} m`;
+  if (mm < 1e6) return `${mm < 10000 ? (mm / 1000).toFixed(1) : Math.round(mm / 1000)} m`;
+  return `${mm < 1e7 ? (mm / 1e6).toFixed(1) : Math.round(mm / 1e6)} km`;
 }
 
 // ---- A robot player (for the tests and the demo) ---------------------------------------------
@@ -364,7 +420,7 @@ export function autoplay(s) {
   s.targetT = (s.targetT ?? 0) - 1;
   if (!tgt) {
     let best = -Infinity;
-    for (let i = tinyTier(s.r); i <= Math.min(TIERS - 1, s.top + 1); i++) {
+    for (let i = tinyTier(s.r, w.realm); i <= Math.min(tierCount(w.realm) - 1, s.top + 1); i++) {
       for (const o of itemsIn(w, i, s.x - look, s.y - look, s.x + look, s.y + look)) {
         if (!canTake(s.r, o) || s.skip.has(o.id)) continue;
         const d = Math.hypot(o.x - s.x, o.y - s.y);

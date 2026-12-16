@@ -226,9 +226,12 @@ Live at **https://jackfhebert.github.io/Sprinkle-farm-2/**, published from
   big enough to roll them up too. The world is made up as you roll, so it
   goes on for ever, but it's really a little planet: once the ball is
   huge the ground curves away, the horizon shows with space around it,
-  and the last level ends by rolling up the planet. Six levels, each
-  starting the size the last one ended (2 cm up to 300 m), stars for
-  time, plus a Free Roll from tiny to planet with no clock (`?all`,
+  and level 6 ends by rolling up the planet. Then the ball floats off into
+  space: star candy, space rocks, friendly aliens, rockets, comets,
+  satellites, flying saucers, moons, cookie and ringed planets, candy suns
+  and galaxies. Ten levels, each starting the size the last one ended
+  (2 cm up to 200 km), stars for time, plus a Free Roll from tiny all the
+  way to a galaxy with no clock (`?all`,
   `?level=3&play`, `?demo` for a robot player).
   On the farm, the Bubblegum Blob disaster asks "Roll it up?". Yes rolls
   the blob (and all its gum) off the farm and opens Gum Roll over the

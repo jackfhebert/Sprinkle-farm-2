@@ -280,7 +280,7 @@ function handleEvent(e) {
       break;
     case 'gumReward':
       if (e.won) {
-        showBanner(e.planet ? 'You rolled up a planet!' : 'What a big gum ball!', `${'★'.repeat(e.stars)} · +${fmt(e.gold)} gold`);
+        showBanner(e.galaxy ? 'You rolled up a galaxy!' : e.planet ? 'You rolled up a planet!' : 'What a big gum ball!', `${'★'.repeat(e.stars)} · +${fmt(e.gold)} gold`);
         burstConfetti(ui.confetti, W, H, now, reduced ? 40 : 120);
         sound.play('fanfare');
       } else {

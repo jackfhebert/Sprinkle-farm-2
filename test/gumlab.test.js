@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as G from '../js/gumlab/round.js';
-import { createScene, drawThing, drawGumBall } from '../js/gumlab/scene.js';
+import { createScene, drawThing, drawGumBall, drawSpaceThing } from '../js/gumlab/scene.js';
 import { fakeCtx } from './fake-ctx.js';
 
 /** Roll with the robot player; returns the events. */
@@ -21,17 +21,22 @@ test('every level can be finished by the robot player, in a good time for a kid'
     const ev = play(s);
     assert.equal(s.phase, 'won', L.name);
     assert.ok(s.r >= L.goal);
-    assert.ok(ev.some((e) => e.type === (i === G.LEVELS.length - 1 ? 'planet' : 'goal')), L.name);
+    const want = i === G.LEVELS.length - 1 ? 'galaxy' : L.goal === G.PLANET_GOAL ? 'planet' : 'goal';
+    assert.ok(ev.some((e) => e.type === want), L.name);
+    assert.equal(G.inSpace(s), !!L.space, L.name);
     assert.ok(s.t > 15 && s.t < 120, `${L.name} takes ${s.t.toFixed(1)}s`);
     assert.ok(G.stars(s) >= 1);
     assert.ok(L.say.length < 45);
   }
 });
 
-test('levels follow on: each starts the size the one before ends, up to the planet', () => {
+test('ten levels follow on: each starts the size the one before ends, up to the planet, then a galaxy', () => {
+  assert.equal(G.LEVELS.length, 10);
+  assert.equal(G.LEVELS.findIndex((L) => L.goal === G.PLANET_GOAL), 5);
+  assert.ok(G.LEVELS.slice(6).every((L) => L.space) && !G.LEVELS.slice(0, 6).some((L) => L.space));
   assert.equal(G.LEVELS[0].start, G.FREE.start);
   for (let i = 1; i < G.LEVELS.length; i++) assert.equal(G.LEVELS[i].start, G.LEVELS[i - 1].goal);
-  assert.equal(G.LEVELS.at(-1).goal, G.PLANET_GOAL);
+  assert.equal(G.LEVELS.at(-1).goal, G.GALAXY_GOAL);
   assert.ok(G.PLANET_GOAL < G.PLANET_R);
 });
 
@@ -98,6 +103,7 @@ test('sizes read nicely', () => {
   assert.equal(G.sizeText(250), '50 cm');
   assert.equal(G.sizeText(1500), '3.0 m');
   assert.equal(G.sizeText(G.PLANET_GOAL), '300 m');
+  assert.equal(G.sizeText(G.GALAXY_GOAL), '200 km');
 });
 
 test('rolling turns the ball, and what is stuck on turns with it', () => {
@@ -112,13 +118,29 @@ test('rolling turns the ball, and what is stuck on turns with it', () => {
   assert.ok(x > 0.95 && Math.abs(y) < 0.01 && Math.abs(z) < 0.2, `at ${x.toFixed(2)},${y.toFixed(2)},${z.toFixed(2)}`);
 });
 
+test('Free Roll floats off into space once the planet is rolled up, and keeps going', () => {
+  const s = G.newRound('free');
+  s.r = G.PLANET_GOAL * 0.995;
+  s.top = G.topTier(s.r);
+  const ev = play(s, 30);
+  const off = ev.find((e) => e.type === 'planet');
+  assert.ok(off && off.on, 'off to space');
+  assert.ok(G.inSpace(s));
+  assert.equal(s.phase, 'run');
+  assert.ok(ev.some((e) => e.type === 'pick' && G.SPACE_KINDS.some((k) => k.kind === e.kind)), 'space things rolled up');
+  // Space has the things asked for: planets, asteroids, comets, space candy and aliens.
+  const kinds = G.SPACE_KINDS.map((k) => k.kind);
+  for (const k of ['planet', 'asteroid', 'comet', 'starcandy', 'alien']) assert.ok(kinds.includes(k), k);
+});
+
 test('drawing every thing, the ball and the scene stays clean at every size', () => {
   const ctx = fakeCtx();
-  for (const K of G.KINDS) for (const u of [2, 8, 40, 300]) drawThing(ctx, K.kind, 100, 100, u, 0.3, 0.4);
+  for (const K of [...G.KINDS, ...G.SPACE_KINDS]) for (const u of [2, 8, 40, 300]) drawThing(ctx, K.kind, 100, 100, u, 0.3, 0.4);
+  for (const K of G.SPACE_KINDS) for (const v of [0, 0.5, 0.99]) drawSpaceThing(ctx, K.kind, 100, 100, 60, v, 3);
   const s = G.newRound(0);
   play(s, 10);
   drawGumBall(ctx, 200, 200, 60, 1, s, 0.5);
-  for (const [i, r] of [[0, 10], [2, 900], [4, 30000], [5, 140000]]) {
+  for (const [i, r] of [[0, 10], [2, 900], [4, 30000], [5, 140000], [6, 200e3], [8, 5e6], [9, 90e6]]) {
     const round = G.newRound(i);
     round.r = r;
     const scene = createScene();

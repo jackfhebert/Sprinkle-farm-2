@@ -309,6 +309,7 @@ const DRAW = {
  * rot turns it (on the planet's curve); tiny ones are just a dot.
  */
 export function drawThing(ctx, kind, x, y, u, v = 0, rot = 0) {
+  if (isSpaceKind(kind)) return drawSpaceThing(ctx, kind, x + Math.sin(rot) * u * 0.7, y - Math.cos(rot) * u * 0.7, u, v);
   const c = colorOf(kind, v);
   if (u < 5) {
     // Far off or tiny: just a dot.
@@ -356,13 +357,261 @@ function simple(ctx, kind, u, c) {
   ctx.beginPath(); ctx.arc(-r * 0.35, y - r * 0.35, r * 0.25, 0, TAU); ctx.fill();
 }
 
+
+// ---- Space things ------------------------------------------------------------------------------
+// Floating, drawn round their middle (0, 0), u = their radius in px.
+
+const SPACE_MAIN = {
+  starcandy: [CANDY.lemon, CANDY.bubblegum, CANDY.sky, CANDY.mint],
+  spacegum: [CANDY.grape, CANDY.mint, CANDY.strawberry, CANDY.sky],
+  rock: [CANDY.cookie, CANDY.caramel, CANDY.chocolate],
+  alien: [CANDY.lime, CANDY.mint, CANDY.grape],
+  rocket: [CANDY.cherry, CANDY.blueberry, CANDY.tangerine],
+  comet: [CANDY.sky, CANDY.mint, CANDY.bubblegum],
+  satellite: [CANDY.vanilla, CANDY.cream],
+  asteroid: [CANDY.cookie, CANDY.chocolate, CANDY.caramel],
+  ufo: [CANDY.grape, CANDY.strawberry, CANDY.mint],
+  moonlet: [EARTH.stone, CANDY.cream, CANDY.peanut],
+  moon: [CANDY.cream, EARTH.stone, CANDY.vanilla],
+  cookieplanet: [CANDY.cookie, CANDY.peanut],
+  planet: [CANDY.mint, CANDY.sky, CANDY.strawberry, CANDY.lime],
+  ringplanet: [CANDY.tangerine, CANDY.grape, CANDY.blueberry],
+  jellyplanet: [CANDY.grape, CANDY.lime, CANDY.cherry],
+  giant: [CANDY.tangerine, CANDY.caramel, CANDY.toffee],
+  sun: [CANDY.lemon],
+  bigsun: [CANDY.tangerine],
+  galaxy: [CANDY.grape, CANDY.bubblegum, CANDY.sky],
+};
+export const isSpaceKind = (kind) => kind in SPACE_MAIN;
+
+function glow(ctx, r, color, a = 0.45) {
+  const g = ctx.createRadialGradient(0, 0, r * 0.5, 0, 0, r);
+  g.addColorStop(0, rgba(color, a)); g.addColorStop(1, rgba(color, 0));
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, r, 0, TAU); ctx.fill();
+}
+function lumpy(ctx, u, c, v, n = 9) {
+  const pts = [];
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * TAU, k = 0.8 + 0.25 * G.hash(Math.floor(v * 1000), i, 3, 4);
+    pts.push([Math.cos(a) * u * k, Math.sin(a) * u * k]);
+  }
+  poly(ctx, pts, c, 1.6);
+  for (let i = 0; i < 3; i++) {
+    const a = v * 9 + i * 2.1, d = u * (0.2 + 0.18 * i);
+    oval(ctx, Math.cos(a) * d, Math.sin(a) * d, u * 0.17, u * 0.12, shade(c, 0.2), { glossy: false, line: 0.8 });
+  }
+}
+function bands(ctx, u, c, n, v) {
+  ctx.save();
+  ctx.beginPath(); ctx.arc(0, 0, u, 0, TAU); ctx.clip();
+  for (let i = 0; i < n; i++) {
+    const y = -u + ((i + 0.5) / n) * 2 * u;
+    ctx.beginPath();
+    ctx.moveTo(-u, y);
+    for (let x = -u; x <= u; x += u / 6) ctx.lineTo(x, y + Math.sin(x / u * 5 + i + v * 7) * u * 0.05);
+    ctx.lineTo(u, y + u * 0.12); ctx.lineTo(-u, y + u * 0.12); ctx.closePath();
+    ctx.fillStyle = i % 2 ? rgba('#ffffff', 0.32) : rgba(shade(c, 0.25), 0.35);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+function starPath(ctx, r, k = 0.45, n = 5) {
+  ctx.beginPath();
+  for (let i = 0; i < n * 2; i++) {
+    const a = -HALF_PI + (i * Math.PI) / n, rr = i % 2 ? r * k : r;
+    i ? ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr) : ctx.moveTo(Math.cos(a) * rr, Math.sin(a) * rr);
+  }
+  ctx.closePath();
+}
+
+const SPACE_DRAW = {
+  starcandy(ctx, u, c, v, t) {
+    ctx.rotate(v * 2 + t * (v - 0.5));
+    starPath(ctx, u * 1.1);
+    paint(ctx, c, 0, 0, u, 1.6);
+    gloss(ctx, 0, 0, u * 0.7);
+  },
+  spacegum(ctx, u, c) {
+    glow(ctx, u * 1.5, c);
+    ball(ctx, 0, 0, u * 0.9, c, { line: 1.4 });
+  },
+  rock(ctx, u, c, v) { lumpy(ctx, u, c, v); },
+  alien(ctx, u, c, v, t) {
+    const bob = Math.sin(t * 2 + v * 9) * u * 0.06;
+    ctx.translate(0, bob);
+    // The little saucer it rides in, a glass dome, and a friendly face.
+    ctx.beginPath(); ctx.arc(0, -u * 0.05, u * 0.62, Math.PI, 0); ctx.fillStyle = rgba(CANDY.sky, 0.3); ctx.fill();
+    for (const k of [-1, 1]) {
+      ctx.beginPath(); ctx.moveTo(k * u * 0.15, -u * 0.45); ctx.lineTo(k * u * 0.32, -u * 0.8);
+      ctx.strokeStyle = shade(c, 0.3); ctx.lineWidth = Math.max(1, u * 0.06); ctx.stroke();
+      ball(ctx, k * u * 0.32, -u * 0.82, u * 0.09, CANDY.lemon, { glossy: false, line: 0.8 });
+    }
+    ball(ctx, 0, -u * 0.12, u * 0.45, c, { line: 1.4 });
+    eyes(ctx, 0, -u * 0.18, u * 0.16, u * 0.1, t + v * 5);
+    smile(ctx, 0, -u * 0.0, u * 0.12, true);
+    oval(ctx, 0, u * 0.3, u, u * 0.32, CANDY.grape, { line: 1.6 });
+    for (let i = 0; i < 5; i++) ball(ctx, (i - 2) * u * 0.36, u * 0.33, u * 0.07, Math.floor(t * 3 + i) % 2 ? CANDY.lemon : CANDY.mint, { glossy: false, line: 0 });
+  },
+  rocket(ctx, u, c, v) {
+    ctx.rotate(v * TAU);
+    for (const k of [-1, 1]) poly(ctx, [[k * u * 0.25, u * 0.35], [k * u * 0.55, u * 0.85], [k * u * 0.25, u * 0.7]], CANDY.sky, 1.2);
+    ball(ctx, 0, u * 0.95, u * 0.2, CANDY.lemon, { glossy: false, line: 0 });
+    ball(ctx, 0, u * 0.85, u * 0.16, CANDY.tangerine, { glossy: false, line: 0 });
+    ctx.beginPath(); ctx.roundRect(-u * 0.3, -u * 0.6, u * 0.6, u * 1.35, u * 0.12);
+    paint(ctx, CANDY.cream, 0, 0, u * 0.7, 1.4);
+    ctx.fillStyle = c;
+    for (const y of [-0.2, 0.25]) ctx.fillRect(-u * 0.3, y * u, u * 0.6, u * 0.12);
+    poly(ctx, [[-u * 0.3, -u * 0.6], [0, -u * 1.1], [u * 0.3, -u * 0.6]], c, 1.4);
+    ball(ctx, 0, -u * 0.38, u * 0.13, CANDY.blueberry, { line: 1 });
+  },
+  comet(ctx, u, c, v) {
+    ctx.rotate(v * TAU);
+    const g = ctx.createLinearGradient(0, 0, u * 3.2, 0);
+    g.addColorStop(0, rgba(c, 0.85)); g.addColorStop(1, rgba(c, 0));
+    ctx.beginPath(); ctx.moveTo(0, -u * 0.55); ctx.quadraticCurveTo(u * 1.6, -u * 0.5, u * 3.2, 0); ctx.quadraticCurveTo(u * 1.6, u * 0.5, 0, u * 0.55); ctx.closePath();
+    ctx.fillStyle = g; ctx.fill();
+    for (let i = 0; i < 5; i++) sparkleDot(ctx, u * (0.8 + i * 0.5), Math.sin(i * 2 + v * 9) * u * 0.25, u * 0.08);
+    ball(ctx, 0, 0, u * 0.6, mix(c, '#ffffff', 0.5), { line: 1.4 });
+  },
+  satellite(ctx, u, c, v) {
+    ctx.rotate(v * TAU);
+    for (const k of [-1, 1]) {
+      ctx.beginPath(); ctx.rect(k > 0 ? u * 0.3 : -u * 1.05, -u * 0.25, u * 0.75, u * 0.5);
+      paint(ctx, CANDY.blueberry, k * u * 0.67, 0, u * 0.4, 1.2);
+      ctx.strokeStyle = rgba('#ffffff', 0.5); ctx.lineWidth = 1; ctx.beginPath();
+      for (let i = 1; i < 3; i++) { const x = (k > 0 ? u * 0.3 : -u * 1.05) + i * u * 0.25; ctx.moveTo(x, -u * 0.25); ctx.lineTo(x, u * 0.25); }
+      ctx.stroke();
+    }
+    ctx.beginPath(); ctx.roundRect(-u * 0.32, -u * 0.32, u * 0.64, u * 0.64, u * 0.1);
+    paint(ctx, c, 0, 0, u * 0.4, 1.4);
+    swirl(ctx, 0, -u * 0.55, u * 0.22, CANDY.cherry);
+  },
+  asteroid(ctx, u, c, v) {
+    lumpy(ctx, u, c, v, 11);
+    for (let i = 0; i < 4; i++) {
+      const a = v * 5 + i * 1.6, d = u * 0.55;
+      ctx.save(); ctx.translate(Math.cos(a) * d, Math.sin(a) * d); ctx.rotate(a + HALF_PI);
+      poly(ctx, [[-u * 0.07, 0], [0, -u * 0.25], [u * 0.07, 0]], pickOf(MAIN.crystal, v + i * 0.3), 0.8);
+      ctx.restore();
+    }
+  },
+  ufo(ctx, u, c, v, t) {
+    ctx.beginPath(); ctx.arc(0, -u * 0.15, u * 0.5, Math.PI, 0); ctx.closePath();
+    ctx.fillStyle = rgba(CANDY.sky, 0.55); ctx.fill(); outline(ctx, CANDY.sky, 1.2);
+    ball(ctx, 0, -u * 0.25, u * 0.22, CANDY.lime, { line: 1 });
+    eyes(ctx, 0, -u * 0.28, u * 0.08, u * 0.05, t + v * 3);
+    oval(ctx, 0, 0, u, u * 0.36, c, { line: 1.8 });
+    for (let i = 0; i < 7; i++) ball(ctx, (i - 3) * u * 0.26, u * 0.05 + Math.abs(i - 3) * -u * 0.02, u * 0.07, Math.floor(t * 4 + i) % 2 ? CANDY.lemon : CANDY.bubblegum, { glossy: false, line: 0 });
+  },
+  moonlet(ctx, u, c, v) {
+    ball(ctx, 0, 0, u, c, { line: 1.6 });
+    for (let i = 0; i < 4; i++) oval(ctx, Math.cos(v * 7 + i * 1.7) * u * 0.5, Math.sin(v * 7 + i * 1.7) * u * 0.5, u * 0.16, u * 0.12, shade(c, 0.15), { glossy: false, line: 0.8 });
+  },
+  moon(ctx, u, c, v, t) {
+    glow(ctx, u * 1.25, CANDY.cream, 0.3);
+    SPACE_DRAW.moonlet(ctx, u, c, v);
+    eyes(ctx, -u * 0.05, -u * 0.05, u * 0.28, u * 0.13, t, true);
+    smile(ctx, -u * 0.05, u * 0.3, u * 0.18);
+  },
+  cookieplanet(ctx, u, c, v) {
+    ball(ctx, 0, 0, u, c, { line: 1.6 });
+    for (let i = 0; i < 8; i++) {
+      const a = v * 11 + i * 2.4, d = u * (0.2 + (i % 4) * 0.18);
+      oval(ctx, Math.cos(a) * d, Math.sin(a) * d, u * 0.12, u * 0.09, CANDY.darkChocolate, { glossy: false, rot: a, line: 0.6 });
+    }
+  },
+  planet(ctx, u, c, v) {
+    glow(ctx, u * 1.2, CANDY.sky, 0.35);
+    ball(ctx, 0, 0, u, c, { glossy: false, line: 1.6 });
+    bands(ctx, u, c, 5, v);
+    gloss(ctx, 0, 0, u);
+  },
+  ringplanet(ctx, u, c, v) {
+    const ring = pickOf([CANDY.lemon, CANDY.bubblegum, CANDY.mint], v);
+    const rr = (from, to) => {
+      ctx.beginPath(); ctx.ellipse(0, 0, u * 1.7, u * 0.45, -0.35, from, to);
+      ctx.strokeStyle = shade(ring, 0.3); ctx.lineWidth = u * 0.22; ctx.stroke();
+      ctx.strokeStyle = ring; ctx.lineWidth = u * 0.15; ctx.stroke();
+    };
+    rr(Math.PI, TAU);
+    ball(ctx, 0, 0, u * 0.85, c, { glossy: false, line: 1.6 });
+    bands(ctx, u * 0.85, c, 4, v);
+    gloss(ctx, 0, 0, u * 0.85);
+    rr(0, Math.PI);
+  },
+  jellyplanet(ctx, u, c, v) {
+    ctx.save(); ctx.globalAlpha *= 0.85;
+    ball(ctx, 0, 0, u, c, { glossy: false, line: 1.6 });
+    ctx.restore();
+    for (let i = 0; i < 5; i++) ball(ctx, Math.cos(v * 9 + i * 1.3) * u * 0.5, Math.sin(v * 9 + i * 1.3) * u * 0.45, u * 0.08, mix(c, '#ffffff', 0.5), { glossy: false, line: 0 });
+    gloss(ctx, 0, 0, u, 0.9);
+  },
+  giant(ctx, u, c, v) {
+    ball(ctx, 0, 0, u, c, { glossy: false, line: 1.8 });
+    bands(ctx, u, c, 8, v);
+    oval(ctx, u * 0.3, u * 0.3, u * 0.22, u * 0.13, CANDY.cherry, { glossy: false, line: 1 });
+    gloss(ctx, 0, 0, u);
+  },
+  sun(ctx, u, c, v, t) {
+    glow(ctx, u * 1.8, c, 0.5);
+    ctx.save();
+    ctx.rotate(t * 0.2 + v * 3);
+    for (let i = 0; i < 12; i++) {
+      ctx.rotate(TAU / 12);
+      poly(ctx, [[-u * 0.18, -u * 0.9], [0, -u * 1.35], [u * 0.18, -u * 0.9]], i % 2 ? CANDY.tangerine : c, 1);
+    }
+    ctx.restore();
+    ball(ctx, 0, 0, u * 0.95, c, { line: 1.8 });
+    eyes(ctx, 0, -u * 0.12, u * 0.3, u * 0.12, t + v * 4);
+    smile(ctx, 0, u * 0.3, u * 0.25, true);
+    ball(ctx, -u * 0.5, u * 0.12, u * 0.1, CANDY.strawberry, { glossy: false, line: 0 });
+    ball(ctx, u * 0.5, u * 0.12, u * 0.1, CANDY.strawberry, { glossy: false, line: 0 });
+  },
+  bigsun(ctx, u, c, v, t) { SPACE_DRAW.sun(ctx, u, c, v, t); },
+  galaxy(ctx, u, c, v, t) {
+    ctx.rotate(v * TAU + t * 0.05);
+    glow(ctx, u, c, 0.35);
+    for (let arm = 0; arm < 3; arm++) {
+      for (let i = 0; i < 26; i++) {
+        const k = i / 26, a = arm * (TAU / 3) + k * 4.2, d = u * (0.12 + k * 0.85);
+        ctx.fillStyle = rgba(i % 3 ? '#ffffff' : SPRINKLES[(i + arm) % 5], 0.9 - k * 0.5);
+        ctx.beginPath(); ctx.arc(Math.cos(a) * d, Math.sin(a) * d, Math.max(1, u * 0.05 * (1 - k * 0.6)), 0, TAU); ctx.fill();
+      }
+    }
+    ball(ctx, 0, 0, u * 0.16, CANDY.cream, { line: 0 });
+  },
+};
+
+function sparkleDot(ctx, x, y, r) {
+  ctx.fillStyle = 'rgba(255,255,255,0.8)';
+  ctx.beginPath(); ctx.arc(x, y, Math.max(0.8, r), 0, TAU); ctx.fill();
+}
+
+/** A thing from space, floating at (x, y) with radius u px; t: time (s), for the ones that move. */
+export function drawSpaceThing(ctx, kind, x, y, u, v = 0, t = 0) {
+  const c = pickOf(SPACE_MAIN[kind] ?? [CANDY.grape], v);
+  if (u < 5) {
+    ctx.fillStyle = c;
+    ctx.beginPath(); ctx.arc(x, y, Math.max(0.8, u * 0.8), 0, TAU); ctx.fill();
+    return;
+  }
+  ctx.save();
+  ctx.translate(x, y);
+  if (u < 12) {
+    ctx.beginPath(); ctx.arc(0, 0, u * 0.85, 0, TAU);
+    ctx.fillStyle = c; ctx.fill();
+    ctx.lineWidth = 1; ctx.strokeStyle = shade(c, 0.4); ctx.stroke();
+  } else (SPACE_DRAW[kind] ?? SPACE_DRAW.rock)(ctx, u, c, v, t);
+  ctx.restore();
+}
+
 /**
  * The sticky gumball, sitting on ground point (x, y) with radius rp px.
  * round: for what's stuck on it (optional). t: time (s). squash: a bump.
  */
-export function drawGumBall(ctx, x, y, rp, t, round = null, squash = 0) {
-  shadow(ctx, x + rp * 0.15, y, rp * 1.15, rp * 0.42, 0.28);
-  const cy = y - rp * 0.92;
+export function drawGumBall(ctx, x, y, rp, t, round = null, squash = 0, float = false) {
+  if (!float) shadow(ctx, x + rp * 0.15, y, rp * 1.15, rp * 0.42, 0.28);
+  const cy = float ? y : y - rp * 0.92;
   const stuck = [];
   if (round) {
     const min = round.r * 0.05;
@@ -413,11 +662,12 @@ export function createScene() {
   let parts = [];        // pops: { x, y (mm, world), c, t, life }
   let rings = [];        // a ring when the ball grows a size
   let finale = -1;       // seconds into rolling up the planet (-1: not yet)
+  let cheer = -1;        // seconds into a sparkle burst (off to space, or a galaxy rolled up)
   let stars = null;
   let ballAt = { x: 0, y: 0, r: 10 }; // where the ball was last drawn (px), for steering
 
   function reset() {
-    zoom = 0; squash = 0; parts = []; rings = []; finale = -1;
+    zoom = 0; squash = 0; parts = []; rings = []; finale = -1; cheer = -1;
   }
 
   function onEvent(e, round) {
@@ -425,7 +675,8 @@ export function createScene() {
       for (let i = 0; i < 3; i++) parts.push({ x: e.x, y: e.y, c: SPRINKLES[(i + e.tier) % 5], a: Math.random() * TAU, t: 0, life: 0.5, size: round.r });
     } else if (e.type === 'bump') squash = 1;
     else if (e.type === 'grow') rings.push({ t: 0 });
-    else if (e.type === 'planet') finale = 0;
+    else if (e.type === 'planet' && !e.on) finale = 0;
+    else if (e.type === 'planet' || e.type === 'galaxy') { for (let i = 0; i < 4; i++) rings.push({ t: -i * 0.15 }); cheer = 0; }
   }
 
   function update(dt) {
@@ -435,6 +686,7 @@ export function createScene() {
     for (const r of rings) r.t += dt;
     rings = rings.filter((r) => r.t < 0.8);
     if (finale >= 0) finale += dt;
+    if (cheer >= 0) cheer += dt;
   }
 
   /** px per mm for a ball of radius r (pulling back as it grows, but always showing the planet once it's small enough). */
@@ -444,6 +696,7 @@ export function createScene() {
   }
 
   function draw(ctx, round, W, H, now, pad = { top: 70, bottom: 20 }) {
+    if (G.inSpace(round)) return drawSpace(ctx, round, W, H, now, pad);
     const t = now / 1000;
     const R = G.PLANET_R;
     let want = zoomFor(round.r, W, H);
@@ -512,6 +765,7 @@ export function createScene() {
     const things = [];
     const minU = 3;
     const from = Math.max(G.tinyTier(round.r), Math.ceil(Math.log(minU / (z * G.TIER_BASE * 0.82)) / Math.log(G.TIER_STEP)));
+    // (the ground's own tiers)
     for (let i = Math.max(0, from); i < G.TIERS; i++) {
       const s = G.tierSize(i) * 1.2;
       const m = s * TALL;
@@ -534,6 +788,7 @@ export function createScene() {
     for (const it of list) {
       if (it.ball) {
         for (const g of rings) {
+          if (g.t < 0) continue;
           ctx.beginPath(); ctx.arc(cx, cy - rp * 0.92, rp * (1.1 + g.t * 0.9), 0, TAU);
           ctx.strokeStyle = rgba(CANDY.lemon, 1 - g.t / 0.8); ctx.lineWidth = 4; ctx.stroke();
         }
@@ -558,6 +813,79 @@ export function createScene() {
       for (let i = 0; i < 12; i++) {
         const a = i / 12 * TAU + finale, d = rp * (1.3 + (finale - 1.6) * 0.6);
         sparkle(ctx, cx + Math.cos(a) * d, cy - rp + Math.sin(a) * d, rp * 0.15, finale * 6 + i, SPRINKLES[i % 5]);
+      }
+    }
+  }
+
+  /** Out in space: no ground, just stars, the ball floating in the middle, and things drifting by. */
+  function drawSpace(ctx, round, W, H, now, pad) {
+    const t = now / 1000;
+    const want = Math.min(W, H) / (round.r * VIEW);
+    zoom = zoom ? Math.exp(Math.log(zoom) + (Math.log(want) - Math.log(zoom)) * 0.08) : want;
+    const z = zoom;
+    const cx = W / 2, cy = pad.top + (H - pad.top - pad.bottom) * 0.52;
+    const bx = round.x, by = round.y;
+    const g = ctx.createLinearGradient(0, 0, W, H);
+    g.addColorStop(0, CANDY.blackberry); g.addColorStop(0.6, shade(CANDY.grape, 0.6)); g.addColorStop(1, shade(CANDY.blueberry, 0.6));
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    // Far stars at two sizes, drifting by as the ball rolls.
+    const target = 60 / z, p10 = Math.log10(target), lo = Math.floor(p10);
+    for (const [e, a] of [[lo, 1 - (p10 - lo)], [lo + 1, 1]]) {
+      const gs = 10 ** e, alpha = Math.min(1, a * 1.6);
+      if (alpha < 0.05) continue;
+      const ax = Math.floor((bx - cx / z) / gs) - 1, bxx = Math.ceil((bx + (W - cx) / z) / gs) + 1;
+      const ay = Math.floor((by - cy / z) / gs) - 1, byy = Math.ceil((by + (H - cy) / z) / gs) + 1;
+      if ((bxx - ax) * (byy - ay) > 2500) continue;
+      for (let gy = ay; gy <= byy; gy++) {
+        for (let gx = ax; gx <= bxx; gx++) {
+          const h = G.hash(gx, gy, e, 91);
+          const x = cx + ((gx + h) * gs - bx) * z, y = cy + ((gy + G.hash(gy, gx, e, 92)) * gs - by) * z;
+          const tw = 0.5 + 0.5 * Math.sin(t * (1 + h * 2) + h * 40);
+          ctx.globalAlpha = alpha * (0.35 + 0.65 * tw);
+          ctx.fillStyle = h < 0.75 ? '#ffffff' : SPRINKLES[Math.floor(h * 50) % 5];
+          const d = h < 0.9 ? 1.6 : 2.6;
+          ctx.fillRect(x, y, d, d);
+        }
+      }
+    }
+    ctx.globalAlpha = 1;
+    // The things, biggest at the back.
+    const things = [];
+    const n = G.tierCount('space');
+    const from = Math.max(G.tinyTier(round.r, 'space'), Math.ceil(Math.log(3 / (z * G.tierSize(0, 'space') * 0.82)) / Math.log(G.TIER_STEP)));
+    for (let i = Math.max(0, from); i < n; i++) {
+      const m = G.tierSize(i, 'space') * 3.5;
+      G.itemsIn(round.world, i, bx - cx / z - m, by - cy / z - m, bx + (W - cx) / z + m, by + (H - cy) / z + m, things);
+    }
+    things.sort((a, b) => b.s - a.s);
+    const rp = round.r * z;
+    ballAt = { x: cx, y: cy, r: rp };
+    let ballDone = false;
+    const drawBall = () => {
+      for (const ring of rings) {
+        if (ring.t < 0) continue;
+        ctx.beginPath(); ctx.arc(cx, cy, rp * (1.1 + ring.t * 0.9), 0, TAU);
+        ctx.strokeStyle = rgba(CANDY.lemon, Math.max(0, 1 - ring.t / 0.8)); ctx.lineWidth = 4; ctx.stroke();
+      }
+      ctx.save(); ctx.translate(cx, cy); glow(ctx, rp * 1.35, CANDY.bubblegum, 0.3); ctx.restore();
+      drawGumBall(ctx, cx, cy, rp, t, round, squash, true);
+      ballDone = true;
+    };
+    for (const o of things) {
+      if (!ballDone && o.s < round.r) drawBall();
+      drawSpaceThing(ctx, o.kind, cx + (o.x - bx) * z, cy + (o.y - by) * z, o.s * z, o.v, t);
+    }
+    if (!ballDone) drawBall();
+    for (const p of parts) {
+      const k = p.t / p.life;
+      const x0 = cx + (p.x - bx) * z, y0 = cy + (p.y - by) * z;
+      const x = x0 + (cx - x0) * k + Math.cos(p.a) * rp * 0.6 * k, y = y0 + (cy - y0) * k - Math.sin(k * Math.PI) * rp * 0.5;
+      sparkle(ctx, x, y, Math.max(3, rp * 0.18) * (1 - k), k * 9 + 1.5, p.c);
+    }
+    if (cheer >= 0 && cheer < 3) {
+      for (let i = 0; i < 14; i++) {
+        const a = (i / 14) * TAU + cheer, d = rp * (1.3 + cheer * 0.5);
+        sparkle(ctx, cx + Math.cos(a) * d, cy + Math.sin(a) * d, rp * 0.15, cheer * 6 + i, SPRINKLES[i % 5]);
       }
     }
   }
