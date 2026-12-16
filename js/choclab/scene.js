@@ -245,11 +245,11 @@ export function drawDrops(ctx, drops) {
     // Edge, body, then shine: each as one path so they merge.
     ctx.fillStyle = chocEdge(c);
     ctx.beginPath();
-    for (const d of ds) { ctx.moveTo(d.x + R * 1.45, d.y); ctx.arc(d.x, d.y, R * 1.45, 0, TAU); }
+    for (const d of ds) { ctx.moveTo(d.x + R * 1.75, d.y); ctx.arc(d.x, d.y, R * 1.75, 0, TAU); }
     ctx.fill();
     ctx.fillStyle = CHOC[c];
     ctx.beginPath();
-    for (const d of ds) { ctx.moveTo(d.x + R * 1.25, d.y); ctx.arc(d.x, d.y, R * 1.25, 0, TAU); }
+    for (const d of ds) { ctx.moveTo(d.x + R * 1.55, d.y); ctx.arc(d.x, d.y, R * 1.55, 0, TAU); }
     ctx.fill();
     ctx.fillStyle = rgba('#ffffff', c === 'white' ? 0.7 : 0.28);
     ctx.beginPath();
