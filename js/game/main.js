@@ -11,6 +11,7 @@ import { drawSaucer } from '../invaderslab/scene.js';
 import { drawAnt, drawTower as drawAntTower } from '../antlab/scene.js';
 import { drawRobot as drawLabRobot, drawCardIcon } from '../robotlab/scene.js';
 import { drawRunner, drawSweet } from '../dinolab/scene.js';
+import { drawGumBall, drawThing } from '../gumlab/scene.js';
 import { walkTo } from './farmer.js';
 import { fmt } from './format.js';
 import { ISLANDS } from '../farmgrowth.js';
@@ -165,7 +166,7 @@ factoryPanel.refresh();
 let readyCount = 0;
 let tickN = 0;
 setInterval(() => {
-  if (document.hidden || roundupOpen || strikeOpen || lightsOpen || cannonsOpen || invadersOpen || antsOpen || rescueOpen || dashOpen) return; // the farm waits while a bonus game is open over it
+  if (document.hidden || roundupOpen || strikeOpen || lightsOpen || cannonsOpen || invadersOpen || antsOpen || rescueOpen || dashOpen || gumOpen) return; // the farm waits while a bonus game is open over it
   set(G.tick(game, Date.now()));
   factoryPanel.ticked();
   // A tiny twinkle when crops become ready (rate-limited in the sound module).
@@ -273,6 +274,19 @@ function handleEvent(e) {
       break;
     case 'dash':
       showDashOffer(e.island);
+      break;
+    case 'gum':
+      showGumOffer(e.island);
+      break;
+    case 'gumReward':
+      if (e.won) {
+        showBanner(e.planet ? 'You rolled up a planet!' : 'What a big gum ball!', `${'★'.repeat(e.stars)} · +${fmt(e.gold)} gold`);
+        burstConfetti(ui.confetti, W, H, now, reduced ? 40 : 120);
+        sound.play('fanfare');
+      } else {
+        showBanner('The gum ball rolled away', 'Nothing lost. Roll again next time the blob comes!');
+      }
+      persist();
       break;
     case 'dashReward':
       if (e.won) {
@@ -388,6 +402,7 @@ function handleEvent(e) {
       if (e.kind === 'ants') hideAntsOffer();
       if (e.kind === 'robot') hideRescueOffer();
       if (e.kind === 'dino') hideDashOffer();
+      if (e.kind === 'blob') hideGumOffer();
       const name = G.DISASTER_NAMES[e.kind];
       if (e.beaten) {
         const sub = {
@@ -834,6 +849,60 @@ function answerDash(yes) {
 $('dashYes').onclick = () => answerDash(true);
 $('dashNo').onclick = () => answerDash(false);
 
+// ---- Gum Roll ------------------------------------------------------------------------------------
+// When a Bubblegum Blob turns up, a card offers to roll it up into a
+// sticky ball (Gum Roll, in a frame over the farm, which waits). "Not now"
+// leaves the disaster to play out as usual; the card goes when the blob does.
+
+let gumOpen = false;
+let gumTimer = 0;
+
+function showGumOffer(island) {
+  const name = ISLANDS[island]?.shape.name ?? 'your';
+  $('gumSub').textContent = `A Bubblegum Blob on ${name} island! Roll it up into a sticky ball and grow it big?`;
+  $('gumOffer').hidden = false;
+  $('gumOffer').dataset.island = name;
+  const art = $('gumArt').getContext('2d');
+  if (art) {
+    art.clearRect(0, 0, 168, 120);
+    drawThing(art, 'cupcake', 132, 104, 14, 0.1);
+    drawThing(art, 'gumdrop', 30, 106, 9, 0.5);
+    drawGumBall(art, 78, 108, 34, 0.4);
+  }
+  let nudges = 0;
+  clearInterval(gumTimer);
+  gumTimer = setInterval(() => {
+    const card = $('gumOffer');
+    if (card.hidden) return clearInterval(gumTimer);
+    card.classList.remove('nudge');
+    void card.offsetWidth;
+    card.classList.add('nudge');
+    if (nudges++ < NUDGE_YIPS) sound.play('pop');
+  }, NUDGE_MS);
+}
+
+function hideGumOffer() {
+  clearInterval(gumTimer);
+  $('gumOffer').hidden = true;
+}
+
+function answerGum(yes) {
+  const card = $('gumOffer');
+  if (card.hidden) return;
+  hideGumOffer();
+  if (!yes || !game.gum?.offer) return set(G.declineGum(game));
+  set(G.acceptGum(game, Date.now()));
+  persist();
+  gumOpen = true;
+  rFrame.title = 'Gum Roll';
+  rFrame.style.background = '#8fd46a';
+  rFrame.src = `gum-lab.html?embed=1&level=${G.gumLevel(game)}&island=${encodeURIComponent(card.dataset.island)}`;
+  rFrame.hidden = false;
+  rFrame.focus();
+}
+$('gumYes').onclick = () => answerGum(true);
+$('gumNo').onclick = () => answerGum(false);
+
 // ---- Helper strikes (the Big Table) ---------------------------------------------------
 // On a strike farm, a crew of helpers sometimes stops work. A card offers the
 // Big Table (strike-lab) over the farm; "Later" leaves a badge to come back.
@@ -842,7 +911,7 @@ let strikeOpen = false;
 
 function showStrike() {
   const n = G.striking(game).length;
-  if (!$('roundupOffer').hidden || !$('lightsOffer').hidden || !$('cannonsOffer').hidden || !$('invadersOffer').hidden || !$('antsOffer').hidden || !$('rescueOffer').hidden || !$('dashOffer').hidden || strikeOpen || roundupOpen || lightsOpen || cannonsOpen || invadersOpen || antsOpen || rescueOpen || dashOpen) return; // the badge will do
+  if (!$('roundupOffer').hidden || !$('lightsOffer').hidden || !$('cannonsOffer').hidden || !$('invadersOffer').hidden || !$('antsOffer').hidden || !$('rescueOffer').hidden || !$('dashOffer').hidden || !$('gumOffer').hidden || strikeOpen || roundupOpen || lightsOpen || cannonsOpen || invadersOpen || antsOpen || rescueOpen || dashOpen || gumOpen) return; // the badge will do
   $('strikeSub').textContent = `${n} helpers put down their tools. They want to talk!`;
   $('strikeOffer').hidden = false;
   const art = $('strikeArt').getContext('2d');
@@ -856,7 +925,7 @@ function showStrike() {
 function openTable() {
   $('strikeOffer').hidden = true;
   renderHud();
-  if (!G.striking(game).length || roundupOpen || strikeOpen || lightsOpen || cannonsOpen || invadersOpen || antsOpen || rescueOpen || dashOpen) return;
+  if (!G.striking(game).length || roundupOpen || strikeOpen || lightsOpen || cannonsOpen || invadersOpen || antsOpen || rescueOpen || dashOpen || gumOpen) return;
   persist();
   strikeOpen = true;
   rFrame.title = 'The Big Table';
@@ -889,6 +958,12 @@ window.addEventListener('message', (e) => {
     closeFrame();
     if (e.data.type === 'strike-done') set(G.settleStrike(game, e.data));
     else renderHud(game);
+    return;
+  }
+  if (gumOpen && e.data?.type === 'gum-done') {
+    gumOpen = false;
+    closeFrame();
+    set(G.finishGum(game, e.data));
     return;
   }
   if (dashOpen && e.data?.type === 'dino-done') {

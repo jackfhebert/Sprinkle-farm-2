@@ -218,6 +218,24 @@ Live at **https://jackfhebert.github.io/Sprinkle-farm-2/**, published from
   level; "Not now" leaves the disaster as usual. Reaching the flag pays
   15 harvests of your current crop per star, adds a pet dino (as catching
   it does), and opens the next level; a nap costs nothing.
+- **Gum Roll** (`gum-lab.html`): a prototype rolling game. The Bubblegum
+  Blob rolls itself up into a sticky gumball, seen from above. Hold a
+  finger where you want it to roll (or the arrow keys / WASD). Anything
+  smaller than the ball sticks on and it grows; much bigger things
+  (cakes, houses, trees, mountains) are scenery it bumps into until it's
+  big enough to roll them up too. The world is made up as you roll, so it
+  goes on for ever, but it's really a little planet: once the ball is
+  huge the ground curves away, the horizon shows with space around it,
+  and the last level ends by rolling up the planet. Six levels, each
+  starting the size the last one ended (2 cm up to 300 m), stars for
+  time, plus a Free Roll from tiny to planet with no clock (`?all`,
+  `?level=3&play`, `?demo` for a robot player).
+  On the farm, the Bubblegum Blob disaster asks "Roll it up?". Yes rolls
+  the blob (and all its gum) off the farm and opens Gum Roll over the
+  farm, which waits, at that farm's next level; "Not now" leaves the
+  disaster as usual. Reaching the level's size pays 15 harvests of your
+  current crop per star, counts as beating the blob, and opens the next
+  level; leaving early costs nothing.
 - **The Big Table** (`strike-lab.html`): helper strikes, as a haggle,
   Monkey Island style. Pick what to say from a short list of lines (never
   more than 4; some open a smaller list, and you can tap a helper to talk to
@@ -370,6 +388,7 @@ invaders-lab.html    Gumdrop Invaders (space invaders against the UFO fleet; the
 ants-lab.html        Sugar Ants (tower defense against the ants; the farm opens it too)
 robot-lab.html       Robot Rescue (card programming against the robot; the farm opens it too)
 dino-lab.html        Dino Dash (a runner with the baby dino; the farm opens it too)
+gum-lab.html         Gum Roll (roll up candy, then the planet; the farm opens it too)
 js/version.js        APP_VERSION, shown on screen
 js/game/             the game: rules.js (pure rules), save.js (autosave),
                      camera.js (pan/zoom maths), render.js (2.5D drawing
@@ -403,6 +422,9 @@ js/robotlab/         Robot Rescue: round.js (pure rules: levels, cards,
 js/dinolab/          Dino Dash: round.js (pure rules: the course, jumps,
                      bumps, candy, a robot player), scene.js (side-on
                      parallax drawing), main.js
+js/gumlab/           Gum Roll: round.js (pure rules: the endless world,
+                     rolling, sticking, growing, a robot player),
+                     scene.js (top-down drawing on a planet), main.js
 js/lightson/         Lights On!: round.js (pure rules), world.js (the 3D
                      farmyard, built from code with three.js), main.js
 js/vendor/           three.js (MIT), bundled and minified into one file

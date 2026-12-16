@@ -19,7 +19,7 @@
 // in so tests can control time and chance. Things the UI should react to
 // (sounds, effects) are queued in `state.events`.
 import { ISLANDS, newFarm, grow, currentIsland, progressOf, setLayout, CLASSIC_ISLANDS } from '../farmgrowth.js';
-import { disasterTick, newDisasters, shooPirates, shooUfo, shooAnts, shooRobot, friendlyRobot, shooDino } from './disasters.js';
+import { disasterTick, newDisasters, shooPirates, shooUfo, shooAnts, shooRobot, friendlyRobot, shooDino, shooBlob } from './disasters.js';
 import { moflinNear, moveMoflins, MOFLIN_MULT } from './moflins.js';
 export * from './moflins.js';
 import { newFactory, offerHarvest, factoryTick } from './factory.js';
@@ -184,6 +184,7 @@ export function newGame() {
     invaders: newInvaders(), // Gumdrop Invaders, offered by the Gumdrop UFO (see "Gumdrop Invaders" below)
     ants: newAnts(), // Sugar Ants (tower defense), offered by the Sugar Ants (see "Sugar Ants" below)
     dash: newDash(), // Dino Dash (a runner), offered by the Dino Egg (see "Dino Dash" below)
+    gum: newGum(), // Gum Roll (roll up a planet), offered by the Bubblegum Blob (see "Gum Roll" below)
     rescue: newRescue(), // Robot Rescue (card programming), offered by the Gingerbread Robot (see "Robot Rescue" below)
     strikes: newStrikes(), // helper strikes, for some farmers (see "Helper strikes" below)
     disasters: newDisasters(), // the Disasters menu (see disasters.js)
@@ -1550,5 +1551,66 @@ export function finishDash(s, result) {
     dash: { ...d, offer: null, playing: null, played: (d.played ?? 0) + 1, level: next },
     disasters: { ...s.disasters, beaten },
     events: [...s.events, { type: 'dashReward', gold, won, why: result?.why ?? null, stars: won ? Math.max(1, Math.min(3, result?.stars || 1)) : 0 }],
+  };
+}
+
+// ---- Gum Roll ------------------------------------------------------------------------------
+// When a Bubblegum Blob turns up, a card offers Gum Roll (gum-lab.html: roll
+// the blob up into a sticky ball and grow it, in a frame over the farm,
+// which waits). Yes rolls the blob off the farm, every bit of gum with it;
+// Not now leaves the disaster to play out as usual. Reaching the level's
+// size pays gold by stars, counts as beating the blob, and opens the next
+// level; leaving early costs nothing.
+
+/** How many levels Gum Roll has (js/gumlab/round.js LEVELS). */
+export const GUM_LEVELS = 6;
+/** Reward: this many harvests of your current crop per star (1 to 3 for a win). */
+export const GUM_PER_STAR = 15;
+
+export function newGum() {
+  return { played: 0, level: 0, offer: null };
+}
+
+/** The level this farm rolls next: the first it hasn't finished yet (the last, once all are). */
+export const gumLevel = (s) => Math.max(0, Math.min(GUM_LEVELS - 1, s.gum?.level ?? 0));
+
+/** Yes, roll it up: the blob rolls into a ball and off the farm, taking its gum. */
+export function acceptGum(s, now) {
+  const offer = s.gum?.offer;
+  if (!offer) return s;
+  const s2 = shooBlob(s);
+  return { ...s2, gum: { ...(s2.gum ?? newGum()), offer: null, playing: { island: offer.island, at: now } } };
+}
+
+/** Not now: the blob spreads on the farm as usual. */
+export function declineGum(s) {
+  if (!s.gum?.offer) return s;
+  return { ...s, gum: { ...s.gum, offer: null } };
+}
+
+/** Gold for a Gum Roll win: scales with the farm (your current crop and Plow). */
+export function gumReward(s, { won = false, stars = 0 } = {}) {
+  if (!won) return 0;
+  const n = Math.max(1, Math.min(3, Math.floor(stars) || 1));
+  return Math.round(harvestValue(activeCrop(s), s.plowLevel) * GUM_PER_STAR * n);
+}
+
+/**
+ * Back from Gum Roll. result: { won, why, stars, level }. A win pays,
+ * counts as beating the Bubblegum Blob, and opens the next level.
+ */
+export function finishGum(s, result) {
+  const d = s.gum ?? newGum();
+  const won = result?.won === true;
+  const gold = gumReward(s, result ?? {});
+  const level = gumLevel(s);
+  const next = won && (result?.level ?? level) >= level ? Math.min(GUM_LEVELS - 1, level + 1) : level;
+  const beaten = won ? { ...s.disasters.beaten, blob: (s.disasters.beaten.blob || 0) + 1 } : s.disasters.beaten;
+  return {
+    ...s,
+    gold: s.gold + gold,
+    gum: { ...d, offer: null, playing: null, played: (d.played ?? 0) + 1, level: next },
+    disasters: { ...s.disasters, beaten },
+    events: [...s.events, { type: 'gumReward', gold, won, why: result?.why ?? null, stars: won ? Math.max(1, Math.min(3, result?.stars || 1)) : 0, planet: result?.why === 'planet' }],
   };
 }

@@ -148,7 +148,13 @@ export function startDisaster(s, kind, now, rng = Math.random) {
     dash = { ...(s.dash ?? { played: 0, level: 0 }), offer: { island } };
     events.push({ type: 'dash', island });
   }
-  return { ...s, tiles, events, disasters, disaster, cannons, invaders, ants, rescue, dash };
+  // The Bubblegum Blob: roll it up into a sticky ball instead (Gum Roll, gum-lab.html).
+  let gum = s.gum;
+  if (kind === 'blob') {
+    gum = { ...(s.gum ?? { played: 0, level: 0 }), offer: { island } };
+    events.push({ type: 'gum', island });
+  }
+  return { ...s, tiles, events, disasters, disaster, cannons, invaders, ants, rescue, dash, gum };
 }
 
 /**
@@ -221,6 +227,17 @@ export function shooDino(s) {
   return { ...s, disaster: null };
 }
 
+/**
+ * Yes, roll it up: the Bubblegum Blob rolls itself into a ball and rolls
+ * off the farm, taking every bit of gum with it (no banner, no bonus here:
+ * Gum Roll pays its own).
+ */
+export function shooBlob(s) {
+  const d = s.disaster;
+  if (d?.kind !== 'blob') return s;
+  return { ...s, tiles: clearMess(s.tiles, messesOn(s.tiles, d.island, 'blob')), disaster: null };
+}
+
 /** The Gingerbread Robot, friendly now, comes to help on an island for a day. */
 export function friendlyRobot(s, island, now) {
   const b = ISLAND_BOUNDS[island] ?? ISLAND_BOUNDS[0];
@@ -252,6 +269,7 @@ function endDisaster(s, beaten, extra = {}) {
     ants: d.kind === 'ants' && s.ants?.offer ? { ...s.ants, offer: null } : s.ants,
     rescue: d.kind === 'robot' && s.rescue?.offer ? { ...s.rescue, offer: null } : s.rescue,
     dash: d.kind === 'dino' && s.dash?.offer ? { ...s.dash, offer: null } : s.dash,
+    gum: d.kind === 'blob' && s.gum?.offer ? { ...s.gum, offer: null } : s.gum,
     disasters: { ...s.disasters, beaten: beatenCounts },
     events: [...s.events, { type: 'disasterOver', kind: d.kind, beaten, ...spotOf(d), ...extra }],
   };
