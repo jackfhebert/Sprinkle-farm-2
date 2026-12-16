@@ -77,11 +77,11 @@ test('a win pays by stars, counts as beating the ants, and opens the next level;
 
 test('the level tops out at the last one, and is saved', () => {
   let s = cropFarm();
-  for (let i = 0; i < 6; i++) s = G.finishAnts(s, { won: true, stars: 3, level: G.antsLevel(s) });
+  for (let i = 0; i < 12; i++) s = G.finishAnts(s, { won: true, stars: 3, level: G.antsLevel(s) });
   assert.equal(G.antsLevel(s), G.ANTS_LEVELS - 1);
   const back = deserialize(serialize(s, T0));
   assert.equal(G.antsLevel(back), G.ANTS_LEVELS - 1);
-  assert.equal(back.ants.played, 6);
+  assert.equal(back.ants.played, 12);
   assert.equal(back.ants.offer, null);
   assert.equal(G.antsLevel(deserialize(serialize(cropFarm(), T0))), 0);
 });

@@ -105,6 +105,11 @@ const BLURBS = [
   'A winding maze, and big ants.',
   'A short cut! Lots of speedy ants.',
   'Eight waves, and the Queen herself.',
+  'The path splits in two!',
+  'Two anthills at once.',
+  'Three ways to the basket.',
+  'Ants from both sides.',
+  'Every path, and four Queens!',
 ];
 function showLevels() {
   paused = playing && !endAt && $('end').hidden;

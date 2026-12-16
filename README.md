@@ -174,9 +174,10 @@ Live at **https://jackfhebert.github.io/Sprinkle-farm-2/**, published from
   back. Pick a tower (lollipop, soda fizzer, caramel pot, mint fan; keys
   1–4) and tap the grass to build; tap a tower to upgrade or sell it.
   Send each wave when you're ready (Space), ×2 to speed up (F). Win by
-  getting through every wave; lose if they carry off all 10 candies. Four
-  levels (`?all`, `?level=2&play`); on a phone held upright the board is
-  turned on its side.
+  getting through every wave; lose if they carry off all 10 candies. Nine
+  levels (`?all`, `?level=2&play`): from level 5 the path forks, a second
+  anthill turns up, or the basket sits in the middle, and each ant takes
+  its own route. On a phone held upright the board is turned on its side.
   On the farm, the Sugar Ants disaster asks "Build towers?". Yes sends
   the ants off the farm (dropping the crops they carry) and opens Sugar
   Ants over the farm, which waits, at that farm's level; "Not now" leaves

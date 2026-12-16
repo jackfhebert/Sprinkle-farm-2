@@ -27,18 +27,48 @@ test('every level: a path from the anthill to the basket, on the board, in strai
       const s = R.newRound(i, { tall });
       assert.equal(s.cols * s.rows, R.COLS * R.ROWS);
       for (const [c, r] of s.path.cells) assert.ok(c >= 0 && r >= 0 && c < s.cols && r < s.rows, `${L.name} ${c},${r}`);
-      // Each cell is one step from the last (no jumps, no diagonals).
-      for (let k = 1; k < s.path.cells.length; k++) {
-        const [a, b] = [s.path.cells[k - 1], s.path.cells[k]];
-        assert.equal(Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]), 1);
+      for (const rt of s.path.routes) {
+        // Each cell is one step from the last (no jumps, no diagonals).
+        for (let k = 1; k < rt.cells.length; k++) {
+          const [a, b] = [rt.cells[k - 1], rt.cells[k]];
+          assert.equal(Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]), 1, L.name);
+        }
+        assert.ok(rt.length > 600, `${L.name}: a decent walk`);
+        // Every route ends at the one basket.
+        const end = rt.points[rt.points.length - 1];
+        assert.deepEqual([end.x, end.y], [s.basket.x, s.basket.y], L.name);
       }
-      assert.ok(s.path.length > 600, 'a decent walk');
       assert.equal(s.candies, R.CANDIES);
       assert.equal(s.phase, 'build');
       // Plenty of grass to build on.
       assert.ok(bestSpots(s).filter((p) => p.n > 0).length >= 20);
     }
   }
+});
+
+test('forking levels: ants take turns down the routes (or the one a wave names), there and back', () => {
+  const forks = R.LEVELS.map((L, i) => [L, i]).filter(([L]) => R.routesOf(L).length > 1);
+  assert.ok(forks.length >= 5, 'five levels with forks or more anthills');
+  assert.ok(R.LEVELS.some((L) => new Set(R.routesOf(L).map((p) => p[0].join())).size > 1), 'a level with two anthills');
+  const s = R.newRound(6); // Three Ways
+  assert.equal(s.path.routes.length, 3);
+  R.sendWave(s);
+  const seen = [];
+  for (let i = 0; i < 4000 && s.phase === 'wave'; i++) {
+    R.step(s, 1 / 30);
+    for (const e of R.takeEvents(s)) if (e.type === 'spawn') seen.push(e.route);
+  }
+  assert.deepEqual(seen.slice(0, 6), [0, 1, 2, 0, 1, 2]);
+  assert.ok(s.stolen > 0, 'they still get home with no towers');
+  // A wave can send its Queen down one route.
+  const q = R.newRound(7);
+  q.wave = q.waves - 1;
+  R.sendWave(q);
+  assert.deepEqual(q.queue.filter((e) => e.kind === 'queen').map((e) => e.route), [0, 1]);
+  // Each ant is drawn along its own route.
+  const a = { d: 100, route: 1 };
+  assert.deepEqual(R.antAt(q, a), R.pointAt(q, 100, 1));
+  assert.notDeepEqual(R.pointAt(q, 100, 1), R.pointAt(q, 100, 0));
 });
 
 test('build on grass only, if you can afford it; upgrade twice; sell for most of it back', () => {

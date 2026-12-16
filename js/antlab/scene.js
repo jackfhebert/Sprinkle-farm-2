@@ -262,7 +262,7 @@ export function createScene() {
         ring(ctx, this.selected.x, this.selected.y, st.range, CANDY.cream);
       }
       // Anthill and basket.
-      anthill(ctx, s.hill.x, s.hill.y, t, s);
+      (s.hills ?? [s.hill]).forEach((h, i) => anthill(ctx, h.x, h.y, t, s, i === 0));
       basket(ctx, s.basket.x, s.basket.y, s.candies, t);
       // Towers and ants, back to front.
       const things = [
@@ -328,8 +328,12 @@ function board(ctx, s, t) {
   ctx.strokeStyle = shade(EARTH.grass, 0.25); ctx.lineWidth = 3;
   ctx.strokeRect(1.5, 1.5, s.W - 3, s.H - 3);
   // The cookie-crumb path.
-  const pts = s.path.points;
-  const line = () => { ctx.beginPath(); pts.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y))); };
+  // (Every route: all the edges first, then all the fills, so forks join up.)
+  const routes = s.path.routes ?? [s.path];
+  const line = () => {
+    ctx.beginPath();
+    for (const rt of routes) rt.points.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
+  };
   ctx.lineJoin = 'round'; ctx.lineCap = 'round';
   line(); ctx.strokeStyle = shade(CANDY.cookie, 0.35); ctx.lineWidth = T * 0.78; ctx.stroke();
   line(); ctx.strokeStyle = CANDY.cookie; ctx.lineWidth = T * 0.7; ctx.stroke();
@@ -344,15 +348,17 @@ function board(ctx, s, t) {
   }
   // Little arrows showing the way (out to the basket).
   ctx.fillStyle = rgba(CANDY.chocolate, 0.25);
-  for (let d = 70; d < s.path.length - 40; d += 140) {
-    const p = R.pointAt(s, d + ((t * 30) % 140));
-    ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(Math.atan2(p.dy, p.dx));
-    ctx.beginPath(); ctx.moveTo(6, 0); ctx.lineTo(-4, -5); ctx.lineTo(-4, 5); ctx.closePath(); ctx.fill();
-    ctx.restore();
-  }
+  routes.forEach((rt, ri) => {
+    for (let d = 70; d < rt.length - 40; d += 140) {
+      const p = R.pointAt(s, d + ((t * 30) % 140), ri);
+      ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(Math.atan2(p.dy, p.dx));
+      ctx.beginPath(); ctx.moveTo(6, 0); ctx.lineTo(-4, -5); ctx.lineTo(-4, 5); ctx.closePath(); ctx.fill();
+      ctx.restore();
+    }
+  });
 }
 
-function anthill(ctx, x, y, t, s) {
+function anthill(ctx, x, y, t, s, pile = true) {
   shadow(ctx, x + 4, y + 18, 34, 12, 0.3);
   ctx.beginPath();
   ctx.moveTo(x - 32, y + 18);
@@ -370,7 +376,7 @@ function anthill(ctx, x, y, t, s) {
   ctx.fillStyle = CANDY.licorice;
   ctx.beginPath(); ctx.ellipse(x + 2, y - 1, 6, 4, 0, 0, TAU); ctx.fill();
   // Stolen candies piled on top.
-  for (let i = 0; i < Math.min(10, s.stolen); i++) gumdrop(ctx, x - 14 + (i % 5) * 7, y - 22 - Math.floor(i / 5) * 7, 4, CANDY_COLORS[i % CANDY_COLORS.length]);
+  if (pile) for (let i = 0; i < Math.min(10, s.stolen); i++) gumdrop(ctx, x - 14 + (i % 5) * 7, y - 22 - Math.floor(i / 5) * 7, 4, CANDY_COLORS[i % CANDY_COLORS.length]);
   // A little flag.
   tube(ctx, () => { ctx.beginPath(); ctx.moveTo(x + 18, y - 4); ctx.lineTo(x + 18, y - 40); }, CANDY.cream, 2);
   ctx.beginPath(); ctx.moveTo(x + 18, y - 40); ctx.lineTo(x + 34, y - 34 + Math.sin(t * 4) * 2); ctx.lineTo(x + 18, y - 28); ctx.closePath();
