@@ -7,6 +7,7 @@ import { createSound, soundFor } from './sound.js';
 import { UFO_TAP, MONSTER_TAP } from '../art/disasters.js';
 import { TAPS, heightOf } from '../art/disasters2.js';
 import { TAPS3, heightOf3, drawGalleon } from '../art/disasters3.js';
+import { drawSaucer } from '../invaderslab/scene.js';
 import { walkTo } from './farmer.js';
 import { fmt } from './format.js';
 import { ISLANDS } from '../farmgrowth.js';
@@ -161,7 +162,7 @@ factoryPanel.refresh();
 let readyCount = 0;
 let tickN = 0;
 setInterval(() => {
-  if (document.hidden || roundupOpen || strikeOpen || lightsOpen || cannonsOpen) return; // the farm waits during a Round-Up, a Big Table, Lights On! or Candy Cannons
+  if (document.hidden || roundupOpen || strikeOpen || lightsOpen || cannonsOpen || invadersOpen) return; // the farm waits during a Round-Up, a Big Table, Lights On!, Candy Cannons or Gumdrop Invaders
   set(G.tick(game, Date.now()));
   factoryPanel.ticked();
   // A tiny twinkle when crops become ready (rate-limited in the sound module).
@@ -258,6 +259,19 @@ function handleEvent(e) {
     case 'cannons':
       showCannonsOffer(e.island);
       break;
+    case 'invaders':
+      showInvadersOffer(e.island);
+      break;
+    case 'invadersReward':
+      if (e.won) {
+        showBanner('All popped!', `${'★'.repeat(e.stars)} · +${fmt(e.gold)} gold`);
+        burstConfetti(ui.confetti, W, H, now, reduced ? 40 : 120);
+        sound.play('fanfare');
+      } else {
+        showBanner('The fleet flew off', 'Nothing lost. Try again next time they come!');
+      }
+      persist();
+      break;
     case 'cannonsReward':
       if (e.won) {
         showBanner(e.why === 'sunk' ? 'Sunk!' : 'They gave up!', `${'★'.repeat(e.stars)} · +${fmt(e.gold)} gold`);
@@ -328,6 +342,7 @@ function handleEvent(e) {
     }
     case 'disasterOver': {
       if (e.kind === 'pirates') hideCannonsOffer(); // gone before anyone answered
+      if (e.kind === 'ufo') hideInvadersOffer();
       const name = G.DISASTER_NAMES[e.kind];
       if (e.beaten) {
         const sub = {
@@ -557,6 +572,59 @@ function answerCannons(yes) {
 $('cannonsYes').onclick = () => answerCannons(true);
 $('cannonsNo').onclick = () => answerCannons(false);
 
+// ---- Gumdrop Invaders ---------------------------------------------------------------------
+// When the Gumdrop UFO turns up, a card offers to pop its whole fleet with
+// Gumdrop Invaders (in a frame over the farm, which waits). "Not now" leaves
+// the disaster to play out as usual; the card goes if the UFO leaves first.
+
+let invadersOpen = false;
+let invadersTimer = 0;
+
+function showInvadersOffer(island) {
+  const name = ISLANDS[island]?.shape.name ?? 'your';
+  $('invadersSub').textContent = `A whole fleet is coming for ${name} island! Pop them with your sprinkle blaster?`;
+  $('invadersOffer').hidden = false;
+  $('invadersOffer').dataset.island = name;
+  const art = $('invadersArt').getContext('2d');
+  if (art) {
+    art.clearRect(0, 0, 168, 120);
+    const kinds = ['grape', 'lime', 'strawberry'];
+    for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) drawSaucer(art, 40 + c * 44, 26 + r * 34, 15, kinds[r], 0.3 + c, c % 2);
+  }
+  let nudges = 0;
+  clearInterval(invadersTimer);
+  invadersTimer = setInterval(() => {
+    const card = $('invadersOffer');
+    if (card.hidden) return clearInterval(invadersTimer);
+    card.classList.remove('nudge');
+    void card.offsetWidth;
+    card.classList.add('nudge');
+    if (nudges++ < NUDGE_YIPS) sound.play('ufo');
+  }, NUDGE_MS);
+}
+
+function hideInvadersOffer() {
+  clearInterval(invadersTimer);
+  $('invadersOffer').hidden = true;
+}
+
+function answerInvaders(yes) {
+  const card = $('invadersOffer');
+  if (card.hidden) return;
+  hideInvadersOffer();
+  if (!yes || !game.invaders?.offer) return set(G.declineInvaders(game));
+  set(G.acceptInvaders(game, Date.now()));
+  persist();
+  invadersOpen = true;
+  rFrame.title = 'Gumdrop Invaders';
+  rFrame.style.background = '#3a1d4f';
+  rFrame.src = `invaders-lab.html?embed=1&level=${G.invadersLevel(game)}&island=${encodeURIComponent(card.dataset.island)}`;
+  rFrame.hidden = false;
+  rFrame.focus();
+}
+$('invadersYes').onclick = () => answerInvaders(true);
+$('invadersNo').onclick = () => answerInvaders(false);
+
 // ---- Helper strikes (the Big Table) ---------------------------------------------------
 // On a strike farm, a crew of helpers sometimes stops work. A card offers the
 // Big Table (strike-lab) over the farm; "Later" leaves a badge to come back.
@@ -565,7 +633,7 @@ let strikeOpen = false;
 
 function showStrike() {
   const n = G.striking(game).length;
-  if (!$('roundupOffer').hidden || !$('lightsOffer').hidden || !$('cannonsOffer').hidden || strikeOpen || roundupOpen || lightsOpen || cannonsOpen) return; // the badge will do
+  if (!$('roundupOffer').hidden || !$('lightsOffer').hidden || !$('cannonsOffer').hidden || !$('invadersOffer').hidden || strikeOpen || roundupOpen || lightsOpen || cannonsOpen || invadersOpen) return; // the badge will do
   $('strikeSub').textContent = `${n} helpers put down their tools. They want to talk!`;
   $('strikeOffer').hidden = false;
   const art = $('strikeArt').getContext('2d');
@@ -579,7 +647,7 @@ function showStrike() {
 function openTable() {
   $('strikeOffer').hidden = true;
   renderHud();
-  if (!G.striking(game).length || roundupOpen || strikeOpen || lightsOpen || cannonsOpen) return;
+  if (!G.striking(game).length || roundupOpen || strikeOpen || lightsOpen || cannonsOpen || invadersOpen) return;
   persist();
   strikeOpen = true;
   rFrame.title = 'The Big Table';
@@ -612,6 +680,12 @@ window.addEventListener('message', (e) => {
     closeFrame();
     if (e.data.type === 'strike-done') set(G.settleStrike(game, e.data));
     else renderHud(game);
+    return;
+  }
+  if (invadersOpen && e.data?.type === 'invaders-done') {
+    invadersOpen = false;
+    closeFrame();
+    set(G.finishInvaders(game, e.data));
     return;
   }
   if (cannonsOpen && e.data?.type === 'cannons-done') {

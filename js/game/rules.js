@@ -19,7 +19,7 @@
 // in so tests can control time and chance. Things the UI should react to
 // (sounds, effects) are queued in `state.events`.
 import { ISLANDS, newFarm, grow, currentIsland, progressOf, setLayout, CLASSIC_ISLANDS } from '../farmgrowth.js';
-import { disasterTick, newDisasters, shooPirates } from './disasters.js';
+import { disasterTick, newDisasters, shooPirates, shooUfo } from './disasters.js';
 import { moflinNear, moveMoflins, MOFLIN_MULT } from './moflins.js';
 export * from './moflins.js';
 import { newFactory, offerHarvest, factoryTick } from './factory.js';
@@ -181,6 +181,7 @@ export function newGame() {
     roundup: newRoundup(), // Fox Round-Up offers (see "Fox Round-Up" below)
     lightson: newLightsOn(), // Lights On! offers (see "Lights On!" below)
     cannons: newCannons(), // Candy Cannons, offered by the Candy Pirates (see "Candy Cannons" below)
+    invaders: newInvaders(), // Gumdrop Invaders, offered by the Gumdrop UFO (see "Gumdrop Invaders" below)
     strikes: newStrikes(), // helper strikes, for some farmers (see "Helper strikes" below)
     disasters: newDisasters(), // the Disasters menu (see disasters.js)
     pets: 0,           // baby dinos caught after a Dino Egg (they follow the farmer)
@@ -1292,5 +1293,65 @@ export function finishCannons(s, result, now) {
     cannons: { ...c, offer: null, playing: null, played: (c.played ?? 0) + 1, level: next },
     disasters: { ...s.disasters, beaten },
     events: [...s.events, { type: 'cannonsReward', gold, won, why: result?.why ?? null, stars: won ? Math.max(1, Math.min(3, result?.stars || 1)) : 0 }],
+  };
+}
+
+// ---- Gumdrop Invaders ---------------------------------------------------------------
+// When the Gumdrop UFO disaster starts, a card offers Gumdrop Invaders
+// (invaders-lab.html, in a frame over the farm, which waits): pop its whole
+// fleet from the field. Yes sends the UFO off the farm (dropping any crops it
+// took); Not now leaves the disaster to play out as usual. Winning pays gold
+// by stars and opens the next of its levels for this farm; losing costs nothing.
+
+/** How many levels Gumdrop Invaders has (js/invaderslab/round.js LEVELS). */
+export const INVADERS_LEVELS = 4;
+/** Reward: this many harvests of your current crop per star (1 to 3 for a win). */
+export const INVADERS_PER_STAR = 15;
+
+export function newInvaders() {
+  return { played: 0, level: 0, offer: null };
+}
+
+/** The level this farm plays next: the first one it hasn't beaten yet (the last, once all are). */
+export const invadersLevel = (s) => Math.max(0, Math.min(INVADERS_LEVELS - 1, s.invaders?.level ?? 0));
+
+/** Yes, pop the fleet: the UFO leaves the farm for the battle in the sky. */
+export function acceptInvaders(s, now) {
+  const offer = s.invaders?.offer;
+  if (!offer) return s;
+  const s2 = shooUfo(s, now);
+  return { ...s2, invaders: { ...s2.invaders, offer: null, playing: { island: offer.island, at: now } } };
+}
+
+/** Not now: the UFO stays, and it's tap-the-UFO as usual. */
+export function declineInvaders(s) {
+  if (!s.invaders?.offer) return s;
+  return { ...s, invaders: { ...s.invaders, offer: null } };
+}
+
+/** Gold for a Gumdrop Invaders win: scales with the farm (your current crop and Plow). */
+export function invadersReward(s, { won = false, stars = 0 } = {}) {
+  if (!won) return 0;
+  const n = Math.max(1, Math.min(3, Math.floor(stars) || 1));
+  return Math.round(harvestValue(activeCrop(s), s.plowLevel) * INVADERS_PER_STAR * n);
+}
+
+/**
+ * Back from Gumdrop Invaders. result: { won, why, stars, score, level }. A
+ * win pays, counts as beating the UFO, and opens the next level.
+ */
+export function finishInvaders(s, result) {
+  const v = s.invaders ?? newInvaders();
+  const won = result?.won === true;
+  const gold = invadersReward(s, result ?? {});
+  const level = invadersLevel(s);
+  const next = won && (result?.level ?? level) >= level ? Math.min(INVADERS_LEVELS - 1, level + 1) : level;
+  const beaten = won ? { ...s.disasters.beaten, ufo: (s.disasters.beaten.ufo || 0) + 1 } : s.disasters.beaten;
+  return {
+    ...s,
+    gold: s.gold + gold,
+    invaders: { ...v, offer: null, playing: null, played: (v.played ?? 0) + 1, level: next },
+    disasters: { ...s.disasters, beaten },
+    events: [...s.events, { type: 'invadersReward', gold, won, why: result?.why ?? null, stars: won ? Math.max(1, Math.min(3, result?.stars || 1)) : 0 }],
   };
 }

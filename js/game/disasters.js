@@ -123,7 +123,44 @@ export function startDisaster(s, kind, now, rng = Math.random) {
     cannons = { ...(s.cannons ?? { played: 0, level: 0 }), offer: { island } };
     events.push({ type: 'cannons', island });
   }
-  return { ...s, tiles, events, disasters, disaster, cannons };
+  // The Gumdrop UFO comes with its whole fleet: pop them from the field
+  // (Gumdrop Invaders, invaders-lab.html, in a frame over the farm).
+  let invaders = s.invaders;
+  if (kind === 'ufo') {
+    invaders = { ...(s.invaders ?? { played: 0, level: 0 }), offer: { island } };
+    events.push({ type: 'invaders', island });
+  }
+  return { ...s, tiles, events, disasters, disaster, cannons, invaders };
+}
+
+/** Put crops a UFO took back on empty spots near it: ripe (and golden, when it was beaten). */
+function giveBack(s, d, now, golden) {
+  const tiles = { ...s.tiles };
+  const spots = onIsland(tiles, d.island)
+    .filter((t) => (t.type === TILE.PLOWED || t.type === TILE.GRASS) && !blocked(t))
+    .sort((a, b2) => (a.type === TILE.PLOWED ? 0 : 1) - (b2.type === TILE.PLOWED ? 0 : 1)
+      || Math.hypot(a.x - d.x, a.y - d.y) - Math.hypot(b2.x - d.x, b2.y - d.y));
+  let back = 0;
+  for (const c of d.taken) {
+    const t = spots[back];
+    if (!t) break;
+    tiles[key(t.x, t.y)] = golden
+      ? ripeGolden(t.x, t.y, c.cropType, now)
+      : { x: t.x, y: t.y, type: TILE.PLANTED, cropType: c.cropType, plantedAt: now - GROW_MS, ...(c.golden ? { golden: true } : {}) };
+    back++;
+  }
+  return { tiles, back };
+}
+
+/**
+ * Yes, pop the fleet: the UFO zooms up to join its fleet (no banner, no
+ * bonus here: Gumdrop Invaders pays its own), dropping any crops it took.
+ */
+export function shooUfo(s, now) {
+  const d = s.disaster;
+  if (d?.kind !== 'ufo') return s;
+  const { tiles } = giveBack(s, d, now, false);
+  return { ...s, tiles, disaster: null };
 }
 
 /**
@@ -146,6 +183,7 @@ function endDisaster(s, beaten, extra = {}) {
     disaster: null,
     // Pirates gone before anyone answered: the Candy Cannons offer goes with them.
     cannons: d.kind === 'pirates' && s.cannons?.offer ? { ...s.cannons, offer: null } : s.cannons,
+    invaders: d.kind === 'ufo' && s.invaders?.offer ? { ...s.invaders, offer: null } : s.invaders,
     disasters: { ...s.disasters, beaten: beatenCounts },
     events: [...s.events, { type: 'disasterOver', kind: d.kind, beaten, ...spotOf(d), ...extra }],
   };
@@ -159,18 +197,7 @@ export function bonkUfo(s, now) {
   s = { ...s, disaster: { ...d, hits }, events: [...s.events, { type: 'bonk', x: d.x, y: d.y, left: UFO_HITS - hits }] };
   if (hits < UFO_HITS) return s;
   // Beaten: the crops come back, ripe and golden, onto empty spots nearby.
-  const tiles = { ...s.tiles };
-  const spots = onIsland(tiles, d.island)
-    .filter((t) => (t.type === TILE.PLOWED || t.type === TILE.GRASS) && !blocked(t))
-    .sort((a, b2) => (a.type === TILE.PLOWED ? 0 : 1) - (b2.type === TILE.PLOWED ? 0 : 1)
-      || Math.hypot(a.x - d.x, a.y - d.y) - Math.hypot(b2.x - d.x, b2.y - d.y));
-  let back = 0;
-  for (const c of d.taken) {
-    const t = spots[back];
-    if (!t) break;
-    tiles[key(t.x, t.y)] = ripeGolden(t.x, t.y, c.cropType, now);
-    back++;
-  }
+  const { tiles, back } = giveBack(s, d, now, true);
   const gold = chestValue(s);
   return endDisaster({ ...s, tiles, gold: s.gold + gold }, true, { gold, back });
 }
