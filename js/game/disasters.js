@@ -142,7 +142,13 @@ export function startDisaster(s, kind, now, rng = Math.random) {
     rescue = { ...(s.rescue ?? { played: 0, level: 0 }), offer: { island } };
     events.push({ type: 'rescue', island });
   }
-  return { ...s, tiles, events, disasters, disaster, cannons, invaders, ants, rescue };
+  // The Dino Egg: race the baby dino instead (Dino Dash, dino-lab.html).
+  let dash = s.dash;
+  if (kind === 'dino') {
+    dash = { ...(s.dash ?? { played: 0, level: 0 }), offer: { island } };
+    events.push({ type: 'dash', island });
+  }
+  return { ...s, tiles, events, disasters, disaster, cannons, invaders, ants, rescue, dash };
 }
 
 /**
@@ -206,6 +212,15 @@ export function shooRobot(s) {
   return { ...s, disaster: null };
 }
 
+/**
+ * Yes, race it: the egg hatches and the baby dino runs off the farm for
+ * the race (no banner, no bonus here: Dino Dash pays its own).
+ */
+export function shooDino(s) {
+  if (s.disaster?.kind !== 'dino') return s;
+  return { ...s, disaster: null };
+}
+
 /** The Gingerbread Robot, friendly now, comes to help on an island for a day. */
 export function friendlyRobot(s, island, now) {
   const b = ISLAND_BOUNDS[island] ?? ISLAND_BOUNDS[0];
@@ -236,6 +251,7 @@ function endDisaster(s, beaten, extra = {}) {
     invaders: d.kind === 'ufo' && s.invaders?.offer ? { ...s.invaders, offer: null } : s.invaders,
     ants: d.kind === 'ants' && s.ants?.offer ? { ...s.ants, offer: null } : s.ants,
     rescue: d.kind === 'robot' && s.rescue?.offer ? { ...s.rescue, offer: null } : s.rescue,
+    dash: d.kind === 'dino' && s.dash?.offer ? { ...s.dash, offer: null } : s.dash,
     disasters: { ...s.disasters, beaten: beatenCounts },
     events: [...s.events, { type: 'disasterOver', kind: d.kind, beaten, ...spotOf(d), ...extra }],
   };

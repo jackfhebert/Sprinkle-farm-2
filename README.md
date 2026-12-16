@@ -203,8 +203,12 @@ Live at **https://jackfhebert.github.io/Sprinkle-farm-2/**, published from
   lollipops, grab the candy (golden eggs up high are worth 5). A bump
   costs a heart and slows the dino; three and it needs a nap (try
   again). Reach the flag to win; stars for the candy. Five levels plus
-  an Endless run for a high score (`?all`, `?level=2&play`). Not on the
-  farm yet.
+  an Endless run for a high score (`?all`, `?level=2&play`).
+  On the farm, the Dino Egg disaster asks "Race it?". Yes hatches the
+  egg and opens Dino Dash over the farm, which waits, at that farm's next
+  level; "Not now" leaves the disaster as usual. Reaching the flag pays
+  15 harvests of your current crop per star, adds a pet dino (as catching
+  it does), and opens the next level; a nap costs nothing.
 - **The Big Table** (`strike-lab.html`): helper strikes, as a haggle,
   Monkey Island style. Pick what to say from a short list of lines (never
   more than 4; some open a smaller list, and you can tap a helper to talk to
@@ -356,7 +360,7 @@ cannon-lab.html      Candy Cannons (artillery against the pirates; the farm open
 invaders-lab.html    Gumdrop Invaders (space invaders against the UFO fleet; the farm opens it too)
 ants-lab.html        Sugar Ants (tower defense against the ants; the farm opens it too)
 robot-lab.html       Robot Rescue (card programming against the robot; the farm opens it too)
-dino-lab.html        Dino Dash (a runner with the baby dino)
+dino-lab.html        Dino Dash (a runner with the baby dino; the farm opens it too)
 js/version.js        APP_VERSION, shown on screen
 js/game/             the game: rules.js (pure rules), save.js (autosave),
                      camera.js (pan/zoom maths), render.js (2.5D drawing

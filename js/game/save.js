@@ -4,7 +4,7 @@
 // so they carry on growing while the game is closed. Version 1 saves from
 // before M5 load fine: the newer fields (collection, crop pick, sound,
 // brambles, golden crops) just take their defaults.
-import { newGame, makeHelper, TILE, ISLAND_OF, CROP_ORDER, GROW_MS, DISASTERS, PROP_IDS, MOFLIN_COLORS, MOFLIN_PER_COLOR, MOFLIN_ISLANDS, CANNONS_LEVELS, INVADERS_LEVELS, ANTS_LEVELS, RESCUE_LEVELS, key } from './rules.js';
+import { newGame, makeHelper, TILE, ISLAND_OF, CROP_ORDER, GROW_MS, DISASTERS, PROP_IDS, MOFLIN_COLORS, MOFLIN_PER_COLOR, MOFLIN_ISLANDS, CANNONS_LEVELS, INVADERS_LEVELS, ANTS_LEVELS, RESCUE_LEVELS, DASH_LEVELS, key } from './rules.js';
 import { ISLANDS, LAYOUT, newFarm, grow } from '../farmgrowth.js';
 import { readFactory } from './factory.js';
 
@@ -45,6 +45,7 @@ export function serialize(s, now) {
     cannons: s.cannons?.played || s.cannons?.level ? { played: s.cannons.played, level: s.cannons.level } : undefined,
     invaders: s.invaders?.played || s.invaders?.level ? { played: s.invaders.played, level: s.invaders.level } : undefined,
     ants: s.ants?.played || s.ants?.level ? { played: s.ants.played, level: s.ants.level } : undefined,
+    dash: s.dash?.played || s.dash?.level ? { played: s.dash.played, level: s.dash.level } : undefined,
     rescue: s.rescue?.played || s.rescue?.level ? { played: s.rescue.played, level: s.rescue.level } : undefined,
     pets: s.pets || undefined,
     moflins: s.moflins?.length ? s.moflins.map((m) => [m.color, m.x, m.y]) : undefined,
@@ -133,6 +134,13 @@ export function deserialize(text) {
       ...s.ants,
       played: Math.floor(num(data.ants.played, 0, 0)),
       level: Math.min(ANTS_LEVELS - 1, Math.floor(num(data.ants.level, 0, 0))),
+    };
+  }
+  if (data.dash && typeof data.dash === 'object') {
+    s.dash = {
+      ...s.dash,
+      played: Math.floor(num(data.dash.played, 0, 0)),
+      level: Math.min(DASH_LEVELS - 1, Math.floor(num(data.dash.level, 0, 0))),
     };
   }
   if (data.rescue && typeof data.rescue === 'object') {

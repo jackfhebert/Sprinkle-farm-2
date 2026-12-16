@@ -19,7 +19,7 @@
 // in so tests can control time and chance. Things the UI should react to
 // (sounds, effects) are queued in `state.events`.
 import { ISLANDS, newFarm, grow, currentIsland, progressOf, setLayout, CLASSIC_ISLANDS } from '../farmgrowth.js';
-import { disasterTick, newDisasters, shooPirates, shooUfo, shooAnts, shooRobot, friendlyRobot } from './disasters.js';
+import { disasterTick, newDisasters, shooPirates, shooUfo, shooAnts, shooRobot, friendlyRobot, shooDino } from './disasters.js';
 import { moflinNear, moveMoflins, MOFLIN_MULT } from './moflins.js';
 export * from './moflins.js';
 import { newFactory, offerHarvest, factoryTick } from './factory.js';
@@ -183,6 +183,7 @@ export function newGame() {
     cannons: newCannons(), // Candy Cannons, offered by the Candy Pirates (see "Candy Cannons" below)
     invaders: newInvaders(), // Gumdrop Invaders, offered by the Gumdrop UFO (see "Gumdrop Invaders" below)
     ants: newAnts(), // Sugar Ants (tower defense), offered by the Sugar Ants (see "Sugar Ants" below)
+    dash: newDash(), // Dino Dash (a runner), offered by the Dino Egg (see "Dino Dash" below)
     rescue: newRescue(), // Robot Rescue (card programming), offered by the Gingerbread Robot (see "Robot Rescue" below)
     strikes: newStrikes(), // helper strikes, for some farmers (see "Helper strikes" below)
     disasters: newDisasters(), // the Disasters menu (see disasters.js)
@@ -1488,5 +1489,66 @@ export function finishRescue(s, result, now = Date.now()) {
     rescue: { ...r, offer: null, playing: null, played: (r.played ?? 0) + 1, level: next },
     disasters: { ...s.disasters, beaten },
     events: [...s.events, { type: 'rescueReward', gold, won, why: result?.why ?? null, stars: won ? Math.max(1, Math.min(3, result?.stars || 1)) : 0 }],
+  };
+}
+
+// ---- Dino Dash -----------------------------------------------------------------------------
+// When a Dino Egg turns up, a card offers Dino Dash (dino-lab.html, a runner
+// game, in a frame over the farm, which waits). Yes hatches the egg and the
+// baby dino runs off to race; Not now leaves the disaster to play out as
+// usual. Reaching the flag pays gold by stars, makes the dino the farm's
+// pet (like catching it), and opens the next level; a nap costs nothing.
+
+/** How many levels Dino Dash has (js/dinolab/round.js LEVELS). */
+export const DASH_LEVELS = 5;
+/** Reward: this many harvests of your current crop per star (1 to 3 for a win). */
+export const DASH_PER_STAR = 15;
+
+export function newDash() {
+  return { played: 0, level: 0, offer: null };
+}
+
+/** The level this farm runs next: the first it hasn't finished yet (the last, once all are). */
+export const dashLevel = (s) => Math.max(0, Math.min(DASH_LEVELS - 1, s.dash?.level ?? 0));
+
+/** Yes, race it: the egg hatches and the dino runs off the farm for the race. */
+export function acceptDash(s, now) {
+  const offer = s.dash?.offer;
+  if (!offer) return s;
+  const s2 = shooDino(s);
+  return { ...s2, dash: { ...s2.dash, offer: null, playing: { island: offer.island, at: now } } };
+}
+
+/** Not now: the egg hatches on the farm as usual. */
+export function declineDash(s) {
+  if (!s.dash?.offer) return s;
+  return { ...s, dash: { ...s.dash, offer: null } };
+}
+
+/** Gold for a Dino Dash win: scales with the farm (your current crop and Plow). */
+export function dashReward(s, { won = false, stars = 0 } = {}) {
+  if (!won) return 0;
+  const n = Math.max(1, Math.min(3, Math.floor(stars) || 1));
+  return Math.round(harvestValue(activeCrop(s), s.plowLevel) * DASH_PER_STAR * n);
+}
+
+/**
+ * Back from Dino Dash. result: { won, why, stars, level }. A win pays,
+ * counts as beating the Dino Egg, adds a pet dino, and opens the next level.
+ */
+export function finishDash(s, result) {
+  const d = s.dash ?? newDash();
+  const won = result?.won === true;
+  const gold = dashReward(s, result ?? {});
+  const level = dashLevel(s);
+  const next = won && (result?.level ?? level) >= level ? Math.min(DASH_LEVELS - 1, level + 1) : level;
+  const beaten = won ? { ...s.disasters.beaten, dino: (s.disasters.beaten.dino || 0) + 1 } : s.disasters.beaten;
+  return {
+    ...s,
+    gold: s.gold + gold,
+    pets: (s.pets || 0) + (won ? 1 : 0),
+    dash: { ...d, offer: null, playing: null, played: (d.played ?? 0) + 1, level: next },
+    disasters: { ...s.disasters, beaten },
+    events: [...s.events, { type: 'dashReward', gold, won, why: result?.why ?? null, stars: won ? Math.max(1, Math.min(3, result?.stars || 1)) : 0 }],
   };
 }

@@ -10,6 +10,7 @@ import { TAPS3, heightOf3, drawGalleon } from '../art/disasters3.js';
 import { drawSaucer } from '../invaderslab/scene.js';
 import { drawAnt, drawTower as drawAntTower } from '../antlab/scene.js';
 import { drawRobot as drawLabRobot, drawCardIcon } from '../robotlab/scene.js';
+import { drawRunner, drawSweet } from '../dinolab/scene.js';
 import { walkTo } from './farmer.js';
 import { fmt } from './format.js';
 import { ISLANDS } from '../farmgrowth.js';
@@ -164,7 +165,7 @@ factoryPanel.refresh();
 let readyCount = 0;
 let tickN = 0;
 setInterval(() => {
-  if (document.hidden || roundupOpen || strikeOpen || lightsOpen || cannonsOpen || invadersOpen || antsOpen || rescueOpen) return; // the farm waits while a bonus game is open over it
+  if (document.hidden || roundupOpen || strikeOpen || lightsOpen || cannonsOpen || invadersOpen || antsOpen || rescueOpen || dashOpen) return; // the farm waits while a bonus game is open over it
   set(G.tick(game, Date.now()));
   factoryPanel.ticked();
   // A tiny twinkle when crops become ready (rate-limited in the sound module).
@@ -270,6 +271,19 @@ function handleEvent(e) {
     case 'rescue':
       showRescueOffer(e.island);
       break;
+    case 'dash':
+      showDashOffer(e.island);
+      break;
+    case 'dashReward':
+      if (e.won) {
+        showBanner('The dino made it!', `${'★'.repeat(e.stars)} · +${fmt(e.gold)} gold · a new pet dino!`);
+        burstConfetti(ui.confetti, W, H, now, reduced ? 40 : 120);
+        sound.play('fanfare');
+      } else {
+        showBanner('The dino needed a nap', 'Nothing lost. Race again next time an egg comes!');
+      }
+      persist();
+      break;
     case 'rescueReward':
       if (e.won) {
         showBanner('Robot rescued!', `${'★'.repeat(e.stars)} · +${fmt(e.gold)} gold · it helps for a day`);
@@ -373,6 +387,7 @@ function handleEvent(e) {
       if (e.kind === 'ufo') hideInvadersOffer();
       if (e.kind === 'ants') hideAntsOffer();
       if (e.kind === 'robot') hideRescueOffer();
+      if (e.kind === 'dino') hideDashOffer();
       const name = G.DISASTER_NAMES[e.kind];
       if (e.beaten) {
         const sub = {
@@ -765,6 +780,60 @@ function answerRescue(yes) {
 $('rescueYes').onclick = () => answerRescue(true);
 $('rescueNo').onclick = () => answerRescue(false);
 
+// ---- Dino Dash ----------------------------------------------------------------------------------
+// When a Dino Egg turns up, a card offers a race with the baby dino (Dino
+// Dash, in a frame over the farm, which waits). "Not now" leaves the
+// disaster to play out as usual; the card goes if the dino leaves.
+
+let dashOpen = false;
+let dashTimer = 0;
+
+function showDashOffer(island) {
+  const name = ISLANDS[island]?.shape.name ?? 'your';
+  $('dashSub').textContent = `A Dino Egg on ${name} island is hatching! Race the baby dino to the flag?`;
+  $('dashOffer').hidden = false;
+  $('dashOffer').dataset.island = name;
+  const art = $('dashArt').getContext('2d');
+  if (art) {
+    art.clearRect(0, 0, 168, 120);
+    drawRunner(art, 62, 104, 1.05, 0.4, { run: 1.2, air: false });
+    drawSweet(art, 120, 50, 0, false, 2);
+    drawSweet(art, 146, 72, 0, true);
+  }
+  let nudges = 0;
+  clearInterval(dashTimer);
+  dashTimer = setInterval(() => {
+    const card = $('dashOffer');
+    if (card.hidden) return clearInterval(dashTimer);
+    card.classList.remove('nudge');
+    void card.offsetWidth;
+    card.classList.add('nudge');
+    if (nudges++ < NUDGE_YIPS) sound.play('yip');
+  }, NUDGE_MS);
+}
+
+function hideDashOffer() {
+  clearInterval(dashTimer);
+  $('dashOffer').hidden = true;
+}
+
+function answerDash(yes) {
+  const card = $('dashOffer');
+  if (card.hidden) return;
+  hideDashOffer();
+  if (!yes || !game.dash?.offer) return set(G.declineDash(game));
+  set(G.acceptDash(game, Date.now()));
+  persist();
+  dashOpen = true;
+  rFrame.title = 'Dino Dash';
+  rFrame.style.background = '#7cc6ff';
+  rFrame.src = `dino-lab.html?embed=1&level=${G.dashLevel(game)}&island=${encodeURIComponent(card.dataset.island)}`;
+  rFrame.hidden = false;
+  rFrame.focus();
+}
+$('dashYes').onclick = () => answerDash(true);
+$('dashNo').onclick = () => answerDash(false);
+
 // ---- Helper strikes (the Big Table) ---------------------------------------------------
 // On a strike farm, a crew of helpers sometimes stops work. A card offers the
 // Big Table (strike-lab) over the farm; "Later" leaves a badge to come back.
@@ -773,7 +842,7 @@ let strikeOpen = false;
 
 function showStrike() {
   const n = G.striking(game).length;
-  if (!$('roundupOffer').hidden || !$('lightsOffer').hidden || !$('cannonsOffer').hidden || !$('invadersOffer').hidden || !$('antsOffer').hidden || !$('rescueOffer').hidden || strikeOpen || roundupOpen || lightsOpen || cannonsOpen || invadersOpen || antsOpen || rescueOpen) return; // the badge will do
+  if (!$('roundupOffer').hidden || !$('lightsOffer').hidden || !$('cannonsOffer').hidden || !$('invadersOffer').hidden || !$('antsOffer').hidden || !$('rescueOffer').hidden || !$('dashOffer').hidden || strikeOpen || roundupOpen || lightsOpen || cannonsOpen || invadersOpen || antsOpen || rescueOpen || dashOpen) return; // the badge will do
   $('strikeSub').textContent = `${n} helpers put down their tools. They want to talk!`;
   $('strikeOffer').hidden = false;
   const art = $('strikeArt').getContext('2d');
@@ -787,7 +856,7 @@ function showStrike() {
 function openTable() {
   $('strikeOffer').hidden = true;
   renderHud();
-  if (!G.striking(game).length || roundupOpen || strikeOpen || lightsOpen || cannonsOpen || invadersOpen || antsOpen || rescueOpen) return;
+  if (!G.striking(game).length || roundupOpen || strikeOpen || lightsOpen || cannonsOpen || invadersOpen || antsOpen || rescueOpen || dashOpen) return;
   persist();
   strikeOpen = true;
   rFrame.title = 'The Big Table';
@@ -820,6 +889,12 @@ window.addEventListener('message', (e) => {
     closeFrame();
     if (e.data.type === 'strike-done') set(G.settleStrike(game, e.data));
     else renderHud(game);
+    return;
+  }
+  if (dashOpen && e.data?.type === 'dino-done') {
+    dashOpen = false;
+    closeFrame();
+    set(G.finishDash(game, e.data));
     return;
   }
   if (rescueOpen && e.data?.type === 'robot-done') {
