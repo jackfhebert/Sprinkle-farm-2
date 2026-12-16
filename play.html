@@ -113,6 +113,14 @@ button:focus-visible,summary:focus-visible{outline:3px solid #d97706;outline-off
 .formrow{display:flex;justify-content:space-between;margin-top:12px}
 .modal .link{width:auto;min-height:40px;padding:0 8px;background:none;box-shadow:none;color:var(--stone600);font:700 16px Nunito,system-ui,sans-serif}
 .modal .link.danger{color:#b91c1c}
+.movelink{display:block;margin:14px auto 0}
+#moveBox textarea{width:100%;min-height:84px;border:3px solid #fcd34d;border-radius:16px;padding:10px 12px;font:600 14px/1.35 ui-monospace,Menlo,Consolas,monospace;color:var(--stone900);word-break:break-all;resize:vertical;outline:none}
+#moveBox textarea:focus{border-color:#f59e0b}
+#moveBox p{margin:6px 0;color:var(--stone600);font-weight:700}
+#moveBox .label{margin:16px 0 8px}
+#moveBox button:not(.link){margin-top:8px}
+#moveMsg{min-height:1.4em}
+#moveMsg.bad{color:#b91c1c}
 .menu summary::-webkit-details-marker{display:none}
 .menu summary svg{width:24px;height:24px;fill:none;stroke:var(--stone600);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .menu .panel{position:absolute;bottom:56px;left:0;padding:14px;border-radius:14px;min-width:240px;display:flex;flex-direction:column;gap:8px}
@@ -502,9 +510,21 @@ canvas{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
       <button type="submit" id="formOk">Start farming</button>
       <div class="formrow">
         <button type="button" class="link" id="formBack">Back</button>
+        <button type="button" class="link" id="formMove" hidden>Moving farms from another computer?</button>
         <button type="button" class="link danger" id="removeFarmer" hidden>Remove…</button>
       </div>
     </form>
+    <button type="button" class="link movelink" id="moveLink">Move farms to another computer…</button>
+    <div id="moveBox" hidden>
+      <p>Moving to a new computer or a new web address? Copy this code, open the game there, and paste it in. It brings every farmer's name, farm size, gold, upgrades and game levels. (Crops start fresh.)</p>
+      <textarea id="moveOut" readonly aria-label="The code for all the farms here"></textarea>
+      <button type="button" id="moveCopy">Copy the code</button>
+      <p class="label">Got a code? Paste it here:</p>
+      <textarea id="moveIn" aria-label="Paste a farm code" placeholder="FARMS1-…" autocomplete="off" spellcheck="false"></textarea>
+      <button type="button" id="moveGo">Bring the farms here</button>
+      <p id="moveMsg" role="status"></p>
+      <div class="formrow"><button type="button" class="link" id="moveBack">Back</button></div>
+    </div>
   </div>
 </div>
 

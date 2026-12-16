@@ -3,6 +3,7 @@
 // farm loads. Resolves with the chosen player.
 
 import * as P from './players.js';
+import * as Move from './movefarms.js';
 import * as Save from './save.js';
 import * as G from './rules.js';
 import { fmt } from './format.js';
@@ -48,7 +49,9 @@ export function choosePlayer(storage = globalThis.localStorage) {
       const players = P.listPlayers(storage);
       if (!players.length) return showForm(null);
       form.hidden = true;
+      $('moveBox').hidden = true;
       list.hidden = false;
+      $('moveLink').hidden = false;
       $('playersTitle').textContent = "Who's farming?";
       list.replaceChildren();
       for (const p of players) {
@@ -97,6 +100,8 @@ export function choosePlayer(storage = globalThis.localStorage) {
       editing = p;
       const first = !p && !P.listPlayers(storage).length;
       list.hidden = true;
+      $('moveBox').hidden = true;
+      $('moveLink').hidden = true;
       form.hidden = false;
       fitColumns();
       $('playersTitle').textContent = p ? `Change ${p.name}` : first ? 'Welcome, farmer!' : 'New farmer';
@@ -106,6 +111,7 @@ export function choosePlayer(storage = globalThis.localStorage) {
       $('formOk').textContent = p ? 'Save' : 'Start farming';
       $('formBack').hidden = first;
       $('removeFarmer').hidden = !p;
+      $('formMove').hidden = !first;
       if (p) $('removeFarmer').textContent = `Remove ${p.name}'s farm…`;
       const pick = $('candyPick');
       pick.replaceChildren();
@@ -143,12 +149,58 @@ export function choosePlayer(storage = globalThis.localStorage) {
       showList();
     };
 
+    // Moving farms: a code with every farm here, and a box to paste one from elsewhere.
+    function showMove(pasted = '') {
+      list.hidden = true;
+      form.hidden = true;
+      $('moveLink').hidden = true;
+      $('moveBox').hidden = false;
+      fitColumns();
+      $('playersTitle').textContent = 'Move farms';
+      const code = Move.exportCode(storage);
+      $('moveOut').value = code || 'No farms on this computer yet.';
+      $('moveCopy').hidden = !code;
+      $('moveCopy').textContent = 'Copy the code';
+      $('moveIn').value = pasted;
+      $('moveMsg').textContent = '';
+      $('moveMsg').className = '';
+    }
+    $('moveLink').onclick = () => showMove();
+    $('formMove').onclick = () => showMove();
+    $('moveBack').onclick = showList;
+    $('moveOut').onfocus = () => $('moveOut').select();
+    $('moveCopy').onclick = async () => {
+      $('moveOut').select();
+      let ok = false;
+      try { await navigator.clipboard.writeText($('moveOut').value); ok = true; } catch { ok = document.execCommand?.('copy') ?? false; }
+      $('moveCopy').textContent = ok ? 'Copied!' : 'Select it and copy';
+    };
+    $('moveGo').onclick = () => {
+      const text = $('moveIn').value;
+      const msg = $('moveMsg');
+      if (!Move.readCode(text)) {
+        msg.textContent = "That code doesn't look right. Copy the whole thing and try again.";
+        msg.className = 'bad';
+        return;
+      }
+      const same = Move.clashes(storage, text);
+      if (same.length && !window.confirm(`${same.join(', ')} already ${same.length === 1 ? 'has a farm' : 'have farms'} here. Replace ${same.length === 1 ? 'it' : 'them'} with the farm${same.length === 1 ? '' : 's'} from the code?`)) return;
+      const names = Move.importCode(storage, text);
+      showList();
+      window.alert?.(`Welcome, ${names.join(', ')}! Your farm${names.length === 1 ? ' is' : 's are'} here.`);
+    };
+
     function done(p) {
       modal.hidden = true;
       resolve(p);
     }
 
     modal.hidden = false;
-    showList();
+    // A link with the code in it (play.html#farms=FARMS1-…) opens the paste box, filled in.
+    const hash = decodeURIComponent(globalThis.location?.hash ?? '');
+    if (hash.startsWith('#farms=')) {
+      history.replaceState?.(null, '', location.pathname + location.search);
+      showMove(hash.slice(7));
+    } else showList();
   });
 }

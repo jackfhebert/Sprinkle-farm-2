@@ -27,7 +27,11 @@ Live at **https://jackfhebert.github.io/Sprinkle-farm-2/**, published from
   of one is worth double. It opens on
   "Who's farming?": each player has their own farm, a name and a
   favourite-candy picture, and can be renamed, removed or started over
-  without touching anyone else's farm. Each farm grows island by island (Grow Farm), saves by itself, and keeps crops
+  without touching anyone else's farm. "Move farms to another computer…"
+  there gives one short code for every farm (names, farm size, gold,
+  upgrades, helpers, collection and game levels; crops start fresh) to
+  paste into the game on another computer or web address, or open
+  `play.html#farms=<code>` there. Each farm grows island by island (Grow Farm), saves by itself, and keeps crops
   growing while you're away. Helpers candy-blast foxes and burglars,
   blackberry brambles creep in, some crops grow golden, and the Candy
   Collection book fills up as you harvest. Pick which candy to plant in the
@@ -473,6 +477,7 @@ js/game/             the game: rules.js (pure rules), save.js (autosave),
                      with js/art), sound.js (Web Audio effects),
                      format.js (1.2K, 3.4M…), players.js (one farm
                      per player), picker.js ("Who's farming?"),
+                     movefarms.js (the "Move farms" code),
                      main.js (loop, input, HUD)
 js/v1/               the v1 port: rules.js (pure rules), view.js (layout and
                      hit-testing), render.js + crop-art.js (v1 drawings),
