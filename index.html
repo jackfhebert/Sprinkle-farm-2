@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sprinkle Farm</title>
-<meta name="description" content="Sprinkle Farm: a candy farming game for kids. Plow, plant and harvest sweets, and grow your farm into a chain of shaped islands.">
+<meta name="description" content="Sprinkle Farm: a candy farming game for kids. Plow, plant and harvest sweets, grow your farm island by island, and save it from silly disasters in over a dozen mini games.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@400;700&display=swap" rel="stylesheet">
@@ -14,10 +14,11 @@
 body{margin:0;min-height:100vh;display:grid;place-items:center;background:var(--bg);color:var(--ink);font:17px/1.55 Nunito,system-ui,sans-serif;padding:24px}
 main{max-width:640px;text-align:center}
 h1{font:800 clamp(40px,8vw,64px)/1.05 "Baloo 2",system-ui,sans-serif;margin:0 0 12px}
-p{color:var(--soft);margin:0 auto 28px;max-width:52ch}
+p{color:var(--soft);margin:0 auto 14px;max-width:52ch}
+p:last-of-type{margin-bottom:28px}
+small a{color:inherit}
 .sky{width:min(320px,80vw);height:auto;margin-bottom:12px}
 a.btn{display:inline-flex;align-items:center;min-height:52px;padding:0 28px;border-radius:999px;background:var(--pink);color:#fff;font:800 20px "Baloo 2",system-ui,sans-serif;text-decoration:none;box-shadow:0 4px 0 #c2185b}
-a.btn.alt{background:transparent;color:var(--pink);box-shadow:inset 0 0 0 3px var(--pink);margin-left:12px}
 a.btn:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
 small{display:block;margin-top:32px;color:var(--soft)}
 </style>
@@ -37,23 +38,11 @@ small{display:block;margin-top:32px;color:var(--soft)}
     <rect x="152" y="32" width="7" height="3" rx="1.5" fill="#ff5a5f" transform="rotate(10 155 33)"/>
   </svg>
   <h1>Sprinkle Farm</h1>
-  <p>A candy farming game. Plow the grass, plant sweets, harvest them for gold, and grow your farm into a chain of islands, from a heart to a Candy Castle. The new version is being built: play it as it grows, and explore the new art.</p>
+  <p>A candy farming game for kids. Plow, plant and harvest sweets for gold, hire helpers, and grow your farm island by island, from a little square all the way to a hundred islands.</p>
+  <p>When disaster strikes (a giant hungry snail, a chocolate flood, a gumdrop UFO), save the day in one of over a dozen mini games: catch, smash, hop, roll, bounce and build.</p>
+  <p>Everyone in the family gets their own farm.</p>
   <a class="btn" href="play.html">Play</a>
-  <a class="btn alt" href="art-lab.html">Open the art lab</a>
-  <a class="btn alt" href="fox-lab.html">Try the Fox Round-Up (prototype)</a>
-  <a class="btn alt" href="strike-lab.html">Try the Big Table (prototype)</a>
-  <a class="btn alt" href="cannon-lab.html">Try Candy Cannons (prototype)</a>
-  <a class="btn alt" href="invaders-lab.html">Try Gumdrop Invaders (prototype)</a>
-  <a class="btn alt" href="ants-lab.html">Try Sugar Ants (prototype)</a>
-  <a class="btn alt" href="robot-lab.html">Try Robot Rescue (prototype)</a>
-  <a class="btn alt" href="dino-lab.html">Try Dino Dash (prototype)</a>
-  <a class="btn alt" href="gum-lab.html">Try Gum Roll (prototype)</a>
-  <a class="btn alt" href="choc-lab.html">Try Choc Drop (prototype)</a>
-  <a class="btn alt" href="crawl-lab.html">Try Caterpillar Crawl (prototype)</a>
-  <a class="btn alt" href="bounce-lab.html">Try Jawbreaker Bounce (prototype)</a>
-  <a class="btn alt" href="blocks-lab.html">Try Sugar Blocks (prototype)</a>
-  <a class="btn alt" href="cross-lab.html">Try Snail Crossing (prototype)</a>
-  <small>Version <span id="ver"></span></small>
+  <small>Version <span id="ver"></span> · <a href="art-lab.html">Art lab</a></small>
 </main>
 <script type="module">
 import { APP_VERSION } from './js/version.js';
