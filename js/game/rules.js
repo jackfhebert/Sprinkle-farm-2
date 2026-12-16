@@ -1500,7 +1500,7 @@ export function finishRescue(s, result, now = Date.now()) {
 // pet (like catching it), and opens the next level; a nap costs nothing.
 
 /** How many levels Dino Dash has (js/dinolab/round.js LEVELS). */
-export const DASH_LEVELS = 5;
+export const DASH_LEVELS = 10;
 /** Reward: this many harvests of your current crop per star (1 to 3 for a win). */
 export const DASH_PER_STAR = 15;
 

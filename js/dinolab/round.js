@@ -6,6 +6,10 @@
 // again: nothing is lost). Reach the flag to win; stars for the candy.
 // Endless mode just keeps going, faster and faster, for a high score.
 //
+// Later levels bring trickier things: gumballs that roll at you, marshmallows
+// that bounce up and down (jump them low, duck them high), wide chocolate
+// ponds (a long jump, or a double), and things in pairs, close together.
+//
 // Units: x along the track in px (the dino's front-ish middle), h is height
 // above the ground in px (up is +).
 
@@ -30,7 +34,14 @@ export const KINDS = Object.freeze({
   tall: { w: 42, bottom: 0, top: 84 },
   puddle: { w: 100, bottom: 0, top: 6 },
   lolly: { w: 36, bottom: 50, top: 98 },
+  gumball: { w: 46, bottom: 0, top: 46, roll: 170 },   // rolls at you once it's close
+  marsh: { w: 46, bottom: 0, top: 44, bob: 76, period: 1.6 }, // bounces up and down
+  pond: { w: 220, bottom: 0, top: 6 },
 });
+/** A gumball starts rolling when it's this far ahead of the dino. */
+export const ROLL_FROM = 1100;
+/** Things that can come second in a pair (and the ones a pair can start with). */
+const PAIR_FIRST = ['gumdrop', 'puddle', 'tall'];
 
 /**
  * The levels. gap: seconds of running between one thing and the next
@@ -42,6 +53,11 @@ export const LEVELS = Object.freeze([
   { name: 'Lolly Lane', say: 'Flying lollipops: hold down to duck!', theme: 'lolly', length: 13000, speed: [360, 460], gap: [1.15, 1.8], kinds: ['gumdrop', 'lolly', 'lolly'] },
   { name: 'Choc River', say: 'Tall gumdrop towers. Jump high!', theme: 'river', length: 15500, speed: [380, 500], gap: [1.05, 1.7], kinds: ['gumdrop', 'puddle', 'tall'] },
   { name: 'Castle Run', say: 'Everything at once. Go go go!', theme: 'castle', length: 18500, speed: [400, 560], gap: [0.95, 1.55], kinds: ['gumdrop', 'puddle', 'tall', 'lolly'] },
+  { name: 'Gumball Alley', say: 'Gumballs roll at you. Jump them!', theme: 'sunset', length: 19000, speed: [420, 570], gap: [1.0, 1.55], kinds: ['gumdrop', 'gumball', 'gumball', 'lolly'] },
+  { name: 'Double Hops', say: 'Two at once! Double jump them.', theme: 'lolly', length: 19500, speed: [430, 580], gap: [1.0, 1.5], kinds: ['gumdrop', 'puddle', 'tall', 'lolly'], pairs: 0.45, pairGap: 0.36, second: ['gumdrop', 'gumdrop', 'lolly'] },
+  { name: 'Bouncy Marsh', say: 'Marshmallows bounce! Watch them.', theme: 'meadow', length: 20000, speed: [430, 590], gap: [1.05, 1.55], kinds: ['marsh', 'marsh', 'gumdrop', 'gumball', 'lolly'] },
+  { name: 'Choc Lake', say: 'Big chocolate ponds: long jumps!', theme: 'river', length: 21000, speed: [450, 610], gap: [1.0, 1.5], kinds: ['pond', 'pond', 'tall', 'lolly', 'marsh'], pairs: 0.25, pairGap: 0.4, second: ['gumdrop', 'lolly'] },
+  { name: 'Starry Sprint', say: 'Everything, super fast. You got this!', theme: 'night', length: 23000, speed: [460, 630], gap: [0.95, 1.45], kinds: ['gumdrop', 'tall', 'lolly', 'gumball', 'marsh', 'pond', 'puddle'], pairs: 0.3, pairGap: 0.36, second: ['gumdrop', 'lolly'] },
 ]);
 /** Endless: every kind, speeding up as you go, until the dino's too tired. */
 export const ENDLESS = Object.freeze({ name: 'Endless Run', say: 'How far can you go?', theme: 'castle', length: Infinity, speed: [380, 720], ramp: 40000, gap: [1.0, 1.7], kinds: ['gumdrop', 'puddle', 'tall', 'lolly'] });
@@ -99,31 +115,61 @@ export function fill(s, ahead = 2600) {
   const L = s.level;
   const until = Math.min(s.x + ahead, L.length - 300);
   while (s.nextX < until) {
-    const x = s.nextX;
     const r = s.rand;
     const kind = L.kinds[Math.floor(r() * L.kinds.length)];
     const K = KINDS[kind];
-    s.obstacles.push({ kind, x, w: K.w, bottom: K.bottom, top: K.top, hit: false });
-    s.made++;
+    let x = s.nextX;
     const v = speedAt(L, x);
-    // Candy: an arc over jumps, a low row under a lollipop.
-    if (kind === 'lolly') {
-      for (let i = -1; i <= 1; i++) addCandy(s, x + K.w / 2 + i * 34, 14);
-    } else {
-      const mid = x + K.w / 2;
-      const up = kind === 'tall' ? 150 : 120;
-      for (let i = -2; i <= 2; i++) addCandy(s, mid + i * 34, up - i * i * 9);
+    // A gumball comes at you, so it starts further off (the same time to get ready).
+    if (K.roll) x += (s.lastGap ?? 0) * K.roll / v;
+    let end = place(s, kind, x, v);
+    // Sometimes a second thing right after it: a pair.
+    let paired = false;
+    if (L.pairs && PAIR_FIRST.includes(kind) && r() < L.pairs) {
+      const kind2 = L.second[Math.floor(r() * L.second.length)];
+      end = place(s, kind2, end + L.pairGap * v, v, true);
+      paired = true;
     }
+    s.made++;
     // Sometimes a golden egg, up high: it takes a double jump.
-    if (s.made % 7 === 4 && kind !== 'lolly') addCandy(s, x + K.w / 2 + v * 0.05, 270, true);
+    if (s.made % 7 === 4 && kind !== 'lolly' && !K.roll && !paired) addCandy(s, x + K.w / 2 + v * 0.05, 270, true);
     const gap = (L.gap[0] + r() * (L.gap[1] - L.gap[0])) * v;
     // Sometimes a row of candy on the ground between things.
     if (r() < 0.5 && gap > 360) {
-      const from = x + K.w + gap * 0.45;
+      const from = end + gap * 0.45;
       for (let i = 0; i < 3; i++) addCandy(s, from + i * 44, 16);
     }
-    s.nextX = x + K.w + gap;
+    s.lastGap = gap;
+    s.nextX = end + gap;
   }
+}
+
+/** Put one thing at x (and its candy). Returns where it ends. */
+function place(s, kind, x, v, pair = false) {
+  const K = KINDS[kind];
+  const o = { kind, x, w: K.w, bottom: K.bottom, top: K.top, hit: false };
+  if (pair) o.pair = true;
+  if (K.roll) {
+    o.roll = K.roll; o.spin = 0;
+    // It starts rolling ROLL_FROM ahead of the dino and meets it about here.
+    o.meet = x - K.roll * Math.max(0, ROLL_FROM - 60) / (v + K.roll);
+  }
+  if (K.bob) o.phase = (x * 0.0137) % 1;
+  s.obstacles.push(o);
+  // Candy: an arc over jumps, a low row under a lollipop.
+  if (kind === 'lolly') {
+    for (let i = -1; i <= 1; i++) addCandy(s, x + K.w / 2 + i * 34, 14);
+  } else if (kind === 'marsh') {
+    // Over it or under it, you land on a row of candy just after.
+    for (let i = 0; i < 4; i++) addCandy(s, x + K.w + 150 + i * 40, 16);
+  } else if (!pair) {
+    const mid = (o.meet ?? x) + K.w / 2;
+    const up = kind === 'tall' ? 150 : kind === 'pond' ? 130 : 120;
+    // Faster running makes a longer, flatter jump: spread the candy to match.
+    const step = (kind === 'pond' ? 40 : 34) * Math.max(1, v / 460);
+    for (let i = -2; i <= 2; i++) addCandy(s, mid + i * step, up - i * i * 9);
+  }
+  return x + K.w;
 }
 
 const ev = (s, type, extra = {}) => s.events.push({ type, x: s.x, h: s.h, ...extra });
@@ -178,6 +224,7 @@ export function step(s, dt) {
   }
   s.bumpT = Math.max(0, s.bumpT - dt);
   s.slowT = Math.max(0, s.slowT - dt);
+  moveThings(s, dt);
   const b = box(s);
   // Bumps.
   for (const o of s.obstacles) {
@@ -215,6 +262,33 @@ export function step(s, dt) {
   fill(s);
 }
 
+/** Gumballs roll at the dino once they're close; marshmallows bounce. */
+function moveThings(s, dt) {
+  for (const o of s.obstacles) {
+    if (o.roll && !o.hit && o.x - s.x < ROLL_FROM) {
+      if (!o.rolling) { o.rolling = true; ev(s, 'roll', { ox: o.x }); }
+      o.x -= o.roll * dt;
+      o.spin += (o.roll * dt) / (o.w / 2);
+    } else if (o.roll && o.hit) {
+      o.x -= o.roll * 0.5 * dt;
+      o.spin += (o.roll * 0.5 * dt) / (o.w / 2);
+    }
+    if (o.phase != null) {
+      const K = KINDS[o.kind];
+      o.bottom = marshLift(o, s.t);
+      o.top = o.bottom + K.top;
+    }
+  }
+}
+
+/** How high a bouncing marshmallow is at time t (0 on the ground, up to its bob). */
+export function marshLift(o, t) {
+  const K = KINDS[o.kind];
+  const k = ((t / K.period + o.phase) % 1 + 1) % 1;
+  // Up and down like a ball: quick at the bottom, floaty at the top.
+  return K.bob * 4 * k * (1 - k);
+}
+
 export const metres = (s) => Math.floor(s.x / PX_PER_M);
 /** Endless score: distance, plus candy. */
 export const score = (s) => metres(s) + s.got * 5;
@@ -239,20 +313,40 @@ export function summary(s) {
 export function autoplay(s, greedy = true) {
   if (s.phase !== 'run') return;
   const b = box(s);
-  const next = s.obstacles.find((o) => o.x + o.w > b.x0 && !o.hit);
+  const ahead = s.obstacles.filter((o) => o.x + o.w > b.x0 && !o.hit);
+  const next = ahead[0];
+  // When will it reach us? (A rolling gumball closes in faster.)
+  const when = (o) => (o.x - b.x1) / Math.max(1, s.speed + (o.roll && (o.rolling || o.x - s.x < ROLL_FROM + 40) ? o.roll : 0));
   let duck = false;
   if (next) {
-    const dist = next.x - b.x1;
-    const t = dist / Math.max(1, s.speed);
+    const t = when(next);
     if (next.kind === 'lolly') {
-      duck = t < 0.3;
-    } else if (s.h <= 0 && t < 0.16 + (next.w / s.speed) * 0.15 && t > -0.05) {
+      duck = t < 0.42;
+    } else if (next.kind === 'marsh') {
+      // High while it goes by? Duck under. Low? Jump it, a bit early.
+      const t1 = t + (next.w + DINO.back + DINO.front) / s.speed;
+      let low = Infinity;
+      for (let k = 0; k <= 8; k++) low = Math.min(low, marshLift(next, s.t + t + ((t1 - t) * k) / 8));
+      if (low > DINO.low + 6) duck = t < 0.42;
+      else if (s.h <= 0 && t < 0.24 && t > -0.05) jump(s);
+    } else if (s.h <= 0 && t < (next.kind === 'pond' ? 0.08 : 0.16 + (next.w / s.speed) * 0.15) && t > -0.05) {
       jump(s);
     }
+  }
+  if (s.h > 0 && s.jumps === 1) {
+    // Would we come down on something (or under a marshmallow)? Jump again.
+    const tl = (s.vy + Math.sqrt(s.vy * s.vy + 2 * GRAVITY * s.h)) / GRAVITY;
+    const risky = ahead.some((o) => {
+      if (o.kind === 'lolly') return false;
+      const tt = when(o);
+      if (o.kind === 'marsh') return tt < 0.35 && s.vy < 400;
+      return tt < tl + 0.04 && tt + (o.w + DINO.back + DINO.front) / s.speed > tl - 0.02 && s.vy < 250;
+    });
+    if (risky) jump(s);
   }
   if (greedy && s.jumps === 1 && s.vy < 80 && s.vy > -100) {
     const egg = s.candies.find((c) => c.gold && !c.got && c.x > b.x0 && c.x - b.x1 < s.speed * 0.25);
     if (egg) jump(s);
   }
-  setDuck(s, duck && s.h <= 0);
+  setDuck(s, duck);
 }

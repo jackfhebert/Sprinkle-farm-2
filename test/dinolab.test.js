@@ -15,13 +15,13 @@ function play(s, { greedy = true, secs = 120, stopAt = Infinity } = {}) {
   return ev;
 }
 
-test('every level can be run clean, with 3 stars, by a careful player', () => {
+test('every level can be run clean, with 3 stars, by a careful player (2 on the last, at top speed)', () => {
   for (const [i, L] of D.LEVELS.entries()) {
     const s = D.newRound(i);
     const ev = play(s);
     assert.equal(s.phase, 'won', L.name);
     assert.equal(s.bumps, 0, `${L.name}: no bumps`);
-    assert.equal(D.stars(s), 3, L.name);
+    assert.ok(D.stars(s) >= (i === D.LEVELS.length - 1 ? 2 : 3), L.name);
     assert.ok(ev.some((e) => e.type === 'finish'));
     // A good length for a kid: 20 to 45 seconds.
     assert.ok(s.t > 20 && s.t < 45, `${L.name} takes ${s.t.toFixed(1)}s`);
@@ -34,6 +34,34 @@ test('levels bring in each thing in turn', () => {
   assert.ok(seen[2].has('lolly'));
   assert.ok(seen[3].has('tall'));
   for (const L of D.LEVELS) assert.ok(L.say.length < 45);
+});
+
+test('later levels bring rolling gumballs, pairs, bouncing marshmallows and big ponds', () => {
+  const kinds = (i) => { const s = D.newRound(i); D.fill(s, D.LEVELS[i].length); return s.obstacles; };
+  assert.equal(D.LEVELS.length, 10);
+  assert.ok(kinds(5).some((o) => o.kind === 'gumball'));
+  assert.ok(kinds(6).some((o) => o.pair), 'pairs');
+  assert.ok(kinds(7).some((o) => o.kind === 'marsh'));
+  assert.ok(kinds(8).some((o) => o.kind === 'pond'));
+  const last = new Set(kinds(9).map((o) => o.kind));
+  for (const k of ['gumdrop', 'tall', 'lolly', 'gumball', 'marsh', 'pond']) assert.ok(last.has(k), k);
+  // Each level is a bit faster than the one before.
+  for (let i = 1; i < D.LEVELS.length; i++) assert.ok(D.LEVELS[i].speed[1] >= D.LEVELS[i - 1].speed[1], D.LEVELS[i].name);
+  // A gumball sits still until it's close, then rolls at the dino.
+  const s = D.newRound(5);
+  const g = s.obstacles.find((o) => o.kind === 'gumball') ?? (D.fill(s, 20000), s.obstacles.find((o) => o.kind === 'gumball'));
+  const x0 = g.x;
+  D.step(s, 1 / 60);
+  if (g.x - s.x > D.ROLL_FROM) assert.equal(g.x, x0, 'still, far off');
+  s.x = g.x - D.ROLL_FROM + 10;
+  const x1 = g.x;
+  D.step(s, 0.1);
+  assert.ok(g.x < x1 - 10, 'rolling');
+  assert.ok(D.takeEvents(s).some((e) => e.type === 'roll'));
+  // A marshmallow goes up and down: low, then high enough to duck under.
+  const m = { kind: 'marsh', phase: 0 };
+  assert.equal(D.marshLift(m, 0), 0);
+  assert.ok(D.marshLift(m, D.KINDS.marsh.period / 2) > D.DINO.low + 20);
 });
 
 test('the same level is the same course every time', () => {
@@ -50,7 +78,8 @@ test('things are spaced so there is time to land and react', () => {
     assert.ok(o[0].x >= 900, 'a clear start');
     for (let j = 1; j < o.length; j++) {
       const gap = (o[j].x - (o[j - 1].x + o[j - 1].w)) / D.speedAt(L, o[j].x);
-      assert.ok(gap >= L.gap[0] * 0.9, `${L.name}: ${gap.toFixed(2)}s`);
+      // The second of a pair comes quickly (a double jump, or jump then duck).
+      assert.ok(gap >= (o[j].pair ? L.pairGap * 0.9 : L.gap[0] * 0.9), `${L.name}: ${gap.toFixed(2)}s`);
     }
   }
 });

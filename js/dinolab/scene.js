@@ -1,6 +1,7 @@
 // Dino Dash: drawing. Side-on, the baby candy dino runs left to right over a
 // grassy track with candy hills behind (parallax). Gumdrops, gumdrop towers,
-// chocolate puddles and flying lollipops are in the way; wrapped sweets and
+// chocolate puddles and ponds, flying lollipops, rolling gumballs and
+// bouncing marshmallows are in the way; wrapped sweets and
 // golden eggs to grab; a candy-stripe flag at the end.
 // Style (PRD §8.0): palette colours only, light from the top-left, darker
 // outlines, soft shadows.
@@ -20,6 +21,8 @@ const THEMES = {
   lolly: { sky: [CANDY.bubblegum, CANDY.cream], hills: [CANDY.grape, CANDY.bubblegum, CANDY.strawberry], far: CANDY.grape, grass: CANDY.mint, soil: CANDY.cookie },
   river: { sky: [CANDY.tangerine, CANDY.vanilla], hills: [CANDY.caramel, CANDY.toffee, CANDY.cookie], far: CANDY.caramel, grass: EARTH.grassLight, soil: CANDY.chocolate },
   castle: { sky: [CANDY.grape, CANDY.bubblegum], hills: [CANDY.blueberry, CANDY.grape, CANDY.sky], far: CANDY.blueberry, grass: EARTH.grassDark, soil: EARTH.soilDark },
+  sunset: { sky: [CANDY.tangerine, CANDY.bubblegum], hills: [CANDY.strawberry, CANDY.tangerine, CANDY.caramel], far: CANDY.berryRed, grass: EARTH.grass, soil: CANDY.cookie },
+  night: { sky: [CANDY.blackberry, CANDY.grape], hills: [CANDY.blueberry, CANDY.grape, CANDY.blackberry], far: CANDY.blueberry, grass: EARTH.grassDark, soil: EARTH.soilDark, stars: true },
 };
 const SWEETS = [CANDY.cherry, CANDY.sky, CANDY.lemon, CANDY.mint, CANDY.grape, CANDY.tangerine];
 
@@ -111,7 +114,51 @@ export function drawObstacle(ctx, o, x, y, t) {
     shadow(ctx, x + o.w / 2 + 3, y + 2, o.w * 0.6, 5, 0.25);
     gumdrop(ctx, x + o.w / 2, y, o.w + 8, o.top * 0.55, CANDY.blueberry, seed);
     gumdrop(ctx, x + o.w / 2, y - o.top * 0.48, o.w - 2, o.top * 0.52, CANDY.strawberry, seed + 1);
-  } else if (o.kind === 'puddle') {
+  } else if (o.kind === 'gumball') {
+    // A big gumball rolling at you (spinning backwards, so the dots turn).
+    const r = o.w / 2, cy = y - r;
+    shadow(ctx, x + r + 3, y + 2, r * 0.9, 5, 0.25);
+    const col = [CANDY.cherry, CANDY.sky, CANDY.lemon, CANDY.grape][seed % 4];
+    ball(ctx, x + r, cy, r, col);
+    ctx.save(); ctx.beginPath(); ctx.arc(x + r, cy, r - 1, 0, TAU); ctx.clip();
+    for (let i = 0; i < 7; i++) {
+      const a = -(o.spin ?? 0) + i * 0.9, d = (0.35 + hash(seed, i) * 0.5) * r;
+      ball(ctx, x + r + Math.cos(a) * d, cy + Math.sin(a) * d, 3.2, SPRINKLES[i % SPRINKLES.length], { glossy: false, line: 0.6 });
+    }
+    ctx.restore();
+    gloss(ctx, x + r - 7, cy - 8, 8);
+    if (o.rolling && !o.hit) {
+      // Little dust puffs behind it.
+      ctx.fillStyle = 'rgba(255,255,255,0.6)';
+      for (let i = 0; i < 3; i++) { const k = (t * 3 + i / 3) % 1; ctx.beginPath(); ctx.arc(x + o.w + 4 + k * 26, y - 4 - k * 8, 3 + k * 5, 0, TAU); ctx.fill(); }
+    }
+  } else if (o.kind === 'marsh') {
+    // A bouncy marshmallow: squashes when it lands, stretches as it flies.
+    const lift = o.bottom;
+    const sq = lift < 8 ? 1 - (8 - lift) / 30 : 1 + Math.min(0.08, lift / 900);
+    const w = o.w / sq, h = (o.top - o.bottom) * sq;
+    const cx = x + o.w / 2, base = y - lift;
+    shadow(ctx, cx + 3, y + 2, 22 * Math.max(0.4, 1 - lift / 160), 5, 0.25 * Math.max(0.4, 1 - lift / 160));
+    ctx.beginPath();
+    ctx.moveTo(cx - w / 2 + 8, base);
+    ctx.quadraticCurveTo(cx - w / 2, base, cx - w / 2, base - 8);
+    ctx.lineTo(cx - w / 2, base - h + 10);
+    ctx.quadraticCurveTo(cx - w / 2, base - h, cx - w / 2 + 10, base - h);
+    ctx.lineTo(cx + w / 2 - 10, base - h);
+    ctx.quadraticCurveTo(cx + w / 2, base - h, cx + w / 2, base - h + 10);
+    ctx.lineTo(cx + w / 2, base - 8);
+    ctx.quadraticCurveTo(cx + w / 2, base, cx + w / 2 - 8, base);
+    ctx.closePath();
+    const g = ctx.createLinearGradient(cx - w / 2, base - h, cx + w / 2, base);
+    g.addColorStop(0, CANDY.cream); g.addColorStop(1, mix(CANDY.vanilla, CANDY.bubblegum, 0.25));
+    ctx.fillStyle = g; ctx.fill(); outline(ctx, CANDY.vanilla, 1.6);
+    // A pink top, rosy cheeks, a happy face.
+    ctx.beginPath(); ctx.ellipse(cx, base - h + 5, w / 2 - 5, 4, 0, 0, TAU); ctx.fillStyle = rgba(CANDY.bubblegum, 0.55); ctx.fill();
+    eyes(ctx, cx + 2, base - h * 0.55, 5, 2.4, t);
+    smile(ctx, cx + 2, base - h * 0.35, 5);
+    ctx.fillStyle = rgba(CANDY.strawberry, 0.35);
+    for (const d of [-1, 1]) { ctx.beginPath(); ctx.ellipse(cx + 2 + d * 11, base - h * 0.38, 4, 2.5, 0, 0, TAU); ctx.fill(); }
+  } else if (o.kind === 'puddle' || o.kind === 'pond') {
     ctx.beginPath();
     ctx.ellipse(x + o.w / 2, y + 2, o.w / 2 + 6, 9, 0, 0, TAU);
     const g = ctx.createRadialGradient(x + o.w * 0.35, y - 2, 2, x + o.w / 2, y + 2, o.w / 2);
@@ -121,6 +168,13 @@ export function drawObstacle(ctx, o, x, y, t) {
     // A bubble that pops now and then.
     const k = (t * 0.8 + hash(seed) * 3) % 1;
     if (k < 0.6) { ctx.beginPath(); ctx.arc(x + o.w * 0.65, y - k * 6, 2 + k * 4, 0, TAU); ctx.strokeStyle = rgba(CANDY.caramel, 0.8 - k); ctx.lineWidth = 1.2; ctx.stroke(); }
+    if (o.kind === 'pond') {
+      // A big pond: ripples, and a marshmallow bobbing in it.
+      ctx.strokeStyle = rgba(CANDY.caramel, 0.7); ctx.lineWidth = 1.5;
+      for (let i = 0; i < 3; i++) { const rx = x + o.w * (0.25 + i * 0.22) + Math.sin(t * 2 + i) * 4; ctx.beginPath(); ctx.ellipse(rx, y + 3, 10, 2.2, 0, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke(); }
+      const mx = x + o.w * 0.78, my = y - 1 + Math.sin(t * 3 + seed) * 1.5;
+      ctx.beginPath(); ctx.ellipse(mx, my, 9, 5, 0, 0, TAU); ctx.fillStyle = CANDY.cream; ctx.fill(); outline(ctx, CANDY.vanilla, 1);
+    }
   } else if (o.kind === 'lolly') {
     // A flying lollipop: swirly disc on a stick, with little wings.
     const cx = x + o.w / 2, cy = y - (o.bottom + o.top) / 2 + Math.sin(t * 5 + seed) * 3;
@@ -244,6 +298,20 @@ export function createScene() {
       const g = ctx.createLinearGradient(0, 0, 0, ground);
       g.addColorStop(0, th.sky[0]); g.addColorStop(1, th.sky[1]);
       ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+      if (th.stars) {
+        // Twinkly stars (and a candy moon).
+        for (let i = 0; i < 40; i++) {
+          const sx = ((hash(i, 21) * (W + 200) - s.x * 0.02 * k) % (W + 200) + W + 200) % (W + 200) - 100;
+          const sy = pad.top * 0.3 + hash(i, 22) * (ground - pad.top) * 0.6;
+          sparkle(ctx, sx, sy, 2.5 + hash(i, 23) * 3, t * 2 + i * 1.7, CANDY.cream);
+        }
+        // A crescent: a lemon-drop moon with a bite of sky out of it.
+        const mx = W * 0.8, my = pad.top + 50 * k;
+        ball(ctx, mx, my, 26 * k, CANDY.lemon);
+        ctx.save(); ctx.beginPath(); ctx.arc(mx, my, 27 * k, 0, TAU); ctx.clip();
+        ctx.beginPath(); ctx.arc(mx + 13 * k, my - 7 * k, 23 * k, 0, TAU); ctx.fillStyle = th.sky[0]; ctx.fill();
+        ctx.restore();
+      }
       // Clouds, slowly.
       for (let i = 0; i < 6; i++) {
         const cx = ((hash(i, 3) * 1600 - s.x * 0.05 * k - t * 8) % 1600 + 1600) % 1600 - 200;

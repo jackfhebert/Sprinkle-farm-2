@@ -68,12 +68,12 @@ test('a win pays by stars, adds a pet dino, and opens the next level; a nap cost
 
 test('the level tops out at the last one, and is saved', () => {
   let s = cropFarm();
-  for (let i = 0; i < 7; i++) s = G.finishDash(s, { won: true, stars: 3, level: G.dashLevel(s) });
+  for (let i = 0; i < 12; i++) s = G.finishDash(s, { won: true, stars: 3, level: G.dashLevel(s) });
   assert.equal(G.dashLevel(s), G.DASH_LEVELS - 1);
   const back = deserialize(serialize(s, T0));
   assert.equal(G.dashLevel(back), G.DASH_LEVELS - 1);
-  assert.equal(back.dash.played, 7);
+  assert.equal(back.dash.played, 12);
   assert.equal(back.dash.offer, null);
-  assert.equal(back.pets, 7);
+  assert.equal(back.pets, 12);
   assert.equal(G.dashLevel(deserialize(serialize(cropFarm(), T0))), 0);
 });

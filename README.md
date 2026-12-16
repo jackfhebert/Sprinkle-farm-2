@@ -206,8 +206,10 @@ Live at **https://jackfhebert.github.io/Sprinkle-farm-2/**, published from
   gumdrops, gumdrop towers and chocolate puddles, duck the flying
   lollipops, grab the candy (golden eggs up high are worth 5). A bump
   costs a heart and slows the dino; three and it needs a nap (try
-  again). Reach the flag to win; stars for the candy. Five levels plus
-  an Endless run for a high score (`?all`, `?level=2&play`).
+  again). Reach the flag to win; stars for the candy. Ten levels plus
+  an Endless run for a high score (`?all`, `?level=2&play`). Levels 6–10
+  bring rolling gumballs, things in pairs, bouncing marshmallows (jump
+  them low, duck them high) and wide chocolate ponds, faster each time.
   On the farm, the Dino Egg disaster asks "Race it?". Yes hatches the
   egg and opens Dino Dash over the farm, which waits, at that farm's next
   level; "Not now" leaves the disaster as usual. Reaching the flag pays

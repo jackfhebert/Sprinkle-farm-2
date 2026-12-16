@@ -50,7 +50,7 @@ $('soundBtn').onclick = () => {
   $('soundBtn').blur();
 };
 showSound();
-const SOUND_FOR = { jump: 'tick', jump2: 'whistle', candy: 'pop', golden: 'golden', finish: 'fanfare', tired: 'sneak' };
+const SOUND_FOR = { jump: 'tick', jump2: 'whistle', candy: 'pop', golden: 'golden', finish: 'fanfare', tired: 'sneak', roll: 'rustle' };
 
 // ---- Size -------------------------------------------------------------------------------------------
 
@@ -96,7 +96,8 @@ function go() {
   $('tapGo').hidden = true;
 }
 
-const BLURBS = ['Jump the gumdrops.', 'Puddles too.', 'Duck the lollipops!', 'Jump high!', 'Everything, fast!'];
+const BLURBS = ['Jump the gumdrops.', 'Puddles too.', 'Duck the lollipops!', 'Jump high!', 'Everything, fast!',
+  'Rolling gumballs!', 'Two at once!', 'Bouncy marshmallows!', 'Big ponds!', 'Super fast, at night!'];
 function showLevels() {
   paused = true;
   if (embedded) {
@@ -176,10 +177,11 @@ function hud() {
 
 function handle(e) {
   scene.onEvent(e);
-  const name = e.type === 'bump' ? (e.kind === 'puddle' ? 'splash' : 'crunch') : SOUND_FOR[e.type];
+  const name = e.type === 'bump' ? (e.kind === 'puddle' || e.kind === 'pond' ? 'splash' : 'crunch') : SOUND_FOR[e.type];
   if (name) sound.play(name);
   if (e.type === 'bump') {
-    const tip = { gumdrop: 'Jump the gumdrops!', tall: 'Tall one! Jump early, or jump twice', puddle: 'Jump the puddles!', lolly: 'Hold Duck for the lollipops!' }[e.kind];
+    const tip = { gumdrop: 'Jump the gumdrops!', tall: 'Tall one! Jump early, or jump twice', puddle: 'Jump the puddles!', lolly: 'Hold Duck for the lollipops!',
+      gumball: 'Gumballs roll at you: jump early!', marsh: 'Jump it low, duck it high!', pond: 'Big pond! Jump at the edge, or twice' }[e.kind];
     status(e.hearts === 1 ? `${tip} Last heart!` : tip, 1800);
   }
   if (e.type === 'golden') status('A golden egg! +5', 1400);
