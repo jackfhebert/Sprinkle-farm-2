@@ -168,6 +168,15 @@ Live at **https://jackfhebert.github.io/Sprinkle-farm-2/**, published from
   Invaders over the farm, which waits, at that farm's level; "Not now"
   leaves the disaster as usual. A win pays 15 harvests of your current
   crop per star and opens the next level; losing costs nothing.
+- **Sugar Ants** (`ants-lab.html`): a prototype tower defense game. The
+  ants march from their hill along a crumb path to your candy basket, grab
+  a candy and carry it home; pop one on the way back and the candy rolls
+  back. Pick a tower (lollipop, soda fizzer, caramel pot, mint fan; keys
+  1–4) and tap the grass to build; tap a tower to upgrade or sell it.
+  Send each wave when you're ready (Space), ×2 to speed up (F). Win by
+  getting through every wave; lose if they carry off all 10 candies. Four
+  levels (`?all`, `?level=2&play`); on a phone held upright the board is
+  turned on its side. Not on the farm yet.
 - **The Big Table** (`strike-lab.html`): helper strikes, as a haggle,
   Monkey Island style. Pick what to say from a short list of lines (never
   more than 4; some open a smaller list, and you can tap a helper to talk to
@@ -317,6 +326,7 @@ strike-lab.html      The Big Table (helper strike haggling; the farm opens it to
 lights-on.html       Lights On! (the burglars' 3D bonus game; the farm opens it too)
 cannon-lab.html      Candy Cannons (artillery against the pirates; the farm opens it too)
 invaders-lab.html    Gumdrop Invaders (space invaders against the UFO fleet; the farm opens it too)
+ants-lab.html        Sugar Ants prototype (tower defense against the ants)
 js/version.js        APP_VERSION, shown on screen
 js/game/             the game: rules.js (pure rules), save.js (autosave),
                      camera.js (pan/zoom maths), render.js (2.5D drawing
@@ -342,6 +352,8 @@ js/cannonlab/        Candy Cannons: round.js (pure rules: heightmap
                      scene.js (side-on drawing), main.js (the page)
 js/invaderslab/      Gumdrop Invaders: round.js (pure rules: the fleet,
                      clouds, beans, mothership, power-ups), scene.js, main.js
+js/antlab/           Sugar Ants: round.js (pure rules: path, waves, towers,
+                     ants), scene.js (top-down board), main.js
 js/lightson/         Lights On!: round.js (pure rules), world.js (the 3D
                      farmyard, built from code with three.js), main.js
 js/vendor/           three.js (MIT), bundled and minified into one file

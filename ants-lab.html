@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Sugar Ants (prototype)</title>
+<meta name="description" content="A prototype Sprinkle Farm mini-game: build candy towers to stop the Sugar Ants carrying off your candy basket.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@400;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:#8fd46a;color:#3a1d2e;font:16px/1.4 Nunito,system-ui,sans-serif}
+button,a{font:inherit;color:inherit}
+#field{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+[hidden]{display:none!important}
+.glass{background:rgba(255,248,236,.92);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:0 6px 18px rgba(60,40,20,.22)}
+
+.hud{position:absolute;inset:0 0 auto 0;padding:10px 12px;display:flex;justify-content:space-between;align-items:flex-start;gap:10px;pointer-events:none}
+.stats{display:flex;gap:16px;align-items:center;padding:8px 16px;border-radius:20px}
+.stat{display:grid;justify-items:center;line-height:1}
+.stat b{font:800 24px/1 "Baloo 2",system-ui,sans-serif;color:#d9466f}
+.stat small{font:800 11px/1.2 Nunito,system-ui,sans-serif;color:#8a5a6a;letter-spacing:.4px}
+#sugar{color:#b8701f}
+.mid{display:grid;justify-items:center;gap:2px;padding:8px 18px;border-radius:20px;text-align:center}
+.mid .lvl{font:800 20px/1 "Baloo 2",system-ui,sans-serif;color:#7a4528}
+.mid .sub{font-weight:800;font-size:14px;color:#6b3a4c}
+.mid .next{font-weight:700;font-size:12px;color:#8a5a6a}
+.right{display:flex;gap:8px;align-items:center}
+.round{width:46px;height:46px;border-radius:50%;border:0;display:grid;place-items:center;cursor:pointer;pointer-events:auto;text-decoration:none}
+.round svg{width:22px;height:22px;fill:none;stroke:#7a3b55;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+#soundBtn.off .on,#soundBtn:not(.off) .mute{display:none}
+
+.dock{position:absolute;left:50%;bottom:max(10px,env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;align-items:center;gap:8px;padding:8px;border-radius:24px;max-width:calc(100vw - 16px)}
+.towers{display:flex;gap:6px}
+.tw{position:relative;width:76px;border:0;border-radius:16px;background:#fff;padding:3px 2px 5px;cursor:pointer;display:grid;justify-items:center;gap:0;box-shadow:0 3px 0 #e3c9a8}
+.tw canvas{width:44px;height:44px}
+.tw span{font-weight:800;font-size:11px;line-height:1.1;color:#5a2e40}
+.tw em{font:800 13px/1 "Baloo 2",system-ui,sans-serif;font-style:normal;color:#b8701f}
+.tw.on{background:#fff1d6;box-shadow:0 0 0 3px #e0954a,0 3px 0 #b8701f}
+.tw.poor{opacity:.45}
+.go{border:0;border-radius:18px;padding:13px 18px;font:800 19px/1.05 "Baloo 2",system-ui,sans-serif;color:#fff;background:linear-gradient(180deg,#ff8fb5,#ff6f9c);box-shadow:0 5px 0 #c8467a;cursor:pointer;white-space:nowrap}
+.go:disabled{background:#d8b9c6;box-shadow:0 5px 0 #b496a3;cursor:default}
+.go:active:not(:disabled){transform:translateY(3px);box-shadow:0 2px 0 #c8467a}
+.fast{border:0;border-radius:14px;width:54px;height:50px;font:800 18px/1 "Baloo 2",system-ui,sans-serif;background:#fff;color:#7a4528;box-shadow:0 3px 0 #e3c9a8;cursor:pointer}
+.fast.on{background:#ffe9b0;box-shadow:0 0 0 3px #f5c542,0 3px 0 #b8701f}
+.status{position:absolute;left:50%;top:84px;transform:translateX(-50%);padding:8px 16px;border-radius:999px;background:rgba(58,29,46,.72);color:#fff3d6;font-weight:800;white-space:nowrap;pointer-events:none;transition:opacity .4s}
+.status.fade{opacity:0}
+
+.pop{position:absolute;transform:translate(-50%,-100%);padding:8px;border-radius:18px;display:flex;gap:6px;align-items:center;pointer-events:auto}
+.pop b{font:800 15px/1.1 "Baloo 2",system-ui,sans-serif;color:#5a2e40;padding:0 4px;text-align:center}
+.pop button{border:0;border-radius:12px;padding:8px 10px;font:800 14px/1.1 "Baloo 2",system-ui,sans-serif;cursor:pointer;color:#fff}
+#upBtn{background:linear-gradient(180deg,#f9d86a,#f5c542);color:#6b3a10;box-shadow:0 3px 0 #c99a2e}
+#upBtn:disabled{opacity:.45;cursor:default}
+#sellBtn{background:linear-gradient(180deg,#c7a07a,#a8784f);box-shadow:0 3px 0 #7a5233}
+
+.overlay{position:absolute;inset:0;display:grid;place-items:center;padding:16px;pointer-events:none;background:rgba(58,40,20,.22)}
+.panel{pointer-events:auto;max-width:560px;width:100%;text-align:center;padding:24px 26px 22px;border-radius:28px;background:rgba(255,248,236,.96);box-shadow:0 20px 50px rgba(60,40,20,.35);animation:pop .45s cubic-bezier(.2,1.6,.4,1);max-height:calc(100vh - 32px);overflow-y:auto}
+.panel h1{margin:0 0 6px;font:800 40px/1.05 "Baloo 2",system-ui,sans-serif;color:#b8452f}
+.panel p{margin:6px 0;color:#6b3a4c;font-weight:700}
+.panel ul{list-style:none;margin:12px 0 4px;padding:0;text-align:left;display:grid;gap:6px}
+.panel li{background:#fff;border-radius:14px;padding:8px 12px;font-weight:700;color:#5a2e40}
+.panel li b{color:#d9466f}
+.levels{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin:14px 0 2px}
+.lv{border:0;border-radius:18px;padding:12px 10px;background:#fff;cursor:pointer;box-shadow:0 4px 0 #e3c9a8;text-align:center}
+.lv b{display:block;font:800 19px/1.1 "Baloo 2",system-ui,sans-serif;color:#5a2e40}
+.lv span{font-weight:700;font-size:13px;color:#8a5a6a}
+.lv .stars{color:#f5a623;letter-spacing:2px;font-size:15px}
+.lv:disabled{opacity:.45;cursor:default}
+.lv:not(:disabled):hover{background:#fff4e2}
+.big{margin-top:14px;border:0;border-radius:999px;padding:13px 30px;font:800 21px/1 "Baloo 2",system-ui,sans-serif;color:#fff;background:linear-gradient(180deg,#ff8fb5,#ff6f9c);box-shadow:0 6px 0 #c8467a;cursor:pointer}
+.big.alt{background:linear-gradient(180deg,#e9b37a,#c9844a);box-shadow:0 6px 0 #8e5a2c}
+.endstars{font-size:44px;letter-spacing:6px;color:#f5a623;margin:4px 0}
+.endstars i{font-style:normal;color:#e9d3db}
+.lab{position:absolute;right:14px;bottom:max(4px,env(safe-area-inset-bottom));font-size:11px;font-weight:700;color:rgba(255,255,255,.9);pointer-events:none}
+body.embedded .lab{display:none}
+@keyframes pop{from{transform:scale(.85);opacity:0}to{transform:none;opacity:1}}
+@media (max-width:820px){.tw{width:62px}.tw canvas{width:36px;height:36px}.tw span{font-size:10px}.go{font-size:16px;padding:12px 12px}.stat b{font-size:19px}.mid .lvl{font-size:16px}}
+@media (max-width:560px){.hud{padding:8px;gap:6px}.stats{gap:10px;padding:6px 10px;border-radius:16px}.stat small{font-size:9px}.mid{padding:6px 10px;border-radius:16px}.mid .lvl{font-size:14px;white-space:nowrap}.mid .sub{font-size:12px}.mid .next{display:none}.right{gap:4px;flex-wrap:wrap;justify-content:flex-end;max-width:84px}.round{width:38px;height:38px}.round svg{width:18px;height:18px}
+  .dock{flex-wrap:wrap;justify-content:center;gap:6px;padding:6px;width:calc(100vw - 16px)}.tw{width:calc(25% - 5px)}.go{flex:1}.fast{width:50px;height:46px}.status{top:78px;font-size:13px}.lab{display:none}}
+@media (prefers-reduced-motion:reduce){.panel{animation:none}}
+canvas{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+</style>
+</head>
+<body>
+<canvas id="field" aria-label="The farm from above: a crumb path from the anthill to your candy basket. Pick a tower and tap the grass to build it."></canvas>
+
+<div class="hud">
+  <div class="stats glass">
+    <div class="stat" title="Candies still in your basket"><b id="candies">10</b><small>CANDIES</small></div>
+    <div class="stat" title="Sugar cubes, to build and upgrade towers"><b id="sugar">0</b><small>SUGAR</small></div>
+  </div>
+  <div class="mid glass">
+    <div class="lvl" id="lvlName">Picnic Path</div>
+    <div class="sub" id="waveLine">Wave 1 of 5</div>
+    <div class="next" id="nextLine"></div>
+  </div>
+  <div class="right">
+    <button class="round glass" id="helpBtn" aria-label="How to play" title="How to play">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M9.3 9.2a2.8 2.8 0 1 1 3.9 2.6c-.7.3-1.2 1-1.2 1.8v.6"/><path d="M12 17.4v.1"/></svg>
+    </button>
+    <button class="round glass" id="restartBtn" aria-label="Start this level again" title="Start again">
+      <svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg>
+    </button>
+    <button class="round glass" id="soundBtn" aria-label="Sound on or off" aria-pressed="true">
+      <svg class="on" viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>
+      <svg class="mute" viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="m22 9-6 6M16 9l6 6"/></svg>
+    </button>
+    <a class="round glass" id="homeBtn" href="play.html" aria-label="Back to the farm" title="Back to the farm">
+      <svg viewBox="0 0 24 24"><path d="M3 11 12 4l9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></svg>
+    </a>
+  </div>
+</div>
+
+<div class="status fade" id="status"></div>
+
+<div class="pop glass" id="towerPop" hidden>
+  <b id="popName">Lollipop</b>
+  <button id="upBtn" type="button">Upgrade</button>
+  <button id="sellBtn" type="button">Sell</button>
+</div>
+
+<div class="dock glass" id="dock">
+  <div class="towers" id="towers"></div>
+  <button class="fast" id="fastBtn" type="button" aria-pressed="false" title="Speed up (F)">×2</button>
+  <button class="go" id="waveBtn" type="button">Send the ants!</button>
+</div>
+<div class="lab">Prototype · <span id="ver"></span></div>
+
+<div class="overlay" id="intro">
+  <div class="panel" role="dialog" aria-labelledby="introTitle">
+    <h1 id="introTitle">Sugar Ants!</h1>
+    <p>The ants want the candy in your basket. Build towers to stop them!</p>
+    <ul>
+      <li>🍭 <b>Pick a tower</b> below, then tap the grass beside the path to build it. Towers cost <b>sugar</b>.</li>
+      <li>🐜 The ants march to your basket, grab a candy, and carry it <b>home</b>. Pop them on the way back and the candy rolls back!</li>
+      <li>⭐ Tap a tower to <b>upgrade</b> or sell it. Popped ants give you more sugar.</li>
+      <li>🏆 Get through every wave. If they carry off all 10 candies, they win.</li>
+    </ul>
+    <div class="levels" id="levels"></div>
+    <button class="big" id="startBtn" type="button" hidden>Let's go!</button>
+  </div>
+</div>
+
+<div class="overlay" id="end" hidden>
+  <div class="panel">
+    <h1 id="endTitle">Saved!</h1>
+    <div class="endstars" id="endStars"></div>
+    <p id="endLine"></p>
+    <button class="big alt" id="levelsBtn" type="button">Levels</button>
+    <button class="big" id="againBtn" type="button">Try again</button>
+    <button class="big" id="nextBtn" type="button">Next level</button>
+    <button class="big" id="toFarmBtn" type="button" hidden>Back to the farm</button>
+  </div>
+</div>
+
+<script type="module" src="js/antlab/main.js"></script>
+</body>
+</html>

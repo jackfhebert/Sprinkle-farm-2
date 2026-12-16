@@ -1,0 +1,461 @@
+// Sugar Ants: the rules (pure, no DOM), a tower defense game.
+//
+// The ants march out of their anthill along a crumb path to the farmer's
+// candy basket, grab a candy each, and carry it back home along the same
+// path. You build candy towers on the grass beside the path, so every ant
+// has to get past them twice. Pop an ant that's carrying a candy and the
+// candy rolls back into the basket.
+//
+//   Towers: lollipop launcher (one ant, hard), soda fizzer (a splash on a
+//   group), caramel pot (sticky: slows ants near it), peppermint fan (blows
+//   ants back along the path). Each upgrades twice; sell for most of it back.
+//   Sugar cubes: from each ant you pop, and a bonus for each wave.
+//
+// You win when every wave is done. You lose if the ants carry off every
+// candy in the basket. Losing a round costs nothing on the farm.
+//
+// World: a grid of COLS x ROWS tiles (TILE px each), x right, y down. On a
+// phone held upright the level is turned on its side (tall: ROWS x COLS).
+
+export const TILE = 56;
+export const COLS = 16;
+export const ROWS = 10;
+export const CANDIES = 10;          // in the basket at the start
+export const CARRY_SLOW = 0.8;      // ants carrying a candy walk this much slower
+export const SELL_BACK = 0.7;       // of everything spent on a tower
+export const WAVE_BONUS = 4;        // sugar for finishing a wave (+ the wave number)
+export const MAX_LEVEL = 3;
+export const BLOWN_SECS = 4;        // after a gust, an ant can't be blown back again for this long
+export const WAVE_TOUGHER = 0.15;   // each wave's ants have this much more hp than the last
+
+/** The ants. hp, speed (px/s), sugar for popping it, candies it can carry, size. */
+export const ANTS = Object.freeze({
+  worker: { name: 'Worker ant', hp: 7, speed: 46, sugar: 2, carry: 1, r: 11 },
+  runner: { name: 'Speedy ant', hp: 5, speed: 82, sugar: 2, carry: 1, r: 10 },
+  soldier: { name: 'Big ant', hp: 26, speed: 32, sugar: 5, carry: 1, r: 15 },
+  queen: { name: 'Queen Ant', hp: 220, speed: 28, sugar: 40, carry: 3, r: 24 },
+});
+
+/**
+ * The towers, at level 1. cost; range (px); every (seconds between shots);
+ * dmg. Each upgrade costs cost x the level it goes to, and makes it better.
+ */
+export const TOWERS = Object.freeze({
+  lollipop: { name: 'Lollipop', say: 'Hits one ant hard', cost: 10, range: 112, every: 0.75, dmg: 4 },
+  fizzer: { name: 'Soda Fizzer', say: 'Splashes a group', cost: 16, range: 92, every: 1.5, dmg: 3, splash: 52 },
+  caramel: { name: 'Caramel Pot', say: 'Sticky! Slows ants', cost: 9, range: 76, slow: 0.5 },
+  fan: { name: 'Mint Fan', say: 'Blows ants back', cost: 14, range: 80, every: 2.4, dmg: 1, push: 46 },
+});
+export const TOWER_KINDS = Object.freeze(Object.keys(TOWERS));
+
+/** A tower's numbers at its level (1..3). */
+export function towerStats(kind, level = 1) {
+  const b = TOWERS[kind];
+  const up = level - 1;
+  return {
+    range: b.range * (1 + 0.12 * up),
+    every: b.every ? b.every * (1 - 0.15 * up) : 0,
+    dmg: b.dmg ? b.dmg * (1 + 0.65 * up) : 0,
+    splash: b.splash ? b.splash * (1 + 0.1 * up) : 0,
+    slow: b.slow ? b.slow - 0.1 * up : 1,          // speed kept: 0.5, 0.4, 0.3
+    push: b.push ? b.push * (1 + 0.3 * up) : 0,
+  };
+}
+export const upgradeCost = (t) => (t.level >= MAX_LEVEL ? null : TOWERS[t.kind].cost * (t.level + 1));
+export const sellValue = (t) => Math.floor(t.spent * SELL_BACK);
+
+// ---- Levels -------------------------------------------------------------------------------------
+// path: waypoints (col, row), the anthill at the first, the basket at the
+// last; straight runs between them. waves: groups of [kind, count, gap s].
+
+const w = (...groups) => groups;
+export const LEVELS = Object.freeze([
+  {
+    name: 'Picnic Path', sugar: 32, tough: 1.2,
+    path: [[0, 2], [5, 2], [5, 7], [10, 7], [10, 2], [14, 2], [14, 7]],
+    waves: [
+      w(['worker', 6, 1.4]),
+      w(['worker', 8, 1.1]),
+      w(['runner', 6, 0.9], ['worker', 4, 1]),
+      w(['worker', 10, 0.8], ['runner', 4, 0.6]),
+      w(['soldier', 2, 2.5], ['worker', 8, 0.8]),
+    ],
+  },
+  {
+    name: 'Garden Maze', sugar: 36, tough: 1.7,
+    path: [[0, 8], [3, 8], [3, 1], [7, 1], [7, 6], [11, 6], [11, 1], [14, 1], [14, 8]],
+    waves: [
+      w(['worker', 8, 1.1]),
+      w(['runner', 8, 0.8]),
+      w(['soldier', 3, 2], ['worker', 6, 0.9]),
+      w(['worker', 12, 0.7], ['runner', 6, 0.5]),
+      w(['soldier', 5, 1.6], ['runner', 8, 0.5]),
+      w(['soldier', 6, 1.2], ['worker', 14, 0.5]),
+    ],
+  },
+  {
+    name: 'Short Cut', sugar: 44, tough: 2.7,
+    path: [[0, 5], [6, 5], [6, 2], [10, 2], [10, 8], [14, 8], [14, 4]],
+    waves: [
+      w(['worker', 10, 0.9]),
+      w(['runner', 10, 0.6]),
+      w(['soldier', 4, 1.6], ['runner', 6, 0.5]),
+      w(['worker', 16, 0.5]),
+      w(['soldier', 6, 1.2], ['worker', 10, 0.5]),
+      w(['runner', 16, 0.35]),
+      w(['soldier', 10, 1], ['runner', 10, 0.4]),
+    ],
+  },
+  {
+    name: 'The Queen', sugar: 48, tough: 3.6,
+    path: [[0, 1], [12, 1], [12, 4], [2, 4], [2, 7], [14, 7], [14, 3]],
+    waves: [
+      w(['worker', 10, 0.9]),
+      w(['runner', 12, 0.55]),
+      w(['soldier', 5, 1.4], ['worker', 8, 0.6]),
+      w(['worker', 18, 0.45]),
+      w(['soldier', 8, 1], ['runner', 8, 0.4]),
+      w(['runner', 20, 0.3]),
+      w(['soldier', 12, 0.8]),
+      w(['worker', 8, 0.6], ['queen', 1, 2], ['soldier', 6, 1.2]),
+    ],
+  },
+]);
+
+// ---- A new round -------------------------------------------------------------------------------
+
+let nextId = 1;
+
+/** Grid cells along the path, in order (each run walked one tile at a time). */
+function walk(points) {
+  const cells = [[...points[0]]];
+  for (let i = 1; i < points.length; i++) {
+    let [c, r] = cells[cells.length - 1];
+    const [tc, tr] = points[i];
+    while (c !== tc || r !== tr) {
+      if (c !== tc) c += Math.sign(tc - c); else r += Math.sign(tr - r);
+      cells.push([c, r]);
+    }
+  }
+  return cells;
+}
+
+export function newRound(levelIndex = 0, opts = {}) {
+  const base = LEVELS[Math.max(0, Math.min(LEVELS.length - 1, levelIndex))];
+  const tall = Boolean(opts.tall);
+  const pts = base.path.map(([c, r]) => (tall ? [r, c] : [c, r]));
+  const cols = tall ? ROWS : COLS, rows = tall ? COLS : ROWS;
+  const cells = walk(pts);
+  const centre = ([c, r]) => ({ x: (c + 0.5) * TILE, y: (r + 0.5) * TILE });
+  // The path as a polyline through the waypoint centres, with its lengths.
+  const line = pts.map(centre);
+  const seg = [0];
+  for (let i = 1; i < line.length; i++) seg.push(seg[i - 1] + Math.hypot(line[i].x - line[i - 1].x, line[i].y - line[i - 1].y));
+  const pathKeys = new Set(cells.map(([c, r]) => `${c},${r}`));
+  return {
+    levelIndex, level: base, tall, cols, rows,
+    W: cols * TILE, H: rows * TILE,
+    path: { points: line, seg, length: seg[seg.length - 1], cells, keys: pathKeys },
+    hill: line[0],
+    basket: line[line.length - 1],
+    phase: 'build',            // build | wave | won | lost
+    wave: 0,                   // waves started so far
+    waves: base.waves.length,
+    queue: [],                 // spawns left this wave: { kind, at }
+    waveT: 0,
+    time: 0,
+    sugar: base.sugar,
+    candies: CANDIES,          // in the basket
+    stolen: 0,                 // carried home by ants
+    ants: [],
+    towers: [],
+    shots: [],                 // flying lollipops and soda bottles
+    stats: { popped: 0, built: 0 },
+    why: null,
+    events: [],
+  };
+}
+
+export function takeEvents(s) {
+  const e = s.events;
+  s.events = [];
+  return e;
+}
+
+/** A point d px along the path from the anthill. */
+export function pointAt(s, d) {
+  const { points, seg } = s.path;
+  d = Math.max(0, Math.min(s.path.length, d));
+  let i = 1;
+  while (i < seg.length - 1 && seg[i] < d) i++;
+  const a = points[i - 1], b = points[i];
+  const k = seg[i] === seg[i - 1] ? 0 : (d - seg[i - 1]) / (seg[i] - seg[i - 1]);
+  return { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k, dx: Math.sign(b.x - a.x), dy: Math.sign(b.y - a.y) };
+}
+export const antAt = (s, a) => pointAt(s, a.d);
+
+// ---- Building ----------------------------------------------------------------------------------
+
+export const cellAt = (x, y) => [Math.floor(x / TILE), Math.floor(y / TILE)];
+export const towerOn = (s, c, r) => s.towers.find((t) => t.c === c && t.r === r) ?? null;
+
+/** Can a tower go on this tile? (grass, on the board, free.) */
+export function canBuildHere(s, c, r) {
+  if (c < 0 || r < 0 || c >= s.cols || r >= s.rows) return false;
+  if (s.path.keys.has(`${c},${r}`)) return false;
+  return !towerOn(s, c, r);
+}
+
+export function build(s, kind, c, r) {
+  if (!TOWERS[kind] || s.phase === 'won' || s.phase === 'lost') return false;
+  if (!canBuildHere(s, c, r) || s.sugar < TOWERS[kind].cost) return false;
+  s.sugar -= TOWERS[kind].cost;
+  const t = { id: nextId++, kind, c, r, x: (c + 0.5) * TILE, y: (r + 0.5) * TILE, level: 1, spent: TOWERS[kind].cost, cool: 0.2, aim: 0 };
+  s.towers.push(t);
+  s.stats.built += 1;
+  s.events.push({ type: 'build', kind, x: t.x, y: t.y });
+  return t;
+}
+
+export function upgrade(s, t) {
+  const cost = upgradeCost(t);
+  if (cost == null || s.sugar < cost || s.phase === 'won' || s.phase === 'lost') return false;
+  s.sugar -= cost;
+  t.level += 1;
+  t.spent += cost;
+  s.events.push({ type: 'upgrade', kind: t.kind, level: t.level, x: t.x, y: t.y });
+  return true;
+}
+
+export function sell(s, t) {
+  if (!s.towers.includes(t) || s.phase === 'won' || s.phase === 'lost') return 0;
+  const back = sellValue(t);
+  s.sugar += back;
+  s.towers = s.towers.filter((o) => o !== t);
+  s.events.push({ type: 'sell', x: t.x, y: t.y, sugar: back });
+  return back;
+}
+
+// ---- Waves ----------------------------------------------------------------------------------------
+
+export const canSendWave = (s) => s.phase === 'build' && s.wave < s.waves;
+
+/** Send the next wave of ants. */
+export function sendWave(s) {
+  if (!canSendWave(s)) return false;
+  const groups = s.level.waves[s.wave];
+  let at = 0;
+  s.queue = [];
+  for (const [kind, count, gap] of groups) {
+    for (let i = 0; i < count; i++) { s.queue.push({ kind, at }); at += gap; }
+    at += 1;
+  }
+  s.wave += 1;
+  s.waveT = 0;
+  s.phase = 'wave';
+  s.events.push({ type: 'wave', wave: s.wave, of: s.waves, ants: s.queue.length });
+  return true;
+}
+
+/** What's coming next: [{ kind, count }] for the next wave (for the HUD). */
+export function nextWave(s) {
+  const groups = s.level.waves[s.wave];
+  if (!groups) return [];
+  const by = {};
+  for (const [kind, count] of groups) by[kind] = (by[kind] ?? 0) + count;
+  return Object.entries(by).map(([kind, count]) => ({ kind, count }));
+}
+
+// ---- The clock -------------------------------------------------------------------------------------
+
+export function step(s, dt) {
+  s.time += dt;
+  let left = dt;
+  while (left > 0 && s.phase === 'wave') {
+    const h = Math.min(1 / 60, left);
+    left -= h;
+    tick(s, h);
+  }
+}
+
+/** An ant's hp on this level and wave: later waves and levels are tougher. */
+export const antHp = (s, kind) => Math.round(ANTS[kind].hp * s.level.tough * (1 + WAVE_TOUGHER * Math.max(0, s.wave - 1)));
+
+function tick(s, h) {
+  s.waveT += h;
+  // Out of the anthill.
+  while (s.queue.length && s.queue[0].at <= s.waveT) {
+    const { kind } = s.queue.shift();
+    const hp = antHp(s, kind);
+    s.ants.push({ id: nextId++, kind, hp, max: hp, d: 0, dir: 1, carry: 0, slow: 1, hit: 0, blown: 0, wob: (nextId * 0.37) % 1 });
+    s.events.push({ type: 'spawn', kind });
+  }
+  moveAnts(s, h);
+  for (const t of s.towers) fireTower(s, t, h);
+  moveShots(s, h);
+  for (const a of s.ants) { a.hit = Math.max(0, a.hit - h); a.blown = Math.max(0, a.blown - h); }
+  // Wave over?
+  if (s.phase === 'wave' && !s.queue.length && !s.ants.length) {
+    if (s.wave >= s.waves) {
+      end(s, 'won', 'done');
+    } else {
+      const bonus = WAVE_BONUS + s.wave;
+      s.sugar += bonus;
+      s.shots = []; // nothing left to hit
+      s.phase = 'build';
+      s.events.push({ type: 'waveDone', wave: s.wave, sugar: bonus });
+    }
+  }
+}
+
+function moveAnts(s, h) {
+  const L = s.path.length;
+  for (const a of [...s.ants]) {
+    // Sticky caramel nearby slows it (the stickiest pot wins).
+    const p = antAt(s, a);
+    let slow = 1;
+    for (const t of s.towers) {
+      if (t.kind !== 'caramel') continue;
+      const st = towerStats('caramel', t.level);
+      if (Math.hypot(t.x - p.x, t.y - p.y) <= st.range) slow = Math.min(slow, st.slow);
+    }
+    // The Queen is too grand to get very stuck.
+    a.slow = a.kind === 'queen' ? Math.max(slow, 0.75) : slow;
+    const v = ANTS[a.kind].speed * a.slow * (a.carry ? CARRY_SLOW : 1);
+    a.d += a.dir * v * h;
+    if (a.dir > 0 && a.d >= L) {
+      // At the basket: grab what it can carry (if any are left), and head home.
+      a.d = L;
+      a.dir = -1;
+      const n = Math.min(ANTS[a.kind].carry, s.candies);
+      if (n > 0) {
+        s.candies -= n;
+        a.carry = n;
+        s.events.push({ type: 'grab', id: a.id, n, left: s.candies });
+      }
+    } else if (a.dir < 0 && a.d <= 0) {
+      // Home.
+      s.ants = s.ants.filter((o) => o !== a);
+      if (a.carry) {
+        s.stolen += a.carry;
+        s.events.push({ type: 'stolen', n: a.carry, stolen: s.stolen });
+        if (s.stolen >= CANDIES) { end(s, 'lost', 'stolen'); return; }
+      }
+    }
+  }
+}
+
+/** How close an ant is to getting home with a candy (carriers first). */
+const progress = (s, a) => (a.dir > 0 ? a.d : 2 * s.path.length - a.d);
+
+function inRange(s, t, range) {
+  return s.ants.filter((a) => { const p = antAt(s, a); return Math.hypot(p.x - t.x, p.y - t.y) <= range; });
+}
+
+function fireTower(s, t, h) {
+  if (t.kind === 'caramel') return;
+  t.cool -= h;
+  if (t.cool > 0) return;
+  const st = towerStats(t.kind, t.level);
+  const near = inRange(s, t, st.range);
+  if (!near.length) return;
+  t.cool = st.every;
+  const target = near.reduce((a, b) => (progress(s, b) > progress(s, a) ? b : a));
+  const p = antAt(s, target);
+  t.aim = Math.atan2(p.y - t.y, p.x - t.x);
+  if (t.kind === 'lollipop') {
+    s.shots.push({ id: nextId++, kind: 'lollipop', x: t.x, y: t.y - 10, target: target.id, dmg: st.dmg, speed: 430 });
+    s.events.push({ type: 'shoot', kind: 'lollipop', x: t.x, y: t.y });
+  } else if (t.kind === 'fizzer') {
+    // A bottle lobbed at where it is now: it bursts when it lands.
+    s.shots.push({ id: nextId++, kind: 'fizzer', x: t.x, y: t.y - 10, fx: t.x, fy: t.y - 10, tx: p.x, ty: p.y, t: 0, flight: 0.45, dmg: st.dmg, splash: st.splash });
+    s.events.push({ type: 'shoot', kind: 'fizzer', x: t.x, y: t.y });
+  } else if (t.kind === 'fan') {
+    // A gust: everything in range is blown back the way it came, and dizzy.
+    // (Sticky ants don't blow far, and each gets a breather before the next
+    // gust can move it, so an ant always gets somewhere in the end.)
+    for (const a of near) {
+      if (!a.blown) {
+        a.d = Math.max(0, Math.min(s.path.length, a.d - a.dir * st.push * a.slow * (a.kind === 'queen' ? 0.3 : 1)));
+        a.blown = BLOWN_SECS;
+      }
+      hurt(s, a, st.dmg);
+    }
+    s.events.push({ type: 'gust', x: t.x, y: t.y, range: st.range, n: near.length });
+  }
+}
+
+function moveShots(s, h) {
+  for (const sh of [...s.shots]) {
+    if (sh.kind === 'lollipop') {
+      const a = s.ants.find((o) => o.id === sh.target);
+      if (!a) { s.shots = s.shots.filter((o) => o !== sh); continue; }
+      const p = antAt(s, a);
+      const dx = p.x - sh.x, dy = p.y - sh.y, dist = Math.hypot(dx, dy);
+      const stepLen = sh.speed * h;
+      if (dist <= stepLen + ANTS[a.kind].r * 0.5) {
+        s.shots = s.shots.filter((o) => o !== sh);
+        hurt(s, a, sh.dmg);
+        s.events.push({ type: 'bonk', x: p.x, y: p.y });
+      } else {
+        sh.x += (dx / dist) * stepLen;
+        sh.y += (dy / dist) * stepLen;
+        sh.spin = (sh.spin ?? 0) + h * 14;
+      }
+    } else {
+      sh.t += h;
+      const k = Math.min(1, sh.t / sh.flight);
+      sh.x = sh.fx + (sh.tx - sh.fx) * k;
+      sh.y = sh.fy + (sh.ty - sh.fy) * k - Math.sin(k * Math.PI) * 40;
+      if (k >= 1) {
+        s.shots = s.shots.filter((o) => o !== sh);
+        const hit = s.ants.filter((a) => { const p = antAt(s, a); return Math.hypot(p.x - sh.tx, p.y - sh.ty) <= sh.splash; });
+        for (const a of hit) hurt(s, a, sh.dmg);
+        s.events.push({ type: 'fizz', x: sh.tx, y: sh.ty, r: sh.splash, n: hit.length });
+      }
+    }
+  }
+}
+
+function hurt(s, a, dmg) {
+  if (!s.ants.includes(a) || dmg <= 0) return;
+  a.hp -= dmg;
+  a.hit = 0.15;
+  if (a.hp > 0) return;
+  const p = antAt(s, a);
+  s.ants = s.ants.filter((o) => o !== a);
+  const sugar = ANTS[a.kind].sugar;
+  s.sugar += sugar;
+  s.stats.popped += 1;
+  s.events.push({ type: 'pop', kind: a.kind, x: p.x, y: p.y, sugar });
+  if (a.carry) {
+    // The candy rolls back into the basket.
+    s.candies += a.carry;
+    s.events.push({ type: 'saved', n: a.carry, x: p.x, y: p.y, left: s.candies });
+  }
+}
+
+function end(s, phase, why) {
+  if (s.phase === 'won' || s.phase === 'lost') return;
+  s.phase = phase;
+  s.why = why;
+  s.shots = [];
+  s.events.push({ type: phase === 'won' ? 'win' : 'lose', why });
+}
+
+// ---- Summary ------------------------------------------------------------------------------------
+
+export function summary(s) {
+  const won = s.phase === 'won';
+  return {
+    won,
+    why: s.why,
+    stolen: s.stolen,
+    kept: CANDIES - s.stolen,
+    popped: s.stats.popped,
+    waves: s.wave,
+    level: s.levelIndex,
+    // Stars: 3 for keeping every candy, 2 for losing 3 or fewer, else 1.
+    stars: won ? (s.stolen === 0 ? 3 : s.stolen <= 3 ? 2 : 1) : 0,
+  };
+}

@@ -1,0 +1,461 @@
+// Sugar Ants: drawing. The board is a patch of farm seen from above: a
+// cookie-crumb path from the anthill to the candy basket across the grass,
+// candy towers on the tiles beside it, and little round ants marching.
+// Style (PRD §8.0): palette colours only, light from the top-left, darker
+// outlines, soft shadows.
+import * as R from './round.js';
+import { CANDY, EARTH, SPRINKLES } from '../art/palette.js';
+import { ball, oval, outline, shade, mix, sparkle, hash, shadow, sprinkle, gloss, tube, rrect } from '../art/kit.js';
+import { eyes } from '../art/disasters.js';
+
+const TAU = Math.PI * 2;
+const rgba = (hex, a) => {
+  const n = parseInt(hex.slice(1), 16);
+  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
+};
+
+export const ANT_COLOR = { worker: CANDY.chocolate, runner: CANDY.cherry, soldier: CANDY.grape, queen: CANDY.strawberry };
+const CANDY_COLORS = [CANDY.cherry, CANDY.lime, CANDY.lemon, CANDY.grape, CANDY.tangerine, CANDY.sky];
+
+/**
+ * An ant at (x, y) facing angle a, radius r (its belly). t walks the legs;
+ * carry: candies on its back; hit 0..1 just bonked.
+ */
+export function drawAnt(ctx, x, y, a, r, kind, t, opts = {}) {
+  const c = ANT_COLOR[kind] ?? CANDY.chocolate;
+  const k = r / 11;
+  shadow(ctx, x + 2 * k, y + 4 * k, 16 * k, 8 * k, 0.22);
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(a);
+  ctx.scale(k, k);
+  // Six legs, stepping.
+  ctx.strokeStyle = shade(c, 0.35);
+  ctx.lineWidth = 1.8;
+  ctx.lineCap = 'round';
+  for (let i = 0; i < 3; i++) {
+    const sw = Math.sin(t * 16 + i * 2.1) * 3;
+    for (const side of [-1, 1]) {
+      ctx.beginPath();
+      ctx.moveTo(-1 + (i - 1) * 4, 0);
+      ctx.lineTo(-1 + (i - 1) * 6 + sw * side, side * 11);
+      ctx.stroke();
+    }
+  }
+  // Abdomen, thorax, head (head forward along +x).
+  oval(ctx, -10, 0, 8.5, 7, c, { line: 1.3 });
+  ball(ctx, 0, 0, 4.6, c, { glossy: false, line: 1.2 });
+  ball(ctx, 8.5, 0, 6.2, c, { line: 1.3 });
+  // Antennae.
+  ctx.strokeStyle = shade(c, 0.35);
+  ctx.lineWidth = 1.3;
+  for (const side of [-1, 1]) {
+    const wig = Math.sin(t * 6 + side) * 1.5;
+    ctx.beginPath();
+    ctx.moveTo(12, side * 2.5);
+    ctx.quadraticCurveTo(17, side * (5 + wig), 19, side * (8 + wig));
+    ctx.stroke();
+    ball(ctx, 19, side * (8 + wig), 1.4, CANDY.lemon, { glossy: false, line: 0.6 });
+  }
+  // A face that looks up at you, whatever way it walks.
+  ctx.save();
+  ctx.translate(9.5, 0);
+  ctx.rotate(-a);
+  if (opts.hit > 0) {
+    ctx.strokeStyle = CANDY.licorice; ctx.lineWidth = 0.9;
+    for (const dx of [-2.2, 2.2]) { ctx.beginPath(); ctx.arc(dx, -1, 1.3, 0, 4.6); ctx.stroke(); }
+  } else {
+    eyes(ctx, 0, -1, 2.2, 1.6, t + x * 0.01);
+  }
+  ctx.restore();
+  if (kind === 'queen') {
+    // A little gold crown on her head.
+    ctx.save();
+    ctx.translate(8.5, 0);
+    ctx.rotate(-a);
+    ctx.beginPath();
+    ctx.moveTo(-5, -4); ctx.lineTo(-5, -10); ctx.lineTo(-2.5, -7); ctx.lineTo(0, -11); ctx.lineTo(2.5, -7); ctx.lineTo(5, -10); ctx.lineTo(5, -4); ctx.closePath();
+    ctx.fillStyle = CANDY.gold; ctx.fill(); outline(ctx, CANDY.gold, 1);
+    ball(ctx, 0, -6, 1.2, CANDY.cherry, { glossy: false, line: 0.5 });
+    ctx.restore();
+  }
+  ctx.restore();
+  // Candies carried on its back (drawn upright, over the body).
+  for (let i = 0; i < (opts.carry ?? 0); i++) {
+    const cx = x - Math.cos(a) * (9 - i * 6) * k, cy = y - Math.sin(a) * (9 - i * 6) * k - 6 * k;
+    gumdrop(ctx, cx, cy, 6 * k, CANDY_COLORS[(opts.id + i) % CANDY_COLORS.length]);
+  }
+}
+
+/** A little gumdrop candy. */
+export function gumdrop(ctx, x, y, r, color) {
+  ctx.beginPath();
+  ctx.moveTo(x - r, y + r * 0.6);
+  ctx.quadraticCurveTo(x - r, y - r, x, y - r * 1.05);
+  ctx.quadraticCurveTo(x + r, y - r, x + r, y + r * 0.6);
+  ctx.closePath();
+  ctx.fillStyle = color; ctx.fill();
+  outline(ctx, color, Math.max(0.8, r * 0.16));
+  ctx.fillStyle = 'rgba(255,255,255,0.7)';
+  for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.arc(x - r * 0.4 + i * r * 0.4, y - r * 0.2 + (i % 2) * r * 0.3, r * 0.1, 0, TAU); ctx.fill(); }
+  gloss(ctx, x - r * 0.3, y - r * 0.5, r * 0.7, 0.6);
+}
+
+/** A tower on its tile (centre x, y, tile size s), aiming at angle aim. */
+export function drawTower(ctx, kind, x, y, s, t, opts = {}) {
+  const k = s / R.TILE;
+  const level = opts.level ?? 1;
+  shadow(ctx, x + 3 * k, y + 14 * k, 22 * k, 9 * k, 0.25);
+  // A round cookie pad.
+  oval(ctx, x, y + 10 * k, 22 * k, 11 * k, CANDY.cookie, { glossy: false, line: 1.4 * k });
+  ctx.fillStyle = rgba(CANDY.chocolate, 0.5);
+  for (let i = 0; i < 5; i++) { ctx.beginPath(); ctx.arc(x + (hash(i, 3) - 0.5) * 30 * k, y + 10 * k + (hash(i, 5) - 0.5) * 12 * k, 1.8 * k, 0, TAU); ctx.fill(); }
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(k, k);
+  if (kind === 'lollipop') {
+    const lean = Math.cos(opts.aim ?? 0) * 0.25;
+    ctx.rotate(lean);
+    tube(ctx, () => { ctx.beginPath(); ctx.moveTo(0, 10); ctx.lineTo(0, -12); }, CANDY.cream, 3.4);
+    ball(ctx, 0, -18, 11, [CANDY.strawberry, CANDY.sky, CANDY.lemon][level - 1], { line: 1.4 });
+    ctx.save();
+    ctx.beginPath(); ctx.arc(0, -18, 10.5, 0, TAU); ctx.clip();
+    ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    for (let i = 0; i < 40; i++) { const aa = i * 0.45 + t * 2, rr = i * 0.27; ctx.lineTo(Math.cos(aa) * rr, -18 + Math.sin(aa) * rr); }
+    ctx.stroke();
+    ctx.restore();
+    gloss(ctx, -4, -23, 8, 0.6);
+  } else if (kind === 'fizzer') {
+    const shake = opts.recoil > 0 ? Math.sin(opts.recoil * 40) * 1.5 : 0;
+    ctx.translate(shake, 0);
+    const glass = [CANDY.mint, CANDY.lime, CANDY.sky][level - 1];
+    ctx.beginPath();
+    ctx.moveTo(-9, 10); ctx.lineTo(-9, -8); ctx.quadraticCurveTo(-9, -14, -4, -17); ctx.lineTo(-4, -24); ctx.lineTo(4, -24); ctx.lineTo(4, -17); ctx.quadraticCurveTo(9, -14, 9, -8); ctx.lineTo(9, 10); ctx.closePath();
+    ctx.fillStyle = glass; ctx.fill(); outline(ctx, glass, 1.4);
+    rrect(ctx, -9, -4, 18, 8, 2); ctx.fillStyle = CANDY.cherry; ctx.fill();
+    ctx.fillStyle = '#ffffff'; ctx.font = '800 6px "Baloo 2", system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('FIZZ', 0, 0.5);
+    ball(ctx, 0, -25, 4.5, CANDY.cherry, { glossy: false, line: 1 });
+    ctx.fillStyle = 'rgba(255,255,255,0.6)';
+    for (let i = 0; i < 4; i++) { const b = (t * 0.8 + i / 4) % 1; ctx.beginPath(); ctx.arc(-3 + (i % 2) * 6, 8 - b * 18, 1.3, 0, TAU); ctx.fill(); }
+    ctx.fillStyle = 'rgba(255,255,255,0.4)'; ctx.fillRect(-7, -12, 2.5, 20);
+  } else if (kind === 'caramel') {
+    // A chocolate pot brimming with caramel, dripping down the sides.
+    oval(ctx, 0, 2, 15, 12, CANDY.chocolate, { glossy: false, line: 1.4 });
+    oval(ctx, 0, -7, 13, 5, [CANDY.caramel, CANDY.toffee, CANDY.gold][level - 1], { glossy: false, line: 1.1 });
+    ctx.fillStyle = CANDY.caramel;
+    for (const dx of [-8, 1, 8]) { rrect(ctx, dx - 1.8, -6, 3.6, 6 + (dx === 1 ? 5 : 2) + Math.sin(t * 2 + dx) * 1.2, 1.8); ctx.fill(); }
+    gloss(ctx, -5, -8, 6, 0.6);
+  } else if (kind === 'fan') {
+    tube(ctx, () => { ctx.beginPath(); ctx.moveTo(0, 10); ctx.lineTo(0, -12); }, CANDY.cream, 3.4);
+    ctx.save();
+    ctx.translate(0, -16);
+    ctx.rotate(t * (4 + level * 2));
+    for (let i = 0; i < 4; i++) {
+      ctx.rotate(TAU / 4);
+      ctx.beginPath();
+      ctx.moveTo(0, 0); ctx.quadraticCurveTo(10, -3, 12, -13); ctx.quadraticCurveTo(4, -9, 0, 0);
+      ctx.fillStyle = i % 2 ? CANDY.cherry : '#ffffff'; ctx.fill();
+      outline(ctx, CANDY.cherry, 1);
+    }
+    ctx.restore();
+    ball(ctx, 0, -16, 3, CANDY.mint, { glossy: false, line: 1 });
+  }
+  ctx.restore();
+  // Level pips: one gold dot per upgrade.
+  for (let i = 1; i < level; i++) ball(ctx, x + (i - level / 2) * 8 * k, y + 22 * k, 3 * k, CANDY.gold, { glossy: false, line: 0.8 * k });
+}
+
+// ---- The scene --------------------------------------------------------------------------------------
+
+export function createScene() {
+  const fx = [];
+  const recoil = {};
+  const view = { k: 1, ox: 0, oy: 0 };
+  let shake = 0;
+
+  function confetti(x, y, n, colors, speed = 120) {
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * TAU, v = speed * (0.3 + Math.random());
+      fx.push({ kind: 'bit', x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 40, life: 0, max: 0.5 + Math.random() * 0.4, color: colors[i % colors.length], a: Math.random() * TAU });
+    }
+  }
+  const text = (x, y, t, color, size = 18) => fx.push({ kind: 'text', x, y, vy: -40, life: 0, max: 1.1, text: t, color, r: size });
+
+  return {
+    view,
+    hover: null,     // { c, r } under the mouse
+    picked: null,    // tower kind being placed
+    selected: null,  // a tower on the board
+    reset() { fx.length = 0; shake = 0; this.hover = null; this.selected = null; },
+    onEvent(e) {
+      switch (e.type) {
+        case 'build': confetti(e.x, e.y, 10, [CANDY.cookie, CANDY.cream, ...SPRINKLES.slice(0, 3)]); break;
+        case 'upgrade': confetti(e.x, e.y - 10, 14, [CANDY.gold, CANDY.lemon, '#ffffff']); text(e.x, e.y - 34, `Level ${e.level}!`, CANDY.gold); break;
+        case 'sell': text(e.x, e.y - 20, `+${e.sugar}`, CANDY.cream); confetti(e.x, e.y, 8, [CANDY.cookie]); break;
+        case 'shoot': recoil[`${e.x},${e.y}`] = 0.3; break;
+        case 'pop': {
+          const c = ANT_COLOR[e.kind];
+          confetti(e.x, e.y, e.kind === 'queen' ? 40 : 12, [c, shade(c, -0.3), ...SPRINKLES.slice(0, 4)], e.kind === 'queen' ? 220 : 120);
+          fx.push({ kind: 'ring', x: e.x, y: e.y, life: 0, max: 0.3, color: '#ffffff', r: 18 });
+          text(e.x, e.y - 14, `+${e.sugar}`, CANDY.cream, 16);
+          if (e.kind === 'queen') shake = 0.4;
+          break;
+        }
+        case 'saved': text(e.x, e.y - 30, 'Saved!', CANDY.lime, 18); break;
+        case 'fizz':
+          fx.push({ kind: 'fizz', x: e.x, y: e.y, life: 0, max: 0.5, color: CANDY.mint, r: e.r });
+          confetti(e.x, e.y, 10, [CANDY.mint, '#ffffff', CANDY.sky], 90);
+          break;
+        case 'gust': fx.push({ kind: 'gust', x: e.x, y: e.y, life: 0, max: 0.45, color: '#ffffff', r: e.range }); break;
+        case 'bonk': confetti(e.x, e.y, 3, [CANDY.strawberry, '#ffffff'], 60); break;
+        case 'grab': break;
+        case 'win': for (let i = 0; i < 8; i++) confetti(80 + i * 100, 120 + (i % 3) * 120, 16, SPRINKLES, 200); break;
+        default: break;
+      }
+    },
+    update(dt) {
+      for (const p of fx) {
+        p.life += dt;
+        if (p.kind === 'bit') { p.vy += 300 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.a += dt * 8; }
+        if (p.kind === 'text') { p.y += p.vy * dt; p.vy *= 0.97; }
+      }
+      for (let i = fx.length - 1; i >= 0; i--) if (fx[i].life >= fx[i].max) fx.splice(i, 1);
+      for (const key in recoil) { recoil[key] -= dt; if (recoil[key] <= 0) delete recoil[key]; }
+      shake = Math.max(0, shake - dt);
+    },
+    /** Screen point → board tile. */
+    toCell(px, py) {
+      return R.cellAt((px - view.ox) / view.k, (py - view.oy) / view.k);
+    },
+    /** A board point → screen (for placing the tower panel). */
+    toScreen(x, y) { return { x: view.ox + x * view.k, y: view.oy + y * view.k }; },
+
+    draw(ctx, s, W, H, now, pad = { top: 70, bottom: 110 }) {
+      const t = now / 1000;
+      const k = Math.min((W - 16) / s.W, (H - pad.top - pad.bottom) / s.H);
+      view.k = k;
+      view.ox = (W - s.W * k) / 2;
+      view.oy = pad.top + (H - pad.top - pad.bottom - s.H * k) / 2;
+      // Grass all round.
+      const g = ctx.createLinearGradient(0, 0, W, H);
+      g.addColorStop(0, EARTH.grassLight);
+      g.addColorStop(1, EARTH.grassDark);
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, W, H);
+      ctx.save();
+      const sh = shake > 0 ? shake * 10 : 0;
+      ctx.translate(view.ox + (Math.random() - 0.5) * sh, view.oy + (Math.random() - 0.5) * sh);
+      ctx.scale(k, k);
+      board(ctx, s, t);
+      // Caramel puddles under everything.
+      for (const tw of s.towers) {
+        if (tw.kind !== 'caramel') continue;
+        const st = R.towerStats('caramel', tw.level);
+        ctx.beginPath(); ctx.arc(tw.x, tw.y, st.range, 0, TAU);
+        ctx.fillStyle = rgba(CANDY.caramel, 0.16); ctx.fill();
+        ctx.setLineDash([6, 6]); ctx.strokeStyle = rgba(CANDY.toffee, 0.45); ctx.lineWidth = 2; ctx.stroke(); ctx.setLineDash([]);
+      }
+      // The selected tower's reach.
+      if (this.selected && s.towers.includes(this.selected)) {
+        const st = R.towerStats(this.selected.kind, this.selected.level);
+        ring(ctx, this.selected.x, this.selected.y, st.range, CANDY.cream);
+      }
+      // Anthill and basket.
+      anthill(ctx, s.hill.x, s.hill.y, t, s);
+      basket(ctx, s.basket.x, s.basket.y, s.candies, t);
+      // Towers and ants, back to front.
+      const things = [
+        ...s.towers.map((tw) => ({ y: tw.y, draw: () => drawTower(ctx, tw.kind, tw.x, tw.y, R.TILE, t, { level: tw.level, aim: tw.aim, recoil: recoil[`${tw.x},${tw.y}`] ?? 0 }) })),
+        ...s.ants.map((a) => {
+          const p = R.antAt(s, a);
+          const ang = Math.atan2(p.dy * a.dir, p.dx * a.dir);
+          return { y: p.y, draw: () => {
+            const r = R.ANTS[a.kind].r;
+            const wob = Math.sin(t * 9 + a.wob * 6) * 1.2;
+            drawAnt(ctx, p.x + (a.dir > 0 ? -1 : 1) * p.dy * wob, p.y + (a.dir > 0 ? 1 : -1) * p.dx * wob, ang, r, a.kind, t + a.wob * 3, { carry: a.carry, hit: a.hit / 0.15, id: a.id });
+            if (a.slow < 1) { ctx.fillStyle = rgba(CANDY.caramel, 0.6); ctx.beginPath(); ctx.ellipse(p.x, p.y + r * 0.6, r * 1.1, r * 0.4, 0, 0, TAU); ctx.fill(); }
+            if (a.hp < a.max) hpBar(ctx, p.x, p.y - r - 12, r * 2.2, a.hp / a.max);
+          } };
+        }),
+      ].sort((a, b) => a.y - b.y);
+      for (const th of things) th.draw();
+      // Shots.
+      for (const shot of s.shots) {
+        if (shot.kind === 'lollipop') {
+          ctx.save(); ctx.translate(shot.x, shot.y); ctx.rotate(shot.spin ?? 0);
+          tube(ctx, () => { ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, 9); }, CANDY.cream, 2);
+          ball(ctx, 0, 0, 5, CANDY.strawberry, { line: 1 });
+          ctx.restore();
+        } else {
+          const k2 = Math.min(1, shot.t / shot.flight);
+          shadow(ctx, shot.fx + (shot.tx - shot.fx) * k2, shot.fy + (shot.ty - shot.fy) * k2 + 8, 7, 3, 0.2);
+          ctx.save(); ctx.translate(shot.x, shot.y); ctx.rotate(shot.t * 14);
+          rrect(ctx, -3.5, -8, 7, 14, 3); ctx.fillStyle = CANDY.mint; ctx.fill(); outline(ctx, CANDY.mint, 1);
+          ball(ctx, 0, -9, 2.4, CANDY.cherry, { glossy: false, line: 0.6 });
+          ctx.restore();
+        }
+      }
+      // Where a new tower would go.
+      if (this.picked && this.hover && s.phase !== 'won' && s.phase !== 'lost') ghost(ctx, s, this.picked, this.hover.c, this.hover.r, t);
+      for (const p of fx) drawFx(ctx, p);
+      ctx.restore();
+    },
+  };
+}
+
+function board(ctx, s, t) {
+  const T = R.TILE;
+  // Soft checker of grass tiles.
+  for (let c = 0; c < s.cols; c++) {
+    for (let r = 0; r < s.rows; r++) {
+      ctx.fillStyle = (c + r) % 2 ? EARTH.grass : mix(EARTH.grass, EARTH.grassLight, 0.45);
+      ctx.fillRect(c * T, r * T, T, T);
+      // A few tufts and flowers for life.
+      if (hash(c, r, 1) < 0.35 && !s.path.keys.has(`${c},${r}`)) {
+        const x = c * T + 10 + hash(c, r, 2) * (T - 20), y = r * T + 10 + hash(c, r, 3) * (T - 20);
+        if (hash(c, r, 4) < 0.3) {
+          for (let i = 0; i < 5; i++) ball(ctx, x + Math.cos(i * 1.26) * 3, y + Math.sin(i * 1.26) * 3, 2.2, SPRINKLES[(c + r) % 5] === '#ffffff' ? CANDY.bubblegum : SPRINKLES[(c + r) % 5], { glossy: false, line: 0.5 });
+          ball(ctx, x, y, 1.8, CANDY.lemon, { glossy: false, line: 0.5 });
+        } else {
+          ctx.strokeStyle = EARTH.grassDark; ctx.lineWidth = 1.6; ctx.lineCap = 'round';
+          ctx.beginPath(); ctx.moveTo(x - 3, y); ctx.lineTo(x - 4, y - 5); ctx.moveTo(x, y); ctx.lineTo(x, y - 7); ctx.moveTo(x + 3, y); ctx.lineTo(x + 4, y - 5); ctx.stroke();
+        }
+      }
+    }
+  }
+  // A soft frame.
+  ctx.strokeStyle = shade(EARTH.grass, 0.25); ctx.lineWidth = 3;
+  ctx.strokeRect(1.5, 1.5, s.W - 3, s.H - 3);
+  // The cookie-crumb path.
+  const pts = s.path.points;
+  const line = () => { ctx.beginPath(); pts.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y))); };
+  ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  line(); ctx.strokeStyle = shade(CANDY.cookie, 0.35); ctx.lineWidth = T * 0.78; ctx.stroke();
+  line(); ctx.strokeStyle = CANDY.cookie; ctx.lineWidth = T * 0.7; ctx.stroke();
+  line(); ctx.strokeStyle = rgba(CANDY.peanut, 0.8); ctx.lineWidth = T * 0.36; ctx.stroke();
+  // Crumbs and chocolate chips along it.
+  for (const [i, [c, r]] of s.path.cells.entries()) {
+    for (let j = 0; j < 3; j++) {
+      const x = (c + 0.2 + hash(i, j, 7) * 0.6) * T, y = (r + 0.2 + hash(i, j, 9) * 0.6) * T;
+      ctx.fillStyle = j ? rgba(CANDY.chocolate, 0.55) : rgba(CANDY.cream, 0.7);
+      ctx.beginPath(); ctx.arc(x, y, j ? 2 : 1.5, 0, TAU); ctx.fill();
+    }
+  }
+  // Little arrows showing the way (out to the basket).
+  ctx.fillStyle = rgba(CANDY.chocolate, 0.25);
+  for (let d = 70; d < s.path.length - 40; d += 140) {
+    const p = R.pointAt(s, d + ((t * 30) % 140));
+    ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(Math.atan2(p.dy, p.dx));
+    ctx.beginPath(); ctx.moveTo(6, 0); ctx.lineTo(-4, -5); ctx.lineTo(-4, 5); ctx.closePath(); ctx.fill();
+    ctx.restore();
+  }
+}
+
+function anthill(ctx, x, y, t, s) {
+  shadow(ctx, x + 4, y + 18, 34, 12, 0.3);
+  ctx.beginPath();
+  ctx.moveTo(x - 32, y + 18);
+  ctx.quadraticCurveTo(x - 22, y - 22, x, y - 26);
+  ctx.quadraticCurveTo(x + 22, y - 22, x + 32, y + 18);
+  ctx.closePath();
+  const g = ctx.createLinearGradient(x - 30, y - 26, x + 30, y + 18);
+  g.addColorStop(0, EARTH.soilLight);
+  g.addColorStop(1, EARTH.soilDark);
+  ctx.fillStyle = g; ctx.fill();
+  outline(ctx, EARTH.soil, 1.6);
+  ctx.fillStyle = rgba(CANDY.cream, 0.5);
+  for (let i = 0; i < 8; i++) { ctx.beginPath(); ctx.arc(x + (hash(i, 1) - 0.5) * 44, y + 10 - hash(i, 2) * 26, 1.4, 0, TAU); ctx.fill(); }
+  oval(ctx, x + 2, y - 2, 9, 6, EARTH.soilDark, { glossy: false, line: 1 });
+  ctx.fillStyle = CANDY.licorice;
+  ctx.beginPath(); ctx.ellipse(x + 2, y - 1, 6, 4, 0, 0, TAU); ctx.fill();
+  // Stolen candies piled on top.
+  for (let i = 0; i < Math.min(10, s.stolen); i++) gumdrop(ctx, x - 14 + (i % 5) * 7, y - 22 - Math.floor(i / 5) * 7, 4, CANDY_COLORS[i % CANDY_COLORS.length]);
+  // A little flag.
+  tube(ctx, () => { ctx.beginPath(); ctx.moveTo(x + 18, y - 4); ctx.lineTo(x + 18, y - 40); }, CANDY.cream, 2);
+  ctx.beginPath(); ctx.moveTo(x + 18, y - 40); ctx.lineTo(x + 34, y - 34 + Math.sin(t * 4) * 2); ctx.lineTo(x + 18, y - 28); ctx.closePath();
+  ctx.fillStyle = CANDY.cherry; ctx.fill(); outline(ctx, CANDY.cherry, 1);
+}
+
+function basket(ctx, x, y, n, t) {
+  shadow(ctx, x + 4, y + 20, 34, 11, 0.3);
+  // Candies piled in (behind the front rim).
+  for (let i = 0; i < n; i++) {
+    const row = i < 5 ? 0 : i < 8 ? 1 : 2;
+    const inRow = i < 5 ? i : i < 8 ? i - 5 : i - 8;
+    const count = [5, 3, 2][row];
+    gumdrop(ctx, x + (inRow - (count - 1) / 2) * 10, y - 4 - row * 8, 6.5, CANDY_COLORS[i % CANDY_COLORS.length]);
+  }
+  // The basket.
+  ctx.beginPath();
+  ctx.moveTo(x - 30, y - 2); ctx.lineTo(x + 30, y - 2); ctx.lineTo(x + 24, y + 20); ctx.lineTo(x - 24, y + 20); ctx.closePath();
+  ctx.fillStyle = CANDY.caramel; ctx.fill(); outline(ctx, CANDY.caramel, 1.6);
+  ctx.save(); ctx.clip();
+  ctx.strokeStyle = rgba(CANDY.chocolate, 0.45); ctx.lineWidth = 1.5;
+  for (let i = -5; i <= 5; i++) { ctx.beginPath(); ctx.moveTo(x + i * 6, y - 2); ctx.lineTo(x + i * 5, y + 20); ctx.stroke(); }
+  for (let j = 0; j < 3; j++) { ctx.beginPath(); ctx.moveTo(x - 30, y + 4 + j * 6); ctx.lineTo(x + 30, y + 4 + j * 6); ctx.stroke(); }
+  ctx.restore();
+  rrect(ctx, x - 32, y - 5, 64, 6, 3); ctx.fillStyle = CANDY.toffee; ctx.fill(); outline(ctx, CANDY.toffee, 1.2);
+  // The handle.
+  ctx.beginPath(); ctx.arc(x, y - 2, 26, Math.PI * 1.08, Math.PI * 1.92);
+  ctx.strokeStyle = shade(CANDY.caramel, 0.35); ctx.lineWidth = 5; ctx.stroke();
+  ctx.strokeStyle = CANDY.caramel; ctx.lineWidth = 3; ctx.stroke();
+  if (n) sparkle(ctx, x + 12, y - 18, 4, t * 3, '#ffffff');
+}
+
+function hpBar(ctx, x, y, w, k) {
+  rrect(ctx, x - w / 2, y, w, 5, 2.5); ctx.fillStyle = 'rgba(46,34,48,0.45)'; ctx.fill();
+  rrect(ctx, x - w / 2 + 1, y + 1, Math.max(0, (w - 2) * k), 3, 1.5); ctx.fillStyle = k > 0.5 ? CANDY.lime : k > 0.25 ? CANDY.lemon : CANDY.cherry; ctx.fill();
+}
+
+function ring(ctx, x, y, r, color) {
+  ctx.beginPath(); ctx.arc(x, y, r, 0, TAU);
+  ctx.fillStyle = rgba(color, 0.18); ctx.fill();
+  ctx.strokeStyle = rgba(color, 0.8); ctx.lineWidth = 2; ctx.stroke();
+}
+
+function ghost(ctx, s, kind, c, r, t) {
+  if (c < 0 || r < 0 || c >= s.cols || r >= s.rows) return;
+  const x = (c + 0.5) * R.TILE, y = (r + 0.5) * R.TILE;
+  const ok = R.canBuildHere(s, c, r) && s.sugar >= R.TOWERS[kind].cost;
+  if (R.towerOn(s, c, r)) return;
+  ring(ctx, x, y, R.towerStats(kind, 1).range, ok ? CANDY.cream : CANDY.cherry);
+  ctx.save();
+  ctx.globalAlpha = ok ? 0.75 : 0.35;
+  drawTower(ctx, kind, x, y, R.TILE, t);
+  ctx.restore();
+}
+
+function drawFx(ctx, p) {
+  const k = p.life / p.max;
+  ctx.save();
+  if (p.kind === 'bit') {
+    ctx.globalAlpha = 1 - k;
+    sprinkle(ctx, p.x, p.y, 7, p.a, p.color);
+  } else if (p.kind === 'ring') {
+    ctx.globalAlpha = 1 - k;
+    ctx.beginPath(); ctx.arc(p.x, p.y, p.r * (0.4 + k), 0, TAU);
+    ctx.strokeStyle = p.color; ctx.lineWidth = 3 * (1 - k) + 0.5; ctx.stroke();
+  } else if (p.kind === 'fizz') {
+    ctx.globalAlpha = 0.5 * (1 - k);
+    ctx.beginPath(); ctx.arc(p.x, p.y, p.r * (0.5 + 0.5 * k), 0, TAU);
+    ctx.fillStyle = p.color; ctx.fill();
+    ctx.globalAlpha = 1 - k;
+    for (let i = 0; i < 8; i++) { const a = i * 0.8; ball(ctx, p.x + Math.cos(a) * p.r * k * 0.8, p.y + Math.sin(a) * p.r * k * 0.8, 3 * (1 - k) + 0.5, '#ffffff', { glossy: false, line: 0 }); }
+  } else if (p.kind === 'gust') {
+    ctx.globalAlpha = 0.7 * (1 - k);
+    ctx.strokeStyle = p.color; ctx.lineWidth = 2.5; ctx.lineCap = 'round';
+    for (let i = 0; i < 6; i++) {
+      const a = i * (TAU / 6) + k * 2;
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.r * (0.3 + 0.7 * k), a, a + 0.6); ctx.stroke();
+    }
+  } else if (p.kind === 'text') {
+    ctx.globalAlpha = Math.min(1, (1 - k) * 2);
+    ctx.font = `800 ${p.r}px "Baloo 2", system-ui, sans-serif`;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.lineWidth = 4; ctx.strokeStyle = CANDY.chocolate; ctx.lineJoin = 'round';
+    ctx.strokeText(p.text, p.x, p.y);
+    ctx.fillStyle = p.color; ctx.fillText(p.text, p.x, p.y);
+  }
+  ctx.restore();
+}
