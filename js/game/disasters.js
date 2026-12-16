@@ -136,7 +136,13 @@ export function startDisaster(s, kind, now, rng = Math.random) {
     ants = { ...(s.ants ?? { played: 0, level: 0 }), offer: { island } };
     events.push({ type: 'ants', island });
   }
-  return { ...s, tiles, events, disasters, disaster, cannons, invaders, ants };
+  // The Gingerbread Robot: program it home instead (Robot Rescue, robot-lab.html).
+  let rescue = s.rescue;
+  if (kind === 'robot') {
+    rescue = { ...(s.rescue ?? { played: 0, level: 0 }), offer: { island } };
+    events.push({ type: 'rescue', island });
+  }
+  return { ...s, tiles, events, disasters, disaster, cannons, invaders, ants, rescue };
 }
 
 /**
@@ -192,6 +198,22 @@ export function shooAnts(s, now) {
 }
 
 /**
+ * Yes, program the robot: it stops stomping and rolls off the farm to be
+ * reprogrammed (no banner, no bonus here: Robot Rescue pays its own).
+ */
+export function shooRobot(s) {
+  if (s.disaster?.kind !== 'robot') return s;
+  return { ...s, disaster: null };
+}
+
+/** The Gingerbread Robot, friendly now, comes to help on an island for a day. */
+export function friendlyRobot(s, island, now) {
+  const b = ISLAND_BOUNDS[island] ?? ISLAND_BOUNDS[0];
+  const h = { ...makeHelper(Math.round((b.minX + b.maxX) / 2), Math.round((b.minY + b.maxY) / 2)), robot: true, until: now + ROBOT_DAY_MS };
+  return { ...s, helpers: [...s.helpers, h] };
+}
+
+/**
  * Yes, fire the cannons: the pirates sail off the farm to meet you at sea
  * (no banner, no bonus here: Candy Cannons pays its own), and their
  * gumballs are tidied away.
@@ -213,6 +235,7 @@ function endDisaster(s, beaten, extra = {}) {
     cannons: d.kind === 'pirates' && s.cannons?.offer ? { ...s.cannons, offer: null } : s.cannons,
     invaders: d.kind === 'ufo' && s.invaders?.offer ? { ...s.invaders, offer: null } : s.invaders,
     ants: d.kind === 'ants' && s.ants?.offer ? { ...s.ants, offer: null } : s.ants,
+    rescue: d.kind === 'robot' && s.rescue?.offer ? { ...s.rescue, offer: null } : s.rescue,
     disasters: { ...s.disasters, beaten: beatenCounts },
     events: [...s.events, { type: 'disasterOver', kind: d.kind, beaten, ...spotOf(d), ...extra }],
   };

@@ -190,7 +190,12 @@ Live at **https://jackfhebert.github.io/Sprinkle-farm-2/**, published from
   A wrong program just stops; the red card shows where, and the cards
   stay so you can fix them. Stars for using few cards. Ten puzzles
   (`?all`, `?level=4&play`); keys: arrows, J, R, Enter, Backspace.
-  Not on the farm yet.
+  On the farm, the Gingerbread Robot disaster asks "Program it?". Yes
+  stops the robot stomping and opens Robot Rescue over the farm, which
+  waits, at that farm's next puzzle; "Not now" leaves the disaster as
+  usual. Solving it pays 15 harvests of your current crop per star, brings
+  the robot back to help on the farm for a day, and opens the next
+  puzzle; leaving costs nothing.
 - **The Big Table** (`strike-lab.html`): helper strikes, as a haggle,
   Monkey Island style. Pick what to say from a short list of lines (never
   more than 4; some open a smaller list, and you can tap a helper to talk to
@@ -341,7 +346,7 @@ lights-on.html       Lights On! (the burglars' 3D bonus game; the farm opens it 
 cannon-lab.html      Candy Cannons (artillery against the pirates; the farm opens it too)
 invaders-lab.html    Gumdrop Invaders (space invaders against the UFO fleet; the farm opens it too)
 ants-lab.html        Sugar Ants (tower defense against the ants; the farm opens it too)
-robot-lab.html       Robot Rescue (card programming puzzle with the Gingerbread Robot)
+robot-lab.html       Robot Rescue (card programming against the robot; the farm opens it too)
 js/version.js        APP_VERSION, shown on screen
 js/game/             the game: rules.js (pure rules), save.js (autosave),
                      camera.js (pan/zoom maths), render.js (2.5D drawing

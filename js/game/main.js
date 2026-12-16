@@ -9,6 +9,7 @@ import { TAPS, heightOf } from '../art/disasters2.js';
 import { TAPS3, heightOf3, drawGalleon } from '../art/disasters3.js';
 import { drawSaucer } from '../invaderslab/scene.js';
 import { drawAnt, drawTower as drawAntTower } from '../antlab/scene.js';
+import { drawRobot as drawLabRobot, drawCardIcon } from '../robotlab/scene.js';
 import { walkTo } from './farmer.js';
 import { fmt } from './format.js';
 import { ISLANDS } from '../farmgrowth.js';
@@ -163,7 +164,7 @@ factoryPanel.refresh();
 let readyCount = 0;
 let tickN = 0;
 setInterval(() => {
-  if (document.hidden || roundupOpen || strikeOpen || lightsOpen || cannonsOpen || invadersOpen || antsOpen) return; // the farm waits while a bonus game is open over it
+  if (document.hidden || roundupOpen || strikeOpen || lightsOpen || cannonsOpen || invadersOpen || antsOpen || rescueOpen) return; // the farm waits while a bonus game is open over it
   set(G.tick(game, Date.now()));
   factoryPanel.ticked();
   // A tiny twinkle when crops become ready (rate-limited in the sound module).
@@ -266,6 +267,19 @@ function handleEvent(e) {
     case 'ants':
       showAntsOffer(e.island);
       break;
+    case 'rescue':
+      showRescueOffer(e.island);
+      break;
+    case 'rescueReward':
+      if (e.won) {
+        showBanner('Robot rescued!', `${'★'.repeat(e.stars)} · +${fmt(e.gold)} gold · it helps for a day`);
+        burstConfetti(ui.confetti, W, H, now, reduced ? 40 : 120);
+        sound.play('fanfare');
+      } else {
+        showBanner('The robot rolled away', 'Nothing lost. Try again next time it comes!');
+      }
+      persist();
+      break;
     case 'antsReward':
       if (e.won) {
         showBanner('The ants gave up!', `${'★'.repeat(e.stars)} · +${fmt(e.gold)} gold`);
@@ -358,6 +372,7 @@ function handleEvent(e) {
       if (e.kind === 'pirates') hideCannonsOffer(); // gone before anyone answered
       if (e.kind === 'ufo') hideInvadersOffer();
       if (e.kind === 'ants') hideAntsOffer();
+      if (e.kind === 'robot') hideRescueOffer();
       const name = G.DISASTER_NAMES[e.kind];
       if (e.beaten) {
         const sub = {
@@ -693,6 +708,63 @@ function answerAnts(yes) {
 $('antsYes').onclick = () => answerAnts(true);
 $('antsNo').onclick = () => answerAnts(false);
 
+// ---- Robot Rescue ---------------------------------------------------------------------------
+// When the Gingerbread Robot starts stomping, a card offers to program it
+// home instead (Robot Rescue, in a frame over the farm, which waits). "Not
+// now" leaves the disaster to play out as usual; the card goes if it leaves.
+
+let rescueOpen = false;
+let rescueTimer = 0;
+
+function showRescueOffer(island) {
+  const name = ISLANDS[island]?.shape.name ?? 'your';
+  $('rescueSub').textContent = `It's stomping on ${name} island! Program it to go home?`;
+  $('rescueOffer').hidden = false;
+  $('rescueOffer').dataset.island = name;
+  const art = $('rescueArt').getContext('2d');
+  if (art) {
+    art.clearRect(0, 0, 168, 120);
+    drawLabRobot(art, 58, 108, 1.25, 1, 0.3, {});
+    ['step', 'right', 'jump'].forEach((op, i) => {
+      art.fillStyle = '#ffffff';
+      art.beginPath(); art.roundRect?.(104 + (i % 2) * 30, 18 + i * 30, 28, 28, 6); art.fill();
+      drawCardIcon(art, op, 118 + (i % 2) * 30, 32 + i * 30, 0.75);
+    });
+  }
+  let nudges = 0;
+  clearInterval(rescueTimer);
+  rescueTimer = setInterval(() => {
+    const card = $('rescueOffer');
+    if (card.hidden) return clearInterval(rescueTimer);
+    card.classList.remove('nudge');
+    void card.offsetWidth;
+    card.classList.add('nudge');
+    if (nudges++ < NUDGE_YIPS) sound.play('yip');
+  }, NUDGE_MS);
+}
+
+function hideRescueOffer() {
+  clearInterval(rescueTimer);
+  $('rescueOffer').hidden = true;
+}
+
+function answerRescue(yes) {
+  const card = $('rescueOffer');
+  if (card.hidden) return;
+  hideRescueOffer();
+  if (!yes || !game.rescue?.offer) return set(G.declineRescue(game));
+  set(G.acceptRescue(game, Date.now()));
+  persist();
+  rescueOpen = true;
+  rFrame.title = 'Robot Rescue';
+  rFrame.style.background = '#8fd46a';
+  rFrame.src = `robot-lab.html?embed=1&level=${G.rescueLevel(game)}&island=${encodeURIComponent(card.dataset.island)}`;
+  rFrame.hidden = false;
+  rFrame.focus();
+}
+$('rescueYes').onclick = () => answerRescue(true);
+$('rescueNo').onclick = () => answerRescue(false);
+
 // ---- Helper strikes (the Big Table) ---------------------------------------------------
 // On a strike farm, a crew of helpers sometimes stops work. A card offers the
 // Big Table (strike-lab) over the farm; "Later" leaves a badge to come back.
@@ -701,7 +773,7 @@ let strikeOpen = false;
 
 function showStrike() {
   const n = G.striking(game).length;
-  if (!$('roundupOffer').hidden || !$('lightsOffer').hidden || !$('cannonsOffer').hidden || !$('invadersOffer').hidden || !$('antsOffer').hidden || strikeOpen || roundupOpen || lightsOpen || cannonsOpen || invadersOpen || antsOpen) return; // the badge will do
+  if (!$('roundupOffer').hidden || !$('lightsOffer').hidden || !$('cannonsOffer').hidden || !$('invadersOffer').hidden || !$('antsOffer').hidden || !$('rescueOffer').hidden || strikeOpen || roundupOpen || lightsOpen || cannonsOpen || invadersOpen || antsOpen || rescueOpen) return; // the badge will do
   $('strikeSub').textContent = `${n} helpers put down their tools. They want to talk!`;
   $('strikeOffer').hidden = false;
   const art = $('strikeArt').getContext('2d');
@@ -715,7 +787,7 @@ function showStrike() {
 function openTable() {
   $('strikeOffer').hidden = true;
   renderHud();
-  if (!G.striking(game).length || roundupOpen || strikeOpen || lightsOpen || cannonsOpen || invadersOpen || antsOpen) return;
+  if (!G.striking(game).length || roundupOpen || strikeOpen || lightsOpen || cannonsOpen || invadersOpen || antsOpen || rescueOpen) return;
   persist();
   strikeOpen = true;
   rFrame.title = 'The Big Table';
@@ -748,6 +820,12 @@ window.addEventListener('message', (e) => {
     closeFrame();
     if (e.data.type === 'strike-done') set(G.settleStrike(game, e.data));
     else renderHud(game);
+    return;
+  }
+  if (rescueOpen && e.data?.type === 'robot-done') {
+    rescueOpen = false;
+    closeFrame();
+    set(G.finishRescue(game, e.data, Date.now()));
     return;
   }
   if (antsOpen && e.data?.type === 'ants-done') {

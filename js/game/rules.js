@@ -19,7 +19,7 @@
 // in so tests can control time and chance. Things the UI should react to
 // (sounds, effects) are queued in `state.events`.
 import { ISLANDS, newFarm, grow, currentIsland, progressOf, setLayout, CLASSIC_ISLANDS } from '../farmgrowth.js';
-import { disasterTick, newDisasters, shooPirates, shooUfo, shooAnts } from './disasters.js';
+import { disasterTick, newDisasters, shooPirates, shooUfo, shooAnts, shooRobot, friendlyRobot } from './disasters.js';
 import { moflinNear, moveMoflins, MOFLIN_MULT } from './moflins.js';
 export * from './moflins.js';
 import { newFactory, offerHarvest, factoryTick } from './factory.js';
@@ -183,6 +183,7 @@ export function newGame() {
     cannons: newCannons(), // Candy Cannons, offered by the Candy Pirates (see "Candy Cannons" below)
     invaders: newInvaders(), // Gumdrop Invaders, offered by the Gumdrop UFO (see "Gumdrop Invaders" below)
     ants: newAnts(), // Sugar Ants (tower defense), offered by the Sugar Ants (see "Sugar Ants" below)
+    rescue: newRescue(), // Robot Rescue (card programming), offered by the Gingerbread Robot (see "Robot Rescue" below)
     strikes: newStrikes(), // helper strikes, for some farmers (see "Helper strikes" below)
     disasters: newDisasters(), // the Disasters menu (see disasters.js)
     pets: 0,           // baby dinos caught after a Dino Egg (they follow the farmer)
@@ -1424,5 +1425,68 @@ export function finishAnts(s, result) {
     ants: { ...a, offer: null, playing: null, played: (a.played ?? 0) + 1, level: next },
     disasters: { ...s.disasters, beaten },
     events: [...s.events, { type: 'antsReward', gold, won, why: result?.why ?? null, stars: won ? Math.max(1, Math.min(3, result?.stars || 1)) : 0 }],
+  };
+}
+
+// ---- Robot Rescue -----------------------------------------------------------------------
+// When the Gingerbread Robot starts stomping, a card offers Robot Rescue
+// (robot-lab.html, a card programming puzzle, in a frame over the farm,
+// which waits). Yes stops the robot and takes it off the farm; Not now
+// leaves the disaster to play out as usual. Solving the puzzle pays gold by
+// stars, sends the robot back friendly to help for a day, and opens the
+// next puzzle for this farm; giving up costs nothing.
+
+/** How many puzzles Robot Rescue has (js/robotlab/round.js LEVELS). */
+export const RESCUE_LEVELS = 10;
+/** Reward: this many harvests of your current crop per star (1 to 3 for a win). */
+export const RESCUE_PER_STAR = 15;
+
+export function newRescue() {
+  return { played: 0, level: 0, offer: null };
+}
+
+/** The puzzle this farm plays next: the first one it hasn't solved yet (the last, once all are). */
+export const rescueLevel = (s) => Math.max(0, Math.min(RESCUE_LEVELS - 1, s.rescue?.level ?? 0));
+
+/** Yes, program it: the robot stops stomping and leaves the farm for the puzzle. */
+export function acceptRescue(s, now) {
+  const offer = s.rescue?.offer;
+  if (!offer) return s;
+  const s2 = shooRobot(s);
+  return { ...s2, rescue: { ...s2.rescue, offer: null, playing: { island: offer.island, at: now } } };
+}
+
+/** Not now: the robot keeps stomping, and it's tap-the-buttons as usual. */
+export function declineRescue(s) {
+  if (!s.rescue?.offer) return s;
+  return { ...s, rescue: { ...s.rescue, offer: null } };
+}
+
+/** Gold for solving Robot Rescue: scales with the farm (your current crop and Plow). */
+export function rescueReward(s, { won = false, stars = 0 } = {}) {
+  if (!won) return 0;
+  const n = Math.max(1, Math.min(3, Math.floor(stars) || 1));
+  return Math.round(harvestValue(activeCrop(s), s.plowLevel) * RESCUE_PER_STAR * n);
+}
+
+/**
+ * Back from Robot Rescue. result: { won, why, stars, level }. A win pays,
+ * counts as beating the robot, brings it back as a helper for a day, and
+ * opens the next puzzle.
+ */
+export function finishRescue(s, result, now = Date.now()) {
+  const r = s.rescue ?? newRescue();
+  const won = result?.won === true;
+  const gold = rescueReward(s, result ?? {});
+  const level = rescueLevel(s);
+  const next = won && (result?.level ?? level) >= level ? Math.min(RESCUE_LEVELS - 1, level + 1) : level;
+  const beaten = won ? { ...s.disasters.beaten, robot: (s.disasters.beaten.robot || 0) + 1 } : s.disasters.beaten;
+  const s2 = won ? friendlyRobot(s, r.playing?.island ?? 0, now) : s;
+  return {
+    ...s2,
+    gold: s.gold + gold,
+    rescue: { ...r, offer: null, playing: null, played: (r.played ?? 0) + 1, level: next },
+    disasters: { ...s.disasters, beaten },
+    events: [...s.events, { type: 'rescueReward', gold, won, why: result?.why ?? null, stars: won ? Math.max(1, Math.min(3, result?.stars || 1)) : 0 }],
   };
 }
