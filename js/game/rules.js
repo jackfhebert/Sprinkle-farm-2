@@ -19,7 +19,7 @@
 // in so tests can control time and chance. Things the UI should react to
 // (sounds, effects) are queued in `state.events`.
 import { ISLANDS, newFarm, grow, currentIsland, progressOf, setLayout, CLASSIC_ISLANDS } from '../farmgrowth.js';
-import { disasterTick, newDisasters, shooPirates, shooUfo, shooAnts, shooRobot, friendlyRobot, shooDino, shooBlob } from './disasters.js';
+import { disasterTick, newDisasters, shooPirates, shooUfo, shooAnts, shooRobot, friendlyRobot, shooDino, shooBlob, shooFlood } from './disasters.js';
 import { moflinNear, moveMoflins, MOFLIN_MULT } from './moflins.js';
 export * from './moflins.js';
 import { newFactory, offerHarvest, factoryTick } from './factory.js';
@@ -185,6 +185,7 @@ export function newGame() {
     ants: newAnts(), // Sugar Ants (tower defense), offered by the Sugar Ants (see "Sugar Ants" below)
     dash: newDash(), // Dino Dash (a runner), offered by the Dino Egg (see "Dino Dash" below)
     gum: newGum(), // Gum Roll (roll up a planet), offered by the Bubblegum Blob (see "Gum Roll" below)
+    choc: newChoc(), // Choc Drop (catch the chocolate), offered by the Chocolate Flood (see "Choc Drop" below)
     rescue: newRescue(), // Robot Rescue (card programming), offered by the Gingerbread Robot (see "Robot Rescue" below)
     strikes: newStrikes(), // helper strikes, for some farmers (see "Helper strikes" below)
     disasters: newDisasters(), // the Disasters menu (see disasters.js)
@@ -1612,5 +1613,66 @@ export function finishGum(s, result) {
     gum: { ...d, offer: null, playing: null, played: (d.played ?? 0) + 1, level: next },
     disasters: { ...s.disasters, beaten },
     events: [...s.events, { type: 'gumReward', gold, won, why: result?.why ?? null, stars: won ? Math.max(1, Math.min(3, result?.stars || 1)) : 0, planet: result?.why === 'planet', galaxy: result?.why === 'galaxy' }],
+  };
+}
+
+// ---- Choc Drop -----------------------------------------------------------------------------
+// When a Chocolate Flood turns up, a card offers Choc Drop (choc-lab.html:
+// put down wafer planks and candy-pen walls so the pouring chocolate runs
+// into the moulds, in a frame over the farm, which waits). Yes drains the
+// flood off the farm; Not now leaves the disaster to play out as usual. A
+// pour with at least one star pays gold by stars, counts as beating the
+// flood, and opens the next level; leaving costs nothing.
+
+/** How many levels Choc Drop has (js/choclab/round.js LEVELS). */
+export const CHOC_LEVELS = 10;
+/** Reward: this many harvests of your current crop per star (1 to 3 for a win). */
+export const CHOC_PER_STAR = 15;
+
+export function newChoc() {
+  return { played: 0, level: 0, offer: null };
+}
+
+/** The level this farm plays next: the first it hasn't finished yet (the last, once all are). */
+export const chocLevel = (s) => Math.max(0, Math.min(CHOC_LEVELS - 1, s.choc?.level ?? 0));
+
+/** Yes, catch it: the flood drains off the farm, taking its chocolate. */
+export function acceptChoc(s, now) {
+  const offer = s.choc?.offer;
+  if (!offer) return s;
+  const s2 = shooFlood(s);
+  return { ...s2, choc: { ...(s2.choc ?? newChoc()), offer: null, playing: { island: offer.island, at: now } } };
+}
+
+/** Not now: the flood rises on the farm as usual. */
+export function declineChoc(s) {
+  if (!s.choc?.offer) return s;
+  return { ...s, choc: { ...s.choc, offer: null } };
+}
+
+/** Gold for a Choc Drop win: scales with the farm (your current crop and Plow). */
+export function chocReward(s, { won = false, stars = 0 } = {}) {
+  if (!won) return 0;
+  const n = Math.max(1, Math.min(3, Math.floor(stars) || 1));
+  return Math.round(harvestValue(activeCrop(s), s.plowLevel) * CHOC_PER_STAR * n);
+}
+
+/**
+ * Back from Choc Drop. result: { won, stars, share, level }. A win pays,
+ * counts as beating the Chocolate Flood, and opens the next level.
+ */
+export function finishChoc(s, result) {
+  const d = s.choc ?? newChoc();
+  const won = result?.won === true;
+  const gold = chocReward(s, result ?? {});
+  const level = chocLevel(s);
+  const next = won && (result?.level ?? level) >= level ? Math.min(CHOC_LEVELS - 1, level + 1) : level;
+  const beaten = won ? { ...s.disasters.beaten, flood: (s.disasters.beaten.flood || 0) + 1 } : s.disasters.beaten;
+  return {
+    ...s,
+    gold: s.gold + gold,
+    choc: { ...d, offer: null, playing: null, played: (d.played ?? 0) + 1, level: next },
+    disasters: { ...s.disasters, beaten },
+    events: [...s.events, { type: 'chocReward', gold, won, stars: won ? Math.max(1, Math.min(3, result?.stars || 1)) : 0 }],
   };
 }

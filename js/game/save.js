@@ -4,7 +4,7 @@
 // so they carry on growing while the game is closed. Version 1 saves from
 // before M5 load fine: the newer fields (collection, crop pick, sound,
 // brambles, golden crops) just take their defaults.
-import { newGame, makeHelper, TILE, ISLAND_OF, CROP_ORDER, GROW_MS, DISASTERS, PROP_IDS, MOFLIN_COLORS, MOFLIN_PER_COLOR, MOFLIN_ISLANDS, CANNONS_LEVELS, INVADERS_LEVELS, ANTS_LEVELS, RESCUE_LEVELS, DASH_LEVELS, GUM_LEVELS, key } from './rules.js';
+import { newGame, makeHelper, TILE, ISLAND_OF, CROP_ORDER, GROW_MS, DISASTERS, PROP_IDS, MOFLIN_COLORS, MOFLIN_PER_COLOR, MOFLIN_ISLANDS, CANNONS_LEVELS, INVADERS_LEVELS, ANTS_LEVELS, RESCUE_LEVELS, DASH_LEVELS, GUM_LEVELS, CHOC_LEVELS, key } from './rules.js';
 import { ISLANDS, LAYOUT, newFarm, grow } from '../farmgrowth.js';
 import { readFactory } from './factory.js';
 
@@ -47,6 +47,7 @@ export function serialize(s, now) {
     ants: s.ants?.played || s.ants?.level ? { played: s.ants.played, level: s.ants.level } : undefined,
     dash: s.dash?.played || s.dash?.level ? { played: s.dash.played, level: s.dash.level } : undefined,
     gum: s.gum?.played || s.gum?.level ? { played: s.gum.played, level: s.gum.level } : undefined,
+    choc: s.choc?.played || s.choc?.level ? { played: s.choc.played, level: s.choc.level } : undefined,
     rescue: s.rescue?.played || s.rescue?.level ? { played: s.rescue.played, level: s.rescue.level } : undefined,
     pets: s.pets || undefined,
     moflins: s.moflins?.length ? s.moflins.map((m) => [m.color, m.x, m.y]) : undefined,
@@ -149,6 +150,13 @@ export function deserialize(text) {
       ...s.gum,
       played: Math.floor(num(data.gum.played, 0, 0)),
       level: Math.min(GUM_LEVELS - 1, Math.floor(num(data.gum.level, 0, 0))),
+    };
+  }
+  if (data.choc && typeof data.choc === 'object') {
+    s.choc = {
+      ...s.choc,
+      played: Math.floor(num(data.choc.played, 0, 0)),
+      level: Math.min(CHOC_LEVELS - 1, Math.floor(num(data.choc.level, 0, 0))),
     };
   }
   if (data.rescue && typeof data.rescue === 'object') {

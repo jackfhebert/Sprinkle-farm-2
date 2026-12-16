@@ -253,6 +253,12 @@ Live at **https://jackfhebert.github.io/Sprinkle-farm-2/**, published from
   everything at once. "Show me" puts down a way that works (the tests
   check every level's hint gets 3 stars). `?all` unlocks every level,
   `?level=3&play` jumps straight in.
+  On the farm, the Chocolate Flood disaster asks "Catch it?". Yes drains
+  the flood (and all its chocolate) off the farm and opens Choc Drop over
+  the farm, which waits, at that farm's next level; "Not now" leaves the
+  disaster as usual. A pour with at least one star pays 15 harvests of
+  your current crop per star, counts as beating the flood, and opens the
+  next level; leaving costs nothing.
 - **The Big Table** (`strike-lab.html`): helper strikes, as a haggle,
   Monkey Island style. Pick what to say from a short list of lines (never
   more than 4; some open a smaller list, and you can tap a helper to talk to
@@ -406,7 +412,7 @@ ants-lab.html        Sugar Ants (tower defense against the ants; the farm opens 
 robot-lab.html       Robot Rescue (card programming against the robot; the farm opens it too)
 dino-lab.html        Dino Dash (a runner with the baby dino; the farm opens it too)
 gum-lab.html         Gum Roll (roll up candy, then the planet; the farm opens it too)
-choc-lab.html        Choc Drop (planks and pen lines steer a chocolate pour)
+choc-lab.html        Choc Drop (planks and pen lines steer a chocolate pour; the farm opens it too)
 js/version.js        APP_VERSION, shown on screen
 js/game/             the game: rules.js (pure rules), save.js (autosave),
                      camera.js (pan/zoom maths), render.js (2.5D drawing

@@ -161,6 +161,8 @@ if (embedded) {
   $('toFarmBtn').hidden = false;
   $('homeBtn').removeAttribute('href');
   $('homeBtn').onclick = (e) => { e.preventDefault(); backToFarm(result ?? { won: false, stars: 0, level }); };
+  const island = params.get('island');
+  if (island) document.title = `Choc Drop on ${island} island!`;
 }
 $('helpBtn').onclick = () => { if ($('end').hidden) showLevels(); $('helpBtn').blur(); };
 $('againBtn').onclick = retry;

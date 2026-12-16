@@ -12,6 +12,7 @@ import { drawAnt, drawTower as drawAntTower } from '../antlab/scene.js';
 import { drawRobot as drawLabRobot, drawCardIcon } from '../robotlab/scene.js';
 import { drawRunner, drawSweet } from '../dinolab/scene.js';
 import { drawGumBall, drawThing } from '../gumlab/scene.js';
+import { drawMould, drawWafer, drawSpout, drawDrops } from '../choclab/scene.js';
 import { walkTo } from './farmer.js';
 import { fmt } from './format.js';
 import { ISLANDS } from '../farmgrowth.js';
@@ -166,7 +167,7 @@ factoryPanel.refresh();
 let readyCount = 0;
 let tickN = 0;
 setInterval(() => {
-  if (document.hidden || roundupOpen || strikeOpen || lightsOpen || cannonsOpen || invadersOpen || antsOpen || rescueOpen || dashOpen || gumOpen) return; // the farm waits while a bonus game is open over it
+  if (document.hidden || roundupOpen || strikeOpen || lightsOpen || cannonsOpen || invadersOpen || antsOpen || rescueOpen || dashOpen || gumOpen || chocOpen) return; // the farm waits while a bonus game is open over it
   set(G.tick(game, Date.now()));
   factoryPanel.ticked();
   // A tiny twinkle when crops become ready (rate-limited in the sound module).
@@ -277,6 +278,19 @@ function handleEvent(e) {
       break;
     case 'gum':
       showGumOffer(e.island);
+      break;
+    case 'choc':
+      showChocOffer(e.island);
+      break;
+    case 'chocReward':
+      if (e.won) {
+        showBanner(e.stars === 3 ? 'A perfect pour!' : 'Chocolate caught!', `${'★'.repeat(e.stars)} · +${fmt(e.gold)} gold`);
+        burstConfetti(ui.confetti, W, H, now, reduced ? 40 : 120);
+        sound.play('fanfare');
+      } else {
+        showBanner('The chocolate drained away', 'Nothing lost. Try again next time it floods!');
+      }
+      persist();
       break;
     case 'gumReward':
       if (e.won) {
@@ -403,6 +417,7 @@ function handleEvent(e) {
       if (e.kind === 'robot') hideRescueOffer();
       if (e.kind === 'dino') hideDashOffer();
       if (e.kind === 'blob') hideGumOffer();
+      if (e.kind === 'flood') hideChocOffer();
       const name = G.DISASTER_NAMES[e.kind];
       if (e.beaten) {
         const sub = {
@@ -903,6 +918,67 @@ function answerGum(yes) {
 $('gumYes').onclick = () => answerGum(true);
 $('gumNo').onclick = () => answerGum(false);
 
+// ---- Choc Drop ------------------------------------------------------------------------------------
+// When a Chocolate Flood turns up, a card offers to catch the chocolate in
+// candy moulds (Choc Drop, in a frame over the farm, which waits). "Not now"
+// leaves the disaster to play out as usual; the card goes when the flood does.
+
+let chocOpen = false;
+let chocTimer = 0;
+
+function showChocOffer(island) {
+  const name = ISLANDS[island]?.shape.name ?? 'your';
+  $('chocSub').textContent = `A Chocolate Flood on ${name} island! Catch the chocolate in the candy moulds?`;
+  $('chocOffer').hidden = false;
+  $('chocOffer').dataset.island = name;
+  const art = $('chocArt').getContext('2d');
+  if (art) {
+    art.clearRect(0, 0, 168, 120);
+    art.save();
+    art.scale(0.4, 0.4);
+    drawSpout(art, { x: 90, y: 60, c: 'milk' }, 0, false);
+    drawWafer(art, 50, 120, 250, 190, 14);
+    drawMould(art, { x: 230, y: 200, w: 160, h: 80 });
+    const drops = [];
+    for (let i = 0; i < 14; i++) drops.push({ x: 80 + i * 12, y: 100 + i * 4.2, c: 'milk' });
+    for (let i = 0; i < 10; i++) drops.push({ x: 250 + (i % 5) * 26, y: 258 - Math.floor(i / 5) * 12, c: 'milk' });
+    drawDrops(art, drops);
+    art.restore();
+  }
+  let nudges = 0;
+  clearInterval(chocTimer);
+  chocTimer = setInterval(() => {
+    const card = $('chocOffer');
+    if (card.hidden) return clearInterval(chocTimer);
+    card.classList.remove('nudge');
+    void card.offsetWidth;
+    card.classList.add('nudge');
+    if (nudges++ < NUDGE_YIPS) sound.play('pop');
+  }, NUDGE_MS);
+}
+
+function hideChocOffer() {
+  clearInterval(chocTimer);
+  $('chocOffer').hidden = true;
+}
+
+function answerChoc(yes) {
+  const card = $('chocOffer');
+  if (card.hidden) return;
+  hideChocOffer();
+  if (!yes || !game.choc?.offer) return set(G.declineChoc(game));
+  set(G.acceptChoc(game, Date.now()));
+  persist();
+  chocOpen = true;
+  rFrame.title = 'Choc Drop';
+  rFrame.style.background = '#7cc6ff';
+  rFrame.src = `choc-lab.html?embed=1&level=${G.chocLevel(game)}&island=${encodeURIComponent(card.dataset.island)}`;
+  rFrame.hidden = false;
+  rFrame.focus();
+}
+$('chocYes').onclick = () => answerChoc(true);
+$('chocNo').onclick = () => answerChoc(false);
+
 // ---- Helper strikes (the Big Table) ---------------------------------------------------
 // On a strike farm, a crew of helpers sometimes stops work. A card offers the
 // Big Table (strike-lab) over the farm; "Later" leaves a badge to come back.
@@ -911,7 +987,7 @@ let strikeOpen = false;
 
 function showStrike() {
   const n = G.striking(game).length;
-  if (!$('roundupOffer').hidden || !$('lightsOffer').hidden || !$('cannonsOffer').hidden || !$('invadersOffer').hidden || !$('antsOffer').hidden || !$('rescueOffer').hidden || !$('dashOffer').hidden || !$('gumOffer').hidden || strikeOpen || roundupOpen || lightsOpen || cannonsOpen || invadersOpen || antsOpen || rescueOpen || dashOpen || gumOpen) return; // the badge will do
+  if (!$('roundupOffer').hidden || !$('lightsOffer').hidden || !$('cannonsOffer').hidden || !$('invadersOffer').hidden || !$('antsOffer').hidden || !$('rescueOffer').hidden || !$('dashOffer').hidden || !$('gumOffer').hidden || !$('chocOffer').hidden || strikeOpen || roundupOpen || lightsOpen || cannonsOpen || invadersOpen || antsOpen || rescueOpen || dashOpen || gumOpen || chocOpen) return; // the badge will do
   $('strikeSub').textContent = `${n} helpers put down their tools. They want to talk!`;
   $('strikeOffer').hidden = false;
   const art = $('strikeArt').getContext('2d');
@@ -925,7 +1001,7 @@ function showStrike() {
 function openTable() {
   $('strikeOffer').hidden = true;
   renderHud();
-  if (!G.striking(game).length || roundupOpen || strikeOpen || lightsOpen || cannonsOpen || invadersOpen || antsOpen || rescueOpen || dashOpen || gumOpen) return;
+  if (!G.striking(game).length || roundupOpen || strikeOpen || lightsOpen || cannonsOpen || invadersOpen || antsOpen || rescueOpen || dashOpen || gumOpen || chocOpen) return;
   persist();
   strikeOpen = true;
   rFrame.title = 'The Big Table';
@@ -958,6 +1034,12 @@ window.addEventListener('message', (e) => {
     closeFrame();
     if (e.data.type === 'strike-done') set(G.settleStrike(game, e.data));
     else renderHud(game);
+    return;
+  }
+  if (chocOpen && e.data?.type === 'choc-done') {
+    chocOpen = false;
+    closeFrame();
+    set(G.finishChoc(game, e.data));
     return;
   }
   if (gumOpen && e.data?.type === 'gum-done') {

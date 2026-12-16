@@ -154,7 +154,13 @@ export function startDisaster(s, kind, now, rng = Math.random) {
     gum = { ...(s.gum ?? { played: 0, level: 0 }), offer: { island } };
     events.push({ type: 'gum', island });
   }
-  return { ...s, tiles, events, disasters, disaster, cannons, invaders, ants, rescue, dash, gum };
+  // The Chocolate Flood: catch it in candy moulds instead (Choc Drop, choc-lab.html).
+  let choc = s.choc;
+  if (kind === 'flood') {
+    choc = { ...(s.choc ?? { played: 0, level: 0 }), offer: { island } };
+    events.push({ type: 'choc', island });
+  }
+  return { ...s, tiles, events, disasters, disaster, cannons, invaders, ants, rescue, dash, gum, choc };
 }
 
 /**
@@ -238,6 +244,17 @@ export function shooBlob(s) {
   return { ...s, tiles: clearMess(s.tiles, messesOn(s.tiles, d.island, 'blob')), disaster: null };
 }
 
+/**
+ * Yes, catch it: the Chocolate Flood drains off the farm into the candy
+ * moulds, every bit of chocolate with it (no banner, no bonus here: Choc
+ * Drop pays its own).
+ */
+export function shooFlood(s) {
+  const d = s.disaster;
+  if (d?.kind !== 'flood') return s;
+  return { ...s, tiles: clearMess(s.tiles, messesOn(s.tiles, d.island, 'flood')), disaster: null };
+}
+
 /** The Gingerbread Robot, friendly now, comes to help on an island for a day. */
 export function friendlyRobot(s, island, now) {
   const b = ISLAND_BOUNDS[island] ?? ISLAND_BOUNDS[0];
@@ -270,6 +287,7 @@ function endDisaster(s, beaten, extra = {}) {
     rescue: d.kind === 'robot' && s.rescue?.offer ? { ...s.rescue, offer: null } : s.rescue,
     dash: d.kind === 'dino' && s.dash?.offer ? { ...s.dash, offer: null } : s.dash,
     gum: d.kind === 'blob' && s.gum?.offer ? { ...s.gum, offer: null } : s.gum,
+    choc: d.kind === 'flood' && s.choc?.offer ? { ...s.choc, offer: null } : s.choc,
     disasters: { ...s.disasters, beaten: beatenCounts },
     events: [...s.events, { type: 'disasterOver', kind: d.kind, beaten, ...spotOf(d), ...extra }],
   };
