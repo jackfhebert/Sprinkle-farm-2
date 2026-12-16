@@ -182,6 +182,15 @@ Live at **https://jackfhebert.github.io/Sprinkle-farm-2/**, published from
   Ants over the farm, which waits, at that farm's level; "Not now" leaves
   the disaster as usual. A win pays 15 harvests of your current crop per
   star and opens the next level; losing costs nothing.
+- **Robot Rescue** (`robot-lab.html`): a prototype programming puzzle.
+  Lay picture cards in a row (step, turn left, turn right, jump, and a
+  repeat card that holds other cards), press Go, and the Gingerbread
+  Robot does them in order: pick up every cookie, then roll onto the
+  charger. Rocks stop it and chocolate puddles are sticky (jump them).
+  A wrong program just stops; the red card shows where, and the cards
+  stay so you can fix them. Stars for using few cards. Ten puzzles
+  (`?all`, `?level=4&play`); keys: arrows, J, R, Enter, Backspace.
+  Not on the farm yet.
 - **The Big Table** (`strike-lab.html`): helper strikes, as a haggle,
   Monkey Island style. Pick what to say from a short list of lines (never
   more than 4; some open a smaller list, and you can tap a helper to talk to
@@ -332,6 +341,7 @@ lights-on.html       Lights On! (the burglars' 3D bonus game; the farm opens it 
 cannon-lab.html      Candy Cannons (artillery against the pirates; the farm opens it too)
 invaders-lab.html    Gumdrop Invaders (space invaders against the UFO fleet; the farm opens it too)
 ants-lab.html        Sugar Ants (tower defense against the ants; the farm opens it too)
+robot-lab.html       Robot Rescue (card programming puzzle with the Gingerbread Robot)
 js/version.js        APP_VERSION, shown on screen
 js/game/             the game: rules.js (pure rules), save.js (autosave),
                      camera.js (pan/zoom maths), render.js (2.5D drawing
@@ -359,6 +369,9 @@ js/invaderslab/      Gumdrop Invaders: round.js (pure rules: the fleet,
                      clouds, beans, mothership, power-ups), scene.js, main.js
 js/antlab/           Sugar Ants: round.js (pure rules: path, waves, towers,
                      ants), scene.js (top-down board), main.js
+js/robotlab/         Robot Rescue: round.js (pure rules: levels, cards,
+                     running a program, the fewest-cards solver),
+                     scene.js (the board and robot), main.js
 js/lightson/         Lights On!: round.js (pure rules), world.js (the 3D
                      farmyard, built from code with three.js), main.js
 js/vendor/           three.js (MIT), bundled and minified into one file
