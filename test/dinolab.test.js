@@ -64,6 +64,100 @@ test('later levels bring rolling gumballs, pairs, bouncing marshmallows and big 
   assert.ok(D.marshLift(m, D.KINDS.marsh.period / 2) > D.DINO.low + 20);
 });
 
+test('hills, gaps and bridges: in the later levels, on solid footing', () => {
+  const laid = (i) => { const s = D.newRound(i); D.fill(s, D.LEVELS[i].length); return s; };
+  for (const i of [0, 1, 2, 3, 4]) { const s = laid(i); assert.equal(s.land.length + s.bridges.length, 0, 'the first levels stay flat'); }
+  assert.ok(laid(5).land.some((f) => !f.gap && f.h1 !== f.h0), 'hills');
+  assert.ok(laid(6).land.some((f) => f.gap), 'gaps');
+  assert.ok(laid(7).bridges.length > 0, 'bridges');
+  const last = laid(9);
+  assert.ok(last.land.some((f) => f.gap) && last.land.some((f) => !f.gap) && last.bridges.length, 'all three at the end');
+  for (const i of [5, 6, 7, 8, 9]) {
+    const s = laid(i);
+    for (const f of s.land) {
+      if (f.gap) assert.ok(f.x1 - f.x0 < D.speedAt(s.level, f.x0) * 0.5, 'a gap one jump can clear');
+      else assert.ok(Math.abs(f.h1 - f.h0) / (f.x1 - f.x0) <= D.SLOPE + 1e-9, 'gentle slopes');
+      assert.ok(f.h0 >= 0 && f.h1 <= D.HILL_MAX);
+      // Nothing in the way on a slope or over a gap.
+      for (const o of s.obstacles) assert.ok(o.x + o.w < f.x0 || o.x > f.x1, `${s.level.name}: ${o.kind} clear of the ${f.gap ? 'gap' : 'hill'}`);
+    }
+    // Things sit on the ground where they are.
+    for (const o of s.obstacles) if (!o.roll) assert.equal(o.base, D.groundAt(s, o.x + o.w / 2), s.level.name);
+  }
+});
+
+test('a gap: jump it, or fall in and bounce out the far side, a heart down', () => {
+  const s = D.newRound(6);
+  D.fill(s, 20000);
+  const gap = s.land.find((f) => f.gap);
+  s.obstacles = [];
+  s.x = gap.x0 - 300;
+  // Run straight in.
+  const ev = [];
+  for (let i = 0; i < 300 && s.x < gap.x1 + 10; i++) { D.step(s, 1 / 60); ev.push(...D.takeEvents(s)); }
+  assert.ok(ev.some((e) => e.type === 'bump' && e.kind === 'gap'));
+  assert.equal(s.hearts, D.HEARTS - 1);
+  assert.ok(s.x > gap.x1, 'out on the far side');
+  assert.equal(s.air, false);
+  assert.equal(s.phase, 'run');
+  // Jump it at the edge: over, no bump.
+  const t = D.newRound(6);
+  D.fill(t, 20000);
+  t.obstacles = [];
+  const g2 = t.land.find((f) => f.gap);
+  t.x = g2.x0 - 300;
+  for (let i = 0; i < 400 && t.x < g2.x1 + 100; i++) { D.autoplay(t, false); D.step(t, 1 / 60); }
+  assert.equal(t.bumps, 0);
+  assert.ok(t.x > g2.x1);
+});
+
+test('a bridge: jump up onto it from the side, run along it, through it from below', () => {
+  const s = D.newRound(7);
+  D.fill(s, 20000);
+  const br = s.bridges[0];
+  s.obstacles = [];
+  s.x = br.x0 - 200;
+  // Jump just before it: land on top.
+  for (let i = 0; i < 400 && s.x < br.x0 - 110; i++) D.step(s, 1 / 60);
+  D.jump(s);
+  let onTop = false;
+  for (let i = 0; i < 400 && s.x < br.x1 - 20; i++) { D.step(s, 1 / 60); if (s.on === br) onTop = true; }
+  assert.ok(onTop, 'up on the bridge');
+  assert.equal(s.h, br.h);
+  // Off the end: down to the ground.
+  for (let i = 0; i < 200 && (s.air || s.on); i++) D.step(s, 1 / 60);
+  assert.equal(s.h, D.groundAt(s, s.x));
+  // From underneath, a jump goes up through it and lands on top.
+  const u = D.newRound(7);
+  D.fill(u, 20000);
+  u.obstacles = [];
+  const b2 = u.bridges[0];
+  u.x = b2.x0 + 60;
+  D.jump(u);
+  for (let i = 0; i < 120 && u.air; i++) D.step(u, 1 / 60);
+  assert.equal(u.on, b2, 'landed on top');
+});
+
+test('hills: the dino runs up and down them', () => {
+  const s = D.newRound(5);
+  D.fill(s, 20000);
+  s.obstacles = [];
+  const hill = s.land.find((f) => !f.gap && f.h1 > f.h0);
+  s.x = hill.x0 - 100;
+  for (let i = 0; i < 400 && s.x < hill.x1 + 50; i++) D.step(s, 1 / 60);
+  assert.equal(s.air, false);
+  assert.ok(Math.abs(s.h - hill.h1) < 1, 'at the top');
+});
+
+test('the low road works too: a careful player that skips the bridges', () => {
+  for (const i of [7, 9]) {
+    const s = D.newRound(i);
+    play(s, { greedy: false });
+    assert.equal(s.phase, 'won', D.LEVELS[i].name);
+    assert.equal(s.bumps, 0, D.LEVELS[i].name);
+  }
+});
+
 test('the same level is the same course every time', () => {
   const a = D.newRound(3), b = D.newRound(3);
   play(a, { secs: 10 }); play(b, { secs: 10 });
@@ -143,9 +237,9 @@ test('stars by candy; endless keeps going and scores', () => {
 test('the scene draws cleanly', () => {
   const ctx = fakeCtx();
   const scene = createScene();
-  for (const i of [0, 2, 3, 4, 'endless']) {
+  for (const i of [0, 2, 3, 4, 5, 7, 9, 'endless']) {
     const s = D.newRound(i);
-    for (let n = 0; n < 900 && s.phase === 'run'; n++) {
+    for (let n = 0; n < 2400 && s.phase === 'run'; n++) {
       D.autoplay(s); D.step(s, 1 / 60);
       for (const e of D.takeEvents(s)) scene.onEvent(e);
       scene.update(1 / 60);

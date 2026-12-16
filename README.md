@@ -209,7 +209,10 @@ Live at **https://jackfhebert.github.io/Sprinkle-farm-2/**, published from
   again). Reach the flag to win; stars for the candy. Ten levels plus
   an Endless run for a high score (`?all`, `?level=2&play`). Levels 6–10
   bring rolling gumballs, things in pairs, bouncing marshmallows (jump
-  them low, duck them high) and wide chocolate ponds, faster each time.
+  them low, duck them high) and wide chocolate ponds, faster each time,
+  and the ground changes too: hills, gaps to jump (fall in and the dino
+  bounces out the far side, a heart down) and candy bridges, a high road
+  with the candy over a low road with things in the way.
   On the farm, the Dino Egg disaster asks "Race it?". Yes hatches the
   egg and opens Dino Dash over the farm, which waits, at that farm's next
   level; "Not now" leaves the disaster as usual. Reaching the flag pays

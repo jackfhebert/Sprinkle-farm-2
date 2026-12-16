@@ -246,6 +246,7 @@ function flag(ctx, x, y, t) {
 export function createScene() {
   const fx = [];
   const view = { k: 1, ground: 0, camX: 0, dinoX: 0 };
+  let camH = 0; // the camera rises and falls with the hills (eased)
   let blinkT = 0;
 
   function burst(x, h, n, colors, speed = 160) {
@@ -258,18 +259,19 @@ export function createScene() {
 
   return {
     view,
-    reset() { fx.length = 0; },
+    reset() { fx.length = 0; camH = 0; },
     onEvent(e) {
       if (e.type === 'candy') burst(e.cx, e.ch, 6, SPRINKLES, 120);
       if (e.type === 'golden') { burst(e.cx, e.ch, 22, [CANDY.gold, CANDY.lemon, '#ffffff'], 220); text(e.cx, e.ch + 20, '+5!', CANDY.lemon, 26); }
-      if (e.type === 'land') fx.push({ kind: 'puff', x: e.x - 10, h: 0, life: 0, max: 0.35 });
+      if (e.type === 'land') fx.push({ kind: 'puff', x: e.x - 10, h: e.h, life: 0, max: 0.35 });
       if (e.type === 'jump2') fx.push({ kind: 'ring', x: e.x, h: e.h, life: 0, max: 0.4 });
       if (e.type === 'bump') {
-        burst(e.x + 24, 30, 10, e.kind === 'puddle' ? [CANDY.chocolate, CANDY.darkChocolate] : [CANDY.cream, CANDY.vanilla], 140);
-        text(e.x + 10, 110, e.kind === 'puddle' ? 'Splat!' : 'Oof!', CANDY.cream);
+        const wet = e.kind === 'puddle' || e.kind === 'pond';
+        burst(e.x + 24, e.h + 30, 10, wet ? [CANDY.chocolate, CANDY.darkChocolate] : e.kind === 'gap' ? [CANDY.bubblegum, CANDY.sky, '#ffffff'] : [CANDY.cream, CANDY.vanilla], 140);
+        text(e.x + 10, e.h + 110, wet ? 'Splat!' : e.kind === 'gap' ? 'Boing!' : 'Oof!', CANDY.cream);
       }
-      if (e.type === 'finish') { burst(e.x, 120, 50, SPRINKLES, 280); text(e.x, 180, 'Made it!', CANDY.lemon, 30); }
-      if (e.type === 'tired') text(e.x, 120, 'Zzz…', CANDY.cream, 28);
+      if (e.type === 'finish') { burst(e.x, e.h + 120, 50, SPRINKLES, 280); text(e.x, e.h + 180, 'Made it!', CANDY.lemon, 30); }
+      if (e.type === 'tired') text(e.x, e.h + 120, 'Zzz…', CANDY.cream, 28);
     },
     update(dt) {
       blinkT += dt;
@@ -291,9 +293,12 @@ export function createScene() {
       const ground = Math.min(H - pad.bottom - 10, Math.max(pad.top + 60 + 330 * k, H * 0.7));
       const dinoX = W > H ? Math.min(W * 0.22, 280) : W * 0.16;
       const camX = s.x - dinoX / k;
-      Object.assign(view, { k, ground, camX, dinoX });
+      // Follow the ground up and down the hills (not every jump).
+      const floor = s.on?.h ?? D.standAt(s, s.x) ?? camH / 0.8;
+      camH += (floor * 0.8 - camH) * 0.08;
+      Object.assign(view, { k, ground, camX, dinoX, camH });
       const X = (wx) => (wx - camX) * k;
-      const Y = (h) => ground - h * k;
+      const Y = (h) => ground - (h - camH) * k;
       // Sky.
       const g = ctx.createLinearGradient(0, 0, 0, ground);
       g.addColorStop(0, th.sky[0]); g.addColorStop(1, th.sky[1]);
@@ -357,36 +362,80 @@ export function createScene() {
         ctx.strokeStyle = rgba(CANDY.caramel, 0.6); ctx.lineWidth = 2;
         for (let i = 0; i < 12; i++) { const wx = ((i * 140 - s.x * 0.8 * k - t * 40) % (W + 140) + W + 140) % (W + 140) - 70; ctx.beginPath(); ctx.moveTo(wx, ground - 11 * k); ctx.quadraticCurveTo(wx + 15, ground - 15 * k, wx + 30, ground - 11 * k); ctx.stroke(); }
       }
-      // The track: grass on top of candy soil.
-      ctx.fillStyle = th.soil; ctx.fillRect(0, ground, W, H - ground);
-      ctx.fillStyle = shade(th.soil, 0.15);
+      // The track: grass on top of candy soil, up and down the hills, with gaps.
       const so = s.x * k;
+      const runs = [];
+      let run = null;
+      for (let sx = -8; sx <= W + 8; sx += 6) {
+        const g = D.groundAt(s, camX + sx / k);
+        if (g == null) { run = null; continue; }
+        if (!run) { run = []; runs.push(run); }
+        run.push([sx, Y(g)]);
+      }
+      // The gaps: a dip in the ground with soft cotton candy at the bottom (a bouncy landing).
+      for (const f of s.land) {
+        if (!f.gap || X(f.x1) < -40 || X(f.x0) > W + 40) continue;
+        const x0 = X(f.x0), x1 = X(f.x1), top = Y(f.h0);
+        const pg = ctx.createLinearGradient(0, top, 0, top + 120 * k);
+        pg.addColorStop(0, shade(th.soil, 0.45)); pg.addColorStop(1, shade(th.soil, 0.25));
+        ctx.fillStyle = pg; ctx.fillRect(x0 - 2, top, x1 - x0 + 4, H - top);
+        for (let i = 0; i < 5; i++) {
+          const cx = x0 + ((x1 - x0) * (i + 0.5)) / 5;
+          const cy = top + (58 + hash(i, Math.floor(f.x0)) * 12) * k;
+          ctx.beginPath(); ctx.arc(cx, cy, 26 * k, 0, TAU);
+          ctx.fillStyle = mix([CANDY.bubblegum, CANDY.sky, CANDY.grape][i % 3], '#ffffff', 0.4); ctx.fill();
+        }
+        ctx.fillStyle = 'rgba(255,255,255,0.4)';
+        for (let i = 0; i < 5; i++) { const cx = x0 + ((x1 - x0) * (i + 0.5)) / 5; ctx.beginPath(); ctx.arc(cx - 8 * k, top + 50 * k, 8 * k, 0, TAU); ctx.fill(); }
+        ctx.fillStyle = shade(th.soil, 0.15); ctx.fillRect(x0 - 2, top + 82 * k, x1 - x0 + 4, H);
+      }
+      ctx.save();
+      ctx.beginPath();
+      for (const r of runs) { ctx.moveTo(r[0][0], H); for (const [px, py] of r) ctx.lineTo(px, py); ctx.lineTo(r[r.length - 1][0], H); ctx.closePath(); }
+      ctx.fillStyle = th.soil; ctx.fill();
+      ctx.clip();
+      ctx.fillStyle = shade(th.soil, 0.15);
       for (let i = 0; i < W / 40 + 2; i++) {
         const sx = i * 40 - (so % 40);
-        ctx.beginPath(); ctx.arc(sx + hash(Math.floor(so / 40) + i) * 20, ground + 24 + hash(i, Math.floor(so / 40)) * 30, 3, 0, TAU); ctx.fill();
+        ctx.beginPath(); ctx.arc(sx + hash(Math.floor(so / 40) + i) * 20, Y(0) + 24 + hash(i, Math.floor(so / 40)) * 30, 3, 0, TAU); ctx.fill();
       }
       // Candy layers in the soil, deeper down.
       for (const [d, c] of [[60, CANDY.caramel], [130, CANDY.vanilla], [210, CANDY.strawberry]]) {
-        if (ground + d * k > H) break;
+        if (Y(0) + d * k > H) break;
         ctx.beginPath(); ctx.moveTo(0, H);
-        for (let x = 0; x <= W + 20; x += 20) ctx.lineTo(x, ground + d * k + Math.sin((x + so * 0.999) / 60 + d) * 5 * k);
+        for (let x = 0; x <= W + 20; x += 20) ctx.lineTo(x, Y(0) + d * k + Math.sin((x + so * 0.999) / 60 + d) * 5 * k);
         ctx.lineTo(W, H); ctx.closePath();
         ctx.fillStyle = mix(c, th.soil, 0.45); ctx.fill();
       }
-      ctx.fillStyle = th.grass; ctx.fillRect(0, ground - 2, W, 12);
-      ctx.fillStyle = shade(th.grass, 0.15); ctx.fillRect(0, ground + 8, W, 3);
+      ctx.restore();
+      // Grass along the top.
+      ctx.lineJoin = 'round'; ctx.lineCap = 'butt';
+      for (const r of runs) {
+        ctx.beginPath(); r.forEach(([px, py], i) => (i ? ctx.lineTo(px, py + 6) : ctx.moveTo(px, py + 6)));
+        ctx.strokeStyle = shade(th.grass, 0.15); ctx.lineWidth = 14; ctx.stroke();
+        ctx.beginPath(); r.forEach(([px, py], i) => (i ? ctx.lineTo(px, py + 3) : ctx.moveTo(px, py + 3)));
+        ctx.strokeStyle = th.grass; ctx.lineWidth = 11; ctx.stroke();
+      }
       ctx.fillStyle = mix(th.grass, '#ffffff', 0.3);
-      for (let i = 0; i < W / 18 + 2; i++) { const gx = i * 18 - (so % 18); ctx.beginPath(); ctx.moveTo(gx, ground); ctx.lineTo(gx + 4, ground - 6); ctx.lineTo(gx + 8, ground); ctx.fill(); }
+      for (let i = 0; i < W / 18 + 2; i++) {
+        const gx = i * 18 - (so % 18);
+        const g = D.groundAt(s, camX + (gx + 4) / k);
+        if (g == null) continue;
+        const gy = Y(g);
+        ctx.beginPath(); ctx.moveTo(gx, gy); ctx.lineTo(gx + 4, gy - 6); ctx.lineTo(gx + 8, gy); ctx.fill();
+      }
+      // Candy bridges: the high road.
+      for (const p of s.bridges) if (X(p.x1) > -40 && X(p.x0) < W + 40) bridge(ctx, X(p.x0), X(p.x1), Y(p.h), (gx) => Y(D.groundAt(s, gx) ?? p.h - 130), camX, k, t);
       // The flag.
       if (!s.endless) {
         const fxp = X(s.level.length);
-        if (fxp < W + 100) { ctx.save(); ctx.translate(fxp, ground); ctx.scale(k, k); flag(ctx, 0, 0, t); ctx.restore(); }
+        if (fxp < W + 100) { ctx.save(); ctx.translate(fxp, Y(D.groundAt(s, s.level.length) ?? 0)); ctx.scale(k, k); flag(ctx, 0, 0, t); ctx.restore(); }
       }
       // Things in the way, candy.
       for (const o of s.obstacles) {
         const ox = X(o.x);
         if (ox > W + 120 || ox + o.w * k < -120) continue;
-        ctx.save(); ctx.translate(ox, ground); ctx.scale(k, k);
+        ctx.save(); ctx.translate(ox, Y(o.base ?? 0)); ctx.scale(k, k);
         drawObstacle(ctx, o, 0, 0, t);
         ctx.restore();
       }
@@ -400,11 +449,13 @@ export function createScene() {
       }
       // The dino.
       const blink = s.bumpT > 0 && Math.floor(blinkT * 14) % 2 === 0;
-      ctx.save(); ctx.translate(X(s.x), ground); ctx.scale(k, k);
-      // Its shadow stays on the ground; it rises above.
-      shadow(ctx, 0, 2, 24 * Math.max(0.4, 1 - s.h / 300), 6 * Math.max(0.4, 1 - s.h / 300), 0.22);
-      drawRunner(ctx, 0, -s.h, 1.1, t, {
-        run: s.x / 22, duck: s.duck && s.h <= 0, air: s.h > 0, blink, shadow: 0,
+      // Its shadow stays on the ground (or the bridge) under it; it rises above.
+      const under = s.on?.h ?? (s.bridges.find((p) => s.x >= p.x0 && s.x <= p.x1 && s.h >= p.h - 1)?.h) ?? D.standAt(s, s.x);
+      const up = under == null ? 0 : Math.max(0, s.h - under);
+      ctx.save(); ctx.translate(X(s.x), Y(under ?? s.h)); ctx.scale(k, k);
+      if (under != null) shadow(ctx, 0, 2, 24 * Math.max(0.4, 1 - up / 300), 6 * Math.max(0.4, 1 - up / 300), 0.22);
+      drawRunner(ctx, 0, -up, 1.1, t, {
+        run: s.x / 22, duck: s.duck && !s.air, air: s.air, blink, shadow: 0,
         dizzy: s.phase === 'tired' || (s.slowT > 0.5), happy: s.phase === 'won',
       });
       ctx.restore();
@@ -416,6 +467,37 @@ export function createScene() {
       }
     },
   };
+}
+
+/** A candy bridge from x0 to x1 (screen), its top at y; legs down to the ground (groundY(world x)). */
+function bridge(ctx, x0, x1, y, groundY, camX, k, t) {
+  const th = 16 * k;
+  // Candy-cane legs at each end.
+  for (const lx of [x0 + 18 * k, x1 - 18 * k]) {
+    const gy = groundY(camX + lx / k);
+    if (gy <= y) continue;
+    ctx.save();
+    ctx.beginPath(); ctx.rect(lx - 5 * k, y, 10 * k, gy - y); ctx.fillStyle = CANDY.cream; ctx.fill(); outline(ctx, CANDY.vanilla, 1);
+    ctx.clip();
+    ctx.strokeStyle = CANDY.cherry; ctx.lineWidth = 4 * k;
+    for (let sy = y - 20 * k; sy < gy; sy += 16 * k) { ctx.beginPath(); ctx.moveTo(lx - 8 * k, sy); ctx.lineTo(lx + 8 * k, sy + 10 * k); ctx.stroke(); }
+    ctx.restore();
+  }
+  shadow(ctx, (x0 + x1) / 2 + 4, y + th + 4 * k, (x1 - x0) * 0.45, 4 * k, 0.07);
+  // A long wafer with pink frosting on top, dripping a little.
+  ctx.beginPath(); ctx.roundRect(x0, y, x1 - x0, th, 6 * k);
+  const g = ctx.createLinearGradient(0, y, 0, y + th);
+  g.addColorStop(0, CANDY.cookie); g.addColorStop(1, shade(CANDY.cookie, 0.15));
+  ctx.fillStyle = g; ctx.fill(); outline(ctx, CANDY.cookie, 1.4);
+  ctx.strokeStyle = rgba(CANDY.caramel, 0.6); ctx.lineWidth = 1.2;
+  for (let wx = x0 + 10 * k; wx < x1 - 6 * k; wx += 14 * k) { ctx.beginPath(); ctx.moveTo(wx, y + 5 * k); ctx.lineTo(wx, y + th - 2 * k); ctx.stroke(); }
+  ctx.beginPath();
+  ctx.moveTo(x0 + 2 * k, y + 5 * k);
+  for (let wx = x0 + 2 * k; wx < x1 - 2 * k; wx += 22 * k) ctx.quadraticCurveTo(wx + 5 * k, y + (9 + hash(Math.floor(wx / k)) * 6) * k, wx + 11 * k, y + 5 * k), ctx.lineTo(wx + 22 * k, y + 5 * k);
+  ctx.lineTo(x1 - 2 * k, y - 2 * k); ctx.lineTo(x0 + 2 * k, y - 2 * k); ctx.closePath();
+  ctx.fillStyle = CANDY.bubblegum; ctx.fill(); outline(ctx, CANDY.bubblegum, 1.2);
+  ctx.fillStyle = 'rgba(255,255,255,0.45)'; ctx.fillRect(x0 + 8 * k, y - 1 * k, (x1 - x0) * 0.35, 2 * k);
+  void t;
 }
 
 function castle(ctx, x, y, k, t) {
@@ -450,7 +532,7 @@ function drawFx(ctx, p, X, Y, k) {
   } else if (p.kind === 'puff') {
     ctx.globalAlpha = (1 - q) * 0.7;
     ctx.fillStyle = CANDY.cream;
-    for (const d of [-1, 1]) { ctx.beginPath(); ctx.arc(X(p.x) + d * q * 30 * k, Y(4), (5 + q * 8) * k, 0, TAU); ctx.fill(); }
+    for (const d of [-1, 1]) { ctx.beginPath(); ctx.arc(X(p.x) + d * q * 30 * k, Y(p.h + 4), (5 + q * 8) * k, 0, TAU); ctx.fill(); }
   } else if (p.kind === 'ring') {
     ctx.globalAlpha = 1 - q;
     ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3;

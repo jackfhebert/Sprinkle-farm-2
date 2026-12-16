@@ -9,6 +9,10 @@
 // Later levels bring trickier things: gumballs that roll at you, marshmallows
 // that bounce up and down (jump them low, duck them high), wide chocolate
 // ponds (a long jump, or a double), and things in pairs, close together.
+// And the ground itself changes: hills to run up and down, gaps to jump
+// (fall in and the dino bounces back out on the far side, a heart down),
+// and candy bridges up high: a second path, with the candy up top and the
+// things in the way down below.
 //
 // Units: x along the track in px (the dino's front-ish middle), h is height
 // above the ground in px (up is +).
@@ -42,6 +46,14 @@ export const KINDS = Object.freeze({
 export const ROLL_FROM = 1100;
 /** Things that can come second in a pair (and the ones a pair can start with). */
 const PAIR_FIRST = ['gumdrop', 'puddle', 'tall'];
+/** The ground: hills up to this high; how steep a slope is; a bridge's height over the ground. */
+export const HILL_MAX = 200;
+export const SLOPE = 0.38;
+export const BRIDGE_UP = 130;
+/** Fall this far into a gap and the dino bounces back out (a heart down). */
+export const PIT_DEPTH = 110;
+/** The dino stands on ground under its back foot or its front foot (a little forgiving). */
+const FOOT_BACK = 12, FOOT_FRONT = 14;
 
 /**
  * The levels. gap: seconds of running between one thing and the next
@@ -53,11 +65,11 @@ export const LEVELS = Object.freeze([
   { name: 'Lolly Lane', say: 'Flying lollipops: hold down to duck!', theme: 'lolly', length: 13000, speed: [360, 460], gap: [1.15, 1.8], kinds: ['gumdrop', 'lolly', 'lolly'] },
   { name: 'Choc River', say: 'Tall gumdrop towers. Jump high!', theme: 'river', length: 15500, speed: [380, 500], gap: [1.05, 1.7], kinds: ['gumdrop', 'puddle', 'tall'] },
   { name: 'Castle Run', say: 'Everything at once. Go go go!', theme: 'castle', length: 18500, speed: [400, 560], gap: [0.95, 1.55], kinds: ['gumdrop', 'puddle', 'tall', 'lolly'] },
-  { name: 'Gumball Alley', say: 'Gumballs roll at you. Jump them!', theme: 'sunset', length: 19000, speed: [420, 570], gap: [1.0, 1.55], kinds: ['gumdrop', 'gumball', 'gumball', 'lolly'] },
-  { name: 'Double Hops', say: 'Two at once! Double jump them.', theme: 'lolly', length: 19500, speed: [430, 580], gap: [1.0, 1.5], kinds: ['gumdrop', 'puddle', 'tall', 'lolly'], pairs: 0.45, pairGap: 0.36, second: ['gumdrop', 'gumdrop', 'lolly'] },
-  { name: 'Bouncy Marsh', say: 'Marshmallows bounce! Watch them.', theme: 'meadow', length: 20000, speed: [430, 590], gap: [1.05, 1.55], kinds: ['marsh', 'marsh', 'gumdrop', 'gumball', 'lolly'] },
-  { name: 'Choc Lake', say: 'Big chocolate ponds: long jumps!', theme: 'river', length: 21000, speed: [450, 610], gap: [1.0, 1.5], kinds: ['pond', 'pond', 'tall', 'lolly', 'marsh'], pairs: 0.25, pairGap: 0.4, second: ['gumdrop', 'lolly'] },
-  { name: 'Starry Sprint', say: 'Everything, super fast. You got this!', theme: 'night', length: 23000, speed: [460, 630], gap: [0.95, 1.45], kinds: ['gumdrop', 'tall', 'lolly', 'gumball', 'marsh', 'pond', 'puddle'], pairs: 0.3, pairGap: 0.36, second: ['gumdrop', 'lolly'] },
+  { name: 'Gumball Alley', say: 'Gumballs roll at you. Jump them!', theme: 'sunset', length: 19000, speed: [420, 570], gap: [1.0, 1.55], kinds: ['gumdrop', 'gumball', 'gumball', 'lolly'], land: { chance: 0.45, kinds: ['hill'] } },
+  { name: 'Double Hops', say: 'Two at once! Double jump them.', theme: 'lolly', length: 19500, speed: [430, 580], gap: [1.0, 1.5], kinds: ['gumdrop', 'puddle', 'tall', 'lolly'], pairs: 0.45, pairGap: 0.36, second: ['gumdrop', 'gumdrop', 'lolly'], land: { chance: 0.35, kinds: ['gap'] } },
+  { name: 'Bouncy Marsh', say: 'Marshmallows bounce! Watch them.', theme: 'meadow', length: 20000, speed: [430, 590], gap: [1.05, 1.55], kinds: ['marsh', 'marsh', 'gumdrop', 'gumball', 'lolly'], land: { chance: 0.3, kinds: ['bridge'] } },
+  { name: 'Choc Lake', say: 'Big chocolate ponds: long jumps!', theme: 'river', length: 21000, speed: [450, 610], gap: [1.0, 1.5], kinds: ['pond', 'pond', 'tall', 'lolly', 'marsh'], pairs: 0.25, pairGap: 0.4, second: ['gumdrop', 'lolly'], land: { chance: 0.4, kinds: ['hill', 'gap'] } },
+  { name: 'Starry Sprint', say: 'Everything, super fast. You got this!', theme: 'night', length: 23000, speed: [460, 630], gap: [0.95, 1.45], kinds: ['gumdrop', 'tall', 'lolly', 'gumball', 'marsh', 'pond', 'puddle'], pairs: 0.3, pairGap: 0.36, second: ['gumdrop', 'lolly'], land: { chance: 0.4, kinds: ['hill', 'gap', 'bridge'] } },
 ]);
 /** Endless: every kind, speeding up as you go, until the dino's too tired. */
 export const ENDLESS = Object.freeze({ name: 'Endless Run', say: 'How far can you go?', theme: 'castle', length: Infinity, speed: [380, 720], ramp: 40000, gap: [1.0, 1.7], kinds: ['gumdrop', 'puddle', 'tall', 'lolly'] });
@@ -89,6 +101,8 @@ export function newRound(index, opts = {}) {
   const s = {
     index, level, endless,
     x: 0, h: 0, vy: 0, jumps: 0, duck: false,
+    air: false, on: null, pit: null,   // in the air; the bridge it's on; the gap it fell in
+    land: [], bridges: [], gh: 0,      // the ground's ups, downs and gaps; bridges; its height where the course is laid
     speed: level.speed[0],
     hearts: HEARTS, bumpT: 0, slowT: 0, bumps: 0,
     got: 0, total: 0, golden: 0,
@@ -132,23 +146,82 @@ export function fill(s, ahead = 2600) {
     }
     s.made++;
     // Sometimes a golden egg, up high: it takes a double jump.
-    if (s.made % 7 === 4 && kind !== 'lolly' && !K.roll && !paired) addCandy(s, x + K.w / 2 + v * 0.05, 270, true);
+    if (s.made % 7 === 4 && kind !== 'lolly' && !K.roll && !paired) addCandy(s, x + K.w / 2 + v * 0.05, s.gh + 270, true);
     const gap = (L.gap[0] + r() * (L.gap[1] - L.gap[0])) * v;
+    s.lastGap = gap;
+    // Sometimes the ground changes between things: a hill, a gap, a bridge.
+    const from = end + gap * 0.6;
+    if (L.land && r() < L.land.chance && from + 1500 < L.length) {
+      const what = L.land.kinds[Math.floor(r() * L.land.kinds.length)];
+      s.nextX = feature(s, what, from, v) + gap * 0.85;
+      continue;
+    }
     // Sometimes a row of candy on the ground between things.
     if (r() < 0.5 && gap > 360) {
-      const from = end + gap * 0.45;
-      for (let i = 0; i < 3; i++) addCandy(s, from + i * 44, 16);
+      const at = end + gap * 0.45;
+      for (let i = 0; i < 3; i++) addCandy(s, at + i * 44, s.gh + 16);
     }
-    s.lastGap = gap;
     s.nextX = end + gap;
   }
 }
 
+/** Lay a hill, a gap or a bridge from x. Returns where it ends. */
+function feature(s, what, x, v) {
+  const r = s.rand;
+  if (what === 'hill') {
+    const up = s.gh < 40 ? true : s.gh > HILL_MAX - 50 ? false : r() < 0.5;
+    const rise = Math.min(up ? HILL_MAX - s.gh : s.gh, 60 + r() * 50) * (up ? 1 : -1);
+    const len = Math.abs(rise) / SLOPE;
+    s.land.push({ x0: x, x1: x + len, h0: s.gh, h1: s.gh + rise });
+    s.gh += rise;
+    // Candy along the slope.
+    for (let i = 1; i < 4; i++) addCandy(s, x + (len * i) / 4, s.gh - rise + (rise * i) / 4 + 18);
+    return x + len;
+  }
+  if (what === 'gap') {
+    const w = v * (0.3 + r() * 0.12);
+    s.land.push({ x0: x, x1: x + w, h0: s.gh, h1: s.gh, gap: true });
+    // A little arc of candy shows where to jump.
+    for (let i = -1; i <= 1; i++) addCandy(s, x + w / 2 + i * 40, s.gh + 110 - i * i * 14);
+    return x + w;
+  }
+  // A bridge: the high road (candy all along it) over the low road (a thing in the way).
+  const len = v * (1.5 + r() * 0.6);
+  const h = s.gh + BRIDGE_UP;
+  s.bridges.push({ x0: x, x1: x + len, h });
+  for (let cx = x + 50; cx < x + len - 30; cx += 46) addCandy(s, cx, h + 22);
+  place(s, r() < 0.5 ? 'gumdrop' : 'tall', x + len * 0.5, v, false, true);
+  return x + len;
+}
+
+/** The ground's height at x (null over a gap). */
+export function groundAt(s, x) {
+  for (let i = s.land.length - 1; i >= 0; i--) {
+    const f = s.land[i];
+    if (f.x0 > x) continue;
+    if (x < f.x1) return f.gap ? null : f.h0 + ((f.h1 - f.h0) * (x - f.x0)) / (f.x1 - f.x0);
+    return f.h1;
+  }
+  return 0;
+}
+/** The gap at x, if there is one. */
+export const gapAt = (s, x) => s.land.find((f) => f.gap && f.x0 <= x && x < f.x1) ?? null;
+
+/** The ground under the dino's feet at x (back or front foot), or null over a gap. */
+export function standAt(s, x) {
+  const a = groundAt(s, x - FOOT_BACK), b = groundAt(s, x + FOOT_FRONT);
+  if (a == null) return b;
+  if (b == null) return a;
+  return Math.max(a, b);
+}
+
 /** Put one thing at x (and its candy). Returns where it ends. */
-function place(s, kind, x, v, pair = false) {
+function place(s, kind, x, v, pair = false, under = false) {
   const K = KINDS[kind];
-  const o = { kind, x, w: K.w, bottom: K.bottom, top: K.top, hit: false };
+  const base = s.gh;
+  const o = { kind, x, w: K.w, bottom: K.bottom, top: K.top, base, hit: false };
   if (pair) o.pair = true;
+  if (under) o.under = true;
   if (K.roll) {
     o.roll = K.roll; o.spin = 0;
     // It starts rolling ROLL_FROM ahead of the dino and meets it about here.
@@ -158,16 +231,16 @@ function place(s, kind, x, v, pair = false) {
   s.obstacles.push(o);
   // Candy: an arc over jumps, a low row under a lollipop.
   if (kind === 'lolly') {
-    for (let i = -1; i <= 1; i++) addCandy(s, x + K.w / 2 + i * 34, 14);
+    for (let i = -1; i <= 1; i++) addCandy(s, x + K.w / 2 + i * 34, base + 14);
   } else if (kind === 'marsh') {
     // Over it or under it, you land on a row of candy just after.
-    for (let i = 0; i < 4; i++) addCandy(s, x + K.w + 150 + i * 40, 16);
-  } else if (!pair) {
+    for (let i = 0; i < 4; i++) addCandy(s, x + K.w + 150 + i * 40, base + 16);
+  } else if (!pair && !under) {
     const mid = (o.meet ?? x) + K.w / 2;
     const up = kind === 'tall' ? 150 : kind === 'pond' ? 130 : 120;
     // Faster running makes a longer, flatter jump: spread the candy to match.
     const step = (kind === 'pond' ? 40 : 34) * Math.max(1, v / 460);
-    for (let i = -2; i <= 2; i++) addCandy(s, mid + i * step, up - i * i * 9);
+    for (let i = -2; i <= 2; i++) addCandy(s, mid + i * step, base + up - i * i * 9);
   }
   return x + K.w;
 }
@@ -178,8 +251,8 @@ export const takeEvents = (s) => s.events.splice(0);
 /** Tap: jump, or a double jump in the air. */
 export function jump(s) {
   if (s.phase !== 'run') return false;
-  if (s.h <= 0 && s.vy <= 0) {
-    s.vy = JUMP_V; s.jumps = 1; s.duck = false;
+  if (!s.air) {
+    s.vy = JUMP_V; s.jumps = 1; s.duck = false; s.air = true; s.on = null;
     ev(s, 'jump');
     return true;
   }
@@ -200,11 +273,16 @@ export function setDuck(s, on) {
 
 /** The dino's box now. */
 export function box(s) {
-  const tall = s.duck && s.h <= 0 ? DINO.low : DINO.tall;
+  const tall = s.duck && !s.air ? DINO.low : DINO.tall;
   return { x0: s.x - DINO.back, x1: s.x + DINO.front, y0: s.h, y1: s.h + tall };
 }
 
-const overlaps = (b, o) => b.x1 > o.x && b.x0 < o.x + o.w && b.y1 > o.bottom && b.y0 < o.top;
+const overlaps = (b, o) => b.x1 > o.x && b.x0 < o.x + o.w && b.y1 > (o.base ?? 0) + o.bottom && b.y0 < (o.base ?? 0) + o.top;
+
+function landOn(s, h, bridge = null) {
+  s.h = h; s.vy = 0; s.jumps = 0; s.air = false; s.on = bridge;
+  ev(s, 'land');
+}
 
 export function step(s, dt) {
   if (s.phase !== 'run') return;
@@ -212,14 +290,53 @@ export function step(s, dt) {
   const base = speedAt(s.level, s.x);
   const slow = s.slowT > 0 ? SLOW_TO + (1 - SLOW_TO) * (1 - s.slowT / SLOW_SECS) : 1;
   s.speed = base * slow;
+  const wasH = s.h;
   s.x += s.speed * dt;
+  // In a gap: the far wall stops you.
+  if (s.pit && s.x + FOOT_FRONT > s.pit.x1) s.x = s.pit.x1 - FOOT_FRONT;
+  // Running along: follow the ground (or the bridge), or step off into the air.
+  if (!s.air) {
+    if (s.on) {
+      if (s.x - FOOT_BACK > s.on.x1 || s.x + FOOT_FRONT < s.on.x0) { s.on = null; s.air = true; s.vy = 0; s.jumps = 1; } else s.h = s.on.h;
+    } else {
+      const g = standAt(s, s.x);
+      if (g == null || g < s.h - 12) { s.air = true; s.vy = 0; s.jumps = 1; } else s.h = g;
+    }
+  }
   // Up and down.
-  if (s.h > 0 || s.vy > 0) {
+  if (s.air) {
     s.vy -= GRAVITY * (s.duck && s.vy < 200 ? FAST_FALL : 1) * dt;
     s.h += s.vy * dt;
-    if (s.h <= 0) {
-      s.h = 0; s.vy = 0; s.jumps = 0;
-      ev(s, 'land');
+    // Land on a bridge (from above: you can jump up through one).
+    if (s.vy <= 0 && !s.pit) {
+      for (const p of s.bridges) {
+        if (s.x + FOOT_FRONT >= p.x0 && s.x - FOOT_BACK <= p.x1 && wasH >= p.h - 1 && s.h <= p.h) { landOn(s, p.h, p); break; }
+      }
+    }
+    if (s.air && !s.pit) {
+      const g = standAt(s, s.x);
+      if (g != null && s.h <= g) {
+        if (s.h < g - 30) {
+          // Below the edge of a gap: in it.
+          s.pit = gapAt(s, s.x) ?? gapAt(s, s.x - FOOT_BACK) ?? gapAt(s, s.x + FOOT_FRONT);
+        } else if (s.vy <= 0) landOn(s, g);
+        else s.h = g;
+      } else if (g == null && s.h < (gapAt(s, s.x)?.h0 ?? -Infinity) - 30) {
+        s.pit = gapAt(s, s.x);
+      }
+    }
+    if (s.pit && s.h < s.pit.h0 - PIT_DEPTH) {
+      // Fell in! Boing: back out on the far side, a heart down.
+      const pit = s.pit;
+      s.pit = null;
+      s.x = pit.x1 + 30;
+      landOn(s, groundAt(s, s.x) ?? pit.h1);
+      if (s.bumpT <= 0) {
+        s.hearts--; s.bumps++;
+        s.bumpT = BUMP_SECS; s.slowT = SLOW_SECS;
+        ev(s, 'bump', { kind: 'gap', hearts: s.hearts });
+        if (s.hearts <= 0) { s.phase = 'tired'; ev(s, 'tired'); return; }
+      }
     }
   }
   s.bumpT = Math.max(0, s.bumpT - dt);
@@ -259,17 +376,23 @@ export function step(s, dt) {
   // Tidy up behind, lay out ahead.
   if (s.obstacles.length && s.obstacles[0].x < s.x - 800) s.obstacles = s.obstacles.filter((o) => o.x > s.x - 800);
   if (s.candies.length && s.candies[0].x < s.x - 800) s.candies = s.candies.filter((c) => c.x > s.x - 800);
+  while (s.land.length > 1 && s.land[1].x1 < s.x - 1500) s.land.shift();
+  if (s.bridges.length && s.bridges[0].x1 < s.x - 1500) s.bridges.shift();
   fill(s);
 }
 
 /** Gumballs roll at the dino once they're close; marshmallows bounce. */
 function moveThings(s, dt) {
   for (const o of s.obstacles) {
-    if (o.roll && !o.hit && o.x - s.x < ROLL_FROM) {
+    if (o.roll && !o.hit && !o.stopped && o.x - s.x < ROLL_FROM) {
       if (!o.rolling) { o.rolling = true; ev(s, 'roll', { ox: o.x }); }
-      o.x -= o.roll * dt;
+      const nx = o.x - o.roll * dt;
+      // It stops at the edge of its bit of flat ground (a slope or a gap).
+      const g = groundAt(s, nx);
+      if (g == null || Math.abs(g - o.base) > 1) { o.stopped = true; o.rolling = false; continue; }
+      o.x = nx;
       o.spin += (o.roll * dt) / (o.w / 2);
-    } else if (o.roll && o.hit) {
+    } else if (o.roll && o.hit && !o.stopped) {
       o.x -= o.roll * 0.5 * dt;
       o.spin += (o.roll * 0.5 * dt) / (o.w / 2);
     }
@@ -313,10 +436,11 @@ export function summary(s) {
 export function autoplay(s, greedy = true) {
   if (s.phase !== 'run') return;
   const b = box(s);
-  const ahead = s.obstacles.filter((o) => o.x + o.w > b.x0 && !o.hit);
+  // Things it could bump (not the ones down under a bridge it's on).
+  const ahead = s.obstacles.filter((o) => o.x + o.w > b.x0 && !o.hit && !(s.on && o.base + o.top < s.on.h));
   const next = ahead[0];
   // When will it reach us? (A rolling gumball closes in faster.)
-  const when = (o) => (o.x - b.x1) / Math.max(1, s.speed + (o.roll && (o.rolling || o.x - s.x < ROLL_FROM + 40) ? o.roll : 0));
+  const when = (o) => (o.x - b.x1) / Math.max(1, s.speed + (o.roll && !o.stopped && (o.rolling || o.x - s.x < ROLL_FROM + 40) ? o.roll : 0));
   let duck = false;
   if (next) {
     const t = when(next);
@@ -328,20 +452,35 @@ export function autoplay(s, greedy = true) {
       let low = Infinity;
       for (let k = 0; k <= 8; k++) low = Math.min(low, marshLift(next, s.t + t + ((t1 - t) * k) / 8));
       if (low > DINO.low + 6) duck = t < 0.42;
-      else if (s.h <= 0 && t < 0.24 && t > -0.05) jump(s);
-    } else if (s.h <= 0 && t < (next.kind === 'pond' ? 0.08 : 0.16 + (next.w / s.speed) * 0.15) && t > -0.05) {
+      else if (!s.air && t < 0.24 && t > -0.05) jump(s);
+    } else if (!s.air && t < (next.kind === 'pond' ? 0.08 : 0.16 + (next.w / s.speed) * 0.15) && t > -0.05) {
       jump(s);
     }
   }
-  if (s.h > 0 && s.jumps === 1) {
-    // Would we come down on something (or under a marshmallow)? Jump again.
-    const tl = (s.vy + Math.sqrt(s.vy * s.vy + 2 * GRAVITY * s.h)) / GRAVITY;
-    const risky = ahead.some((o) => {
+  // Gaps: jump at the edge. Bridges: hop up for the candy.
+  if (!s.air && !s.on) {
+    const gap = s.land.find((f) => f.gap && f.x1 > s.x);
+    if (gap) { const t = (gap.x0 - (s.x + FOOT_FRONT)) / s.speed; if (t < 0.05 && t > -0.12) jump(s); }
+    if (greedy) {
+      const br = s.bridges.find((p) => p.x1 > s.x + 200 && p.x0 > s.x - 40);
+      if (br) { const t = (br.x0 - s.x) / s.speed; if (t < 0.24 && t > -0.1) jump(s); }
+    }
+  }
+  if (s.air && s.jumps === 1) {
+    // Where will we come down? On something, in a gap, or under a marshmallow? Jump again.
+    const floor = s.on?.h ?? standAt(s, s.x) ?? s.h - 200;
+    const above = Math.max(0, s.h - floor);
+    const tl = (s.vy + Math.sqrt(s.vy * s.vy + 2 * GRAVITY * above)) / GRAVITY;
+    const xl = s.x + s.speed * tl;
+    let risky = ahead.some((o) => {
       if (o.kind === 'lolly') return false;
       const tt = when(o);
       if (o.kind === 'marsh') return tt < 0.35 && s.vy < 400;
       return tt < tl + 0.04 && tt + (o.w + DINO.back + DINO.front) / s.speed > tl - 0.02 && s.vy < 250;
     });
+    const landBr = s.bridges.some((p) => xl + FOOT_FRONT >= p.x0 && xl - FOOT_BACK <= p.x1 && s.h >= p.h - 10);
+    if (!landBr && s.vy < 250 && standAt(s, xl) == null) risky = true;
+    if (s.pit) risky = true;
     if (risky) jump(s);
   }
   if (greedy && s.jumps === 1 && s.vy < 80 && s.vy > -100) {

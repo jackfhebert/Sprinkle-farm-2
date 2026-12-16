@@ -177,11 +177,11 @@ function hud() {
 
 function handle(e) {
   scene.onEvent(e);
-  const name = e.type === 'bump' ? (e.kind === 'puddle' || e.kind === 'pond' ? 'splash' : 'crunch') : SOUND_FOR[e.type];
+  const name = e.type === 'bump' ? (e.kind === 'puddle' || e.kind === 'pond' ? 'splash' : e.kind === 'gap' ? 'yip' : 'crunch') : SOUND_FOR[e.type];
   if (name) sound.play(name);
   if (e.type === 'bump') {
     const tip = { gumdrop: 'Jump the gumdrops!', tall: 'Tall one! Jump early, or jump twice', puddle: 'Jump the puddles!', lolly: 'Hold Duck for the lollipops!',
-      gumball: 'Gumballs roll at you: jump early!', marsh: 'Jump it low, duck it high!', pond: 'Big pond! Jump at the edge, or twice' }[e.kind];
+      gumball: 'Gumballs roll at you: jump early!', marsh: 'Jump it low, duck it high!', pond: 'Big pond! Jump at the edge, or twice', gap: 'Boing! Jump at the edge of a gap' }[e.kind];
     status(e.hearts === 1 ? `${tip} Last heart!` : tip, 1800);
   }
   if (e.type === 'golden') status('A golden egg! +5', 1400);
