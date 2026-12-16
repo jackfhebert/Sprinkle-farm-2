@@ -34,6 +34,7 @@ jobs:
           mkdir _site
           # Every top-level page (a hand-kept list once left cannon-lab.html out).
           cp *.html _site/
+          cp robots.txt sitemap.xml _site/
           cp -r js sounds _site/
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3

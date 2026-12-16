@@ -454,6 +454,7 @@ request.
 
 ```
 index.html           landing page
+robots.txt, sitemap.xml  for search engines (sprinkle.farm)
 play.html            the game
 v1.html              the original v1, rebuilt
 art-lab.html         art lab
