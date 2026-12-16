@@ -184,7 +184,13 @@ export function startDisaster(s, kind, now, rng = Math.random) {
     cross = { ...(s.cross ?? { played: 0, level: 0 }), offer: { island } };
     events.push({ type: 'cross', island });
   }
-  return { ...s, tiles, events, disasters, disaster, cannons, invaders, ants, rescue, dash, gum, choc, crawl, bounce, blocks, cross };
+  // The Soda Volcano: pop its fizzy bubbles instead (Fizz Pop, soda-lab.html).
+  let soda = s.soda;
+  if (kind === 'volcano') {
+    soda = { ...(s.soda ?? { played: 0, level: 0 }), offer: { island } };
+    events.push({ type: 'soda', island });
+  }
+  return { ...s, tiles, events, disasters, disaster, cannons, invaders, ants, rescue, dash, gum, choc, crawl, bounce, blocks, cross, soda };
 }
 
 /**
@@ -267,6 +273,16 @@ export function shooQuake(s) {
 export function shooSnail(s) {
   if (s.disaster?.kind !== 'snail') return s;
   return { ...s, disaster: null };
+}
+
+/**
+ * Yes, pop them: the Soda Volcano fizzles out and its sticky splashes are
+ * cleaned up (no banner, no bonus here: Fizz Pop pays its own).
+ */
+export function shooVolcano(s) {
+  const d = s.disaster;
+  if (d?.kind !== 'volcano') return s;
+  return { ...s, tiles: clearMess(s.tiles, messesOn(s.tiles, d.island, 'sticky')), disaster: null };
 }
 
 function shooSwarm(s, now, kind) {
@@ -360,6 +376,7 @@ function endDisaster(s, beaten, extra = {}) {
     bounce: d.kind === 'hail' && s.bounce?.offer ? { ...s.bounce, offer: null } : s.bounce,
     blocks: d.kind === 'quake' && s.blocks?.offer ? { ...s.blocks, offer: null } : s.blocks,
     cross: d.kind === 'snail' && s.cross?.offer ? { ...s.cross, offer: null } : s.cross,
+    soda: d.kind === 'volcano' && s.soda?.offer ? { ...s.soda, offer: null } : s.soda,
     disasters: { ...s.disasters, beaten: beatenCounts },
     events: [...s.events, { type: 'disasterOver', kind: d.kind, beaten, ...spotOf(d), ...extra }],
   };

@@ -19,7 +19,7 @@
 // in so tests can control time and chance. Things the UI should react to
 // (sounds, effects) are queued in `state.events`.
 import { ISLANDS, newFarm, grow, currentIsland, progressOf, setLayout, CLASSIC_ISLANDS } from '../farmgrowth.js';
-import { disasterTick, newDisasters, shooPirates, shooUfo, shooAnts, shooRobot, friendlyRobot, shooDino, shooBlob, shooFlood, shooCaterpillars, shooHail, shooQuake, shooSnail } from './disasters.js';
+import { disasterTick, newDisasters, shooPirates, shooUfo, shooAnts, shooRobot, friendlyRobot, shooDino, shooBlob, shooFlood, shooCaterpillars, shooHail, shooQuake, shooSnail, shooVolcano } from './disasters.js';
 import { moflinNear, moveMoflins, MOFLIN_MULT } from './moflins.js';
 export * from './moflins.js';
 import { newFactory, offerHarvest, factoryTick } from './factory.js';
@@ -188,6 +188,7 @@ export function newGame() {
     bounce: newBounce(), // Jawbreaker Bounce (breakout), offered by the Jawbreaker Hail (see "Jawbreaker Bounce" below)
     blocks: newBlocks(), // Sugar Blocks (falling blocks), offered by the Sugarquake (see "Sugar Blocks" below)
     cross: newCross(), // Snail Crossing (road crossing), offered by the Giant Hungry Snail (see "Snail Crossing" below)
+    soda: newSoda(), // Fizz Pop (bubble shooter), offered by the Soda Volcano (see "Fizz Pop" below)
     crawl: newCrawl(), // Caterpillar Crawl (a snake game), offered by the Hungry Caterpillars (see "Caterpillar Crawl" below)
     choc: newChoc(), // Choc Drop (catch the chocolate), offered by the Chocolate Flood (see "Choc Drop" below)
     rescue: newRescue(), // Robot Rescue (card programming), offered by the Gingerbread Robot (see "Robot Rescue" below)
@@ -1907,5 +1908,62 @@ export function finishCross(s, result) {
     cross: { ...d, offer: null, playing: null, played: (d.played ?? 0) + 1, level: next },
     disasters: { ...s.disasters, beaten },
     events: [...s.events, { type: 'crossReward', gold, won, stars: won ? Math.max(1, Math.min(3, result?.stars || 1)) : 0 }],
+  };
+}
+
+// ---- Fizz Pop --------------------------------------------------------------------------------
+// When the Soda Volcano erupts, a card offers Fizz Pop (soda-lab.html: a
+// bubble shooter, pop the volcano's fizzy bubbles three of a flavour at a
+// time, in a frame over the farm, which waits). Yes fizzles the volcano out
+// and cleans up its sticky splashes; Not now leaves it to pop by hand as
+// usual. A win pays gold by stars (tries left), counts as beating the
+// volcano, and opens the next level; running out of tries or leaving costs
+// nothing.
+
+/** How many levels Fizz Pop has. */
+export const SODA_LEVELS = 10;
+/** Reward: this many harvests of your current crop per star (1 to 3 for a win). */
+export const SODA_PER_STAR = 15;
+
+export function newSoda() {
+  return { played: 0, level: 0, offer: null };
+}
+
+/** The level this farm plays next: the first it hasn't finished yet (the last, once all are). */
+export const sodaLevel = (s) => Math.max(0, Math.min(SODA_LEVELS - 1, s.soda?.level ?? 0));
+
+export function acceptSoda(s, now) {
+  const offer = s.soda?.offer;
+  if (!offer) return s;
+  const s2 = shooVolcano(s);
+  return { ...s2, soda: { ...(s2.soda ?? newSoda()), offer: null, playing: { island: offer.island, at: now } } };
+}
+
+export function declineSoda(s) {
+  if (!s.soda?.offer) return s;
+  return { ...s, soda: { ...s.soda, offer: null } };
+}
+
+/** Gold for a Fizz Pop win: scales with the farm (your current crop and Plow). */
+export function sodaReward(s, { won = false, stars = 0 } = {}) {
+  if (!won) return 0;
+  const n = Math.max(1, Math.min(3, Math.floor(stars) || 1));
+  return Math.round(harvestValue(activeCrop(s), s.plowLevel) * SODA_PER_STAR * n);
+}
+
+/** Back from Fizz Pop. result: { won, stars, lives, level }. */
+export function finishSoda(s, result) {
+  const d = s.soda ?? newSoda();
+  const won = result?.won === true;
+  const gold = sodaReward(s, result ?? {});
+  const level = sodaLevel(s);
+  const next = won && (result?.level ?? level) >= level ? Math.min(SODA_LEVELS - 1, level + 1) : level;
+  const beaten = won ? { ...s.disasters.beaten, volcano: (s.disasters.beaten.volcano || 0) + 1 } : s.disasters.beaten;
+  return {
+    ...s,
+    gold: s.gold + gold,
+    soda: { ...d, offer: null, playing: null, played: (d.played ?? 0) + 1, level: next },
+    disasters: { ...s.disasters, beaten },
+    events: [...s.events, { type: 'sodaReward', gold, won, stars: won ? Math.max(1, Math.min(3, result?.stars || 1)) : 0 }],
   };
 }

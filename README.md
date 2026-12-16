@@ -313,6 +313,16 @@ Live at **https://jackfhebert.github.io/Sprinkle-farm-2/**, published from
   Hungry Snail asks "Help him?". Yes sends the snail off the farm and opens
   it over the farm at that farm's next level; a win pays 15 harvests per
   star.
+- **Fizz Pop** (`soda-lab.html`): a prototype bubble shooter. The Soda
+  Volcano flung fizzy bubbles everywhere: aim the little candy volcano with
+  the mouse (or arrow keys) and click to shoot, bouncing off the walls.
+  Three or more of a flavour pop, and bubbles left hanging drop. X or a
+  right click swaps in the next bubble; a big pop earns a fizz bomb. Rocks
+  only drop. Later levels have fewer aiming dots and the fizz rises after
+  missed shots; bubbles past the pink line cost one of 3 tries (the bottom
+  rows fizz away). Ten levels. On the farm, the Soda Volcano asks "Pop
+  them?". Yes cleans up its sticky splashes and opens it over the farm at
+  that farm's next level; a win pays 15 harvests per star.
 - **The Big Table** (`strike-lab.html`): helper strikes, as a haggle,
   Monkey Island style. Pick what to say from a short list of lines (never
   more than 4; some open a smaller list, and you can tap a helper to talk to
@@ -472,6 +482,7 @@ crawl-lab.html       Caterpillar Crawl (a snake game; the farm opens it too)
 bounce-lab.html      Jawbreaker Bounce (breakout; the farm opens it too)
 blocks-lab.html      Sugar Blocks (falling blocks; the farm opens it too)
 cross-lab.html       Snail Crossing (a road-crossing game; the farm opens it too)
+soda-lab.html        Fizz Pop (a bubble shooter; the farm opens it too)
 js/version.js        APP_VERSION, shown on screen
 js/analytics.js      counting plays with GoatCounter (no cookies, no names or
                      saves: page views, devices, bonus games started/won)
