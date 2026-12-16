@@ -521,7 +521,8 @@ export function createScene() {
     for (const o of things) {
       const p = project(o.x, o.y);
       if (!p) continue;
-      const u = o.s * z * shrink;
+      // Near the planet's edge things shrink a little, and never tower over the planet.
+      const u = Math.min(o.s * z * shrink * (0.45 + 0.55 * Math.cos(p.th)), Rp * 0.22 + 1e9 * (Rp > far * 1.05));
       const reach = u * TALL;
       if (p.x < -reach || p.x > W + reach || p.y < -reach || p.y > H + reach) continue;
       list.push({ o, p, u });
