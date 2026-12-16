@@ -155,6 +155,14 @@ Live at **https://jackfhebert.github.io/Sprinkle-farm-2/**, published from
   Candy Cannons over the farm, which waits, at that farm's level; "Not
   now" leaves the disaster as usual. A win pays 15 harvests of your
   current crop per star and opens the next level; losing costs nothing.
+- **Gumdrop Invaders** (`invaders-lab.html`): a prototype space-invaders
+  game against the Gumdrop UFO fleet. Hold on the screen and slide to run
+  (you fire while holding), or arrow keys and Space. Saucers march, step
+  down at the edges and drop jelly beans; cotton candy clouds give cover
+  and get nibbled away. Hit the Mothership for a power-up (triple spray,
+  rapid fire, gumball bubble). Pop them all to win; lose if they land or
+  three beans splat you. Four levels, unlocked one by one (`?all`,
+  `?level=2&play`). Not on the farm yet.
 - **The Big Table** (`strike-lab.html`): helper strikes, as a haggle,
   Monkey Island style. Pick what to say from a short list of lines (never
   more than 4; some open a smaller list, and you can tap a helper to talk to
@@ -303,6 +311,7 @@ fox-lab.html         Fox Round-Up prototype
 strike-lab.html      The Big Table (helper strike haggling; the farm opens it too)
 lights-on.html       Lights On! (the burglars' 3D bonus game; the farm opens it too)
 cannon-lab.html      Candy Cannons (artillery against the pirates; the farm opens it too)
+invaders-lab.html    Gumdrop Invaders prototype (space invaders against the UFO fleet)
 js/version.js        APP_VERSION, shown on screen
 js/game/             the game: rules.js (pure rules), save.js (autosave),
                      camera.js (pan/zoom maths), render.js (2.5D drawing
@@ -326,6 +335,8 @@ js/strikelab/        the Big Table: haggle.js (pure rules: dialog, offers
 js/cannonlab/        Candy Cannons: round.js (pure rules: heightmap
                      ground, shots, craters, rock candy, the pirates' aim),
                      scene.js (side-on drawing), main.js (the page)
+js/invaderslab/      Gumdrop Invaders: round.js (pure rules: the fleet,
+                     clouds, beans, mothership, power-ups), scene.js, main.js
 js/lightson/         Lights On!: round.js (pure rules), world.js (the 3D
                      farmyard, built from code with three.js), main.js
 js/vendor/           three.js (MIT), bundled and minified into one file

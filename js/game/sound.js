@@ -6,7 +6,7 @@
 
 const MAX_VOICES = 12;
 /** Minimum ms between two plays of the same sound, so crowds don't drone. */
-const THROTTLE = { harvest: 60, plow: 60, plant: 60, ready: 400, pop: 40, tick: 30, rip: 80, blast: 80, rustle: 120, crunch: 160, wind: 1500, thunder: 6000, whistle: 200, giggle: 300, boom: 90, splash: 90, crystal: 120 };
+const THROTTLE = { pew: 50, step: 40, harvest: 60, plow: 60, plant: 60, ready: 400, pop: 40, tick: 30, rip: 80, blast: 80, rustle: 120, crunch: 160, wind: 1500, thunder: 6000, whistle: 200, giggle: 300, boom: 90, splash: 90, crystal: 120 };
 
 export function createSound() {
   let ctx = null;
@@ -14,6 +14,7 @@ export function createSound() {
   let enabled = true;
   let voices = 0;
   let combo = 0, comboAt = 0;
+  let stepNote = 73; // the invaders' four-note march
   const last = {};
   // Recorded sounds (a page asks for them with useRecorded): the files for
   // each name, and once fetched and decoded, their buffers.
@@ -235,6 +236,11 @@ export function createSound() {
     boom: () => { noise({ dur: 0.5, freq: 420, q: 0.7, vol: 0.7, type: 'lowpass' }); tone(90, { dur: 0.35, vol: 0.45, slide: 0.5 }); noise({ at: 0.05, dur: 0.25, freq: 4000, q: 0.8, vol: 0.12, type: 'highpass' }); },
     splash: () => { noise({ dur: 0.35, freq: 1600, q: 0.6, vol: 0.3 }); tone(500, { dur: 0.12, vol: 0.12, slide: 0.5 }); },
     crystal: () => [1760, 2349, 2637, 3136].forEach((f, i) => tone(f, { at: i * 0.05, dur: 0.18, type: 'triangle', vol: 0.12 })),
+    // Gumdrop Invaders (invaders lab): a sprinkle zap, the fleet's marching
+    // step (low and soft), and the mothership's wobbly hum.
+    pew: () => tone(1500, { dur: 0.12, type: 'square', vol: 0.07, slide: 0.35 }),
+    step: () => tone(stepNote = stepNote === 98 ? 87 : stepNote === 87 ? 78 : stepNote === 78 ? 73 : 98, { dur: 0.09, type: 'triangle', vol: 0.32 }),
+    ufo: () => [0, 1, 2, 3].forEach((i) => tone(i % 2 ? 660 : 520, { at: i * 0.12, dur: 0.12, type: 'sine', vol: 0.12 })),
   };
 
   function play(name) {
