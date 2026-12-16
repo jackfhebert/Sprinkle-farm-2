@@ -298,6 +298,17 @@ Live at **https://jackfhebert.github.io/Sprinkle-farm-2/**, published from
   Touch buttons on phones and tablets. Ten levels. On the farm, the
   Sugarquake asks "Mend it?". Yes closes the cracks and opens it over the
   farm at that farm's next level; a win pays 15 harvests per star.
+- **Snail Crossing** (`cross-lab.html`): a prototype road-crossing game.
+  The Giant Hungry Snail would rather eat veggies than our candy: hop him
+  (arrow keys or WASD, swipe or tap on touch) over the candy-cart roads and
+  ride the floating cookies and gummy turtles (they dip under!) across the
+  syrup river to each vegetable in the garden at the top. A cart, the syrup
+  or riding off the edge costs one of 3 tries and sends him back to the
+  start (veggies eaten stay eaten). Stand still next to dropped candy for a
+  few seconds and he nibbles it up. Ten levels. On the farm, the Giant
+  Hungry Snail asks "Help him?". Yes sends the snail off the farm and opens
+  it over the farm at that farm's next level; a win pays 15 harvests per
+  star.
 - **The Big Table** (`strike-lab.html`): helper strikes, as a haggle,
   Monkey Island style. Pick what to say from a short list of lines (never
   more than 4; some open a smaller list, and you can tap a helper to talk to
@@ -455,6 +466,7 @@ choc-lab.html        Choc Drop (planks and pen lines steer a chocolate pour; the
 crawl-lab.html       Caterpillar Crawl (a snake game; the farm opens it too)
 bounce-lab.html      Jawbreaker Bounce (breakout; the farm opens it too)
 blocks-lab.html      Sugar Blocks (falling blocks; the farm opens it too)
+cross-lab.html       Snail Crossing (a road-crossing game; the farm opens it too)
 js/version.js        APP_VERSION, shown on screen
 js/game/             the game: rules.js (pure rules), save.js (autosave),
                      camera.js (pan/zoom maths), render.js (2.5D drawing

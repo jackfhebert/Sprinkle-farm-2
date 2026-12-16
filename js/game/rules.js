@@ -19,7 +19,7 @@
 // in so tests can control time and chance. Things the UI should react to
 // (sounds, effects) are queued in `state.events`.
 import { ISLANDS, newFarm, grow, currentIsland, progressOf, setLayout, CLASSIC_ISLANDS } from '../farmgrowth.js';
-import { disasterTick, newDisasters, shooPirates, shooUfo, shooAnts, shooRobot, friendlyRobot, shooDino, shooBlob, shooFlood, shooCaterpillars, shooHail, shooQuake } from './disasters.js';
+import { disasterTick, newDisasters, shooPirates, shooUfo, shooAnts, shooRobot, friendlyRobot, shooDino, shooBlob, shooFlood, shooCaterpillars, shooHail, shooQuake, shooSnail } from './disasters.js';
 import { moflinNear, moveMoflins, MOFLIN_MULT } from './moflins.js';
 export * from './moflins.js';
 import { newFactory, offerHarvest, factoryTick } from './factory.js';
@@ -187,6 +187,7 @@ export function newGame() {
     gum: newGum(), // Gum Roll (roll up a planet), offered by the Bubblegum Blob (see "Gum Roll" below)
     bounce: newBounce(), // Jawbreaker Bounce (breakout), offered by the Jawbreaker Hail (see "Jawbreaker Bounce" below)
     blocks: newBlocks(), // Sugar Blocks (falling blocks), offered by the Sugarquake (see "Sugar Blocks" below)
+    cross: newCross(), // Snail Crossing (road crossing), offered by the Giant Hungry Snail (see "Snail Crossing" below)
     crawl: newCrawl(), // Caterpillar Crawl (a snake game), offered by the Hungry Caterpillars (see "Caterpillar Crawl" below)
     choc: newChoc(), // Choc Drop (catch the chocolate), offered by the Chocolate Flood (see "Choc Drop" below)
     rescue: newRescue(), // Robot Rescue (card programming), offered by the Gingerbread Robot (see "Robot Rescue" below)
@@ -1849,5 +1850,62 @@ export function finishBlocks(s, result) {
     blocks: { ...d, offer: null, playing: null, played: (d.played ?? 0) + 1, level: next },
     disasters: { ...s.disasters, beaten },
     events: [...s.events, { type: 'blocksReward', gold, won, stars: won ? Math.max(1, Math.min(3, result?.stars || 1)) : 0 }],
+  };
+}
+
+// ---- Snail Crossing ----------------------------------------------------------------------------
+// When the Giant Hungry Snail turns up, a card offers Snail Crossing
+// (cross-lab.html: a road-crossing game, hop the snail over the candy-cart
+// roads and the syrup river to a veggie garden, in a frame over the farm,
+// which waits). Yes sends the snail off to eat veggies instead of our crops;
+// Not now leaves it to feed with lettuce as usual. A win pays gold by stars
+// (tries left), counts as beating the snail, and opens the next level;
+// running out of tries or leaving costs nothing.
+
+/** How many levels Snail Crossing has. */
+export const CROSS_LEVELS = 10;
+/** Reward: this many harvests of your current crop per star (1 to 3 for a win). */
+export const CROSS_PER_STAR = 15;
+
+export function newCross() {
+  return { played: 0, level: 0, offer: null };
+}
+
+/** The level this farm plays next: the first it hasn't finished yet (the last, once all are). */
+export const crossLevel = (s) => Math.max(0, Math.min(CROSS_LEVELS - 1, s.cross?.level ?? 0));
+
+export function acceptCross(s, now) {
+  const offer = s.cross?.offer;
+  if (!offer) return s;
+  const s2 = shooSnail(s);
+  return { ...s2, cross: { ...(s2.cross ?? newCross()), offer: null, playing: { island: offer.island, at: now } } };
+}
+
+export function declineCross(s) {
+  if (!s.cross?.offer) return s;
+  return { ...s, cross: { ...s.cross, offer: null } };
+}
+
+/** Gold for a Snail Crossing win: scales with the farm (your current crop and Plow). */
+export function crossReward(s, { won = false, stars = 0 } = {}) {
+  if (!won) return 0;
+  const n = Math.max(1, Math.min(3, Math.floor(stars) || 1));
+  return Math.round(harvestValue(activeCrop(s), s.plowLevel) * CROSS_PER_STAR * n);
+}
+
+/** Back from Snail Crossing. result: { won, stars, lives, level }. */
+export function finishCross(s, result) {
+  const d = s.cross ?? newCross();
+  const won = result?.won === true;
+  const gold = crossReward(s, result ?? {});
+  const level = crossLevel(s);
+  const next = won && (result?.level ?? level) >= level ? Math.min(CROSS_LEVELS - 1, level + 1) : level;
+  const beaten = won ? { ...s.disasters.beaten, snail: (s.disasters.beaten.snail || 0) + 1 } : s.disasters.beaten;
+  return {
+    ...s,
+    gold: s.gold + gold,
+    cross: { ...d, offer: null, playing: null, played: (d.played ?? 0) + 1, level: next },
+    disasters: { ...s.disasters, beaten },
+    events: [...s.events, { type: 'crossReward', gold, won, stars: won ? Math.max(1, Math.min(3, result?.stars || 1)) : 0 }],
   };
 }

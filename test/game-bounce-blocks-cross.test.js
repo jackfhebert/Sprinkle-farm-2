@@ -4,6 +4,7 @@ import * as G from '../js/game/rules.js';
 import { serialize, deserialize } from '../js/game/save.js';
 import { LEVELS as BOUNCE } from '../js/bouncelab/round.js';
 import { LEVELS as BLOCKS } from '../js/blockslab/round.js';
+import { LEVELS as CROSS } from '../js/crosslab/round.js';
 
 const T0 = new Date(2026, 0, 5, 9).getTime();
 
@@ -19,6 +20,7 @@ function cropFarm() {
 const GAMES = [
   { name: 'Jawbreaker Bounce', key: 'bounce', kind: 'hail', N: G.BOUNCE_LEVELS, levels: BOUNCE, PER: G.BOUNCE_PER_STAR, accept: G.acceptBounce, decline: G.declineBounce, finish: G.finishBounce, level: G.bounceLevel },
   { name: 'Sugar Blocks', key: 'blocks', kind: 'quake', N: G.BLOCKS_LEVELS, levels: BLOCKS, PER: G.BLOCKS_PER_STAR, accept: G.acceptBlocks, decline: G.declineBlocks, finish: G.finishBlocks, level: G.blocksLevel },
+  { name: 'Snail Crossing', key: 'cross', kind: 'snail', N: G.CROSS_LEVELS, levels: CROSS, PER: G.CROSS_PER_STAR, accept: G.acceptCross, decline: G.declineCross, finish: G.finishCross, level: G.crossLevel },
 ];
 
 for (const g of GAMES) {

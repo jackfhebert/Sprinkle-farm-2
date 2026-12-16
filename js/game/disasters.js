@@ -178,7 +178,13 @@ export function startDisaster(s, kind, now, rng = Math.random) {
     blocks = { ...(s.blocks ?? { played: 0, level: 0 }), offer: { island } };
     events.push({ type: 'blocks', island });
   }
-  return { ...s, tiles, events, disasters, disaster, cannons, invaders, ants, rescue, dash, gum, choc, crawl, bounce, blocks };
+  // The Giant Hungry Snail: hop it across to a veggie garden instead (Snail Crossing, cross-lab.html).
+  let cross = s.cross;
+  if (kind === 'snail') {
+    cross = { ...(s.cross ?? { played: 0, level: 0 }), offer: { island } };
+    events.push({ type: 'cross', island });
+  }
+  return { ...s, tiles, events, disasters, disaster, cannons, invaders, ants, rescue, dash, gum, choc, crawl, bounce, blocks, cross };
 }
 
 /**
@@ -252,6 +258,15 @@ export function shooQuake(s) {
   const tiles = { ...s.tiles };
   for (const k of d.cracks) if (tiles[k]?.crack) tiles[k] = { x: tiles[k].x, y: tiles[k].y, type: TILE.GRASS };
   return { ...s, tiles, disaster: null };
+}
+
+/**
+ * Yes, help him across: the Giant Hungry Snail goes off to eat veggies
+ * instead (no banner, no bonus here: Snail Crossing pays its own).
+ */
+export function shooSnail(s) {
+  if (s.disaster?.kind !== 'snail') return s;
+  return { ...s, disaster: null };
 }
 
 function shooSwarm(s, now, kind) {
@@ -344,6 +359,7 @@ function endDisaster(s, beaten, extra = {}) {
     crawl: d.kind === 'caterpillars' && s.crawl?.offer ? { ...s.crawl, offer: null } : s.crawl,
     bounce: d.kind === 'hail' && s.bounce?.offer ? { ...s.bounce, offer: null } : s.bounce,
     blocks: d.kind === 'quake' && s.blocks?.offer ? { ...s.blocks, offer: null } : s.blocks,
+    cross: d.kind === 'snail' && s.cross?.offer ? { ...s.cross, offer: null } : s.cross,
     disasters: { ...s.disasters, beaten: beatenCounts },
     events: [...s.events, { type: 'disasterOver', kind: d.kind, beaten, ...spotOf(d), ...extra }],
   };

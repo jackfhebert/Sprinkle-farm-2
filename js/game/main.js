@@ -16,6 +16,7 @@ import { drawMould, drawWafer, drawSpout, drawDrops } from '../choclab/scene.js'
 import { drawSegment, drawLeaf, drawButterfly } from '../crawllab/scene.js';
 import { drawBrick, drawPaddle, drawJawbreaker } from '../bouncelab/scene.js';
 import { drawBlock } from '../blockslab/scene.js';
+import { drawCrossSnail, drawVeg } from '../crosslab/scene.js';
 import { walkTo } from './farmer.js';
 import { fmt } from './format.js';
 import { ISLANDS } from '../farmgrowth.js';
@@ -170,7 +171,7 @@ factoryPanel.refresh();
 let readyCount = 0;
 let tickN = 0;
 setInterval(() => {
-  if (document.hidden || roundupOpen || strikeOpen || lightsOpen || cannonsOpen || invadersOpen || antsOpen || rescueOpen || dashOpen || gumOpen || chocOpen || crawlOpen || bounceOpen || blocksOpen) return; // the farm waits while a bonus game is open over it
+  if (document.hidden || roundupOpen || strikeOpen || lightsOpen || cannonsOpen || invadersOpen || antsOpen || rescueOpen || dashOpen || gumOpen || chocOpen || crawlOpen || bounceOpen || blocksOpen || crossOpen) return; // the farm waits while a bonus game is open over it
   set(G.tick(game, Date.now()));
   factoryPanel.ticked();
   // A tiny twinkle when crops become ready (rate-limited in the sound module).
@@ -311,6 +312,19 @@ function handleEvent(e) {
         sound.play('fanfare');
       } else {
         showBanner('The ground settled down', 'Nothing lost. Try again next quake!');
+      }
+      persist();
+      break;
+    case 'cross':
+      showCrossOffer(e.island);
+      break;
+    case 'crossReward':
+      if (e.won) {
+        showBanner(e.stars === 3 ? "He's full of veggies!" : 'The snail ate his veggies!', `${'★'.repeat(e.stars)} · +${fmt(e.gold)} gold`);
+        burstConfetti(ui.confetti, W, H, now, reduced ? 40 : 120);
+        sound.play('fanfare');
+      } else {
+        showBanner('The snail slid off home', 'Nothing lost. Try again next time he comes!');
       }
       persist();
       break;
@@ -463,6 +477,7 @@ function handleEvent(e) {
       if (e.kind === 'caterpillars') hideCrawlOffer();
       if (e.kind === 'hail') hideBounceOffer();
       if (e.kind === 'quake') hideBlocksOffer();
+      if (e.kind === 'snail') hideCrossOffer();
       const name = G.DISASTER_NAMES[e.kind];
       if (e.beaten) {
         const sub = {
@@ -1138,6 +1153,61 @@ function answerBlocks(yes) {
 $('blocksYes').onclick = () => answerBlocks(true);
 $('blocksNo').onclick = () => answerBlocks(false);
 
+// ---- Snail Crossing -----------------------------------------------------------------------------
+// When the Giant Hungry Snail turns up, a card offers to hop him across to a
+// veggie garden (Snail Crossing, in a frame over the farm, which waits), so
+// he leaves our candy alone. "Not now" leaves the disaster to play out as
+// usual; the card goes when the disaster does.
+
+let crossOpen = false;
+let crossTimer = 0;
+
+function showCrossOffer(island) {
+  const name = ISLANDS[island]?.shape.name ?? 'your';
+  $('crossSub').textContent = `A giant snail on ${name} island! Help him across to the veggie garden, so he leaves our candy alone?`;
+  $('crossOffer').hidden = false;
+  $('crossOffer').dataset.island = name;
+  const art = $('crossArt').getContext('2d');
+  if (art) {
+    art.clearRect(0, 0, 168, 120);
+    drawVeg(art, 128, 58, 54, 'carrot', 0);
+    drawVeg(art, 140, 92, 34, 'lettuce', 0);
+    drawCrossSnail(art, 62, 56, 90, 0, { face: 1, happy: true });
+  }
+  let nudges = 0;
+  clearInterval(crossTimer);
+  crossTimer = setInterval(() => {
+    const card = $('crossOffer');
+    if (card.hidden) return clearInterval(crossTimer);
+    card.classList.remove('nudge');
+    void card.offsetWidth;
+    card.classList.add('nudge');
+    if (nudges++ < NUDGE_YIPS) sound.play('pop');
+  }, NUDGE_MS);
+}
+
+function hideCrossOffer() {
+  clearInterval(crossTimer);
+  $('crossOffer').hidden = true;
+}
+
+function answerCross(yes) {
+  const card = $('crossOffer');
+  if (card.hidden) return;
+  hideCrossOffer();
+  if (!yes || !game.cross?.offer) return set(G.declineCross(game));
+  set(G.acceptCross(game, Date.now()));
+  persist();
+  crossOpen = true;
+  rFrame.title = 'Snail Crossing';
+  rFrame.style.background = '#6cb64d';
+  rFrame.src = `cross-lab.html?embed=1&level=${G.crossLevel(game)}&island=${encodeURIComponent(card.dataset.island)}`;
+  rFrame.hidden = false;
+  rFrame.focus();
+}
+$('crossYes').onclick = () => answerCross(true);
+$('crossNo').onclick = () => answerCross(false);
+
 // ---- Caterpillar Crawl --------------------------------------------------------------------------
 // When Hungry Caterpillars turn up, a card offers to steer one to the
 // leaves (Caterpillar Crawl, in a frame over the farm, which waits). "Not
@@ -1201,7 +1271,7 @@ let strikeOpen = false;
 
 function showStrike() {
   const n = G.striking(game).length;
-  if (!$('roundupOffer').hidden || !$('lightsOffer').hidden || !$('cannonsOffer').hidden || !$('invadersOffer').hidden || !$('antsOffer').hidden || !$('rescueOffer').hidden || !$('dashOffer').hidden || !$('gumOffer').hidden || !$('chocOffer').hidden || !$('crawlOffer').hidden || !$('bounceOffer').hidden || !$('blocksOffer').hidden || strikeOpen || roundupOpen || lightsOpen || cannonsOpen || invadersOpen || antsOpen || rescueOpen || dashOpen || gumOpen || chocOpen || crawlOpen || bounceOpen || blocksOpen) return; // the badge will do
+  if (!$('roundupOffer').hidden || !$('lightsOffer').hidden || !$('cannonsOffer').hidden || !$('invadersOffer').hidden || !$('antsOffer').hidden || !$('rescueOffer').hidden || !$('dashOffer').hidden || !$('gumOffer').hidden || !$('chocOffer').hidden || !$('crawlOffer').hidden || !$('bounceOffer').hidden || !$('blocksOffer').hidden || !$('crossOffer').hidden || strikeOpen || roundupOpen || lightsOpen || cannonsOpen || invadersOpen || antsOpen || rescueOpen || dashOpen || gumOpen || chocOpen || crawlOpen || bounceOpen || blocksOpen || crossOpen) return; // the badge will do
   $('strikeSub').textContent = `${n} helpers put down their tools. They want to talk!`;
   $('strikeOffer').hidden = false;
   const art = $('strikeArt').getContext('2d');
@@ -1215,7 +1285,7 @@ function showStrike() {
 function openTable() {
   $('strikeOffer').hidden = true;
   renderHud();
-  if (!G.striking(game).length || roundupOpen || strikeOpen || lightsOpen || cannonsOpen || invadersOpen || antsOpen || rescueOpen || dashOpen || gumOpen || chocOpen || crawlOpen || bounceOpen || blocksOpen) return;
+  if (!G.striking(game).length || roundupOpen || strikeOpen || lightsOpen || cannonsOpen || invadersOpen || antsOpen || rescueOpen || dashOpen || gumOpen || chocOpen || crawlOpen || bounceOpen || blocksOpen || crossOpen) return;
   persist();
   strikeOpen = true;
   rFrame.title = 'The Big Table';
@@ -1254,6 +1324,12 @@ window.addEventListener('message', (e) => {
     bounceOpen = false;
     closeFrame();
     set(G.finishBounce(game, e.data));
+    return;
+  }
+  if (crossOpen && e.data?.type === 'cross-done') {
+    crossOpen = false;
+    closeFrame();
+    set(G.finishCross(game, e.data));
     return;
   }
   if (blocksOpen && e.data?.type === 'blocks-done') {
