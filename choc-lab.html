@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Choc Drop (prototype)</title>
+<meta name="description" content="A prototype Sprinkle Farm mini-game: the chocolate fountain is leaking! Place wafer planks and draw candy walls so the chocolate pours into the mould, not onto the crops.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@400;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:#7cc6ff;color:#3a1d2e;font:16px/1.4 Nunito,system-ui,sans-serif;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+button,a{font:inherit;color:inherit}
+#field{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+[hidden]{display:none!important}
+.glass{background:rgba(255,248,236,.93);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:0 6px 18px rgba(60,40,20,.22)}
+
+.hud{position:absolute;inset:0 0 auto 0;padding:10px 12px;display:flex;justify-content:space-between;align-items:flex-start;gap:10px;pointer-events:none}
+.stats{display:flex;gap:14px;align-items:center;padding:8px 16px;border-radius:20px}
+.stat{display:grid;justify-items:center;line-height:1}
+.stat b{font:800 24px/1 "Baloo 2",system-ui,sans-serif;color:#b8701f}
+.stat small{font:800 11px/1.2 Nunito,system-ui,sans-serif;color:#8a5a6a;letter-spacing:.4px}
+.mid{display:grid;justify-items:center;gap:4px;padding:8px 18px;border-radius:20px;text-align:center;min-width:min(320px,40vw)}
+.mid .lvl{font:800 20px/1 "Baloo 2",system-ui,sans-serif;color:#7a4528}
+.bar{position:relative;width:100%;height:12px;border-radius:999px;background:#f1dfc6;box-shadow:inset 0 2px 3px rgba(90,50,20,.18)}
+.bar span{position:absolute;inset:0 auto 0 0;border-radius:999px;background:linear-gradient(90deg,#b6e85a,#6fe0b4)}
+.bar em{position:absolute;top:50%;transform:translate(-50%,-50%);font-style:normal;font-size:18px;line-height:1}
+.bar .flag{right:-6px;left:auto;transform:translateY(-60%)}
+.right{display:flex;gap:8px;align-items:center}
+.round{width:46px;height:46px;border-radius:50%;border:0;display:grid;place-items:center;cursor:pointer;pointer-events:auto;text-decoration:none}
+.round svg{width:22px;height:22px;fill:none;stroke:#7a3b55;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+#soundBtn.off .on,#soundBtn:not(.off) .mute{display:none}
+.status{position:absolute;left:50%;top:84px;transform:translateX(-50%);padding:8px 16px;border-radius:999px;background:rgba(58,29,46,.75);color:#fff3d6;font-weight:800;white-space:nowrap;pointer-events:none;transition:opacity .4s;z-index:2}
+.status.fade{opacity:0}
+.tapgo{position:absolute;left:50%;top:42%;transform:translate(-50%,-50%);font:800 34px/1 "Baloo 2",system-ui,sans-serif;color:#fff;text-shadow:0 3px 0 #7a4528,0 0 18px rgba(122,69,40,.5);pointer-events:none;animation:throb 1s ease-in-out infinite}
+@keyframes throb{50%{transform:translate(-50%,-50%) scale(1.08)}}
+
+
+.overlay{position:absolute;inset:0;display:grid;place-items:center;padding:16px;pointer-events:none;background:rgba(58,40,20,.22);z-index:3}
+.panel{pointer-events:auto;max-width:600px;width:100%;text-align:center;padding:24px 26px 22px;border-radius:28px;background:rgba(255,248,236,.96);box-shadow:0 20px 50px rgba(60,40,20,.35);animation:pop .45s cubic-bezier(.2,1.6,.4,1);max-height:calc(100vh - 32px);overflow-y:auto}
+.panel h1{margin:0 0 6px;font:800 40px/1.05 "Baloo 2",system-ui,sans-serif;color:#3f9a45}
+.panel p{margin:6px 0;color:#6b3a4c;font-weight:700}
+.panel ul{list-style:none;margin:12px 0 4px;padding:0;text-align:left;display:grid;gap:6px}
+.panel li{background:#fff;border-radius:14px;padding:8px 12px;font-weight:700;color:#5a2e40}
+.panel li b{color:#d9466f}
+.levels{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:14px 0 2px}
+.lv{border:0;border-radius:16px;padding:8px 4px;background:#fff;cursor:pointer;box-shadow:0 4px 0 #e3c9a8;text-align:center}
+.lv b{display:block;font:800 17px/1.1 "Baloo 2",system-ui,sans-serif;color:#5a2e40}
+.lv span{display:block;font-weight:700;font-size:11px;line-height:1.15;color:#8a5a6a;min-height:26px}
+.lv .stars{color:#f5a623;letter-spacing:1px;font-size:13px}
+.lv.endless{background:linear-gradient(180deg,#fff6d8,#ffe6a8)}
+.lv:disabled{opacity:.45;cursor:default}
+.lv:not(:disabled):hover{background:#fff4e2}
+.big{margin-top:14px;border:0;border-radius:999px;padding:13px 30px;font:800 21px/1 "Baloo 2",system-ui,sans-serif;color:#fff;background:linear-gradient(180deg,#8be08b,#4cbf5a);box-shadow:0 6px 0 #2f8f3c;cursor:pointer}
+.big.alt{background:linear-gradient(180deg,#e9b37a,#c9844a);box-shadow:0 6px 0 #8e5a2c}
+.endstars{font-size:44px;letter-spacing:6px;color:#f5a623;margin:4px 0}
+.endstars i{font-style:normal;color:#e9d3db}
+.hint{position:absolute;left:50%;bottom:max(16px,env(safe-area-inset-bottom));transform:translateX(-50%);padding:8px 16px;border-radius:999px;background:rgba(58,29,46,.6);color:#fff3d6;font-weight:800;white-space:nowrap;pointer-events:none;transition:opacity .6s}
+.hint.fade{opacity:0}
+.lab{position:absolute;right:14px;top:62px;font-size:11px;font-weight:700;color:rgba(255,255,255,.9);pointer-events:none}
+body.embedded .lab{display:none}
+@keyframes pop{from{transform:scale(.85);opacity:0}to{transform:none;opacity:1}}
+@media (max-width:560px){.hud{padding:8px;gap:6px}.stats{gap:10px;padding:6px 10px;border-radius:16px}.stat b{font-size:19px}.stat small{font-size:9px}.hearts{font-size:16px}.mid{padding:6px 10px;border-radius:16px;min-width:0;flex:1}.mid .lvl{font-size:14px}.right{gap:4px;flex-wrap:wrap;justify-content:flex-end;max-width:84px}.round{width:38px;height:38px}.round svg{width:18px;height:18px}.status{top:78px;font-size:13px}.lab{display:none}.levels{grid-template-columns:repeat(2,1fr)}}
+@media (prefers-reduced-motion:reduce){.panel,.tapgo{animation:none}}
+
+.tools{position:absolute;left:50%;bottom:max(10px,env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;gap:8px;align-items:center;padding:8px 10px;border-radius:24px;z-index:1;max-width:calc(100vw - 16px);flex-wrap:wrap;justify-content:center}
+.tool{border:0;border-radius:16px;padding:8px 12px;min-height:46px;display:flex;gap:6px;align-items:center;background:#fff;box-shadow:0 3px 0 #e3c9a8;cursor:pointer;font-weight:800;color:#5a2e40}
+.tool:disabled{opacity:.4;cursor:default}
+.tool.on{background:#ffe6a8;box-shadow:0 3px 0 #e0954a,inset 0 0 0 2px #e0954a}
+.tool small{font-weight:700;color:#8a5a6a}
+.tool .em{font-size:20px;line-height:1}
+.ink{width:54px;height:8px;border-radius:999px;background:#f1dfc6;overflow:hidden}
+.ink span{display:block;height:100%;background:#ff6f9c}
+.pour{border:0;border-radius:999px;padding:10px 24px;min-height:46px;font:800 22px/1 "Baloo 2",system-ui,sans-serif;color:#fff;background:linear-gradient(180deg,#b87a4f,#7a4528);box-shadow:0 5px 0 #4a2617;cursor:pointer}
+.pour:disabled{opacity:.5;cursor:default}
+.keys{font-size:13px}
+.keys kbd{display:inline-block;min-width:20px;padding:1px 6px;border-radius:6px;background:#fff;box-shadow:0 2px 0 #e3c9a8;font:800 12px/1.4 Nunito,system-ui,sans-serif;color:#5a2e40}
+@media (max-width:560px){.tool{padding:6px 8px;min-height:40px}.tool small{display:none}.pour{font-size:18px;padding:8px 16px}}
+</style>
+</head>
+<body>
+<canvas id="field" aria-label="A leaky chocolate fountain above a row of crops. Place wafer planks and draw candy walls so the chocolate pours into the mould."></canvas>
+
+<div class="hud">
+  <div class="stats glass">
+    <div class="stat" title="Chocolate in the mould"><b id="savedNum">0%</b><small>IN MOULD</small></div>
+    <div class="stat" title="Stars to get"><b id="starNum">☆☆☆</b><small>STARS</small></div>
+  </div>
+  <div class="mid glass">
+    <div class="lvl" id="lvlName">First Pour</div>
+    <div class="bar" id="bar"><span id="barFill"></span></div>
+  </div>
+  <div class="right">
+    <button class="round glass" id="helpBtn" aria-label="Levels and how to play" title="Levels">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M9.3 9.2a2.8 2.8 0 1 1 3.9 2.6c-.7.3-1.2 1-1.2 1.8v.6"/><path d="M12 17.4v.1"/></svg>
+    </button>
+    <button class="round glass" id="soundBtn" aria-label="Sound on or off" aria-pressed="true">
+      <svg class="on" viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>
+      <svg class="mute" viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="m22 9-6 6M16 9l6 6"/></svg>
+    </button>
+    <a class="round glass" id="homeBtn" href="play.html" aria-label="Back to the farm" title="Back to the farm">
+      <svg viewBox="0 0 24 24"><path d="M3 11 12 4l9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></svg>
+    </a>
+  </div>
+</div>
+<div class="lab">Prototype · <span id="ver"></span></div>
+<div class="status fade" id="status"></div>
+
+<div class="tools glass" id="tools">
+  <button class="tool" id="plankBtn" type="button" title="Wafer plank: click the board to put one down"><span class="em">🧇</span>Plank <small id="plankLeft">1 left</small></button>
+  <button class="tool" id="penBtn" type="button" title="Candy pen (P): drag to draw a wall"><span class="em">✏️</span>Pen <span class="ink"><span id="inkFill"></span></span></button>
+  <button class="tool" id="leftBtn" type="button" title="Tilt left (Q or mouse wheel)" aria-label="Tilt left"><span class="em">↺</span></button>
+  <button class="tool" id="rightBtn" type="button" title="Tilt right (E or mouse wheel)" aria-label="Tilt right"><span class="em">↻</span></button>
+  <button class="tool" id="binBtn" type="button" title="Take it away (Delete or right-click)" aria-label="Take it away"><span class="em">🗑️</span></button>
+  <button class="tool" id="undoBtn" type="button" title="Undo (Z)" aria-label="Undo"><span class="em">↶</span></button>
+  <button class="tool" id="hintBtn" type="button" title="Show me a way that works"><span class="em">💡</span>Show me</button>
+  <button class="pour" id="pourBtn" type="button" title="Pour! (Space)">Pour!</button>
+</div>
+
+<div class="overlay" id="intro">
+  <div class="panel" role="dialog" aria-labelledby="introTitle">
+    <h1 id="introTitle">Choc Drop!</h1>
+    <p>The chocolate fountain is leaking! Catch the chocolate in the mould before it lands on the crops.</p>
+    <ul>
+      <li>🧇 <b>Click</b> to put down a wafer plank. <b>Drag</b> it to move it.</li>
+      <li>↻ <b>Scroll the mouse wheel</b> (or <b>Q</b> and <b>E</b>, or the yellow knobs) to tilt it.</li>
+      <li>✏️ Some levels have a <b>candy pen</b>: drag to draw a wall.</li>
+      <li>🍫 Press <b>Pour!</b> (or <b>Space</b>). Not quite? Move things and pour again.</li>
+    </ul>
+    <p class="keys"><kbd>Space</kbd> pour · <kbd>R</kbd> try again · <kbd>Z</kbd> undo · <kbd>Delete</kbd> take away · <kbd>P</kbd> pen</p>
+    <div class="levels" id="levels"></div>
+    <button class="big" id="startBtn" type="button" hidden>Let's go!</button>
+  </div>
+</div>
+
+<div class="overlay" id="end" hidden>
+  <div class="panel">
+    <h1 id="endTitle">Yum!</h1>
+    <div class="endstars" id="endStars"></div>
+    <p id="endLine"></p>
+    <button class="big alt" id="levelsBtn" type="button">Levels</button>
+    <button class="big alt" id="againBtn" type="button">Move pieces</button>
+    <button class="big" id="nextBtn" type="button">Next</button>
+    <button class="big" id="toFarmBtn" type="button" hidden>Back to the farm</button>
+  </div>
+</div>
+
+<script type="module" src="js/choclab/main.js"></script>
+</body>
+</html>

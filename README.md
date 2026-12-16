@@ -241,6 +241,18 @@ Live at **https://jackfhebert.github.io/Sprinkle-farm-2/**, published from
   disaster as usual. Reaching the level's size pays 15 harvests of your
   current crop per star, counts as beating the blob, and opens the next
   level; leaving early costs nothing.
+- **Choc Drop** (`choc-lab.html`): a prototype physics puzzle. The
+  chocolate fountain is leaking onto the crops! Before it pours, click to
+  put down wafer planks, drag them, tilt them with the mouse wheel (or Q/E,
+  or the yellow knobs on touch), and on some levels draw a wall with the
+  candy pen. Then pour (Space): the chocolate is hundreds of little drops
+  that run, pile up and slosh. Stars for how much lands in the mould (40%,
+  65%, 85%); nothing is lost, so move things and pour again (R). Ten
+  levels: planks, a pen bridge, a marshmallow, a fan, a pipe, two leaks,
+  milk and white chocolate with their own moulds, a spinning lolly, and
+  everything at once. "Show me" puts down a way that works (the tests
+  check every level's hint gets 3 stars). `?all` unlocks every level,
+  `?level=3&play` jumps straight in.
 - **The Big Table** (`strike-lab.html`): helper strikes, as a haggle,
   Monkey Island style. Pick what to say from a short list of lines (never
   more than 4; some open a smaller list, and you can tap a helper to talk to
@@ -394,6 +406,7 @@ ants-lab.html        Sugar Ants (tower defense against the ants; the farm opens 
 robot-lab.html       Robot Rescue (card programming against the robot; the farm opens it too)
 dino-lab.html        Dino Dash (a runner with the baby dino; the farm opens it too)
 gum-lab.html         Gum Roll (roll up candy, then the planet; the farm opens it too)
+choc-lab.html        Choc Drop (planks and pen lines steer a chocolate pour)
 js/version.js        APP_VERSION, shown on screen
 js/game/             the game: rules.js (pure rules), save.js (autosave),
                      camera.js (pan/zoom maths), render.js (2.5D drawing
