@@ -1,0 +1,84 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import * as G from '../js/game/rules.js';
+import { serialize, deserialize } from '../js/game/save.js';
+import { LEVELS as BOUNCE } from '../js/bouncelab/round.js';
+import { LEVELS as BLOCKS } from '../js/blockslab/round.js';
+
+const T0 = new Date(2026, 0, 5, 9).getTime();
+
+function cropFarm() {
+  const s = G.newGame();
+  const tiles = {};
+  Object.values(s.tiles).forEach((t) => {
+    tiles[G.key(t.x, t.y)] = { x: t.x, y: t.y, type: G.TILE.PLANTED, cropType: 'SPRINKLE_TREE', plantedAt: T0 };
+  });
+  return { ...s, tiles, events: [] };
+}
+
+const GAMES = [
+  { name: 'Jawbreaker Bounce', key: 'bounce', kind: 'hail', N: G.BOUNCE_LEVELS, levels: BOUNCE, PER: G.BOUNCE_PER_STAR, accept: G.acceptBounce, decline: G.declineBounce, finish: G.finishBounce, level: G.bounceLevel },
+  { name: 'Sugar Blocks', key: 'blocks', kind: 'quake', N: G.BLOCKS_LEVELS, levels: BLOCKS, PER: G.BLOCKS_PER_STAR, accept: G.acceptBlocks, decline: G.declineBlocks, finish: G.finishBlocks, level: G.blocksLevel },
+];
+
+for (const g of GAMES) {
+  test(`${g.name} has as many levels as the farm thinks it has`, () => {
+    assert.equal(g.N, g.levels.length);
+  });
+
+  test(`${g.name}: its disaster comes with the offer; others don't`, () => {
+    const s = G.startDisaster(cropFarm(), g.kind, T0, () => 0.5);
+    assert.ok(s.events.some((e) => e.type === g.key));
+    assert.ok(s[g.key].offer);
+    const u = G.startDisaster(cropFarm(), 'dino', T0, () => 0.5);
+    assert.ok(!u.events.some((e) => e.type === g.key));
+    assert.equal(u[g.key].offer, null);
+  });
+
+  test(`${g.name}: not now leaves the disaster; the offer goes when it does`, () => {
+    const s = g.decline(G.startDisaster(cropFarm(), g.kind, T0, () => 0.5));
+    assert.equal(s[g.key].offer, null);
+    assert.equal(s.disaster.kind, g.kind);
+    let t = G.startDisaster(cropFarm(), g.kind, T0, () => 0.5);
+    for (let i = 0; i < 40000 && t.disaster; i++) t = G.tick(t, T0 + i * 100, () => 0.5);
+    assert.equal(t.disaster, null);
+    assert.equal(t[g.key].offer, null);
+  });
+
+  test(`${g.name}: a win pays by stars, counts as beating the disaster, opens the next level; a loss costs nothing; saved`, () => {
+    const s = g.accept(G.startDisaster(cropFarm(), g.kind, T0, () => 0.5), T0);
+    assert.equal(s.disaster, null);
+    assert.ok(s[g.key].playing);
+    const per = G.harvestValue(G.activeCrop(s), s.plowLevel);
+    const w = g.finish(s, { won: true, stars: 2, level: 0 });
+    assert.equal(w.gold - s.gold, per * g.PER * 2);
+    assert.equal(w.disasters.beaten[g.kind], (s.disasters.beaten[g.kind] || 0) + 1);
+    assert.equal(g.level(w), 1);
+    assert.ok(w.events.some((e) => e.type === `${g.key}Reward` && e.won && e.stars === 2));
+    const l = g.finish(s, { won: false, stars: 0, level: 0 });
+    assert.equal(l.gold, s.gold);
+    assert.equal(g.level(l), 0);
+    let t = cropFarm();
+    for (let i = 0; i < 11; i++) t = g.finish(t, { won: true, stars: 3, level: g.level(t) });
+    assert.equal(g.level(t), g.N - 1);
+    const back = deserialize(serialize(t, T0));
+    assert.equal(g.level(back), g.N - 1);
+    assert.equal(back[g.key].played, 11);
+    assert.equal(g.level(deserialize(serialize(cropFarm(), T0))), 0);
+  });
+}
+
+test('yes to the hail sweeps its crumbs away', () => {
+  let s = G.startDisaster(cropFarm(), 'hail', T0, () => 0.5);
+  for (let i = 0; i < 3000 && s.disaster && !Object.values(s.tiles).some((t) => t.mess === 'crumbs'); i++) s = G.tick(s, T0 + i * 100, () => 0.5);
+  assert.ok(Object.values(s.tiles).some((t) => t.mess === 'crumbs'));
+  const a = G.acceptBounce(s, T0);
+  assert.equal(Object.values(a.tiles).filter((t) => t.mess === 'crumbs').length, 0);
+});
+
+test('yes to the quake closes its cracks', () => {
+  const s = G.startDisaster(cropFarm(), 'quake', T0, () => 0.5);
+  assert.ok(Object.values(s.tiles).some((t) => t.crack));
+  const a = G.acceptBlocks(s, T0);
+  assert.equal(Object.values(a.tiles).filter((t) => t.crack).length, 0);
+});

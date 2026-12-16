@@ -166,7 +166,19 @@ export function startDisaster(s, kind, now, rng = Math.random) {
     crawl = { ...(s.crawl ?? { played: 0, level: 0 }), offer: { island } };
     events.push({ type: 'crawl', island });
   }
-  return { ...s, tiles, events, disasters, disaster, cannons, invaders, ants, rescue, dash, gum, choc, crawl };
+  // Jawbreaker Hail: bounce a jawbreaker at candy bricks instead (Jawbreaker Bounce, bounce-lab.html).
+  let bounce = s.bounce;
+  if (kind === 'hail') {
+    bounce = { ...(s.bounce ?? { played: 0, level: 0 }), offer: { island } };
+    events.push({ type: 'bounce', island });
+  }
+  // The Sugarquake: mend it with falling candy blocks instead (Sugar Blocks, blocks-lab.html).
+  let blocks = s.blocks;
+  if (kind === 'quake') {
+    blocks = { ...(s.blocks ?? { played: 0, level: 0 }), offer: { island } };
+    events.push({ type: 'blocks', island });
+  }
+  return { ...s, tiles, events, disasters, disaster, cannons, invaders, ants, rescue, dash, gum, choc, crawl, bounce, blocks };
 }
 
 /**
@@ -218,6 +230,28 @@ export function shooAnts(s, now) {
  */
 export function shooCaterpillars(s, now) {
   return shooSwarm(s, now, 'caterpillars');
+}
+
+/**
+ * Yes, smash: the Jawbreaker Hail stops and its crumbs are swept away (no
+ * banner, no bonus here: Jawbreaker Bounce pays its own).
+ */
+export function shooHail(s) {
+  const d = s.disaster;
+  if (d?.kind !== 'hail') return s;
+  return { ...s, tiles: clearMess(s.tiles, messesOn(s.tiles, d.island, 'crumbs')), disaster: null };
+}
+
+/**
+ * Yes, mend it: the Sugarquake's cracks close up (no banner, no bonus
+ * here: Sugar Blocks pays its own; the treasure chest goes with them).
+ */
+export function shooQuake(s) {
+  const d = s.disaster;
+  if (d?.kind !== 'quake') return s;
+  const tiles = { ...s.tiles };
+  for (const k of d.cracks) if (tiles[k]?.crack) tiles[k] = { x: tiles[k].x, y: tiles[k].y, type: TILE.GRASS };
+  return { ...s, tiles, disaster: null };
 }
 
 function shooSwarm(s, now, kind) {
@@ -308,6 +342,8 @@ function endDisaster(s, beaten, extra = {}) {
     gum: d.kind === 'blob' && s.gum?.offer ? { ...s.gum, offer: null } : s.gum,
     choc: d.kind === 'flood' && s.choc?.offer ? { ...s.choc, offer: null } : s.choc,
     crawl: d.kind === 'caterpillars' && s.crawl?.offer ? { ...s.crawl, offer: null } : s.crawl,
+    bounce: d.kind === 'hail' && s.bounce?.offer ? { ...s.bounce, offer: null } : s.bounce,
+    blocks: d.kind === 'quake' && s.blocks?.offer ? { ...s.blocks, offer: null } : s.blocks,
     disasters: { ...s.disasters, beaten: beatenCounts },
     events: [...s.events, { type: 'disasterOver', kind: d.kind, beaten, ...spotOf(d), ...extra }],
   };

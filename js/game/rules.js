@@ -19,7 +19,7 @@
 // in so tests can control time and chance. Things the UI should react to
 // (sounds, effects) are queued in `state.events`.
 import { ISLANDS, newFarm, grow, currentIsland, progressOf, setLayout, CLASSIC_ISLANDS } from '../farmgrowth.js';
-import { disasterTick, newDisasters, shooPirates, shooUfo, shooAnts, shooRobot, friendlyRobot, shooDino, shooBlob, shooFlood, shooCaterpillars } from './disasters.js';
+import { disasterTick, newDisasters, shooPirates, shooUfo, shooAnts, shooRobot, friendlyRobot, shooDino, shooBlob, shooFlood, shooCaterpillars, shooHail, shooQuake } from './disasters.js';
 import { moflinNear, moveMoflins, MOFLIN_MULT } from './moflins.js';
 export * from './moflins.js';
 import { newFactory, offerHarvest, factoryTick } from './factory.js';
@@ -185,6 +185,8 @@ export function newGame() {
     ants: newAnts(), // Sugar Ants (tower defense), offered by the Sugar Ants (see "Sugar Ants" below)
     dash: newDash(), // Dino Dash (a runner), offered by the Dino Egg (see "Dino Dash" below)
     gum: newGum(), // Gum Roll (roll up a planet), offered by the Bubblegum Blob (see "Gum Roll" below)
+    bounce: newBounce(), // Jawbreaker Bounce (breakout), offered by the Jawbreaker Hail (see "Jawbreaker Bounce" below)
+    blocks: newBlocks(), // Sugar Blocks (falling blocks), offered by the Sugarquake (see "Sugar Blocks" below)
     crawl: newCrawl(), // Caterpillar Crawl (a snake game), offered by the Hungry Caterpillars (see "Caterpillar Crawl" below)
     choc: newChoc(), // Choc Drop (catch the chocolate), offered by the Chocolate Flood (see "Choc Drop" below)
     rescue: newRescue(), // Robot Rescue (card programming), offered by the Gingerbread Robot (see "Robot Rescue" below)
@@ -1737,5 +1739,115 @@ export function finishCrawl(s, result) {
     crawl: { ...d, offer: null, playing: null, played: (d.played ?? 0) + 1, level: next },
     disasters: { ...s.disasters, beaten },
     events: [...s.events, { type: 'crawlReward', gold, won, stars: won ? Math.max(1, Math.min(3, result?.stars || 1)) : 0 }],
+  };
+}
+
+// ---- Jawbreaker Bounce -----------------------------------------------------------------------
+// When the Jawbreaker Hail turns up, a card offers Jawbreaker Bounce (bounce-lab.html:
+// a breakout game, smash the candy bricks with a bouncing jawbreaker, in a frame over the farm, which waits). Yes clears the hail off the farm, crumbs and all;
+// Not now leaves the hail to play out as usual. A win pays gold by stars (tries left), counts as
+// beating the Jawbreaker Hail, and opens the next level; running out of tries or
+// leaving costs nothing.
+
+/** How many levels Jawbreaker Bounce has. */
+export const BOUNCE_LEVELS = 10;
+/** Reward: this many harvests of your current crop per star (1 to 3 for a win). */
+export const BOUNCE_PER_STAR = 15;
+
+export function newBounce() {
+  return { played: 0, level: 0, offer: null };
+}
+
+/** The level this farm plays next: the first it hasn't finished yet (the last, once all are). */
+export const bounceLevel = (s) => Math.max(0, Math.min(BOUNCE_LEVELS - 1, s.bounce?.level ?? 0));
+
+export function acceptBounce(s, now) {
+  const offer = s.bounce?.offer;
+  if (!offer) return s;
+  const s2 = shooHail(s);
+  return { ...s2, bounce: { ...(s2.bounce ?? newBounce()), offer: null, playing: { island: offer.island, at: now } } };
+}
+
+export function declineBounce(s) {
+  if (!s.bounce?.offer) return s;
+  return { ...s, bounce: { ...s.bounce, offer: null } };
+}
+
+/** Gold for a Jawbreaker Bounce win: scales with the farm (your current crop and Plow). */
+export function bounceReward(s, { won = false, stars = 0 } = {}) {
+  if (!won) return 0;
+  const n = Math.max(1, Math.min(3, Math.floor(stars) || 1));
+  return Math.round(harvestValue(activeCrop(s), s.plowLevel) * BOUNCE_PER_STAR * n);
+}
+
+/** Back from Jawbreaker Bounce. result: { won, stars, lives, level }. */
+export function finishBounce(s, result) {
+  const d = s.bounce ?? newBounce();
+  const won = result?.won === true;
+  const gold = bounceReward(s, result ?? {});
+  const level = bounceLevel(s);
+  const next = won && (result?.level ?? level) >= level ? Math.min(BOUNCE_LEVELS - 1, level + 1) : level;
+  const beaten = won ? { ...s.disasters.beaten, hail: (s.disasters.beaten.hail || 0) + 1 } : s.disasters.beaten;
+  return {
+    ...s,
+    gold: s.gold + gold,
+    bounce: { ...d, offer: null, playing: null, played: (d.played ?? 0) + 1, level: next },
+    disasters: { ...s.disasters, beaten },
+    events: [...s.events, { type: 'bounceReward', gold, won, stars: won ? Math.max(1, Math.min(3, result?.stars || 1)) : 0 }],
+  };
+}
+
+// ---- Sugar Blocks ----------------------------------------------------------------------------
+// When the Sugarquake turns up, a card offers Sugar Blocks (blocks-lab.html:
+// a falling-blocks game, fill whole rows to mend the cracks, in a frame over the farm, which waits). Yes mends the cracks on the farm;
+// Not now leaves the cracks to mend by hand as usual. A win pays gold by stars (tries left), counts as
+// beating the Sugarquake, and opens the next level; running out of tries or
+// leaving costs nothing.
+
+/** How many levels Sugar Blocks has. */
+export const BLOCKS_LEVELS = 10;
+/** Reward: this many harvests of your current crop per star (1 to 3 for a win). */
+export const BLOCKS_PER_STAR = 15;
+
+export function newBlocks() {
+  return { played: 0, level: 0, offer: null };
+}
+
+/** The level this farm plays next: the first it hasn't finished yet (the last, once all are). */
+export const blocksLevel = (s) => Math.max(0, Math.min(BLOCKS_LEVELS - 1, s.blocks?.level ?? 0));
+
+export function acceptBlocks(s, now) {
+  const offer = s.blocks?.offer;
+  if (!offer) return s;
+  const s2 = shooQuake(s);
+  return { ...s2, blocks: { ...(s2.blocks ?? newBlocks()), offer: null, playing: { island: offer.island, at: now } } };
+}
+
+export function declineBlocks(s) {
+  if (!s.blocks?.offer) return s;
+  return { ...s, blocks: { ...s.blocks, offer: null } };
+}
+
+/** Gold for a Sugar Blocks win: scales with the farm (your current crop and Plow). */
+export function blocksReward(s, { won = false, stars = 0 } = {}) {
+  if (!won) return 0;
+  const n = Math.max(1, Math.min(3, Math.floor(stars) || 1));
+  return Math.round(harvestValue(activeCrop(s), s.plowLevel) * BLOCKS_PER_STAR * n);
+}
+
+/** Back from Sugar Blocks. result: { won, stars, lives, level }. */
+export function finishBlocks(s, result) {
+  const d = s.blocks ?? newBlocks();
+  const won = result?.won === true;
+  const gold = blocksReward(s, result ?? {});
+  const level = blocksLevel(s);
+  const next = won && (result?.level ?? level) >= level ? Math.min(BLOCKS_LEVELS - 1, level + 1) : level;
+  const beaten = won ? { ...s.disasters.beaten, quake: (s.disasters.beaten.quake || 0) + 1 } : s.disasters.beaten;
+  return {
+    ...s,
+    gold: s.gold + gold,
+    blocks: { ...d, offer: null, playing: null, played: (d.played ?? 0) + 1, level: next },
+    disasters: { ...s.disasters, beaten },
+    events: [...s.events, { type: 'blocksReward', gold, won, stars: won ? Math.max(1, Math.min(3, result?.stars || 1)) : 0 }],
   };
 }

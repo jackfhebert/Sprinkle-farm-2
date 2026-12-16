@@ -14,6 +14,8 @@ import { drawRunner, drawSweet } from '../dinolab/scene.js';
 import { drawGumBall, drawThing } from '../gumlab/scene.js';
 import { drawMould, drawWafer, drawSpout, drawDrops } from '../choclab/scene.js';
 import { drawSegment, drawLeaf, drawButterfly } from '../crawllab/scene.js';
+import { drawBrick, drawPaddle, drawJawbreaker } from '../bouncelab/scene.js';
+import { drawBlock } from '../blockslab/scene.js';
 import { walkTo } from './farmer.js';
 import { fmt } from './format.js';
 import { ISLANDS } from '../farmgrowth.js';
@@ -168,7 +170,7 @@ factoryPanel.refresh();
 let readyCount = 0;
 let tickN = 0;
 setInterval(() => {
-  if (document.hidden || roundupOpen || strikeOpen || lightsOpen || cannonsOpen || invadersOpen || antsOpen || rescueOpen || dashOpen || gumOpen || chocOpen || crawlOpen) return; // the farm waits while a bonus game is open over it
+  if (document.hidden || roundupOpen || strikeOpen || lightsOpen || cannonsOpen || invadersOpen || antsOpen || rescueOpen || dashOpen || gumOpen || chocOpen || crawlOpen || bounceOpen || blocksOpen) return; // the farm waits while a bonus game is open over it
   set(G.tick(game, Date.now()));
   factoryPanel.ticked();
   // A tiny twinkle when crops become ready (rate-limited in the sound module).
@@ -285,6 +287,32 @@ function handleEvent(e) {
       break;
     case 'crawl':
       showCrawlOffer(e.island);
+      break;
+    case 'bounce':
+      showBounceOffer(e.island);
+      break;
+    case 'bounceReward':
+      if (e.won) {
+        showBanner(e.stars === 3 ? 'All smashed!' : 'The bricks are smashed!', `${'★'.repeat(e.stars)} · +${fmt(e.gold)} gold`);
+        burstConfetti(ui.confetti, W, H, now, reduced ? 40 : 120);
+        sound.play('fanfare');
+      } else {
+        showBanner('The jawbreaker bounced away', 'Nothing lost. Try again next time it hails!');
+      }
+      persist();
+      break;
+    case 'blocks':
+      showBlocksOffer(e.island);
+      break;
+    case 'blocksReward':
+      if (e.won) {
+        showBanner(e.stars === 3 ? 'Perfectly mended!' : 'The quake is mended!', `${'★'.repeat(e.stars)} · +${fmt(e.gold)} gold`);
+        burstConfetti(ui.confetti, W, H, now, reduced ? 40 : 120);
+        sound.play('fanfare');
+      } else {
+        showBanner('The ground settled down', 'Nothing lost. Try again next quake!');
+      }
+      persist();
       break;
     case 'crawlReward':
       if (e.won) {
@@ -433,6 +461,8 @@ function handleEvent(e) {
       if (e.kind === 'blob') hideGumOffer();
       if (e.kind === 'flood') hideChocOffer();
       if (e.kind === 'caterpillars') hideCrawlOffer();
+      if (e.kind === 'hail') hideBounceOffer();
+      if (e.kind === 'quake') hideBlocksOffer();
       const name = G.DISASTER_NAMES[e.kind];
       if (e.beaten) {
         const sub = {
@@ -994,6 +1024,120 @@ function answerChoc(yes) {
 $('chocYes').onclick = () => answerChoc(true);
 $('chocNo').onclick = () => answerChoc(false);
 
+// ---- Jawbreaker Bounce ---------------------------------------------------------------------------
+// When the Jawbreaker Hail turns up, a card offers Jawbreaker Bounce (in a frame over the
+// farm, which waits). "Not now" leaves the disaster to play out as usual;
+// the card goes when the disaster does.
+
+let bounceOpen = false;
+let bounceTimer = 0;
+
+function showBounceOffer(island) {
+  const name = ISLANDS[island]?.shape.name ?? 'your';
+  $('bounceSub').textContent = `Jawbreaker Hail on ${name} island! Bounce a big jawbreaker and smash the candy bricks?`;
+  $('bounceOffer').hidden = false;
+  $('bounceOffer').dataset.island = name;
+  const art = $('bounceArt').getContext('2d');
+  if (art) {
+    art.clearRect(0, 0, 168, 120);
+    art.save();
+    art.scale(0.17, 0.17);
+    for (let i = 0; i < 6; i++) drawBrick(art, { id: i, r: i % 3, c: i, kind: i === 2 ? '*' : i === 4 ? '2' : '1', x: 60 + (i % 3) * 300, y: 40 + Math.floor(i / 3) * 110, w: 280, h: 90, hp: 1, max: 1 }, 0);
+    art.restore();
+    art.save();
+    art.translate(-14, -495);
+    drawPaddle(art, 98, 90);
+    art.restore();
+    drawJawbreaker(art, 70, 82, 13, 0.5);
+  }
+  let nudges = 0;
+  clearInterval(bounceTimer);
+  bounceTimer = setInterval(() => {
+    const card = $('bounceOffer');
+    if (card.hidden) return clearInterval(bounceTimer);
+    card.classList.remove('nudge');
+    void card.offsetWidth;
+    card.classList.add('nudge');
+    if (nudges++ < NUDGE_YIPS) sound.play('pop');
+  }, NUDGE_MS);
+}
+
+function hideBounceOffer() {
+  clearInterval(bounceTimer);
+  $('bounceOffer').hidden = true;
+}
+
+function answerBounce(yes) {
+  const card = $('bounceOffer');
+  if (card.hidden) return;
+  hideBounceOffer();
+  if (!yes || !game.bounce?.offer) return set(G.declineBounce(game));
+  set(G.acceptBounce(game, Date.now()));
+  persist();
+  bounceOpen = true;
+  rFrame.title = 'Jawbreaker Bounce';
+  rFrame.style.background = '#a9b9f0';
+  rFrame.src = `bounce-lab.html?embed=1&level=${G.bounceLevel(game)}&island=${encodeURIComponent(card.dataset.island)}`;
+  rFrame.hidden = false;
+  rFrame.focus();
+}
+$('bounceYes').onclick = () => answerBounce(true);
+$('bounceNo').onclick = () => answerBounce(false);
+
+// ---- Sugar Blocks --------------------------------------------------------------------------------
+// When the Sugarquake turns up, a card offers Sugar Blocks (in a frame over the
+// farm, which waits). "Not now" leaves the disaster to play out as usual;
+// the card goes when the disaster does.
+
+let blocksOpen = false;
+let blocksTimer = 0;
+
+function showBlocksOffer(island) {
+  const name = ISLANDS[island]?.shape.name ?? 'your';
+  $('blocksSub').textContent = `A Sugarquake on ${name} island! Mend the cracks with falling candy blocks?`;
+  $('blocksOffer').hidden = false;
+  $('blocksOffer').dataset.island = name;
+  const art = $('blocksArt').getContext('2d');
+  if (art) {
+    art.clearRect(0, 0, 168, 120);
+    const u = 18;
+    const cells = [[0, 5, 7], [1, 5, 7], [3, 5, 7], [4, 5, 7], [5, 5, 7], [6, 5, 7], [7, 5, 7], [8, 5, 7], [0, 4, 3], [1, 4, 3], [5, 4, 5], [6, 4, 5], [7, 4, 5], [7, 3, 5], [2, 1, 2], [2, 2, 2], [2, 3, 2], [2, 4, 2]];
+    for (const [x, y, c] of cells) drawBlock(art, 3 + x * u, 12 + y * u, u, c, 1, x * 7 + y);
+  }
+  let nudges = 0;
+  clearInterval(blocksTimer);
+  blocksTimer = setInterval(() => {
+    const card = $('blocksOffer');
+    if (card.hidden) return clearInterval(blocksTimer);
+    card.classList.remove('nudge');
+    void card.offsetWidth;
+    card.classList.add('nudge');
+    if (nudges++ < NUDGE_YIPS) sound.play('pop');
+  }, NUDGE_MS);
+}
+
+function hideBlocksOffer() {
+  clearInterval(blocksTimer);
+  $('blocksOffer').hidden = true;
+}
+
+function answerBlocks(yes) {
+  const card = $('blocksOffer');
+  if (card.hidden) return;
+  hideBlocksOffer();
+  if (!yes || !game.blocks?.offer) return set(G.declineBlocks(game));
+  set(G.acceptBlocks(game, Date.now()));
+  persist();
+  blocksOpen = true;
+  rFrame.title = 'Sugar Blocks';
+  rFrame.style.background = '#8a5530';
+  rFrame.src = `blocks-lab.html?embed=1&level=${G.blocksLevel(game)}&island=${encodeURIComponent(card.dataset.island)}`;
+  rFrame.hidden = false;
+  rFrame.focus();
+}
+$('blocksYes').onclick = () => answerBlocks(true);
+$('blocksNo').onclick = () => answerBlocks(false);
+
 // ---- Caterpillar Crawl --------------------------------------------------------------------------
 // When Hungry Caterpillars turn up, a card offers to steer one to the
 // leaves (Caterpillar Crawl, in a frame over the farm, which waits). "Not
@@ -1057,7 +1201,7 @@ let strikeOpen = false;
 
 function showStrike() {
   const n = G.striking(game).length;
-  if (!$('roundupOffer').hidden || !$('lightsOffer').hidden || !$('cannonsOffer').hidden || !$('invadersOffer').hidden || !$('antsOffer').hidden || !$('rescueOffer').hidden || !$('dashOffer').hidden || !$('gumOffer').hidden || !$('chocOffer').hidden || !$('crawlOffer').hidden || strikeOpen || roundupOpen || lightsOpen || cannonsOpen || invadersOpen || antsOpen || rescueOpen || dashOpen || gumOpen || chocOpen || crawlOpen) return; // the badge will do
+  if (!$('roundupOffer').hidden || !$('lightsOffer').hidden || !$('cannonsOffer').hidden || !$('invadersOffer').hidden || !$('antsOffer').hidden || !$('rescueOffer').hidden || !$('dashOffer').hidden || !$('gumOffer').hidden || !$('chocOffer').hidden || !$('crawlOffer').hidden || !$('bounceOffer').hidden || !$('blocksOffer').hidden || strikeOpen || roundupOpen || lightsOpen || cannonsOpen || invadersOpen || antsOpen || rescueOpen || dashOpen || gumOpen || chocOpen || crawlOpen || bounceOpen || blocksOpen) return; // the badge will do
   $('strikeSub').textContent = `${n} helpers put down their tools. They want to talk!`;
   $('strikeOffer').hidden = false;
   const art = $('strikeArt').getContext('2d');
@@ -1071,7 +1215,7 @@ function showStrike() {
 function openTable() {
   $('strikeOffer').hidden = true;
   renderHud();
-  if (!G.striking(game).length || roundupOpen || strikeOpen || lightsOpen || cannonsOpen || invadersOpen || antsOpen || rescueOpen || dashOpen || gumOpen || chocOpen || crawlOpen) return;
+  if (!G.striking(game).length || roundupOpen || strikeOpen || lightsOpen || cannonsOpen || invadersOpen || antsOpen || rescueOpen || dashOpen || gumOpen || chocOpen || crawlOpen || bounceOpen || blocksOpen) return;
   persist();
   strikeOpen = true;
   rFrame.title = 'The Big Table';
@@ -1104,6 +1248,18 @@ window.addEventListener('message', (e) => {
     closeFrame();
     if (e.data.type === 'strike-done') set(G.settleStrike(game, e.data));
     else renderHud(game);
+    return;
+  }
+  if (bounceOpen && e.data?.type === 'bounce-done') {
+    bounceOpen = false;
+    closeFrame();
+    set(G.finishBounce(game, e.data));
+    return;
+  }
+  if (blocksOpen && e.data?.type === 'blocks-done') {
+    blocksOpen = false;
+    closeFrame();
+    set(G.finishBlocks(game, e.data));
     return;
   }
   if (crawlOpen && e.data?.type === 'crawl-done') {

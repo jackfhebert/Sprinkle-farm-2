@@ -276,6 +276,28 @@ Live at **https://jackfhebert.github.io/Sprinkle-farm-2/**, published from
   "Not now" leaves the disaster as usual. A win pays 15 harvests of your
   current crop per star, counts as beating the caterpillars, and opens the
   next level; running out of lives or leaving costs nothing.
+- **Jawbreaker Bounce** (`bounce-lab.html`): a prototype breakout game.
+  Move the mouse (or the arrow keys, or drag on touch) to move the wafer
+  paddle; click or Space launches the jawbreaker. Where it hits the paddle
+  sets the angle. Candy bricks break in one hit, wrapped sweets two, rock
+  candy three; licorice never breaks. Sparkly bricks drop a treat to catch
+  (a wide paddle, three jawbreakers, slow motion, an extra try). Missing
+  costs one of 3 tries; stars for tries left. Stuck on the last few bricks
+  for a while, the paddle helps aim. Ten levels. On the farm, the
+  Jawbreaker Hail disaster asks "Smash?". Yes sweeps the hail and its
+  crumbs off the farm and opens it over the farm at that farm's next level;
+  a win pays 15 harvests of your current crop per star.
+- **Sugar Blocks** (`blocks-lab.html`): a prototype falling-blocks game.
+  The Sugarquake cracked the ground: slide (left/right, hold to keep
+  going), turn (up or X; Z turns back), drop faster (down) or straight down
+  (Space). A whole row mends and melts away; mend the level's rows to win.
+  Some levels start with cracked rubble, later ones have aftershocks that
+  push up a row of rubble. Piled up to the top, the ground shakes it all
+  off and it costs one of 3 tries (rows mended still count). A see-through
+  ghost shows where the blocks land; the next three wait at the side.
+  Touch buttons on phones and tablets. Ten levels. On the farm, the
+  Sugarquake asks "Mend it?". Yes closes the cracks and opens it over the
+  farm at that farm's next level; a win pays 15 harvests per star.
 - **The Big Table** (`strike-lab.html`): helper strikes, as a haggle,
   Monkey Island style. Pick what to say from a short list of lines (never
   more than 4; some open a smaller list, and you can tap a helper to talk to
@@ -431,6 +453,8 @@ dino-lab.html        Dino Dash (a runner with the baby dino; the farm opens it t
 gum-lab.html         Gum Roll (roll up candy, then the planet; the farm opens it too)
 choc-lab.html        Choc Drop (planks and pen lines steer a chocolate pour; the farm opens it too)
 crawl-lab.html       Caterpillar Crawl (a snake game; the farm opens it too)
+bounce-lab.html      Jawbreaker Bounce (breakout; the farm opens it too)
+blocks-lab.html      Sugar Blocks (falling blocks; the farm opens it too)
 js/version.js        APP_VERSION, shown on screen
 js/game/             the game: rules.js (pure rules), save.js (autosave),
                      camera.js (pan/zoom maths), render.js (2.5D drawing
