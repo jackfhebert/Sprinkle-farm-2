@@ -25,6 +25,7 @@ import { drawFox, drawHelper, drawBurglar } from '../art/characters.js';
 import { PROP_NAMES } from '../art/bigtable.js';
 import { APP_VERSION } from '../version.js';
 import { saveKeyFor } from './players.js';
+import { track, countDevice } from '../analytics.js';
 import { choosePlayer, candyIcon } from './picker.js';
 import { hasStrikes, hasFactory, layoutFor } from './strikefarm.js';
 import { createFactoryPanel } from './factoryui.js';
@@ -42,6 +43,12 @@ for (const ev of ['contextmenu', 'dragstart']) {
 }
 const ctx = canvas.getContext('2d');
 const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+
+// Counting plays (no names or saves; see analytics.js): this device, today.
+countDevice();
+/** The bonus game open over the farm (for counting starts and results), or null. */
+let openGame = null;
+function gameOpened(name) { openGame = name; track(`game/${name}/start`); }
 
 // Whose farm? Every visit starts on the "Who's farming?" screen.
 const player = await choosePlayer();
@@ -593,6 +600,7 @@ function answerOffer(yes) {
   rFrame.title = 'Fox Round-Up';
   rFrame.style.background = '';
   rFrame.src = `fox-lab.html?embed=1&island=${encodeURIComponent(offer.dataset.island)}${foxes ? `&foxes=${foxes}` : ''}`;
+  gameOpened('fox');
   rFrame.hidden = false;
   rFrame.focus();
 }
@@ -645,6 +653,7 @@ function answerLights(yes) {
   const gentle = nights === 0 ? '&first=1&easy=1' : nights < 3 ? '&easy=1' : '';
   const level = G.lightsOnLevel(game) === 2 ? '&level=2' : ''; // the big farm, once a night ended with every sack back
   rFrame.src = `lights-on.html?embed=1&island=${encodeURIComponent(card.dataset.island)}${sacks ? `&sacks=${sacks}` : ''}${gentle}${level}`;
+  gameOpened('lights-on');
   rFrame.hidden = false;
   rFrame.focus();
 }
@@ -701,6 +710,7 @@ function answerCannons(yes) {
   rFrame.title = 'Candy Cannons';
   rFrame.style.background = '#7cc6ff';
   rFrame.src = `cannon-lab.html?embed=1&level=${G.cannonsLevel(game)}&island=${encodeURIComponent(card.dataset.island)}`;
+  gameOpened('cannon');
   rFrame.hidden = false;
   rFrame.focus();
 }
@@ -754,6 +764,7 @@ function answerInvaders(yes) {
   rFrame.title = 'Gumdrop Invaders';
   rFrame.style.background = '#3a1d4f';
   rFrame.src = `invaders-lab.html?embed=1&level=${G.invadersLevel(game)}&island=${encodeURIComponent(card.dataset.island)}`;
+  gameOpened('invaders');
   rFrame.hidden = false;
   rFrame.focus();
 }
@@ -807,6 +818,7 @@ function answerAnts(yes) {
   rFrame.title = 'Sugar Ants';
   rFrame.style.background = '#8fd46a';
   rFrame.src = `ants-lab.html?embed=1&level=${G.antsLevel(game)}&island=${encodeURIComponent(card.dataset.island)}`;
+  gameOpened('ants');
   rFrame.hidden = false;
   rFrame.focus();
 }
@@ -864,6 +876,7 @@ function answerRescue(yes) {
   rFrame.title = 'Robot Rescue';
   rFrame.style.background = '#8fd46a';
   rFrame.src = `robot-lab.html?embed=1&level=${G.rescueLevel(game)}&island=${encodeURIComponent(card.dataset.island)}`;
+  gameOpened('robot');
   rFrame.hidden = false;
   rFrame.focus();
 }
@@ -918,6 +931,7 @@ function answerDash(yes) {
   rFrame.title = 'Dino Dash';
   rFrame.style.background = '#7cc6ff';
   rFrame.src = `dino-lab.html?embed=1&level=${G.dashLevel(game)}&island=${encodeURIComponent(card.dataset.island)}`;
+  gameOpened('dino');
   rFrame.hidden = false;
   rFrame.focus();
 }
@@ -972,6 +986,7 @@ function answerGum(yes) {
   rFrame.title = 'Gum Roll';
   rFrame.style.background = '#8fd46a';
   rFrame.src = `gum-lab.html?embed=1&level=${G.gumLevel(game)}&island=${encodeURIComponent(card.dataset.island)}`;
+  gameOpened('gum');
   rFrame.hidden = false;
   rFrame.focus();
 }
@@ -1033,6 +1048,7 @@ function answerChoc(yes) {
   rFrame.title = 'Choc Drop';
   rFrame.style.background = '#7cc6ff';
   rFrame.src = `choc-lab.html?embed=1&level=${G.chocLevel(game)}&island=${encodeURIComponent(card.dataset.island)}`;
+  gameOpened('choc');
   rFrame.hidden = false;
   rFrame.focus();
 }
@@ -1093,6 +1109,7 @@ function answerBounce(yes) {
   rFrame.title = 'Jawbreaker Bounce';
   rFrame.style.background = '#a9b9f0';
   rFrame.src = `bounce-lab.html?embed=1&level=${G.bounceLevel(game)}&island=${encodeURIComponent(card.dataset.island)}`;
+  gameOpened('bounce');
   rFrame.hidden = false;
   rFrame.focus();
 }
@@ -1147,6 +1164,7 @@ function answerBlocks(yes) {
   rFrame.title = 'Sugar Blocks';
   rFrame.style.background = '#8a5530';
   rFrame.src = `blocks-lab.html?embed=1&level=${G.blocksLevel(game)}&island=${encodeURIComponent(card.dataset.island)}`;
+  gameOpened('blocks');
   rFrame.hidden = false;
   rFrame.focus();
 }
@@ -1202,6 +1220,7 @@ function answerCross(yes) {
   rFrame.title = 'Snail Crossing';
   rFrame.style.background = '#6cb64d';
   rFrame.src = `cross-lab.html?embed=1&level=${G.crossLevel(game)}&island=${encodeURIComponent(card.dataset.island)}`;
+  gameOpened('cross');
   rFrame.hidden = false;
   rFrame.focus();
 }
@@ -1257,6 +1276,7 @@ function answerCrawl(yes) {
   rFrame.title = 'Caterpillar Crawl';
   rFrame.style.background = '#6cb64d';
   rFrame.src = `crawl-lab.html?embed=1&level=${G.crawlLevel(game)}&island=${encodeURIComponent(card.dataset.island)}`;
+  gameOpened('crawl');
   rFrame.hidden = false;
   rFrame.focus();
 }
@@ -1293,6 +1313,7 @@ function openTable() {
   // The Big Table needs to know what the farm has already (one Snack Shack; no silly thing twice).
   const has = `&shack=${G.hasProp(game, 'shack') ? 1 : 0}&owned=${G.ownedWilds(game).join(',')}`;
   rFrame.src = `strike-lab.html?embed=1&level=${G.strikeLevel(game)}&crew=${G.STRIKE_CREW}${has}`;
+  gameOpened('strike');
   rFrame.hidden = false;
   rFrame.focus();
 }
@@ -1313,6 +1334,10 @@ $('strikeSkip').onclick = () => {
 
 window.addEventListener('message', (e) => {
   if (e.origin !== location.origin || e.source !== rFrame.contentWindow) return;
+  if (openGame && /-done$/.test(e.data?.type ?? '')) {
+    track(`game/${openGame}/${e.data.won === true ? 'won' : e.data.won === false ? 'lost' : 'done'}`);
+    openGame = null;
+  }
   if (strikeOpen && (e.data?.type === 'strike-done' || e.data?.type === 'strike-later')) {
     strikeOpen = false;
     closeFrame();

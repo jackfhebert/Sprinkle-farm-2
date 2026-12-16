@@ -4,6 +4,7 @@
 
 import * as P from './players.js';
 import * as Move from './movefarms.js';
+import { track } from '../analytics.js';
 import * as Save from './save.js';
 import * as G from './rules.js';
 import { fmt } from './format.js';
@@ -138,6 +139,7 @@ export function choosePlayer(storage = globalThis.localStorage) {
         P.updatePlayer(storage, editing.id, { name: $('farmerName').value, candy });
         showList();
       } else {
+        track('farmer/new');
         done(P.addPlayer(storage, $('farmerName').value, candy));
       }
     };
@@ -174,6 +176,7 @@ export function choosePlayer(storage = globalThis.localStorage) {
       let ok = false;
       try { await navigator.clipboard.writeText($('moveOut').value); ok = true; } catch { ok = document.execCommand?.('copy') ?? false; }
       $('moveCopy').textContent = ok ? 'Copied!' : 'Select it and copy';
+      track('farms/copied');
     };
     $('moveGo').onclick = () => {
       const text = $('moveIn').value;
@@ -186,6 +189,7 @@ export function choosePlayer(storage = globalThis.localStorage) {
       const same = Move.clashes(storage, text);
       if (same.length && !window.confirm(`${same.join(', ')} already ${same.length === 1 ? 'has a farm' : 'have farms'} here. Replace ${same.length === 1 ? 'it' : 'them'} with the farm${same.length === 1 ? '' : 's'} from the code?`)) return;
       const names = Move.importCode(storage, text);
+      track('farms/moved-in');
       showList();
       window.alert?.(`Welcome, ${names.join(', ')}! Your farm${names.length === 1 ? ' is' : 's are'} here.`);
     };

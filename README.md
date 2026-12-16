@@ -472,6 +472,8 @@ bounce-lab.html      Jawbreaker Bounce (breakout; the farm opens it too)
 blocks-lab.html      Sugar Blocks (falling blocks; the farm opens it too)
 cross-lab.html       Snail Crossing (a road-crossing game; the farm opens it too)
 js/version.js        APP_VERSION, shown on screen
+js/analytics.js      counting plays with GoatCounter (no cookies, no names or
+                     saves: page views, devices, bonus games started/won)
 js/game/             the game: rules.js (pure rules), save.js (autosave),
                      camera.js (pan/zoom maths), render.js (2.5D drawing
                      with js/art), sound.js (Web Audio effects),
