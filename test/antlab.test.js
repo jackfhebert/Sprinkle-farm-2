@@ -280,11 +280,172 @@ test('a sensible player wins the first level with every candy; later waves have 
   assert.ok(R.antHp(R.newRound(3), 'worker') > R.antHp(R.newRound(0), 'worker'));
 });
 
+/** An ant to put on the board by hand. */
+const ant = (o) => ({ id: 1000 + Math.floor(Math.random() * 1e6), kind: 'worker', hp: 99, max: 99, d: 0, dir: 1, route: 0, carry: 0, slow: 1, hit: 0, blown: 0, wob: 0, bites: 0, chew: null, rest: 0, ...o });
+/** The board tile beside the path at cell i of the first route, and the path distance there. */
+function beside(s, i) {
+  const [c, r] = s.path.routes[0].cells[i];
+  const spot = [[c, r - 1], [c, r + 1], [c - 1, r], [c + 1, r]].find(([x, y]) => R.canBuildHere(s, x, y));
+  return { spot, d: i * R.TILE };
+}
+
+test('fire ants stop beside a tower and chew it down a level, then eat a level 1 tower up', () => {
+  const s = R.newRound(0);
+  s.sugar = 1000;
+  const { spot, d } = beside(s, 3);
+  const t = R.build(s, 'caramel', ...spot); // caramel doesn't hurt, so the ants live
+  R.upgrade(s, t);
+  s.phase = 'wave';
+  s.queue = [{ kind: 'worker', at: 1e9 }];
+  const a = ant({ kind: 'fire', d: d - 6, bites: 1 });
+  s.ants.push(a);
+  let ev = [];
+  for (let i = 0; i < 20; i++) { R.step(s, 1 / 30); ev.push(...R.takeEvents(s)); }
+  assert.ok(ev.some((e) => e.type === 'chew'));
+  assert.ok(a.chew, 'chewing');
+  const at = a.d;
+  R.step(s, 1);
+  assert.equal(a.d, at, 'stands still to chew');
+  for (let i = 0; i < 4 * 30; i++) { R.step(s, 1 / 30); ev.push(...R.takeEvents(s)); }
+  assert.ok(ev.some((e) => e.type === 'chomp'));
+  assert.equal(t.level, 1);
+  assert.equal(t.spent, R.TOWERS.caramel.cost, 'sells for a level 1 tower now');
+  assert.equal(a.bites, 0);
+  assert.ok(a.d > at, 'and walks on');
+  // Another one eats it up.
+  const b = ant({ kind: 'fire', d: d - 6, bites: 1 });
+  s.ants.push(b);
+  ev = [];
+  for (let i = 0; i < 6 * 30; i++) { R.step(s, 1 / 30); ev.push(...R.takeEvents(s)); }
+  assert.ok(ev.some((e) => e.type === 'eaten'));
+  assert.ok(!s.towers.includes(t));
+  assert.equal(s.stats.eaten, 1);
+  // Ordinary ants never chew.
+  const w = R.newRound(0);
+  R.build(w, 'caramel', ...spot);
+  w.phase = 'wave'; w.queue = [{ kind: 'worker', at: 1e9 }];
+  w.ants.push(ant({ d: d - 6 }));
+  for (let i = 0; i < 60; i++) R.step(w, 1 / 30);
+  assert.ok(R.takeEvents(w).every((e) => e.type !== 'chew'));
+});
+
+test('a fan blows a chewing fire ant away, and towers shoot the chewer first', () => {
+  const s = R.newRound(0);
+  const { spot, d } = beside(s, 3);
+  const fan = R.build(s, 'fan', ...spot);
+  s.phase = 'wave'; s.queue = [{ kind: 'worker', at: 1e9 }];
+  const a = ant({ kind: 'fire', d: d - 2, bites: 1 });
+  s.ants.push(a);
+  const ev = [];
+  for (let i = 0; i < 90 && !ev.some((e) => e.type === 'gust'); i++) { R.step(s, 1 / 30); ev.push(...R.takeEvents(s)); }
+  assert.ok(ev.some((e) => e.type === 'chew') && ev.some((e) => e.type === 'gust'));
+  assert.equal(a.chew, null);
+  assert.ok(!ev.some((e) => e.type === 'eaten' || e.type === 'chomp'), 'blown away mid-bite');
+  assert.ok(s.towers.includes(fan));
+  assert.equal(fan.chewer, null);
+  // A lollipop picks the chewing ant over one further along.
+  const l = R.newRound(0);
+  const { spot: sp2, d: d2 } = beside(l, 4);
+  R.build(l, 'caramel', ...sp2);
+  const [c, r] = sp2;
+  const lol = [[c + 1, r], [c - 1, r], [c, r + 1], [c, r - 1], [c + 1, r + 1], [c - 1, r - 1]].find(([x, y]) => R.canBuildHere(l, x, y));
+  R.build(l, 'lollipop', ...lol);
+  l.phase = 'wave'; l.queue = [{ kind: 'worker', at: 1e9 }];
+  const chewer = ant({ kind: 'fire', d: d2 - 2, bites: 1 });
+  const ahead = ant({ d: d2 + 30, dir: 1 });
+  l.ants.push(chewer, ahead);
+  for (let i = 0; i < 30; i++) R.step(l, 1 / 30);
+  assert.ok(chewer.chew);
+  for (let i = 0; i < 45; i++) R.step(l, 1 / 30);
+  assert.ok(chewer.hp < chewer.max, 'the chewer got hit');
+  assert.equal(ahead.hp, ahead.max, 'not the other one');
+});
+
+test('pop lots in one spot and clever ants dig a tunnel round it; underground they cannot be hit', () => {
+  const i = R.LEVELS.findIndex((L) => L.dig && !L.paths);
+  assert.ok(i >= 0, 'a single-path level that digs');
+  const s = R.newRound(i);
+  s.sugar = 1000;
+  const { spot, d } = beside(s, 8);
+  const t = R.build(s, 'lollipop', ...spot);
+  R.upgrade(s, t); R.upgrade(s, t);
+  s.phase = 'wave'; s.queue = [{ kind: 'worker', at: 1e9 }];
+  const ev = [];
+  for (let n = 0; n < R.DIG_AFTER; n++) {
+    s.ants.push(ant({ hp: 1, max: 1, d }));
+    for (let k = 0; k < 30 && s.ants.length; k++) { R.step(s, 1 / 30); ev.push(...R.takeEvents(s)); }
+  }
+  const dug = ev.find((e) => e.type === 'dig');
+  assert.ok(dug, 'they dug');
+  assert.equal(s.tunnels.length, 1);
+  assert.equal(s.path.routes.length, 2);
+  const rt = s.path.routes[1];
+  assert.ok(rt.under[0] < d && rt.under[1] > d - 1, 'the tunnel goes under the busy spot');
+  // The next ant takes the tunnel (route 0 has had lots of pops).
+  s.queue = [{ kind: 'worker', at: 0 }];
+  s.waveT = 0;
+  R.step(s, 1 / 30);
+  assert.equal(s.ants.at(-1).route, 1);
+  // Underground: the tower can't reach it.
+  const u = ant({ route: 1, d: (rt.under[0] + rt.under[1]) / 2, hp: 1, max: 1, dir: 1 });
+  s.ants = [u];
+  assert.ok(R.isUnder(s, u));
+  R.step(s, 0.1);
+  assert.equal(u.hp, 1);
+  // Only so many tunnels a level.
+  assert.equal(R.dig(s, 0, d), null, 'not the same route twice');
+});
+
+test('clever ants take the quieter route; plain levels still take turns', () => {
+  const i = R.LEVELS.findIndex((L) => L.smart);
+  const s = R.newRound(i);
+  s.danger = [6, 0];
+  R.sendWave(s);
+  const seen = [];
+  for (let k = 0; k < 400 && seen.length < 4; k++) { R.step(s, 1 / 30); for (const e of R.takeEvents(s)) if (e.type === 'spawn') seen.push(e.route); }
+  assert.deepEqual(seen, [1, 1, 1, 1]);
+  const f = R.newRound(4); // The Fork: not clever
+  f.danger = [6, 0];
+  R.sendWave(f);
+  const seen2 = [];
+  for (let k = 0; k < 400 && seen2.length < 4; k++) { R.step(f, 1 / 30); for (const e of R.takeEvents(f)) if (e.type === 'spawn') seen2.push(e.route); }
+  assert.deepEqual(seen2, [0, 1, 0, 1]);
+});
+
+test('a player who builds and upgrades can win the fire ant and tunnel levels', () => {
+  const play = (i, seed) => {
+    const s = R.newRound(i, { seed });
+    const mixes = ['lollipop', 'lollipop', 'caramel', 'fizzer', 'lollipop', 'fan'];
+    let n = 0;
+    while (s.phase === 'build') {
+      for (const spot of bestSpots(s)) {
+        const kind = mixes[n % mixes.length];
+        if (spot.n < 3 || s.sugar < R.TOWERS[kind].cost) break;
+        R.build(s, kind, spot.c, spot.r); n++;
+        if (s.towers.length > 6 && s.sugar < 40) break;
+      }
+      for (const t of [...s.towers].sort((a, b) => a.level - b.level)) { const c = R.upgradeCost(t); if (c != null && s.sugar >= c + 5) R.upgrade(s, t); }
+      R.sendWave(s);
+      runWave(s, 900);
+      R.takeEvents(s);
+    }
+    return s;
+  };
+  for (const name of ['Fire Ants!', 'Tunnel Trouble']) {
+    const i = R.LEVELS.findIndex((L) => L.name === name);
+    const s = play(i, 1);
+    assert.equal(s.phase, 'won', name);
+    if (name === 'Fire Ants!') assert.ok(s.stats.eaten > 0, 'fire ants ate something');
+    else assert.equal(s.stats.dug, 1, 'they dug');
+  }
+});
+
 test('the scene draws everything cleanly', () => {
   const scene = createScene();
   const ctx = fakeCtx();
-  for (const [li, tall, seed] of [[0, false], [3, true], [8, false, 5]]) {
+  for (const [li, tall, seed] of [[0, false], [3, true], [8, false, 5], [12, false, 3], [13, true, 4]]) {
     const s = R.newRound(li, { tall, seed });
+    if (s.level.dig) R.dig(s, 0, 6 * R.TILE);
     assert.ok(s.rockList.length > 0, 'rocks to draw');
     s.sugar = 1000;
     bestSpots(s).slice(0, 8).forEach((p, i) => { const t = R.build(s, R.TOWER_KINDS[i % 4], p.c, p.r); if (i > 3) R.upgrade(s, t); });
@@ -304,7 +465,8 @@ test('the scene draws everything cleanly', () => {
     scene.draw(ctx, s, 1280, 760, 1);
   }
   for (const kind of Object.keys(R.ANTS)) drawAnt(ctx, 0, 0, 1, R.ANTS[kind].r, kind, 1, { carry: 3, hit: 1, id: 2 });
-  for (const kind of R.TOWER_KINDS) for (const level of [1, 2, 3]) drawTower(ctx, kind, 0, 0, 56, 1, { level, recoil: 0.2 });
+  for (const kind of R.TOWER_KINDS) for (const level of [1, 2, 3]) drawTower(ctx, kind, 0, 0, 56, 1, { level, recoil: 0.2, chewed: level / 3 });
+  drawAnt(ctx, 0, 0, 1, 12, 'fire', 1, { chew: true, id: 1 });
   gumdrop(ctx, 0, 0, 5, '#ff6f9c');
   for (const T of [56, 20]) drawRock(ctx, 30, 30, T, 7, 2);
   assert.deepEqual(ctx.__bad, []);

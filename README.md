@@ -178,10 +178,14 @@ Live at **https://jackfhebert.github.io/Sprinkle-farm-2/**, published from
   back. Pick a tower (lollipop, soda fizzer, caramel pot, mint fan; keys
   1–4) and tap the grass to build; tap a tower to upgrade or sell it.
   Send each wave when you're ready (Space), ×2 to speed up (F). Win by
-  getting through every wave; lose if they carry off all 10 candies. Nine
-  levels (`?all`, `?level=2&play`): from level 5 the path forks, a second
-  anthill turns up, or the basket sits in the middle, and each ant takes
-  its own route. Every game the layout changes: the level may be mirrored,
+  getting through every wave; lose if they carry off all 10 candies.
+  Fourteen levels (`?all`, `?level=2&play`): from level 5 the path forks, a
+  second anthill turns up, or the basket sits in the middle, and each ant
+  takes its own route. From level 10, fire ants stop beside a tower and
+  chew it (down a level, or a level 1 tower is eaten up; towers shoot a
+  chewing ant first, and a fan blows it off), and clever colonies pick the
+  route where fewest of them got popped and dig a tunnel under a spot where
+  lots did (ants underground can't be hit). Every game the layout changes: the level may be mirrored,
   and candy rocks land on some of the grass (often on the best inside
   corners, never all of them), where nothing can be built. On a phone
   held upright the board is turned on its side.

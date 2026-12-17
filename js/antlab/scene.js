@@ -14,7 +14,7 @@ const rgba = (hex, a) => {
   return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
 };
 
-export const ANT_COLOR = { worker: CANDY.chocolate, runner: CANDY.cherry, soldier: CANDY.grape, queen: CANDY.strawberry };
+export const ANT_COLOR = { worker: CANDY.chocolate, runner: CANDY.cherry, soldier: CANDY.grape, queen: CANDY.strawberry, fire: CANDY.tangerine };
 const CANDY_COLORS = [CANDY.cherry, CANDY.lime, CANDY.lemon, CANDY.grape, CANDY.tangerine, CANDY.sky];
 
 /**
@@ -68,6 +68,19 @@ export function drawAnt(ctx, x, y, a, r, kind, t, opts = {}) {
     eyes(ctx, 0, -1, 2.2, 1.6, t + x * 0.01);
   }
   ctx.restore();
+  if (kind === 'fire') {
+    // A flickery flame tuft on its back end, and little candy jaws.
+    const f = Math.sin(t * 20) * 1.2;
+    ctx.beginPath();
+    ctx.moveTo(-16, -4); ctx.quadraticCurveTo(-24 - f, -2, -26, 0); ctx.quadraticCurveTo(-24 + f, 2, -16, 4); ctx.closePath();
+    ctx.fillStyle = CANDY.lemon; ctx.fill(); outline(ctx, CANDY.toffee, 0.8);
+    ctx.beginPath();
+    ctx.moveTo(-17, -2); ctx.quadraticCurveTo(-21, 0, -17, 2); ctx.closePath();
+    ctx.fillStyle = CANDY.cherry; ctx.fill();
+    const open = opts.chew ? Math.abs(Math.sin(t * 14)) * 3 : 0.6;
+    ctx.strokeStyle = CANDY.berryRed; ctx.lineWidth = 1.6;
+    for (const side of [-1, 1]) { ctx.beginPath(); ctx.moveTo(13.5, side * 2); ctx.quadraticCurveTo(17.5, side * (3 + open), 16, side * (0.5 + open * 0.3)); ctx.stroke(); }
+  }
   if (kind === 'queen') {
     // A little gold crown on her head.
     ctx.save();
@@ -105,6 +118,8 @@ export function gumdrop(ctx, x, y, r, color) {
 export function drawTower(ctx, kind, x, y, s, t, opts = {}) {
   const k = s / R.TILE;
   const level = opts.level ?? 1;
+  const chewed = opts.chewed ?? 0;
+  if (chewed > 0) x += Math.sin(t * 40) * 1.5 * k;
   shadow(ctx, x + 3 * k, y + 14 * k, 22 * k, 9 * k, 0.25);
   // A round cookie pad.
   oval(ctx, x, y + 10 * k, 22 * k, 11 * k, CANDY.cookie, { glossy: false, line: 1.4 * k });
@@ -162,6 +177,14 @@ export function drawTower(ctx, kind, x, y, s, t, opts = {}) {
     ball(ctx, 0, -16, 3, CANDY.mint, { glossy: false, line: 1 });
   }
   ctx.restore();
+  if (chewed > 0) {
+    // Bite marks round the cookie pad, more as the bite goes on.
+    ctx.fillStyle = CANDY.licorice;
+    const n = 1 + Math.floor(chewed * 4);
+    for (let i = 0; i < n; i++) { ctx.beginPath(); ctx.arc(x + (-16 + i * 9) * k, y + 19 * k, 3.2 * k, Math.PI, 0); ctx.fill(); }
+    ctx.fillStyle = rgba(CANDY.cherry, 0.25 + 0.25 * chewed);
+    ctx.beginPath(); ctx.arc(x, y - 6 * k, 26 * k, 0, TAU); ctx.fill();
+  }
   // Level pips: one gold dot per upgrade.
   for (let i = 1; i < level; i++) ball(ctx, x + (i - level / 2) * 8 * k, y + 22 * k, 3 * k, CANDY.gold, { glossy: false, line: 0.8 * k });
 }
@@ -210,6 +233,14 @@ export function createScene() {
         case 'gust': fx.push({ kind: 'gust', x: e.x, y: e.y, life: 0, max: 0.45, color: '#ffffff', r: e.range }); break;
         case 'bonk': confetti(e.x, e.y, 3, [CANDY.strawberry, '#ffffff'], 60); break;
         case 'grab': break;
+        case 'chew': text(e.x, e.y - 34, 'Chomp chomp!', CANDY.tangerine, 16); break;
+        case 'chomp': text(e.x, e.y - 34, 'Nibbled!', CANDY.tangerine); confetti(e.x, e.y, 8, [CANDY.cookie, CANDY.tangerine]); break;
+        case 'eaten': text(e.x, e.y - 30, 'Eaten up!', CANDY.cherry); confetti(e.x, e.y, 18, [CANDY.cookie, CANDY.tangerine, CANDY.lemon], 150); break;
+        case 'dig':
+          for (const h of [e.a, e.b]) { confetti(h.x, h.y, 16, [EARTH.soil, EARTH.soilLight, EARTH.soilDark], 140); fx.push({ kind: 'ring', x: h.x, y: h.y, life: 0, max: 0.5, color: EARTH.soilLight, r: 30 }); }
+          text((e.a.x + e.b.x) / 2, (e.a.y + e.b.y) / 2 - 20, 'A tunnel!', CANDY.cream, 22);
+          shake = 0.3;
+          break;
         case 'win': for (let i = 0; i < 8; i++) confetti(80 + i * 100, 120 + (i % 3) * 120, 16, SPRINKLES, 200); break;
         default: break;
       }
@@ -266,14 +297,15 @@ export function createScene() {
       basket(ctx, s.basket.x, s.basket.y, s.candies, t);
       // Towers and ants, back to front.
       const things = [
-        ...s.towers.map((tw) => ({ y: tw.y, draw: () => drawTower(ctx, tw.kind, tw.x, tw.y, R.TILE, t, { level: tw.level, aim: tw.aim, recoil: recoil[`${tw.x},${tw.y}`] ?? 0 }) })),
+        ...s.towers.map((tw) => ({ y: tw.y, draw: () => drawTower(ctx, tw.kind, tw.x, tw.y, R.TILE, t, { level: tw.level, aim: tw.aim, recoil: recoil[`${tw.x},${tw.y}`] ?? 0, chewed: tw.chewer ? Math.max(0.05, tw.chewed ?? 0) : 0 }) })),
         ...s.ants.map((a) => {
           const p = R.antAt(s, a);
           const ang = Math.atan2(p.dy * a.dir, p.dx * a.dir);
+          if (R.isUnder(s, a)) return { y: p.y - 100, draw: () => mound(ctx, p.x, p.y, R.ANTS[a.kind].r, t + a.wob * 3) };
           return { y: p.y, draw: () => {
             const r = R.ANTS[a.kind].r;
             const wob = Math.sin(t * 9 + a.wob * 6) * 1.2;
-            drawAnt(ctx, p.x + (a.dir > 0 ? -1 : 1) * p.dy * wob, p.y + (a.dir > 0 ? 1 : -1) * p.dx * wob, ang, r, a.kind, t + a.wob * 3, { carry: a.carry, hit: a.hit / 0.15, id: a.id });
+            drawAnt(ctx, p.x + (a.dir > 0 ? -1 : 1) * p.dy * wob, p.y + (a.dir > 0 ? 1 : -1) * p.dx * wob, ang, r, a.kind, a.chew ? t : t + a.wob * 3, { carry: a.carry, hit: a.hit / 0.15, id: a.id, chew: !!a.chew });
             if (a.slow < 1) { ctx.fillStyle = rgba(CANDY.caramel, 0.6); ctx.beginPath(); ctx.ellipse(p.x, p.y + r * 0.6, r * 1.1, r * 0.4, 0, 0, TAU); ctx.fill(); }
             if (a.hp < a.max) hpBar(ctx, p.x, p.y - r - 12, r * 2.2, a.hp / a.max);
           } };
@@ -329,7 +361,7 @@ function board(ctx, s, t) {
   ctx.strokeRect(1.5, 1.5, s.W - 3, s.H - 3);
   // The cookie-crumb path.
   // (Every route: all the edges first, then all the fills, so forks join up.)
-  const routes = s.path.routes ?? [s.path];
+  const routes = (s.path.routes ?? [s.path]).filter((rt) => !rt.under);
   const line = () => {
     ctx.beginPath();
     for (const rt of routes) rt.points.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
@@ -356,6 +388,14 @@ function board(ctx, s, t) {
       ctx.restore();
     }
   });
+  // Tunnels: a dotted line of loose earth between two holes.
+  for (const tn of s.tunnels ?? []) {
+    ctx.setLineDash([4, 10]); ctx.lineCap = 'round';
+    ctx.strokeStyle = rgba(EARTH.soilDark, 0.45); ctx.lineWidth = 6;
+    ctx.beginPath(); ctx.moveTo(tn.a.x, tn.a.y); ctx.lineTo(tn.b.x, tn.b.y); ctx.stroke();
+    ctx.setLineDash([]);
+    for (const h of [tn.a, tn.b]) hole(ctx, h.x, h.y);
+  }
   // Candy rocks: nothing can be built on them.
   for (const [c, r] of s.rockList ?? []) drawRock(ctx, (c + 0.5) * T, (r + 0.5) * T, T, c * 31 + r * 17, t);
 }
@@ -432,6 +472,23 @@ function anthill(ctx, x, y, t, s, pile = true) {
   tube(ctx, () => { ctx.beginPath(); ctx.moveTo(x + 18, y - 4); ctx.lineTo(x + 18, y - 40); }, CANDY.cream, 2);
   ctx.beginPath(); ctx.moveTo(x + 18, y - 40); ctx.lineTo(x + 34, y - 34 + Math.sin(t * 4) * 2); ctx.lineTo(x + 18, y - 28); ctx.closePath();
   ctx.fillStyle = CANDY.cherry; ctx.fill(); outline(ctx, CANDY.cherry, 1);
+}
+
+/** A tunnel hole in the path. */
+function hole(ctx, x, y) {
+  oval(ctx, x, y + 2, 17, 11, EARTH.soilLight, { glossy: false, line: 1.4 });
+  ctx.fillStyle = EARTH.soilDark;
+  ctx.beginPath(); ctx.ellipse(x, y + 3, 11, 7, 0, 0, TAU); ctx.fill();
+  ctx.fillStyle = CANDY.licorice;
+  ctx.beginPath(); ctx.ellipse(x, y + 4, 7.5, 4.5, 0, 0, TAU); ctx.fill();
+}
+
+/** An ant under the ground: a little moving hump of earth. */
+function mound(ctx, x, y, r, t) {
+  const bob = Math.sin(t * 10) * 1.2;
+  oval(ctx, x, y + 2, r * 0.9, r * 0.55 + bob * 0.3, EARTH.soilLight, { glossy: false, line: 1 });
+  ctx.fillStyle = rgba(EARTH.soilDark, 0.6);
+  for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.arc(x + (i - 1) * r * 0.45, y + bob - r * 0.1, 1.6, 0, TAU); ctx.fill(); }
 }
 
 function basket(ctx, x, y, n, t) {

@@ -18,6 +18,13 @@
 // anthill. Each ant takes one route (they take turns, unless a wave says
 // which), there and back.
 //
+// Later levels bring two new tricks. Fire ants stop beside a tower and
+// chew it: each bite knocks it down a level, and a level 1 tower gets eaten
+// up (pop them first, or blow them away with a fan). And clever colonies
+// learn: ants pick the route where the fewest of them have been popped, and
+// when lots get popped in one spot they dig a tunnel under it. Ants in a
+// tunnel can't be hit until they pop out of the other hole.
+//
 // Every game the layout changes a little: the level may be mirrored (left
 // to right, top to bottom), and candy rocks land on some of the grass, where
 // nothing can be built. Rocks like the inside corners of the path (the best
@@ -36,8 +43,15 @@ export const WAVE_BONUS = 4;        // sugar for finishing a wave (+ the wave nu
 export const MAX_LEVEL = 3;
 export const BLOWN_SECS = 4;        // after a gust, an ant can't be blown back again for this long
 export const WAVE_TOUGHER = 0.15;   // each wave's ants have this much more hp than the last
-export const ROCKS = Object.freeze([2, 2, 3, 3, 4, 4, 5, 5, 6]); // rocks per level
+export const ROCKS = Object.freeze([2, 2, 3, 3, 4, 4, 5, 5, 6, 3, 3, 4, 4, 5]); // rocks per level
 export const CORNER_SHARE = 0.35;   // at most this share of the inside corners get a rock
+export const CHEW_SECS = 3.5;       // a fire ant's bite takes this long
+export const CHEW_REST = 1.5;       // and then it walks on for a bit
+export const CHEW_REACH = TILE * 1.05; // towers right beside the path (not diagonal)
+export const DIG_AFTER = 10;        // pops this close together on one route and the ants dig round them
+export const DIG_SPOT = TILE * 2;   // "close together": within this far along the route
+export const DIG_HALF = 3;          // the tunnel starts and ends this many tiles either side of the spot
+export const PICKY = 2;             // ants leave their turn's route if another has this many fewer pops
 
 /** The ants. hp, speed (px/s), sugar for popping it, candies it can carry, size. */
 export const ANTS = Object.freeze({
@@ -45,6 +59,7 @@ export const ANTS = Object.freeze({
   runner: { name: 'Speedy ant', hp: 5, speed: 82, sugar: 2, carry: 1, r: 10 },
   soldier: { name: 'Big ant', hp: 26, speed: 32, sugar: 5, carry: 1, r: 15 },
   queen: { name: 'Queen Ant', hp: 220, speed: 28, sugar: 40, carry: 3, r: 24 },
+  fire: { name: 'Fire ant', hp: 10, speed: 40, sugar: 4, carry: 1, r: 12, bites: 1 },
 });
 
 /**
@@ -80,7 +95,8 @@ export const sellValue = (t) => Math.floor(t.spent * SELL_BACK);
 // last; straight runs between them. Or paths: several routes like that,
 // all ending at the same basket (they can share stretches, start at the
 // same anthill or another one). waves: groups of [kind, count, gap s] (and
-// a route number, to send them all one way).
+// a route number, to send them all one way). smart: ants pick the route
+// with the fewest pops; dig: how many tunnels they may dig (smart too).
 
 const w = (...groups) => groups;
 export const LEVELS = Object.freeze([
@@ -221,6 +237,86 @@ export const LEVELS = Object.freeze([
       w(['runner', 20, 0.25], ['queen', 1, 2, 2], ['soldier', 16, 0.5], ['queen', 1, 2, 0]),
     ],
   },
+  {
+    name: 'Fire Ants!', sugar: 56, tough: 3.0,
+    path: [[0, 7], [4, 7], [4, 2], [9, 2], [9, 7], [13, 7], [13, 1], [15, 1]],
+    waves: [
+      w(['worker', 12, 0.7]),
+      w(['fire', 3, 2.5], ['worker', 8, 0.6]),
+      w(['runner', 14, 0.45], ['fire', 3, 1.8]),
+      w(['soldier', 8, 1], ['fire', 4, 1.5]),
+      w(['fire', 8, 1.2], ['worker', 14, 0.4]),
+      w(['soldier', 10, 0.8], ['runner', 12, 0.35]),
+      w(['fire', 12, 0.9], ['soldier', 8, 0.8]),
+    ],
+  },
+  {
+    name: 'Tunnel Trouble', sugar: 58, tough: 2.8, dig: 1,
+    path: [[0, 2], [12, 2], [12, 5], [3, 5], [3, 8], [15, 8]],
+    waves: [
+      w(['worker', 14, 0.6]),
+      w(['runner', 16, 0.4]),
+      w(['soldier', 8, 1], ['worker', 12, 0.45]),
+      w(['worker', 24, 0.3]),
+      w(['soldier', 10, 0.8], ['runner', 14, 0.35]),
+      w(['fire', 6, 1.2], ['runner', 20, 0.25]),
+      w(['soldier', 16, 0.55], ['worker', 14, 0.35]),
+      w(['queen', 1, 2], ['soldier', 10, 0.6], ['fire', 6, 1]),
+    ],
+  },
+  {
+    name: 'Hot Feet', sugar: 60, tough: 2.8, smart: true,
+    paths: [
+      [[0, 5], [3, 5], [3, 1], [9, 1], [9, 4], [15, 4]],
+      [[0, 5], [3, 5], [3, 8], [9, 8], [9, 4], [15, 4]],
+    ],
+    waves: [
+      w(['worker', 14, 0.6]),
+      w(['fire', 4, 1.6], ['runner', 12, 0.4]),
+      w(['soldier', 8, 0.9], ['worker', 14, 0.4]),
+      w(['fire', 8, 1.1], ['worker', 12, 0.4]),
+      w(['runner', 26, 0.25]),
+      w(['soldier', 12, 0.7], ['fire', 8, 0.9]),
+      w(['fire', 14, 0.7], ['runner', 14, 0.3]),
+      w(['queen', 1, 2, 0], ['fire', 10, 0.7], ['queen', 1, 2, 1]),
+    ],
+  },
+  {
+    name: 'Clever Colony', sugar: 62, tough: 3.0, dig: 2,
+    paths: [
+      [[0, 1], [6, 1], [6, 4], [11, 4], [11, 8], [15, 8]],
+      [[0, 8], [4, 8], [4, 6], [8, 6], [8, 8], [15, 8]],
+    ],
+    waves: [
+      w(['worker', 16, 0.5]),
+      w(['runner', 18, 0.35]),
+      w(['soldier', 10, 0.8], ['worker', 14, 0.4]),
+      w(['fire', 8, 1], ['worker', 16, 0.35]),
+      w(['soldier', 12, 0.6], ['runner', 16, 0.3]),
+      w(['runner', 34, 0.2]),
+      w(['fire', 12, 0.8], ['soldier', 12, 0.6]),
+      w(['queen', 1, 2, 0], ['soldier', 14, 0.5], ['queen', 1, 2, 1]),
+    ],
+  },
+  {
+    name: 'Fire Queen', sugar: 70, tough: 2.5, dig: 2,
+    paths: [
+      [[0, 1], [7, 1], [7, 4], [15, 4]],
+      [[0, 8], [7, 8], [7, 4], [15, 4]],
+      [[0, 4], [3, 4], [3, 6], [12, 6], [12, 4], [15, 4]],
+    ],
+    waves: [
+      w(['worker', 16, 0.5]),
+      w(['runner', 20, 0.35]),
+      w(['soldier', 10, 0.8], ['worker', 12, 0.4]),
+      w(['worker', 30, 0.25]),
+      w(['fire', 12, 0.8], ['runner', 16, 0.3]),
+      w(['soldier', 18, 0.5], ['worker', 14, 0.35]),
+      w(['runner', 36, 0.18]),
+      w(['fire', 16, 0.6], ['soldier', 12, 0.5]),
+      w(['queen', 1, 2, 0], ['fire', 10, 0.6], ['queen', 1, 2, 1], ['soldier', 12, 0.5], ['queen', 1, 2, 2]),
+    ],
+  },
 ]);
 
 // ---- A new round -------------------------------------------------------------------------------
@@ -349,7 +445,10 @@ export function newRound(levelIndex = 0, opts = {}) {
     ants: [],
     towers: [],
     shots: [],                 // flying lollipops and soda bottles
-    stats: { popped: 0, built: 0 },
+    stats: { popped: 0, built: 0, eaten: 0, dug: 0 },
+    danger: routes.map(() => 0), // pops on each route (fading after each wave): clever ants avoid them
+    pops: [],                  // where ants got popped since the last tunnel: { route, d }
+    tunnels: [],               // dug this game: { route (the new one), from, a, b } (a, b: the holes)
     why: null,
     events: [],
   };
@@ -472,10 +571,11 @@ function tick(s, h) {
   while (s.queue.length && s.queue[0].at <= s.waveT) {
     const { kind, route: given } = s.queue.shift();
     const hp = antHp(s, kind);
-    // Take turns down the routes (unless the wave says which).
-    const route = given ?? s.spawned % s.path.routes.length;
+    // Take turns down the routes (unless the wave says which); clever ants
+    // pick a quieter route.
+    const route = given ?? chooseRoute(s);
     s.spawned += 1;
-    s.ants.push({ id: nextId++, kind, hp, max: hp, d: 0, dir: 1, route, carry: 0, slow: 1, hit: 0, blown: 0, wob: (nextId * 0.37) % 1 });
+    s.ants.push({ id: nextId++, kind, hp, max: hp, d: 0, dir: 1, route, carry: 0, slow: 1, hit: 0, blown: 0, wob: (nextId * 0.37) % 1, bites: ANTS[kind].bites ?? 0, chew: null, rest: 0 });
     s.events.push({ type: 'spawn', kind, route });
   }
   moveAnts(s, h);
@@ -490,6 +590,7 @@ function tick(s, h) {
       const bonus = WAVE_BONUS + s.wave;
       s.sugar += bonus;
       s.shots = []; // nothing left to hit
+      s.danger = s.danger.map((d) => d / 2); // the ants forget, a bit
       s.phase = 'build';
       s.events.push({ type: 'waveDone', wave: s.wave, sugar: bonus });
     }
@@ -501,14 +602,16 @@ function moveAnts(s, h) {
     const L = routeLength(s, a);
     // Sticky caramel nearby slows it (the stickiest pot wins).
     const p = antAt(s, a);
+    const under = isUnder(s, a);
     let slow = 1;
-    for (const t of s.towers) {
+    for (const t of under ? [] : s.towers) {
       if (t.kind !== 'caramel') continue;
       const st = towerStats('caramel', t.level);
       if (Math.hypot(t.x - p.x, t.y - p.y) <= st.range) slow = Math.min(slow, st.slow);
     }
     // The Queen is too grand to get very stuck.
     a.slow = a.kind === 'queen' ? Math.max(slow, 0.75) : slow;
+    if (a.bites && chew(s, a, p, under, h)) continue;
     const v = ANTS[a.kind].speed * a.slow * (a.carry ? CARRY_SLOW : 1);
     a.d += a.dir * v * h;
     if (a.dir > 0 && a.d >= L) {
@@ -537,7 +640,7 @@ function moveAnts(s, h) {
 const progress = (s, a) => (a.dir > 0 ? a.d : 2 * routeLength(s, a) - a.d);
 
 function inRange(s, t, range) {
-  return s.ants.filter((a) => { const p = antAt(s, a); return Math.hypot(p.x - t.x, p.y - t.y) <= range; });
+  return s.ants.filter((a) => { if (isUnder(s, a)) return false; const p = antAt(s, a); return Math.hypot(p.x - t.x, p.y - t.y) <= range; });
 }
 
 function fireTower(s, t, h) {
@@ -548,7 +651,9 @@ function fireTower(s, t, h) {
   const near = inRange(s, t, st.range);
   if (!near.length) return;
   t.cool = st.every;
-  const target = near.reduce((a, b) => (progress(s, b) > progress(s, a) ? b : a));
+  // A fire ant chewing a tower comes first; then whoever is closest to getting home.
+  const chewing = near.filter((a) => a.chew);
+  const target = (chewing.length ? chewing : near).reduce((a, b) => (progress(s, b) > progress(s, a) ? b : a));
   const p = antAt(s, target);
   t.aim = Math.atan2(p.y - t.y, p.x - t.x);
   if (t.kind === 'lollipop') {
@@ -564,6 +669,7 @@ function fireTower(s, t, h) {
     // gust can move it, so an ant always gets somewhere in the end.)
     for (const a of near) {
       if (!a.blown) {
+        stopChew(s, a, true);
         a.d = Math.max(0, Math.min(routeLength(s, a), a.d - a.dir * st.push * a.slow * (a.kind === 'queen' ? 0.3 : 1)));
         a.blown = BLOWN_SECS;
       }
@@ -577,7 +683,7 @@ function moveShots(s, h) {
   for (const sh of [...s.shots]) {
     if (sh.kind === 'lollipop') {
       const a = s.ants.find((o) => o.id === sh.target);
-      if (!a) { s.shots = s.shots.filter((o) => o !== sh); continue; }
+      if (!a || isUnder(s, a)) { s.shots = s.shots.filter((o) => o !== sh); continue; }
       const p = antAt(s, a);
       const dx = p.x - sh.x, dy = p.y - sh.y, dist = Math.hypot(dx, dy);
       const stepLen = sh.speed * h;
@@ -597,7 +703,7 @@ function moveShots(s, h) {
       sh.y = sh.fy + (sh.ty - sh.fy) * k - Math.sin(k * Math.PI) * 40;
       if (k >= 1) {
         s.shots = s.shots.filter((o) => o !== sh);
-        const hit = s.ants.filter((a) => { const p = antAt(s, a); return Math.hypot(p.x - sh.tx, p.y - sh.ty) <= sh.splash; });
+        const hit = s.ants.filter((a) => { if (isUnder(s, a)) return false; const p = antAt(s, a); return Math.hypot(p.x - sh.tx, p.y - sh.ty) <= sh.splash; });
         for (const a of hit) hurt(s, a, sh.dmg);
         s.events.push({ type: 'fizz', x: sh.tx, y: sh.ty, r: sh.splash, n: hit.length });
       }
@@ -612,6 +718,8 @@ function hurt(s, a, dmg) {
   if (a.hp > 0) return;
   const p = antAt(s, a);
   s.ants = s.ants.filter((o) => o !== a);
+  stopChew(s, a);
+  remember(s, a);
   const sugar = ANTS[a.kind].sugar;
   s.sugar += sugar;
   s.stats.popped += 1;
@@ -621,6 +729,122 @@ function hurt(s, a, dmg) {
     s.candies += a.carry;
     s.events.push({ type: 'saved', n: a.carry, x: p.x, y: p.y, left: s.candies });
   }
+}
+
+// ---- Fire ants ----------------------------------------------------------------------------------
+
+/**
+ * A fire ant's turn at chewing: true while it's busy (so it doesn't walk).
+ * Beside a tower (and not carrying a candy), it stops and bites; a bite
+ * knocks the tower down a level, or eats a level 1 tower up.
+ */
+function chew(s, a, p, under, h) {
+  if (a.chew) {
+    const t = s.towers.find((o) => o.id === a.chew.tower);
+    if (!t) { a.chew = null; return false; }
+    a.chew.t -= h;
+    t.chewed = 1 - a.chew.t / CHEW_SECS;
+    if (a.chew.t > 0) return true;
+    stopChew(s, a, true);
+    a.bites -= 1;
+    bite(s, t);
+    return false;
+  }
+  a.rest = Math.max(0, a.rest - h);
+  if (a.rest > 0 || a.carry || under) return false;
+  const t = s.towers.find((o) => !o.chewer && Math.hypot(o.x - p.x, o.y - p.y) <= CHEW_REACH);
+  if (!t) return false;
+  a.chew = { tower: t.id, t: CHEW_SECS };
+  t.chewer = a.id;
+  t.chewed = 0;
+  s.events.push({ type: 'chew', x: t.x, y: t.y });
+  return true;
+}
+
+/** Stop chewing (popped, blown away, or done). rest: walk on a while first. */
+function stopChew(s, a, rest = false) {
+  if (!a.chew) return;
+  const t = s.towers.find((o) => o.id === a.chew.tower);
+  if (t) { t.chewer = null; t.chewed = 0; }
+  a.chew = null;
+  if (rest) a.rest = CHEW_REST;
+}
+
+function bite(s, t) {
+  if (t.level > 1) {
+    t.spent -= TOWERS[t.kind].cost * t.level;
+    t.level -= 1;
+    s.events.push({ type: 'chomp', kind: t.kind, level: t.level, x: t.x, y: t.y });
+  } else {
+    s.towers = s.towers.filter((o) => o !== t);
+    s.stats.eaten += 1;
+    s.events.push({ type: 'eaten', kind: t.kind, x: t.x, y: t.y });
+  }
+}
+
+// ---- Clever colonies -------------------------------------------------------------------------------
+
+const clever = (s) => Boolean(s.level.smart || s.level.dig);
+
+/** Is this ant in a tunnel (can't be hit)? */
+export function isUnder(s, a) {
+  const u = s.path.routes[a.route ?? 0]?.under;
+  return Boolean(u) && a.d > u[0] + 2 && a.d < u[1] - 2;
+}
+
+/** Which way a new ant goes: its turn, unless another route has had clearly fewer pops. */
+function chooseRoute(s) {
+  const n = s.path.routes.length;
+  const turn = s.spawned % n;
+  if (!clever(s) || n < 2) return turn;
+  let best = turn;
+  for (let k = 1; k < n; k++) {
+    const r = (turn + k) % n;
+    if (s.danger[r] < s.danger[best]) best = r;
+  }
+  return s.danger[turn] - s.danger[best] >= PICKY ? best : turn;
+}
+
+/** An ant got popped: the colony remembers where (and may dig round it). */
+function remember(s, a) {
+  if (!clever(s)) return;
+  const r = a.route ?? 0;
+  s.danger[r] = (s.danger[r] ?? 0) + 1;
+  if (s.tunnels.length >= (s.level.dig ?? 0) || s.path.routes[r].under) return;
+  s.pops.push({ route: r, d: a.d });
+  const here = s.pops.filter((q) => q.route === r && Math.abs(q.d - a.d) <= DIG_SPOT);
+  if (here.length < DIG_AFTER) return;
+  const mid = here.reduce((m, q) => m + q.d, 0) / here.length;
+  if (dig(s, r, mid)) s.pops = s.pops.filter((q) => q.route !== r);
+}
+
+/**
+ * Dig a tunnel on route r round the spot d along it: a new route that goes
+ * underground from a hole a few tiles before the spot to one a few after.
+ * Returns the new route's number, or null if there's no room.
+ */
+export function dig(s, r, d) {
+  const rt = s.path.routes[r];
+  if (!rt || rt.under || rt.dug) return null;
+  const cells = rt.cells;
+  const n = cells.length;
+  const i = Math.round(d / TILE);
+  const ia = Math.max(1, i - DIG_HALF), ib = Math.min(n - 2, i + DIG_HALF);
+  if (ib - ia < 3) return null;
+  const centre = ([c, rr]) => ({ x: (c + 0.5) * TILE, y: (rr + 0.5) * TILE });
+  const points = [...cells.slice(0, ia + 1), ...cells.slice(ib)].map(centre);
+  const seg = [0];
+  for (let k = 1; k < points.length; k++) seg.push(seg[k - 1] + Math.hypot(points[k].x - points[k - 1].x, points[k].y - points[k - 1].y));
+  const a = points[ia], b = points[ia + 1];
+  const route = { points, seg, length: seg[seg.length - 1], cells: [...cells.slice(0, ia + 1), ...cells.slice(ib)], under: [seg[ia], seg[ia + 1]], from: r };
+  rt.dug = true;
+  s.path.routes.push(route);
+  s.danger.push(0);
+  const k = s.path.routes.length - 1;
+  s.tunnels.push({ route: k, from: r, a, b });
+  s.stats.dug += 1;
+  s.events.push({ type: 'dig', route: k, a, b });
+  return k;
 }
 
 function end(s, phase, why) {

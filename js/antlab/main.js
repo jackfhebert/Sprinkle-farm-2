@@ -52,9 +52,10 @@ $('soundBtn').onclick = () => {
   $('soundBtn').blur();
 };
 showSound();
+let seenFire = false; // said "Fire ants!" yet this game?
 const SOUND_FOR = {
   build: 'plant', upgrade: 'unlock', sell: 'buy', pop: 'pop', fizz: 'splash', gust: 'rustle',
-  grab: 'yip', stolen: 'sneak', saved: 'harvest', wave: 'whistle', waveDone: 'ready', win: 'fanfare', lose: 'sneak',
+  grab: 'yip', stolen: 'sneak', chomp: 'crunch', eaten: 'crunch', dig: 'plow', saved: 'harvest', wave: 'whistle', waveDone: 'ready', win: 'fanfare', lose: 'sneak',
 };
 
 // ---- Size -------------------------------------------------------------------------------------------
@@ -87,6 +88,7 @@ let endAt = 0;
 let result = null;
 
 function start(i = level) {
+  seenFire = false;
   level = i;
   round = R.newRound(level, { tall: tall(), seed: seed() });
   scene.reset();
@@ -112,6 +114,11 @@ const BLURBS = [
   'Three ways to the basket.',
   'Ants from both sides.',
   'Every path, and four Queens!',
+  'Fire ants chew your towers!',
+  'Pop too many in one spot and they dig!',
+  'Fire ants pick the quiet path.',
+  'Two anthills that dig tunnels.',
+  'Everything at once. Three Queens!',
 ];
 function showLevels() {
   paused = playing && !endAt && $('end').hidden;
@@ -192,7 +199,7 @@ function pick(kind) {
   hud();
 }
 
-const NAMES = { worker: 'worker', runner: 'speedy', soldier: 'big', queen: 'QUEEN' };
+const NAMES = { worker: 'worker', runner: 'speedy', soldier: 'big', queen: 'QUEEN', fire: 'fire' };
 function hud() {
   const s = round;
   $('candies').textContent = s.candies;
@@ -254,6 +261,10 @@ function handle(e) {
   if (e.type === 'saved') status('Candy saved!', 1200);
   if (e.type === 'stolen') status(`They got ${e.stolen} home…`, 1600);
   if (e.type === 'spawn' && e.kind === 'queen') status('The Queen Ant! 👑', 2400);
+  if (e.type === 'spawn' && e.kind === 'fire' && !seenFire) { seenFire = true; status('Fire ants! 🔥 They chew towers next to the path. Pop them fast!', 3600); }
+  if (e.type === 'eaten') status(`A fire ant ate your ${R.TOWERS[e.kind].name}!`, 2000);
+  if (e.type === 'chomp') status(`A fire ant nibbled your ${R.TOWERS[e.kind].name} down a level!`, 2000);
+  if (e.type === 'dig') status('The ants dug a tunnel! They can\'t be hit underground. Guard the far hole!', 4000);
   if (e.type === 'win' || e.type === 'lose') finish(e);
 }
 function flush() { for (const e of R.takeEvents(round)) handle(e); }
