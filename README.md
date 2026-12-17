@@ -323,6 +323,16 @@ Live at **https://jackfhebert.github.io/Sprinkle-farm-2/**, published from
   rows fizz away). Ten levels. On the farm, the Soda Volcano asks "Pop
   them?". Yes cleans up its sticky splashes and opens it over the farm at
   that farm's next level; a win pays 15 harvests per star.
+- **Mouse Maze** (`maze-lab.html`): a prototype maze chase. Steer a little
+  candy mouse round a cupboard maze with the arrow keys (or WASD, or swipe)
+  to eat every crumb. Sleepy kittens wander out of their basket wanting a
+  cuddle: one catching the mouse costs one of 3 tries (crumbs eaten stay
+  eaten). A cheese makes the kittens dizzy for a while, so the mouse can
+  boop them back to the basket. Later levels add mouse holes (in one, out
+  the other; kittens don't fit), one-way arrow doors and more kittens. Ten
+  levels. On the farm, the Candy Mice ask "Find crumbs?". Yes sends the
+  mice off (dropping what they grabbed) and opens it over the farm at that
+  farm's next level; a win pays 15 harvests per star.
 - **The Big Table** (`strike-lab.html`): helper strikes, as a haggle,
   Monkey Island style. Pick what to say from a short list of lines (never
   more than 4; some open a smaller list, and you can tap a helper to talk to
@@ -483,6 +493,7 @@ bounce-lab.html      Jawbreaker Bounce (breakout; the farm opens it too)
 blocks-lab.html      Sugar Blocks (falling blocks; the farm opens it too)
 cross-lab.html       Snail Crossing (a road-crossing game; the farm opens it too)
 soda-lab.html        Fizz Pop (a bubble shooter; the farm opens it too)
+maze-lab.html        Mouse Maze (a maze chase; the farm opens it too)
 js/version.js        APP_VERSION, shown on screen
 js/analytics.js      counting plays with GoatCounter (no cookies, no names or
                      saves: page views, devices, bonus games started/won)

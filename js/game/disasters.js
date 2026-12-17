@@ -190,7 +190,13 @@ export function startDisaster(s, kind, now, rng = Math.random) {
     soda = { ...(s.soda ?? { played: 0, level: 0 }), offer: { island } };
     events.push({ type: 'soda', island });
   }
-  return { ...s, tiles, events, disasters, disaster, cannons, invaders, ants, rescue, dash, gum, choc, crawl, bounce, blocks, cross, soda };
+  // The Candy Mice: one mouse runs a cupboard maze for crumbs instead (Mouse Maze, maze-lab.html).
+  let maze = s.maze;
+  if (kind === 'mice') {
+    maze = { ...(s.maze ?? { played: 0, level: 0 }), offer: { island } };
+    events.push({ type: 'maze', island });
+  }
+  return { ...s, tiles, events, disasters, disaster, cannons, invaders, ants, rescue, dash, gum, choc, crawl, bounce, blocks, cross, soda, maze };
 }
 
 /**
@@ -242,6 +248,14 @@ export function shooAnts(s, now) {
  */
 export function shooCaterpillars(s, now) {
   return shooSwarm(s, now, 'caterpillars');
+}
+
+/**
+ * Yes, find crumbs: the Candy Mice scamper off to the cupboard (no banner,
+ * no bonus here: Mouse Maze pays its own), dropping the crops they grabbed.
+ */
+export function shooMice(s, now) {
+  return shooSwarm(s, now, 'mice');
 }
 
 /**
@@ -377,6 +391,7 @@ function endDisaster(s, beaten, extra = {}) {
     blocks: d.kind === 'quake' && s.blocks?.offer ? { ...s.blocks, offer: null } : s.blocks,
     cross: d.kind === 'snail' && s.cross?.offer ? { ...s.cross, offer: null } : s.cross,
     soda: d.kind === 'volcano' && s.soda?.offer ? { ...s.soda, offer: null } : s.soda,
+    maze: d.kind === 'mice' && s.maze?.offer ? { ...s.maze, offer: null } : s.maze,
     disasters: { ...s.disasters, beaten: beatenCounts },
     events: [...s.events, { type: 'disasterOver', kind: d.kind, beaten, ...spotOf(d), ...extra }],
   };

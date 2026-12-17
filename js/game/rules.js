@@ -19,7 +19,7 @@
 // in so tests can control time and chance. Things the UI should react to
 // (sounds, effects) are queued in `state.events`.
 import { ISLANDS, newFarm, grow, currentIsland, progressOf, setLayout, CLASSIC_ISLANDS } from '../farmgrowth.js';
-import { disasterTick, newDisasters, shooPirates, shooUfo, shooAnts, shooRobot, friendlyRobot, shooDino, shooBlob, shooFlood, shooCaterpillars, shooHail, shooQuake, shooSnail, shooVolcano } from './disasters.js';
+import { disasterTick, newDisasters, shooPirates, shooUfo, shooAnts, shooRobot, friendlyRobot, shooDino, shooBlob, shooFlood, shooCaterpillars, shooHail, shooQuake, shooSnail, shooVolcano, shooMice } from './disasters.js';
 import { moflinNear, moveMoflins, MOFLIN_MULT } from './moflins.js';
 export * from './moflins.js';
 import { newFactory, offerHarvest, factoryTick } from './factory.js';
@@ -189,6 +189,7 @@ export function newGame() {
     blocks: newBlocks(), // Sugar Blocks (falling blocks), offered by the Sugarquake (see "Sugar Blocks" below)
     cross: newCross(), // Snail Crossing (road crossing), offered by the Giant Hungry Snail (see "Snail Crossing" below)
     soda: newSoda(), // Fizz Pop (bubble shooter), offered by the Soda Volcano (see "Fizz Pop" below)
+    maze: newMaze(), // Mouse Maze (maze chase), offered by the Candy Mice (see "Mouse Maze" below)
     crawl: newCrawl(), // Caterpillar Crawl (a snake game), offered by the Hungry Caterpillars (see "Caterpillar Crawl" below)
     choc: newChoc(), // Choc Drop (catch the chocolate), offered by the Chocolate Flood (see "Choc Drop" below)
     rescue: newRescue(), // Robot Rescue (card programming), offered by the Gingerbread Robot (see "Robot Rescue" below)
@@ -1965,5 +1966,61 @@ export function finishSoda(s, result) {
     soda: { ...d, offer: null, playing: null, played: (d.played ?? 0) + 1, level: next },
     disasters: { ...s.disasters, beaten },
     events: [...s.events, { type: 'sodaReward', gold, won, stars: won ? Math.max(1, Math.min(3, result?.stars || 1)) : 0 }],
+  };
+}
+
+// ---- Mouse Maze --------------------------------------------------------------------------------
+// When the Candy Mice come, a card offers Mouse Maze (maze-lab.html: steer
+// one mouse round a cupboard maze to eat every crumb, dodging sleepy
+// kittens, in a frame over the farm, which waits). Yes sends the mice off,
+// dropping what they grabbed; Not now leaves them to shoo by hand as usual.
+// A win pays gold by stars (tries left), counts as beating the mice, and
+// opens the next level; running out of tries or leaving costs nothing.
+
+/** How many levels Mouse Maze has. */
+export const MAZE_LEVELS = 10;
+/** Reward: this many harvests of your current crop per star (1 to 3 for a win). */
+export const MAZE_PER_STAR = 15;
+
+export function newMaze() {
+  return { played: 0, level: 0, offer: null };
+}
+
+/** The level this farm plays next: the first it hasn't finished yet (the last, once all are). */
+export const mazeLevel = (s) => Math.max(0, Math.min(MAZE_LEVELS - 1, s.maze?.level ?? 0));
+
+export function acceptMaze(s, now) {
+  const offer = s.maze?.offer;
+  if (!offer) return s;
+  const s2 = shooMice(s, now);
+  return { ...s2, maze: { ...(s2.maze ?? newMaze()), offer: null, playing: { island: offer.island, at: now } } };
+}
+
+export function declineMaze(s) {
+  if (!s.maze?.offer) return s;
+  return { ...s, maze: { ...s.maze, offer: null } };
+}
+
+/** Gold for a Mouse Maze win: scales with the farm (your current crop and Plow). */
+export function mazeReward(s, { won = false, stars = 0 } = {}) {
+  if (!won) return 0;
+  const n = Math.max(1, Math.min(3, Math.floor(stars) || 1));
+  return Math.round(harvestValue(activeCrop(s), s.plowLevel) * MAZE_PER_STAR * n);
+}
+
+/** Back from Mouse Maze. result: { won, stars, lives, level }. */
+export function finishMaze(s, result) {
+  const d = s.maze ?? newMaze();
+  const won = result?.won === true;
+  const gold = mazeReward(s, result ?? {});
+  const level = mazeLevel(s);
+  const next = won && (result?.level ?? level) >= level ? Math.min(MAZE_LEVELS - 1, level + 1) : level;
+  const beaten = won ? { ...s.disasters.beaten, mice: (s.disasters.beaten.mice || 0) + 1 } : s.disasters.beaten;
+  return {
+    ...s,
+    gold: s.gold + gold,
+    maze: { ...d, offer: null, playing: null, played: (d.played ?? 0) + 1, level: next },
+    disasters: { ...s.disasters, beaten },
+    events: [...s.events, { type: 'mazeReward', gold, won, stars: won ? Math.max(1, Math.min(3, result?.stars || 1)) : 0 }],
   };
 }
