@@ -158,7 +158,11 @@ export function choosePlayer(storage = globalThis.localStorage) {
       $('moveLink').hidden = true;
       $('moveBox').hidden = false;
       fitColumns();
-      $('playersTitle').textContent = 'Move farms';
+      // Arriving with a code in the link: only bringing farms in, so the
+      // code for the farms already here would just be confusing.
+      $('playersTitle').textContent = pasted ? 'Your farms are here!' : 'Move farms';
+      $('moveOutBox').hidden = !!pasted;
+      $('moveInLabel').textContent = pasted ? 'Press the button to bring them onto this computer:' : 'Got a code? Paste it here:';
       const code = Move.exportCode(storage);
       $('moveOut').value = code || 'No farms on this computer yet.';
       $('moveCopy').hidden = !code;
