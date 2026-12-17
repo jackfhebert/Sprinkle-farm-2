@@ -412,6 +412,96 @@ test('clever ants take the quieter route; plain levels still take turns', () => 
   assert.deepEqual(seen2, [0, 1, 0, 1]);
 });
 
+test('flying ants fly straight over the grass to the basket: caramel cannot catch them, towers still can', () => {
+  const i = R.LEVELS.findIndex((L) => L.name === 'Flying Ants');
+  const s = R.newRound(i);
+  const air = s.path.routes.findIndex((rt) => rt.air);
+  assert.ok(air > 0);
+  const rt = s.path.routes[air];
+  assert.equal(rt.points.length, 2);
+  assert.deepEqual([rt.points[1].x, rt.points[1].y], [s.basket.x, s.basket.y]);
+  assert.ok(rt.length < s.path.routes[0].length, 'a short cut through the air');
+  assert.deepEqual(rt.cells, [], 'it takes up no tiles: you can build under it');
+  // Flyers take the air; walkers keep to the path.
+  s.wave = 1;
+  R.sendWave(s);
+  const routes = { fly: new Set(), walk: new Set() };
+  for (let k = 0; k < 900; k++) { R.step(s, 1 / 30); for (const e of R.takeEvents(s)) if (e.type === 'spawn') routes[e.kind === 'flyer' ? 'fly' : 'walk'].add(e.route); }
+  assert.deepEqual([...routes.fly], [air]);
+  assert.ok(![...routes.walk].includes(air));
+  // Caramel under the flight line doesn't slow them; a lollipop hits them.
+  const f = R.newRound(i);
+  f.sugar = 1000;
+  const mid = R.pointAt(f, 300, air);
+  const [c, r] = R.cellAt(mid.x, mid.y);
+  const spots = [[c, r], [c + 1, r], [c - 1, r], [c, r + 1], [c, r - 1], [c + 1, r + 1], [c - 1, r - 1]].filter(([x, y]) => R.canBuildHere(f, x, y));
+  R.build(f, 'caramel', ...spots[0]);
+  f.phase = 'wave'; f.queue = [{ kind: 'worker', at: 1e9 }];
+  const fl = ant({ kind: 'flyer', route: air, d: 280 });
+  f.ants.push(fl);
+  R.step(f, 0.2);
+  assert.equal(fl.slow, 1);
+  R.build(f, 'lollipop', ...spots[1]);
+  for (let k = 0; k < 30; k++) R.step(f, 1 / 30);
+  assert.ok(fl.hp < fl.max, 'hit');
+});
+
+test('jelly ants split into two jelly beans when popped', () => {
+  const s = R.newRound(0);
+  s.sugar = 1000;
+  const { spot, d } = beside(s, 4);
+  const t = R.build(s, 'lollipop', ...spot);
+  s.phase = 'wave'; s.queue = [{ kind: 'worker', at: 1e9 }];
+  s.ants.push(ant({ kind: 'jelly', hp: 1, max: 1, d }));
+  const ev = [];
+  for (let k = 0; k < 30 && !ev.some((e) => e.type === 'split'); k++) { R.step(s, 1 / 30); ev.push(...R.takeEvents(s)); }
+  const split = ev.find((e) => e.type === 'split');
+  assert.ok(split);
+  assert.equal(split.n, 2);
+  const beans = s.ants.filter((a) => a.kind === 'bean');
+  assert.equal(beans.length, 2);
+  assert.ok(beans.every((b) => b.dir === 1 && b.hp === R.antHp(s, 'bean')));
+  assert.ok(t);
+  // Beans don't split again.
+  for (const b of beans) b.hp = 0.5;
+  for (let k = 0; k < 60; k++) { R.step(s, 1 / 30); ev.push(...R.takeEvents(s)); }
+  assert.equal(ev.filter((e) => e.type === 'split').length, 1);
+});
+
+test('off the rails: a new anthill pops up partway through, and towers in its way are sold back in full', () => {
+  const i = R.LEVELS.findIndex((L) => L.surprise);
+  assert.ok(i >= 0);
+  for (const [tall, seed] of [[false], [true, 5], [false, 6]]) {
+    const s = R.newRound(i, { tall, seed });
+    const before = s.path.routes.length;
+    s.sugar = 1000;
+    // Build on every free tile, so something is in the way.
+    for (let c = 0; c < s.cols; c++) for (let r = 0; r < s.rows; r++) R.build(s, 'lollipop', c, r);
+    const towers = s.towers.length;
+    const sugar = s.sugar;
+    s.wave = R.LEVELS[i].surprise.wave - 2;
+    s.phase = 'build';
+    R.sendWave(s);
+    assert.equal(s.path.routes.length, before, 'not yet');
+    s.ants = []; s.queue = []; s.phase = 'build';
+    const ev0 = R.takeEvents(s);
+    assert.ok(!ev0.some((e) => e.type === 'newHill'));
+    R.sendWave(s);
+    const ev = R.takeEvents(s);
+    const hill = ev.find((e) => e.type === 'newHill');
+    assert.ok(hill, 'a new anthill');
+    assert.equal(s.path.routes.length, before + 1);
+    const rt = s.path.routes[hill.route];
+    assert.deepEqual([rt.points.at(-1).x, rt.points.at(-1).y], [s.basket.x, s.basket.y]);
+    const bumped = ev.filter((e) => e.type === 'bumped');
+    assert.ok(bumped.length > 0);
+    assert.equal(s.towers.length, towers - bumped.length);
+    assert.equal(s.sugar, sugar + bumped.reduce((m, e) => m + e.sugar, 0));
+    for (const [c, r] of rt.cells) { assert.equal(R.towerOn(s, c, r), null); assert.ok(!R.isRock(s, c, r)); assert.ok(s.path.keys.has(`${c},${r}`)); }
+    assert.ok(s.hills.some((h) => h.x === hill.x && h.y === hill.y));
+  }
+});
+
 test('a player who builds and upgrades can win the fire ant and tunnel levels', () => {
   const play = (i, seed) => {
     const s = R.newRound(i, { seed });
@@ -443,9 +533,10 @@ test('a player who builds and upgrades can win the fire ant and tunnel levels', 
 test('the scene draws everything cleanly', () => {
   const scene = createScene();
   const ctx = fakeCtx();
-  for (const [li, tall, seed] of [[0, false], [3, true], [8, false, 5], [12, false, 3], [13, true, 4]]) {
+  for (const [li, tall, seed] of [[0, false], [3, true], [8, false, 5], [11, false, 2], [12, false, 3], [13, true, 4]]) {
     const s = R.newRound(li, { tall, seed });
     if (s.level.dig) R.dig(s, 0, 6 * R.TILE);
+    if (s.level.surprise) { s.wave = s.level.surprise.wave - 1; R.sendWave(s); s.queue = []; s.phase = 'build'; for (const e of R.takeEvents(s)) scene.onEvent(e, s); }
     assert.ok(s.rockList.length > 0, 'rocks to draw');
     s.sugar = 1000;
     bestSpots(s).slice(0, 8).forEach((p, i) => { const t = R.build(s, R.TOWER_KINDS[i % 4], p.c, p.r); if (i > 3) R.upgrade(s, t); });

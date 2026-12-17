@@ -14,7 +14,7 @@ const rgba = (hex, a) => {
   return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
 };
 
-export const ANT_COLOR = { worker: CANDY.chocolate, runner: CANDY.cherry, soldier: CANDY.grape, queen: CANDY.strawberry, fire: CANDY.tangerine };
+export const ANT_COLOR = { worker: CANDY.chocolate, runner: CANDY.cherry, soldier: CANDY.grape, queen: CANDY.strawberry, fire: CANDY.tangerine, flyer: CANDY.sky, jelly: CANDY.lime, bean: CANDY.bubblegum };
 const CANDY_COLORS = [CANDY.cherry, CANDY.lime, CANDY.lemon, CANDY.grape, CANDY.tangerine, CANDY.sky];
 
 /**
@@ -24,7 +24,9 @@ const CANDY_COLORS = [CANDY.cherry, CANDY.lime, CANDY.lemon, CANDY.grape, CANDY.
 export function drawAnt(ctx, x, y, a, r, kind, t, opts = {}) {
   const c = ANT_COLOR[kind] ?? CANDY.chocolate;
   const k = r / 11;
-  shadow(ctx, x + 2 * k, y + 4 * k, 16 * k, 8 * k, 0.22);
+  const fly = R.ANTS[kind]?.fly;
+  shadow(ctx, x + 2 * k, y + (fly ? 14 : 4) * k, (fly ? 11 : 16) * k, (fly ? 5 : 8) * k, fly ? 0.15 : 0.22);
+  if (fly) y -= 16 * k + Math.sin(t * 7) * 2 * k;
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(a);
@@ -40,6 +42,16 @@ export function drawAnt(ctx, x, y, a, r, kind, t, opts = {}) {
       ctx.moveTo(-1 + (i - 1) * 4, 0);
       ctx.lineTo(-1 + (i - 1) * 6 + sw * side, side * 11);
       ctx.stroke();
+    }
+  }
+  if (fly) {
+    // Two pairs of see-through wings, flapping.
+    const flap = 0.55 + Math.abs(Math.sin(t * 30)) * 0.6;
+    ctx.fillStyle = 'rgba(255,255,255,0.6)';
+    ctx.strokeStyle = rgba(CANDY.sky, 0.9);
+    ctx.lineWidth = 1;
+    for (const side of [-1, 1]) for (const [dx, len] of [[-1, 15], [-6, 11]]) {
+      ctx.beginPath(); ctx.ellipse(dx - 2, side * len * 0.55 * flap, len * 0.45, len * 0.6 * flap, side * 0.5, 0, TAU); ctx.fill(); ctx.stroke();
     }
   }
   // Abdomen, thorax, head (head forward along +x).
@@ -68,6 +80,13 @@ export function drawAnt(ctx, x, y, a, r, kind, t, opts = {}) {
     eyes(ctx, 0, -1, 2.2, 1.6, t + x * 0.01);
   }
   ctx.restore();
+  if (kind === 'jelly' || kind === 'bean') {
+    // Wobbly jelly: a big shine and a few sugar crystals.
+    ctx.fillStyle = 'rgba(255,255,255,0.55)';
+    ctx.beginPath(); ctx.ellipse(-12, -3, 3.5, 2, -0.4, 0, TAU); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.85)';
+    for (const [sx, sy] of [[-8, 3], [-13, 1], [-6, -2]]) ctx.fillRect(sx, sy, 1.4, 1.4);
+  }
   if (kind === 'fire') {
     // A flickery flame tuft on its back end, and little candy jaws.
     const f = Math.sin(t * 20) * 1.2;
@@ -236,6 +255,16 @@ export function createScene() {
         case 'chew': text(e.x, e.y - 34, 'Chomp chomp!', CANDY.tangerine, 16); break;
         case 'chomp': text(e.x, e.y - 34, 'Nibbled!', CANDY.tangerine); confetti(e.x, e.y, 8, [CANDY.cookie, CANDY.tangerine]); break;
         case 'eaten': text(e.x, e.y - 30, 'Eaten up!', CANDY.cherry); confetti(e.x, e.y, 18, [CANDY.cookie, CANDY.tangerine, CANDY.lemon], 150); break;
+        case 'split':
+          confetti(e.x, e.y, 14, [CANDY.lime, CANDY.bubblegum, '#ffffff'], 140);
+          text(e.x, e.y - 34, 'Splat! Two!', CANDY.lime, 18);
+          break;
+        case 'bumped': text(e.x, e.y - 30, `Moved! +${e.sugar}`, CANDY.cream); confetti(e.x, e.y, 10, [CANDY.cookie, CANDY.gold]); break;
+        case 'newHill':
+          confetti(e.x, e.y, 30, [EARTH.soil, EARTH.soilLight, EARTH.soilDark, CANDY.cherry], 200);
+          text(e.x, e.y - 50, 'A new anthill!', CANDY.cream, 24);
+          shake = 0.5;
+          break;
         case 'dig':
           for (const h of [e.a, e.b]) { confetti(h.x, h.y, 16, [EARTH.soil, EARTH.soilLight, EARTH.soilDark], 140); fx.push({ kind: 'ring', x: h.x, y: h.y, life: 0, max: 0.5, color: EARTH.soilLight, r: 30 }); }
           text((e.a.x + e.b.x) / 2, (e.a.y + e.b.y) / 2 - 20, 'A tunnel!', CANDY.cream, 22);
@@ -307,7 +336,7 @@ export function createScene() {
             const wob = Math.sin(t * 9 + a.wob * 6) * 1.2;
             drawAnt(ctx, p.x + (a.dir > 0 ? -1 : 1) * p.dy * wob, p.y + (a.dir > 0 ? 1 : -1) * p.dx * wob, ang, r, a.kind, a.chew ? t : t + a.wob * 3, { carry: a.carry, hit: a.hit / 0.15, id: a.id, chew: !!a.chew });
             if (a.slow < 1) { ctx.fillStyle = rgba(CANDY.caramel, 0.6); ctx.beginPath(); ctx.ellipse(p.x, p.y + r * 0.6, r * 1.1, r * 0.4, 0, 0, TAU); ctx.fill(); }
-            if (a.hp < a.max) hpBar(ctx, p.x, p.y - r - 12, r * 2.2, a.hp / a.max);
+            if (a.hp < a.max) hpBar(ctx, p.x, p.y - r - 12 - (R.ANTS[a.kind].fly ? 16 * r / 11 : 0), r * 2.2, a.hp / a.max);
           } };
         }),
       ].sort((a, b) => a.y - b.y);
@@ -361,7 +390,7 @@ function board(ctx, s, t) {
   ctx.strokeRect(1.5, 1.5, s.W - 3, s.H - 3);
   // The cookie-crumb path.
   // (Every route: all the edges first, then all the fills, so forks join up.)
-  const routes = (s.path.routes ?? [s.path]).filter((rt) => !rt.under);
+  const routes = (s.path.routes ?? [s.path]).filter((rt) => !rt.under && !rt.air);
   const line = () => {
     ctx.beginPath();
     for (const rt of routes) rt.points.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
@@ -380,7 +409,8 @@ function board(ctx, s, t) {
   }
   // Little arrows showing the way (out to the basket).
   ctx.fillStyle = rgba(CANDY.chocolate, 0.25);
-  routes.forEach((rt, ri) => {
+  routes.forEach((rt) => {
+    const ri = s.path.routes.indexOf(rt);
     for (let d = 70; d < rt.length - 40; d += 140) {
       const p = R.pointAt(s, d + ((t * 30) % 140), ri);
       ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(Math.atan2(p.dy, p.dx));
@@ -388,6 +418,16 @@ function board(ctx, s, t) {
       ctx.restore();
     }
   });
+  // Where flying ants fly: a dotted trail of little sky-blue dots over the grass.
+  for (const rt of s.path.routes ?? []) {
+    if (!rt.air) continue;
+    ctx.fillStyle = rgba(CANDY.sky, 0.55);
+    for (let d = 40; d < rt.length - 40; d += 22) {
+      const k = (d + t * 40) % rt.length;
+      const a = rt.points[0], b = rt.points[rt.points.length - 1];
+      ctx.beginPath(); ctx.arc(a.x + (b.x - a.x) * (k / rt.length), a.y + (b.y - a.y) * (k / rt.length), 2.6, 0, TAU); ctx.fill();
+    }
+  }
   // Tunnels: a dotted line of loose earth between two holes.
   for (const tn of s.tunnels ?? []) {
     ctx.setLineDash([4, 10]); ctx.lineCap = 'round';

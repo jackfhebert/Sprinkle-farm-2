@@ -18,12 +18,15 @@
 // anthill. Each ant takes one route (they take turns, unless a wave says
 // which), there and back.
 //
-// Later levels bring two new tricks. Fire ants stop beside a tower and
+// Levels 10 to 14 bend the rules, one new trick a level. Fire ants stop beside a tower and
 // chew it: each bite knocks it down a level, and a level 1 tower gets eaten
 // up (pop them first, or blow them away with a fan). And clever colonies
 // learn: ants pick the route where the fewest of them have been popped, and
 // when lots get popped in one spot they dig a tunnel under it. Ants in a
-// tunnel can't be hit until they pop out of the other hole.
+// tunnel can't be hit until they pop out of the other hole. Flying ants
+// ignore the path and fly straight over the grass to the basket (caramel
+// can't catch them). Jelly ants split into two speedy jelly beans when
+// popped. And on the last level a new anthill pops up partway through.
 //
 // Every game the layout changes a little: the level may be mirrored (left
 // to right, top to bottom), and candy rocks land on some of the grass, where
@@ -43,7 +46,7 @@ export const WAVE_BONUS = 4;        // sugar for finishing a wave (+ the wave nu
 export const MAX_LEVEL = 3;
 export const BLOWN_SECS = 4;        // after a gust, an ant can't be blown back again for this long
 export const WAVE_TOUGHER = 0.15;   // each wave's ants have this much more hp than the last
-export const ROCKS = Object.freeze([2, 2, 3, 3, 4, 4, 5, 5, 6, 3, 3, 4, 4, 5]); // rocks per level
+export const ROCKS = Object.freeze([2, 2, 3, 3, 4, 4, 5, 5, 6, 3, 3, 3, 4, 4]); // rocks per level
 export const CORNER_SHARE = 0.35;   // at most this share of the inside corners get a rock
 export const CHEW_SECS = 3.5;       // a fire ant's bite takes this long
 export const CHEW_REST = 1.5;       // and then it walks on for a bit
@@ -60,6 +63,9 @@ export const ANTS = Object.freeze({
   soldier: { name: 'Big ant', hp: 26, speed: 32, sugar: 5, carry: 1, r: 15 },
   queen: { name: 'Queen Ant', hp: 220, speed: 28, sugar: 40, carry: 3, r: 24 },
   fire: { name: 'Fire ant', hp: 10, speed: 40, sugar: 4, carry: 1, r: 12, bites: 1 },
+  flyer: { name: 'Flying ant', hp: 6, speed: 56, sugar: 3, carry: 1, r: 10, fly: true },
+  jelly: { name: 'Jelly ant', hp: 16, speed: 36, sugar: 2, carry: 1, r: 14, split: 2 },
+  bean: { name: 'Jelly bean', hp: 4, speed: 66, sugar: 1, carry: 1, r: 8 },
 });
 
 /**
@@ -97,6 +103,8 @@ export const sellValue = (t) => Math.floor(t.spent * SELL_BACK);
 // same anthill or another one). waves: groups of [kind, count, gap s] (and
 // a route number, to send them all one way). smart: ants pick the route
 // with the fewest pops; dig: how many tunnels they may dig (smart too).
+// surprise: { wave, path }: a new anthill and its path turn up when that
+// wave (1 = the first) is sent; towers in its way are sold back in full.
 
 const w = (...groups) => groups;
 export const LEVELS = Object.freeze([
@@ -112,7 +120,7 @@ export const LEVELS = Object.freeze([
     ],
   },
   {
-    name: 'Garden Maze', sugar: 36, tough: 1.7,
+    name: 'Garden Maze', sugar: 36, tough: 2.6,
     path: [[0, 8], [3, 8], [3, 1], [7, 1], [7, 6], [11, 6], [11, 1], [14, 1], [14, 8]],
     waves: [
       w(['worker', 8, 1.1]),
@@ -167,7 +175,7 @@ export const LEVELS = Object.freeze([
     ],
   },
   {
-    name: 'Two Anthills', sugar: 52, tough: 3.9,
+    name: 'Two Anthills', sugar: 52, tough: 3.0,
     paths: [
       [[0, 1], [7, 1], [7, 5], [14, 5]],
       [[0, 8], [10, 8], [10, 5], [14, 5]],
@@ -251,7 +259,7 @@ export const LEVELS = Object.freeze([
     ],
   },
   {
-    name: 'Tunnel Trouble', sugar: 58, tough: 2.8, dig: 1,
+    name: 'Tunnel Trouble', sugar: 58, tough: 3.6, dig: 1,
     path: [[0, 2], [12, 2], [12, 5], [3, 5], [3, 8], [15, 8]],
     waves: [
       w(['worker', 14, 0.6]),
@@ -265,56 +273,53 @@ export const LEVELS = Object.freeze([
     ],
   },
   {
-    name: 'Hot Feet', sugar: 60, tough: 2.8, smart: true,
+    name: 'Flying Ants', sugar: 60, tough: 4.0,
+    path: [[0, 8], [3, 8], [3, 1], [8, 1], [8, 8], [12, 8], [12, 1], [15, 1]],
+    waves: [
+      w(['worker', 14, 0.6]),
+      w(['flyer', 6, 1.2], ['worker', 10, 0.5]),
+      w(['runner', 16, 0.4], ['flyer', 6, 0.9]),
+      w(['soldier', 10, 0.8], ['flyer', 8, 0.7]),
+      w(['flyer', 16, 0.5]),
+      w(['soldier', 12, 0.6], ['fire', 6, 1], ['flyer', 8, 0.6]),
+      w(['runner', 24, 0.25], ['flyer', 14, 0.4]),
+      w(['queen', 1, 2], ['flyer', 20, 0.35], ['soldier', 10, 0.6]),
+    ],
+  },
+  {
+    name: 'Jelly Jumble', sugar: 62, tough: 4.0, smart: true,
     paths: [
       [[0, 5], [3, 5], [3, 1], [9, 1], [9, 4], [15, 4]],
       [[0, 5], [3, 5], [3, 8], [9, 8], [9, 4], [15, 4]],
     ],
     waves: [
       w(['worker', 14, 0.6]),
-      w(['fire', 4, 1.6], ['runner', 12, 0.4]),
-      w(['soldier', 8, 0.9], ['worker', 14, 0.4]),
-      w(['fire', 8, 1.1], ['worker', 12, 0.4]),
-      w(['runner', 26, 0.25]),
-      w(['soldier', 12, 0.7], ['fire', 8, 0.9]),
-      w(['fire', 14, 0.7], ['runner', 14, 0.3]),
-      w(['queen', 1, 2, 0], ['fire', 10, 0.7], ['queen', 1, 2, 1]),
+      w(['jelly', 6, 1.4], ['worker', 10, 0.5]),
+      w(['runner', 18, 0.4], ['jelly', 6, 1]),
+      w(['fire', 6, 1.2], ['jelly', 8, 0.9]),
+      w(['soldier', 12, 0.7], ['runner', 14, 0.3]),
+      w(['jelly', 18, 0.6]),
+      w(['fire', 10, 0.8], ['jelly', 12, 0.6], ['runner', 12, 0.3]),
+      w(['queen', 1, 2, 0], ['jelly', 16, 0.5], ['queen', 1, 2, 1]),
     ],
   },
   {
-    name: 'Clever Colony', sugar: 62, tough: 3.0, dig: 2,
+    name: 'Off the Rails', sugar: 66, tough: 1.8, dig: 1,
     paths: [
-      [[0, 1], [6, 1], [6, 4], [11, 4], [11, 8], [15, 8]],
-      [[0, 8], [4, 8], [4, 6], [8, 6], [8, 8], [15, 8]],
+      [[0, 1], [5, 1], [5, 4], [15, 4]],
+      [[0, 8], [9, 8], [9, 4], [15, 4]],
     ],
+    surprise: { wave: 4, path: [[15, 9], [11, 9], [11, 6], [14, 6], [14, 4], [15, 4]] },
     waves: [
       w(['worker', 16, 0.5]),
-      w(['runner', 18, 0.35]),
-      w(['soldier', 10, 0.8], ['worker', 14, 0.4]),
-      w(['fire', 8, 1], ['worker', 16, 0.35]),
-      w(['soldier', 12, 0.6], ['runner', 16, 0.3]),
-      w(['runner', 34, 0.2]),
-      w(['fire', 12, 0.8], ['soldier', 12, 0.6]),
-      w(['queen', 1, 2, 0], ['soldier', 14, 0.5], ['queen', 1, 2, 1]),
-    ],
-  },
-  {
-    name: 'Fire Queen', sugar: 70, tough: 2.5, dig: 2,
-    paths: [
-      [[0, 1], [7, 1], [7, 4], [15, 4]],
-      [[0, 8], [7, 8], [7, 4], [15, 4]],
-      [[0, 4], [3, 4], [3, 6], [12, 6], [12, 4], [15, 4]],
-    ],
-    waves: [
-      w(['worker', 16, 0.5]),
-      w(['runner', 20, 0.35]),
-      w(['soldier', 10, 0.8], ['worker', 12, 0.4]),
-      w(['worker', 30, 0.25]),
-      w(['fire', 12, 0.8], ['runner', 16, 0.3]),
-      w(['soldier', 18, 0.5], ['worker', 14, 0.35]),
-      w(['runner', 36, 0.18]),
-      w(['fire', 16, 0.6], ['soldier', 12, 0.5]),
-      w(['queen', 1, 2, 0], ['fire', 10, 0.6], ['queen', 1, 2, 1], ['soldier', 12, 0.5], ['queen', 1, 2, 2]),
+      w(['flyer', 8, 0.9], ['runner', 14, 0.4]),
+      w(['jelly', 8, 1], ['soldier', 8, 0.8]),
+      w(['worker', 20, 0.35], ['fire', 6, 1]),
+      w(['flyer', 14, 0.5], ['jelly', 10, 0.7]),
+      w(['soldier', 14, 0.55], ['fire', 8, 0.8]),
+      w(['runner', 30, 0.2], ['flyer', 12, 0.4]),
+      w(['jelly', 16, 0.5], ['fire', 10, 0.6], ['soldier', 10, 0.5]),
+      w(['queen', 1, 2, 0], ['flyer', 16, 0.35], ['queen', 1, 2, 1], ['jelly', 12, 0.5], ['queen', 1, 2, 2]),
     ],
   },
 ]);
@@ -335,6 +340,21 @@ function walk(points) {
     }
   }
   return cells;
+}
+
+/** A route through these points (board pixels): its line, and how far along each corner is. */
+function lineRoute(points, extra = {}) {
+  const seg = [0];
+  for (let i = 1; i < points.length; i++) seg.push(seg[i - 1] + Math.hypot(points[i].x - points[i - 1].x, points[i].y - points[i - 1].y));
+  return { points, seg, length: seg[seg.length - 1], cells: [], ...extra };
+}
+
+/** A level's path ([col, row] corners) on the board as laid out (mirrored, turned), as a route. */
+function makeRoute(path, { flipX, flipY, tall }) {
+  const pts = path
+    .map(([c, r]) => [flipX ? COLS - 1 - c : c, flipY ? ROWS - 1 - r : r])
+    .map(([c, r]) => (tall ? [r, c] : [c, r]));
+  return { ...lineRoute(pts.map(([c, r]) => ({ x: (c + 0.5) * TILE, y: (r + 0.5) * TILE }))), cells: walk(pts) };
 }
 
 /** A level's routes: [[col, row], ...] each. */
@@ -404,27 +424,21 @@ export function newRound(levelIndex = 0, opts = {}) {
   const rand = rng(seeded ? opts.seed : 1 + levelIndex);
   const flipX = opts.flipX ?? (seeded && rand() < 0.5);
   const flipY = opts.flipY ?? (seeded && rand() < 0.5);
-  const centre = ([c, r]) => ({ x: (c + 0.5) * TILE, y: (r + 0.5) * TILE });
-  // Each route as a polyline through the waypoint centres, with its lengths.
-  const routes = routesOf(base).map((path) => {
-    const pts = path
-      .map(([c, r]) => [flipX ? COLS - 1 - c : c, flipY ? ROWS - 1 - r : r])
-      .map(([c, r]) => (tall ? [r, c] : [c, r]));
-    const line = pts.map(centre);
-    const seg = [0];
-    for (let i = 1; i < line.length; i++) seg.push(seg[i - 1] + Math.hypot(line[i].x - line[i - 1].x, line[i].y - line[i - 1].y));
-    return { points: line, seg, length: seg[seg.length - 1], cells: walk(pts) };
-  });
+  const xf = { flipX, flipY, tall };
+  const routes = routesOf(base).map((path) => makeRoute(path, xf));
   const cells = [], keys = new Set();
   for (const rt of routes) for (const [c, r] of rt.cells) if (!keys.has(`${c},${r}`)) { keys.add(`${c},${r}`); cells.push([c, r]); }
   const hills = [];
   for (const rt of routes) if (!hills.some((h) => h.x === rt.points[0].x && h.y === rt.points[0].y)) hills.push(rt.points[0]);
   const first = routes[0];
   const rockList = placeRocks(levelIndex, routes.map((rt) => rt.cells), keys, cols, rows, rand);
+  // Flying ants: a straight line through the air from each anthill to the basket.
+  const basketAt = first.points[first.points.length - 1];
+  if (base.waves.some((g) => g.some(([kind]) => ANTS[kind]?.fly))) for (const h of hills) routes.push(lineRoute([h, basketAt], { air: true }));
   return {
     levelIndex, level: base, tall, cols, rows,
     W: cols * TILE, H: rows * TILE,
-    seed: seeded ? opts.seed : null, flipX, flipY,
+    seed: seeded ? opts.seed : null, flipX, flipY, xf,
     rocks: new Set(rockList.map(([c, r]) => `${c},${r}`)),
     rockList,
     // path: every route, plus the first one's line (and every tile on any route).
@@ -439,6 +453,8 @@ export function newRound(levelIndex = 0, opts = {}) {
     waveT: 0,
     time: 0,
     spawned: 0,
+    walked: 0,                 // ants sent down the paths (they take turns)
+    flown: 0,                  // flying ants sent (they take turns too)
     sugar: base.sugar,
     candies: CANDIES,          // in the basket
     stolen: 0,                 // carried home by ants
@@ -527,6 +543,7 @@ export const canSendWave = (s) => s.phase === 'build' && s.wave < s.waves;
 /** Send the next wave of ants. */
 export function sendWave(s) {
   if (!canSendWave(s)) return false;
+  if (s.level.surprise?.wave === s.wave + 1) surpriseHill(s);
   const groups = s.level.waves[s.wave];
   let at = 0;
   s.queue = [];
@@ -562,6 +579,11 @@ export function step(s, dt) {
   }
 }
 
+function newAnt(s, kind, route, d = 0) {
+  const hp = antHp(s, kind);
+  return { id: nextId++, kind, hp, max: hp, d, dir: 1, route, carry: 0, slow: 1, hit: 0, blown: 0, wob: (nextId * 0.37) % 1, bites: ANTS[kind].bites ?? 0, chew: null, rest: 0 };
+}
+
 /** An ant's hp on this level and wave: later waves and levels are tougher. */
 export const antHp = (s, kind) => Math.round(ANTS[kind].hp * s.level.tough * (1 + WAVE_TOUGHER * Math.max(0, s.wave - 1)));
 
@@ -570,12 +592,11 @@ function tick(s, h) {
   // Out of the anthill.
   while (s.queue.length && s.queue[0].at <= s.waveT) {
     const { kind, route: given } = s.queue.shift();
-    const hp = antHp(s, kind);
     // Take turns down the routes (unless the wave says which); clever ants
-    // pick a quieter route.
-    const route = given ?? chooseRoute(s);
+    // pick a quieter route; flying ants take the air.
+    const route = ANTS[kind].fly ? airRoute(s) : given ?? chooseRoute(s);
     s.spawned += 1;
-    s.ants.push({ id: nextId++, kind, hp, max: hp, d: 0, dir: 1, route, carry: 0, slow: 1, hit: 0, blown: 0, wob: (nextId * 0.37) % 1, bites: ANTS[kind].bites ?? 0, chew: null, rest: 0 });
+    s.ants.push(newAnt(s, kind, route));
     s.events.push({ type: 'spawn', kind, route });
   }
   moveAnts(s, h);
@@ -604,7 +625,7 @@ function moveAnts(s, h) {
     const p = antAt(s, a);
     const under = isUnder(s, a);
     let slow = 1;
-    for (const t of under ? [] : s.towers) {
+    for (const t of under || ANTS[a.kind].fly ? [] : s.towers) {
       if (t.kind !== 'caramel') continue;
       const st = towerStats('caramel', t.level);
       if (Math.hypot(t.x - p.x, t.y - p.y) <= st.range) slow = Math.min(slow, st.slow);
@@ -729,6 +750,13 @@ function hurt(s, a, dmg) {
     s.candies += a.carry;
     s.events.push({ type: 'saved', n: a.carry, x: p.x, y: p.y, left: s.candies });
   }
+  // A jelly ant splits into jelly beans, which run for the basket.
+  const n = ANTS[a.kind].split ?? 0;
+  if (n) {
+    const L = routeLength(s, a);
+    for (let k = 0; k < n; k++) s.ants.push(newAnt(s, 'bean', a.route ?? 0, Math.max(0, Math.min(L - 1, a.d + (k - (n - 1) / 2) * 16))));
+    s.events.push({ type: 'split', x: p.x, y: p.y, n });
+  }
 }
 
 // ---- Fire ants ----------------------------------------------------------------------------------
@@ -794,21 +822,52 @@ export function isUnder(s, a) {
 
 /** Which way a new ant goes: its turn, unless another route has had clearly fewer pops. */
 function chooseRoute(s) {
-  const n = s.path.routes.length;
-  const turn = s.spawned % n;
+  const ground = s.path.routes.map((rt, i) => (rt.air ? -1 : i)).filter((i) => i >= 0);
+  const n = ground.length;
+  const turn = ground[s.walked++ % n];
   if (!clever(s) || n < 2) return turn;
   let best = turn;
-  for (let k = 1; k < n; k++) {
-    const r = (turn + k) % n;
-    if (s.danger[r] < s.danger[best]) best = r;
-  }
+  for (const r of ground) if (s.danger[r] < s.danger[best]) best = r;
   return s.danger[turn] - s.danger[best] >= PICKY ? best : turn;
+}
+
+/** Flying ants take turns through the air (one way from each anthill). */
+function airRoute(s) {
+  const air = s.path.routes.map((rt, i) => (rt.air ? i : -1)).filter((i) => i >= 0);
+  return air.length ? air[s.flown++ % air.length] : chooseRoute(s);
+}
+
+/** Is this route through the air? */
+export const isAir = (s, a) => Boolean(s.path.routes[a.route ?? 0]?.air);
+
+/**
+ * A new anthill pops up, with its own path to the basket. Towers in the
+ * way are sold back in full, and rocks in the way roll off.
+ */
+function surpriseHill(s) {
+  const rt = makeRoute(s.level.surprise.path, s.xf);
+  for (const [c, r] of rt.cells) {
+    const k = `${c},${r}`;
+    const t = towerOn(s, c, r);
+    if (t) {
+      s.sugar += t.spent;
+      s.towers = s.towers.filter((o) => o !== t);
+      s.events.push({ type: 'bumped', kind: t.kind, x: t.x, y: t.y, sugar: t.spent });
+    }
+    if (s.rocks.has(k)) { s.rocks.delete(k); s.rockList = s.rockList.filter(([rc, rr]) => rc !== c || rr !== r); }
+    if (!s.path.keys.has(k)) { s.path.keys.add(k); s.path.cells.push([c, r]); }
+  }
+  s.path.routes.push(rt);
+  s.danger.push(0);
+  const h = rt.points[0];
+  if (!s.hills.some((o) => o.x === h.x && o.y === h.y)) s.hills.push(h);
+  s.events.push({ type: 'newHill', x: h.x, y: h.y, route: s.path.routes.length - 1 });
 }
 
 /** An ant got popped: the colony remembers where (and may dig round it). */
 function remember(s, a) {
-  if (!clever(s)) return;
   const r = a.route ?? 0;
+  if (!clever(s) || s.path.routes[r]?.air) return;
   s.danger[r] = (s.danger[r] ?? 0) + 1;
   if (s.tunnels.length >= (s.level.dig ?? 0) || s.path.routes[r].under) return;
   s.pops.push({ route: r, d: a.d });

@@ -53,9 +53,10 @@ $('soundBtn').onclick = () => {
 };
 showSound();
 let seenFire = false; // said "Fire ants!" yet this game?
+let seen = {};       // other first-time tips this game
 const SOUND_FOR = {
   build: 'plant', upgrade: 'unlock', sell: 'buy', pop: 'pop', fizz: 'splash', gust: 'rustle',
-  grab: 'yip', stolen: 'sneak', chomp: 'crunch', eaten: 'crunch', dig: 'plow', saved: 'harvest', wave: 'whistle', waveDone: 'ready', win: 'fanfare', lose: 'sneak',
+  grab: 'yip', stolen: 'sneak', chomp: 'crunch', eaten: 'crunch', dig: 'plow', newHill: 'plow', bumped: 'buy', saved: 'harvest', wave: 'whistle', waveDone: 'ready', win: 'fanfare', lose: 'sneak',
 };
 
 // ---- Size -------------------------------------------------------------------------------------------
@@ -89,6 +90,7 @@ let result = null;
 
 function start(i = level) {
   seenFire = false;
+  seen = {};
   level = i;
   round = R.newRound(level, { tall: tall(), seed: seed() });
   scene.reset();
@@ -116,9 +118,9 @@ const BLURBS = [
   'Every path, and four Queens!',
   'Fire ants chew your towers!',
   'Pop too many in one spot and they dig!',
-  'Fire ants pick the quiet path.',
-  'Two anthills that dig tunnels.',
-  'Everything at once. Three Queens!',
+  'Flying ants skip the path!',
+  'Jelly ants split in two!',
+  'Everything goes wrong at once!',
 ];
 function showLevels() {
   paused = playing && !endAt && $('end').hidden;
@@ -199,7 +201,7 @@ function pick(kind) {
   hud();
 }
 
-const NAMES = { worker: 'worker', runner: 'speedy', soldier: 'big', queen: 'QUEEN', fire: 'fire' };
+const NAMES = { worker: 'worker', runner: 'speedy', soldier: 'big', queen: 'QUEEN', fire: 'fire', flyer: 'flying', jelly: 'jelly' };
 function hud() {
   const s = round;
   $('candies').textContent = s.candies;
@@ -262,6 +264,9 @@ function handle(e) {
   if (e.type === 'stolen') status(`They got ${e.stolen} home…`, 1600);
   if (e.type === 'spawn' && e.kind === 'queen') status('The Queen Ant! 👑', 2400);
   if (e.type === 'spawn' && e.kind === 'fire' && !seenFire) { seenFire = true; status('Fire ants! 🔥 They chew towers next to the path. Pop them fast!', 3600); }
+  if (e.type === 'spawn' && e.kind === 'flyer' && !seen.flyer) { seen.flyer = true; status('Flying ants! 🪽 They fly straight over the grass. Caramel can\'t catch them!', 3600); }
+  if (e.type === 'split' && !seen.split) { seen.split = true; status('Jelly ants split into two jelly beans! Pop them too!', 3000); }
+  if (e.type === 'newHill') status('Uh oh! A new anthill popped up! Towers in the way were sold back', 4200);
   if (e.type === 'eaten') status(`A fire ant ate your ${R.TOWERS[e.kind].name}!`, 2000);
   if (e.type === 'chomp') status(`A fire ant nibbled your ${R.TOWERS[e.kind].name} down a level!`, 2000);
   if (e.type === 'dig') status('The ants dug a tunnel! They can\'t be hit underground. Guard the far hole!', 4000);
