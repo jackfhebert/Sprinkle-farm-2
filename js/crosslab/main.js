@@ -96,7 +96,7 @@ function start(i = level) {
   hud();
 }
 
-const BLURBS = ['One road.', 'Lots of carts.', 'A syrup stream.', 'A wide river.', 'Rush hour!', 'Gummy turtles.', 'Both ways.', 'Speedy carts!', 'Five veggies.', 'Everything!'];
+const BLURBS = ['One road.', 'Lots of carts.', 'A syrup stream.', 'A wide river.', 'Rush hour!', 'Gummy turtles.', 'Both ways.', 'Speedy carts!', 'Five veggies.', 'Everything!', 'Wobbly carts!', 'Swinging cookies!', 'Trampolines!', 'Dancing veggies!', 'Topsy-turvy!'];
 function showLevels() {
   paused = true;
   if (embedded) {
@@ -171,7 +171,8 @@ const OUCH = { cart: 'Bonk! A candy cart.', syrup: 'Splosh! Into the syrup.', ed
 function handle(e) {
   scene.onEvent(e, round);
   if (e.type === 'hop') { $('hint').classList.add('fade'); sound.play('tick'); }
-  if (e.type === 'bump') { sound.play('rustle'); status('Hop to a veggie, not the hedge!', 1600); }
+  if (e.type === 'bump') { sound.play('rustle'); status(round.level.garden ? 'Wait for a veggie to dance by!' : 'Hop to a veggie, not the hedge!', 1600); }
+  if (e.type === 'boing') sound.play('unlock');
   if (e.type === 'home') {
     sound.play('pop');
     setTimeout(() => sound.play('crunch'), 250);

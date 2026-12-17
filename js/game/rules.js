@@ -1865,7 +1865,7 @@ export function finishBlocks(s, result) {
 // running out of tries or leaving costs nothing.
 
 /** How many levels Snail Crossing has. */
-export const CROSS_LEVELS = 10;
+export const CROSS_LEVELS = 15;
 /** Reward: this many harvests of your current crop per star (1 to 3 for a win). */
 export const CROSS_PER_STAR = 15;
 

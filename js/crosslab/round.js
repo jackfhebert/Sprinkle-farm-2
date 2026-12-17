@@ -14,6 +14,11 @@
 // Standing still near candy for a few seconds, he nibbles it till it's
 // gone (just for fun: it doesn't change the score).
 //
+// Levels 11 to 15 bend the rules: wobbly lanes (carts and cookies that
+// speed up, slow down, even swing back and forth), jelly trampolines on the
+// grass (land on one and BOING: up two rows), and dancing veggies (the
+// garden slides along, wrapping round).
+//
 // Rows: 0 is the garden at the top, then the level's lanes, then the start
 // grass at the bottom. Columns 0..W-1. An object's x is its left edge;
 // the snail fills [x, x + 1). Time in seconds.
@@ -27,12 +32,16 @@ export const MUNCH_AFTER = 3;
 const grass = () => ({ t: 'grass' });
 const road = (v, len, gap, kind = 'cart') => ({ t: 'road', v, len, gap, kind });
 const syrup = (v, len, gap, kind = 'cookie', dive = 0) => ({ t: 'syrup', v, len, gap, kind, dive });
+/** A wobbly lane: on top of its speed it swings wob cells back and forth every per seconds. */
+const wobbly = (lane, wob, per) => ({ ...lane, wob, per });
+/** Grass with jelly trampolines in these columns. */
+const pads = (...xs) => ({ t: 'grass', pads: xs });
 
 /**
  * The levels. homes: the garden columns with a vegetable. lanes: top
  * (just under the garden) to bottom (just above the start). v: cells a
  * second (+ to the right); len, gap: in cells. dive: a turtle lane's
- * seconds between dips.
+ * seconds between dips. garden: the veggies slide along at this speed.
  */
 export const LEVELS = Object.freeze([
   {
@@ -74,6 +83,26 @@ export const LEVELS = Object.freeze([
   {
     name: 'The Big Crossing', say: 'Everything! Get him to his dinner!', homes: [1, 4, 6, 8, 11],
     lanes: [syrup(-1.1, 4, 3), syrup(1.2, 3, 3, 'turtle', 6), syrup(-1.4, 4, 3), syrup(1.5, 2, 3, 'turtle', 5), grass(), road(2.2, 2, 4), road(-2.4, 1, 3), road(2.0, 3, 5, 'truck'), road(-2.6, 1, 4)],
+  },
+  {
+    name: 'Wobbly Carts', say: 'The carts speed up and slow down!', homes: [2, 6, 10],
+    lanes: [grass(), wobbly(road(1.2, 2, 4), 1.2, 4), wobbly(road(-1.0, 1, 3), 1.0, 3), grass(), wobbly(road(1.0, 3, 5, 'truck'), 1.6, 5), wobbly(road(-1.3, 2, 4), 1.2, 3.5)],
+  },
+  {
+    name: 'Ping-Pong River', say: 'The cookies swing back and forth!', homes: [2, 6, 10],
+    lanes: [wobbly(syrup(0, 4, 3), 2.2, 6), wobbly(syrup(0, 3, 3), 1.8, 4.5), wobbly(syrup(0.5, 4, 3), 1.6, 5), grass(), road(1.6, 2, 4), road(-1.8, 1, 3)],
+  },
+  {
+    name: 'Boing Boing', say: 'Jelly trampolines bounce you up two rows!', homes: [2, 6, 10],
+    lanes: [syrup(1.1, 4, 3), syrup(-1.2, 3, 3), pads(3, 9), road(1.8, 2, 4), pads(1, 6, 11), road(-2.0, 1, 3), road(1.6, 3, 5, 'truck')],
+  },
+  {
+    name: 'Dancing Veggies', say: 'The veggies are dancing! Hop up when one comes by.', homes: [1, 5, 9], garden: 0.8,
+    lanes: [syrup(1.2, 4, 3), syrup(-1.3, 3, 3), grass(), road(1.8, 2, 4), road(-2.0, 1, 3), road(1.6, 3, 5, 'truck')],
+  },
+  {
+    name: 'Topsy-Turvy', say: 'Everything is wobbly! Good luck, snail!', homes: [1, 4, 7, 10], garden: -0.6,
+    lanes: [wobbly(syrup(0, 4, 3), 2, 5), wobbly(syrup(-0.8, 3, 3, 'turtle', 6), 1, 4), pads(2, 7, 11), wobbly(road(1.4, 2, 4), 1.2, 4), pads(0, 5, 9), wobbly(road(-1.6, 1, 3), 1.2, 3), road(1.6, 3, 5, 'truck')],
   },
 ]);
 
@@ -140,7 +169,25 @@ function toStart(s) {
   s.queue = null;
   s.dir = 'up';
   s.idle = 0;
+  s.bounced = false;
 }
+
+/** How far a lane's things have moved by time t (with a wobble, if it has one). */
+export const shift = (lane, t) => lane.v * t + (lane.wob ? lane.wob * Math.sin((2 * Math.PI * t) / lane.per) : 0);
+/** How fast a lane's things are moving at time t (cells a second, + to the right). */
+export const speedAt = (lane, t) => lane.v + (lane.wob ? lane.wob * ((2 * Math.PI) / lane.per) * Math.cos((2 * Math.PI * t) / lane.per) : 0);
+
+/** Where a veggie is along the garden at time t (dancing veggies slide and wrap round). */
+export function homeX(s, h, t = s.t) {
+  const v = s.level.garden ?? 0;
+  if (!v) return h.x;
+  return ((h.x + v * t) % W + W) % W;
+}
+/** The veggie (not eaten yet) in this garden column right now, if any. */
+const homeAt = (s, col) => s.homes.find((h) => !h.eaten && Math.round(homeX(s, h)) % W === col);
+
+/** Is there a jelly trampoline at (x, y)? */
+export const padAt = (s, x, y) => Boolean(s.rows[y]?.pads?.includes(Math.round(x)));
 
 /** Where the things in a lane are at time t: [{ x, len, under }]. */
 export function objectsAt(lane, t) {
@@ -150,7 +197,7 @@ export function objectsAt(lane, t) {
   const loop = n * step;
   const out = [];
   for (let i = 0; i < n; i++) {
-    const x = ((((i * step + lane.v * t) % loop) + loop) % loop) - lane.len;
+    const x = ((((i * step + shift(lane, t)) % loop) + loop) % loop) - lane.len;
     let under = false, sinking = 0;
     if (lane.dive) {
       const ph = (((t + i * 1.3) % lane.dive) + lane.dive) % lane.dive / lane.dive;
@@ -177,7 +224,7 @@ export function hop(s, d) {
   if (ny === 0) {
     // The garden: only into a vegetable he hasn't eaten yet.
     const col = Math.round(nx);
-    const home = s.homes.find((h) => h.x === col && !h.eaten);
+    const home = homeAt(s, col);
     if (!home) { s.events.push({ type: 'bump', x: col }); return false; }
     s.from = { x: s.x, y: s.y };
     s.x = col; s.y = 0;
@@ -185,6 +232,7 @@ export function hop(s, d) {
     s.idle = 0;
     s.hops++;
     home.eaten = true;
+    home.ateAt = col;
     s.events.push({ type: 'home', x: col, veg: home.veg, left: s.homes.filter((h) => !h.eaten).length });
     if (s.homes.every((h) => h.eaten)) return finish(s, true), true;
     s.phase = 'yum';
@@ -211,7 +259,7 @@ export function check(s, x, y, t, margin = 0) {
   }
   if (lane.t === 'syrup') {
     const c = x + 0.5;
-    for (const o of objectsAt(lane, t)) if (!o.under && o.sinking < (margin ? 0.5 : 2) && c >= o.x - 0.15 + margin && c <= o.x + o.len + 0.15 - margin) return { ok: true, v: lane.v };
+    for (const o of objectsAt(lane, t)) if (!o.under && o.sinking < (margin ? 0.5 : 2) && c >= o.x - 0.15 + margin && c <= o.x + o.len + 0.15 - margin) return { ok: true, v: speedAt(lane, t) };
     return { bad: 'syrup' };
   }
   return { ok: true };
@@ -230,7 +278,8 @@ export function step(s, dt) {
     s.hopT = Math.max(0, s.hopT - dt);
     if (s.hopT === 0) {
       s.from = null;
-      if (s.queue) { const q = s.queue; s.queue = null; hop(s, q); }
+      if (padAt(s, s.x, s.y) && !s.bounced) bounce(s);
+      else { s.bounced = false; if (s.queue) { const q = s.queue; s.queue = null; hop(s, q); } }
     }
   } else s.idle += dt;
   nibble(s, dt);
@@ -241,6 +290,26 @@ export function step(s, dt) {
     if (s.from) s.from.x += c.v * dt;
     if (s.x < -0.4 || s.x > W - 0.6) return ouch(s, 'edge');
   }
+}
+
+/** Landed on a jelly trampoline: BOING, up two rows (or one, to the garden; or none if there's no veggie there). */
+function bounce(s) {
+  s.queue = null;
+  s.bounced = true;
+  const to = s.y - 2;
+  if (to <= 0) {
+    // Into the garden, if a veggie is right above (else just a little boing on the spot).
+    s.events.push({ type: 'boing', x: s.x, y: s.y, to: s.y });
+    if (s.y - 1 === 0 && homeAt(s, Math.round(s.x))) hop(s, 'up');
+    return;
+  }
+  s.events.push({ type: 'boing', x: s.x, y: s.y, to });
+  s.from = { x: s.x, y: s.y };
+  s.y = to;
+  if (s.rows[to].t !== 'syrup') s.x = Math.max(0, Math.min(W - 1, Math.round(s.x)));
+  s.hopT = HOP_SECS * 2;
+  s.dir = 'up';
+  s.hops++;
 }
 
 function ouch(s, why) {
@@ -287,9 +356,9 @@ export function treatNear(s) {
 // ---- A robot player (for the tests, and ?demo) ------------------------------------------------
 
 /** Is a snail that hops to (x, y) now still fine for the next `ahead` seconds, standing still? */
-function safeFor(s, x, y, ahead) {
+function safeFor(s, x, y, ahead, from = 0) {
   let px = x;
-  for (let dt = 0; dt <= ahead + 1e-9; dt += 0.05) {
+  for (let dt = from; dt <= ahead + 1e-9; dt += 0.05) {
     const c = check(s, px, y, s.t + dt, 0.3);
     if (c.bad) return false;
     if (c.v) { px += c.v * 0.05; if (px < -0.3 || px > W - 0.7) return false; }
@@ -299,7 +368,7 @@ function safeFor(s, x, y, ahead) {
 
 export function autoplay(s) {
   if (s.phase !== 'play' || s.hopT > 0 || s.queue) return;
-  const want = s.homes.filter((h) => !h.eaten).map((h) => h.x);
+  const want = s.homes.filter((h) => !h.eaten).map((h) => Math.round(homeX(s, h)) % W);
   if (!want.length) return;
   const target = want.reduce((a, b) => (Math.abs(b - s.x) < Math.abs(a - s.x) ? b : a));
   const opts = [];
@@ -314,6 +383,12 @@ export function autoplay(s) {
       return opts.push({ d, score: 100 });
     }
     if (s.rows[ny].t !== 'syrup') nx = Math.max(0, Math.min(W - 1, Math.round(nx)));
+    // A trampoline: it's where he bounces to that matters.
+    if (padAt(s, nx, ny) && ny - 2 > 0) {
+      if (!safeFor(s, nx, ny - 2, 0.75, HOP_SECS * 2)) return;
+      return opts.push({ d, score: score + 2 - Math.abs(nx - target) * 0.3 });
+    }
+    if (padAt(s, nx, ny)) return; // a boing under the garden goes nowhere useful
     if (!safeFor(s, nx, ny, 0.55)) return;
     opts.push({ d, score: score - Math.abs(nx - target) * 0.3 });
   };

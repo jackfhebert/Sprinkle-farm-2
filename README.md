@@ -317,7 +317,10 @@ Live at **https://jackfhebert.github.io/Sprinkle-farm-2/**, published from
   syrup river to each vegetable in the garden at the top. A cart, the syrup
   or riding off the edge costs one of 3 tries and sends him back to the
   start (veggies eaten stay eaten). Stand still next to dropped candy for a
-  few seconds and he nibbles it up. Ten levels. On the farm, the Giant
+  few seconds and he nibbles it up. Fifteen levels: 11 to 15 bend the
+  rules (wobbly carts, cookies that swing back and forth, jelly
+  trampolines that bounce him up two rows, dancing veggies that slide along
+  the garden, and all of them at once). On the farm, the Giant
   Hungry Snail asks "Help him?". Yes sends the snail off the farm and opens
   it over the farm at that farm's next level; a win pays 15 harvests per
   star.

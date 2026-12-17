@@ -10,7 +10,7 @@ import { CANDY, EARTH } from '../art/palette.js';
 import { ball, oval, outline, shade, shadow, leaf, sparkle, rrect, gloss, hash } from '../art/kit.js';
 import { smile } from '../art/disasters.js';
 import { drawHedge } from '../crawllab/scene.js';
-import { W as COLS, HOP_SECS, MUNCH_AFTER, objectsAt, treatNear } from './round.js';
+import { W as COLS, HOP_SECS, MUNCH_AFTER, objectsAt, treatNear, homeX } from './round.js';
 
 const TAU = Math.PI * 2;
 const rgba = (hex, a) => {
@@ -323,6 +323,18 @@ export function drawCrossSnail(ctx, x, y, u, t, opts = {}) {
 
 // ---- The scene ---------------------------------------------------------------------------------
 
+/** A jelly trampoline on the grass. squish 0..1: just bounced on. */
+export function drawPad(ctx, x, y, u, t, squish = 0) {
+  const k = 1 - squish * 0.35;
+  const wob = 1 + Math.sin(t * 5 + x) * 0.03;
+  ctx.fillStyle = rgba(EARTH.grassDark, 0.5);
+  ctx.beginPath(); ctx.ellipse(x + u * 0.03, y + u * 0.2, u * 0.4, u * 0.13, 0, 0, TAU); ctx.fill();
+  oval(ctx, x, y + u * 0.08 + squish * u * 0.06, u * 0.38 * wob, u * 0.22 * k, CANDY.bubblegum, { line: Math.max(1, u * 0.04) });
+  oval(ctx, x, y + u * 0.02 + squish * u * 0.06, u * 0.26, u * 0.12 * k, CANDY.strawberry, { glossy: false, line: 0.6 });
+  ctx.fillStyle = 'rgba(255,255,255,0.7)';
+  ctx.beginPath(); ctx.ellipse(x - u * 0.12, y - u * 0.02, u * 0.08, u * 0.035, -0.3, 0, TAU); ctx.fill();
+}
+
 export function createScene() {
   let bits = [];        // crumbs, hearts and stars: { x, y, vx, vy, life, c, star, heart }
   let time = 0;
@@ -331,6 +343,7 @@ export function createScene() {
   let ouch = null;      // { why, at }
   let winAt = -1;
   let crumbT = 0;
+  let boings = {};      // "x,y" of a trampoline -> when it last went boing
   let view = { u: 20, ox: 0, oy: 0 };
   const burst = (x, y, n, c, opts = {}) => {
     for (let i = 0; i < n; i++) {
@@ -340,7 +353,7 @@ export function createScene() {
   };
   return {
     get view() { return view; },
-    reset() { bits = []; face = 1; yum = null; ouch = null; winAt = -1; },
+    reset() { bits = []; face = 1; yum = null; ouch = null; winAt = -1; boings = {}; },
     onEvent(e, s) {
       if (e.type === 'hop' && (e.d === 'left' || e.d === 'right')) face = e.d === 'right' ? 1 : -1;
       if (e.type === 'home') {
@@ -350,6 +363,10 @@ export function createScene() {
       if (e.type === 'ouch') {
         ouch = { why: e.why, at: time, x: e.x, y: e.y };
         burst(e.x + 0.5, e.y + 0.2, 6, CANDY.lemon, { star: true, up: 2.5, life: 0.9 });
+      }
+      if (e.type === 'boing') {
+        boings[`${Math.round(e.x)},${e.y}`] = time;
+        burst(e.x + 0.5, e.y + 0.6, 8, [CANDY.bubblegum, CANDY.strawberry, '#ffffff'], { speed: 2.5, up: 1.5, life: 0.5 });
       }
       if (e.type === 'nibbled') burst(e.x + 0.5, e.y + 0.5, 6, CANDY.cream, { speed: 1.2, life: 0.5 });
       if (e.type === 'done' && e.won) {
@@ -391,12 +408,13 @@ export function createScene() {
           ctx.fillRect(ox, top, COLS * u, u);
           ctx.fillStyle = EARTH.soilLight;
           for (let x = 0; x < COLS; x++) { rrect(ctx, ox + x * u + u * 0.12, top + u * 0.55, u * 0.76, u * 0.3, u * 0.12); ctx.fill(); }
-          for (let x = 0; x < COLS; x++) if (!s.homes.some((h) => h.x === x)) drawHedge(ctx, cx(x), cy(y), u, x + 3);
+          if (!s.level.garden) for (let x = 0; x < COLS; x++) if (!s.homes.some((h) => h.x === x)) drawHedge(ctx, cx(x), cy(y), u, x + 3);
         } else if (r.t === 'grass') {
           for (let x = 0; x < COLS; x++) {
             ctx.fillStyle = (x + y) % 2 ? EARTH.grass : EARTH.grassLight;
             ctx.fillRect(ox + x * u, top, u, u);
           }
+          for (const px of r.pads ?? []) drawPad(ctx, cx(px), cy(y), u, t, Math.max(0, 1 - (time - (boings[`${px},${y}`] ?? -9)) * 4));
           for (let i = 0; i < 4; i++) {
             const fx = ox + hash(y, i, s.index) * COLS * u, fy = top + u * (0.2 + hash(i, y) * 0.6);
             ctx.fillStyle = [CANDY.cream, CANDY.lemon, CANDY.bubblegum][i % 3];
@@ -430,13 +448,19 @@ export function createScene() {
 
       // The veggies (eaten ones leave a little patch of crumbs).
       for (const h of s.homes) {
-        if (h.eaten && !(yum && yum.x === h.x && time - yum.at < 1)) {
-          ctx.fillStyle = EARTH.soilDark;
-          ctx.beginPath(); ctx.ellipse(cx(h.x), cy(0) + u * 0.25, u * 0.26, u * 0.08, 0, 0, TAU); ctx.fill();
-          if (Math.floor(t * 1.5 + h.x) % 4 === 0) sparkle(ctx, cx(h.x) + u * 0.2, cy(0) - u * 0.15, u * 0.12, t * 4, CANDY.lemon);
-        } else {
-          const bite = yum && yum.x === h.x ? Math.min(1, (time - yum.at) / 0.9) : 0;
-          drawVeg(ctx, cx(h.x), cy(0), u, h.veg, t, bite);
+        // Dancing veggies slide along and wrap round (drawn on both sides as they go).
+        const hx0 = homeX(s, h);
+        const munch = yum && h.eaten && yum.x === h.ateAt && time - yum.at < 1;
+        for (const hx of hx0 > COLS - 1 ? [hx0, hx0 - COLS] : [hx0]) {
+          if (h.eaten && !munch) {
+            ctx.fillStyle = EARTH.soilDark;
+            ctx.beginPath(); ctx.ellipse(cx(hx), cy(0) + u * 0.25, u * 0.26, u * 0.08, 0, 0, TAU); ctx.fill();
+            if (Math.floor(t * 1.5 + h.x) % 4 === 0) sparkle(ctx, cx(hx) + u * 0.2, cy(0) - u * 0.15, u * 0.12, t * 4, CANDY.lemon);
+          } else {
+            const bite = munch ? Math.min(1, (time - yum.at) / 0.9) : 0;
+            const dance = s.level.garden ? Math.sin(t * 8 + h.x) * u * 0.05 : 0;
+            drawVeg(ctx, cx(hx), cy(0) + dance, u, h.veg, t, bite);
+          }
         }
       }
 
@@ -467,10 +491,11 @@ export function createScene() {
       // The snail.
       let sx = s.x, sy = s.y, lift = 0;
       if (s.from && s.hopT > 0) {
-        const k = 1 - s.hopT / HOP_SECS;
+        const len = s.bounced ? HOP_SECS * 2 : HOP_SECS;
+        const k = 1 - s.hopT / len;
         sx = s.from.x + (s.x - s.from.x) * k;
         sy = s.from.y + (s.y - s.from.y) * k;
-        lift = Math.sin(k * Math.PI) * u * 0.3;
+        lift = Math.sin(k * Math.PI) * u * (s.bounced ? 0.9 : 0.3);
       }
       const won = winAt >= 0;
       if (s.phase === 'ouch' && ouch) {
