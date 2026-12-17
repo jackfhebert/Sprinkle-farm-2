@@ -292,6 +292,15 @@ Live at **https://jackfhebert.github.io/Sprinkle-farm-2/**, published from
   at once, tunnels, ladybugs, a hedge maze, a faster one, and everything.
   Boxed in nose-first, press back to turn round. `?all`, `?level=3&play`,
   `?demo` for a robot player (the tests check it finishes every level).
+  Then five strange gardens where the rules bend: Yesterday's Path (a
+  see-through caterpillar crawls your own path from a few seconds ago; bump
+  it and lose a life), Twisty Garden (crawl off one side and come back on
+  the other upside down, belly showing; coloured marks show where each row
+  comes out), Leafy Trail (seeds drop behind you and grow into new leaves),
+  Two Hearts (a blue mirror twin copies you on the other side of a hedge,
+  turning the other way, and eats leaves for you) and Metamorphosis
+  (halfway through you wrap up in a cocoon and come out a butterfly that
+  flies over hedges and itself, while the wind blows the leaves about).
   On the farm, the Hungry Caterpillars disaster asks "Crawl?". Yes sends
   them off the farm (dropping the crops they carried) and opens
   Caterpillar Crawl over the farm, which waits, at that farm's next level;

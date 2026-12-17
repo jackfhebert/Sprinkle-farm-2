@@ -96,7 +96,7 @@ function start(i = level) {
   hud();
 }
 
-const BLURBS = ['Lots of leaves.', 'Rocks!', 'Hedges.', 'Round and round.', 'Two leaves at once.', 'Tunnels!', 'Ladybugs!', 'A hedge maze.', 'Faster!', 'Everything!'];
+const BLURBS = ['Lots of leaves.', 'Rocks!', 'Hedges.', 'Round and round.', 'Two leaves at once.', 'Tunnels!', 'Ladybugs!', 'A hedge maze.', 'Faster!', 'Everything!', 'Your old path follows you.', 'Twisted sides.', 'Leaves grow behind you.', 'A mirror twin.', 'Wings!'];
 function showLevels() {
   paused = true;
   if (embedded) {
@@ -174,6 +174,12 @@ function handle(e) {
     if (left === 3) status('3 more leaves!', 1500);
   }
   if (e.type === 'tunnel') sound.play('plant');
+  if (e.type === 'twist') { sound.play('whistle'); if (e.under) status('Upside down!', 1200); }
+  if (e.type === 'seed') sound.play('plant');
+  if (e.type === 'sprout') sound.play('ready');
+  if (e.type === 'cocoon') { sound.play('rustle'); status('Wrap up snug…', 1800); }
+  if (e.type === 'hatch') { sound.play('unlock'); status('Wings! Fly over the hedges!', 2500); }
+  if (e.type === 'wind') { sound.play('wind'); status(`The wind blows ${e.dir}!`, 1800); }
   if (e.type === 'stop') {
     sound.play('tick');
     if (e.stuck) status('Stuck! Press the other way to turn round', 2500);
@@ -181,7 +187,8 @@ function handle(e) {
   if (e.type === 'ouch') {
     sound.play('crunch');
     if (e.lives > 0) {
-      status(e.why === 'bug' ? `Bonk! A ladybug. ${e.lives} ${e.lives === 1 ? 'life' : 'lives'} left` : `Oops, your tail! ${e.lives} ${e.lives === 1 ? 'life' : 'lives'} left`, 2500);
+      const what = { bug: 'Bonk! A ladybug.', ghost: 'Bump! Your old self.' }[e.why] ?? 'Oops, your tail!';
+      status(`${what} ${e.lives} ${e.lives === 1 ? 'life' : 'lives'} left`, 2500);
       setTimeout(() => {
         if (round.phase === 'ready') {
           $('hint').textContent = touchy() ? 'Swipe to go again!' : 'Press an arrow key to go again!';

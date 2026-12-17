@@ -77,11 +77,11 @@ test('a win pays by stars, counts as beating the caterpillars, and opens the nex
 
 test('the level tops out at the last one, and is saved', () => {
   let s = cropFarm();
-  for (let i = 0; i < 11; i++) s = G.finishCrawl(s, { won: true, stars: 3, level: G.crawlLevel(s) });
+  for (let i = 0; i < G.CRAWL_LEVELS + 1; i++) s = G.finishCrawl(s, { won: true, stars: 3, level: G.crawlLevel(s) });
   assert.equal(G.crawlLevel(s), G.CRAWL_LEVELS - 1);
   const back = deserialize(serialize(s, T0));
   assert.equal(G.crawlLevel(back), G.CRAWL_LEVELS - 1);
-  assert.equal(back.crawl.played, 11);
+  assert.equal(back.crawl.played, G.CRAWL_LEVELS + 1);
   assert.equal(back.crawl.offer, null);
   assert.equal(G.crawlLevel(deserialize(serialize(cropFarm(), T0))), 0);
 });

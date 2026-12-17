@@ -1693,7 +1693,7 @@ export function finishChoc(s, result) {
 // next level; running out of lives or leaving costs nothing.
 
 /** How many levels Caterpillar Crawl has (js/crawllab/round.js LEVELS). */
-export const CRAWL_LEVELS = 10;
+export const CRAWL_LEVELS = 15;
 /** Reward: this many harvests of your current crop per star (1 to 3 for a win). */
 export const CRAWL_PER_STAR = 15;
 

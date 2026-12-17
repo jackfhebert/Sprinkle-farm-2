@@ -14,18 +14,34 @@
 //   S  start (heading right, the body trailing left)
 //   A, B  tunnels: two holes with the same letter, in one and out the other
 //   L  a ladybug walking side to side     V  one walking up and down
+// The last five levels break the garden's rules: a ghost of the
+// caterpillar retracing its own path a little behind (touch it and it
+// costs a life), a twisted garden (off the right edge, back on the left
+// upside down, the other way up: its belly shows), leaves that only grow
+// from seeds dropped along its own trail, a mirror twin behind a hedge that
+// goes right when you go left (either one eating grows both), and a
+// metamorphosis halfway: a cocoon, then a butterfly that flies over
+// everything while the wind blows the leaves about.
+//
 // Units: cells; time in seconds.
 
 export const LIVES = 3;
 export const START_LEN = 3;
 export const OUCH_SECS = 1.2;
+export const WIND_SECS = 5;        // the wind turns this often (butterfly time)
 
 const g = (...rows) => rows;
 
 /**
  * The levels. speed: cells a second. goal: leaves to eat. onBoard: leaves
  * out at once. wrap: off one edge and back on the other. bugSpeed: the
- * ladybugs' cells a second.
+ * ladybugs' cells a second. The strange ones: ghost { delay, len } (the
+ * caterpillar's own path, retraced delay steps behind); twist (the side
+ * edges join upside down); sprout { every, secs, max } (a seed dropped
+ * every so many steps grows into a leaf; no leaves come otherwise); twin
+ * (a mirror twin on the far side of the middle hedge); morph { at, secs,
+ * drift, speed } (after `at` leaves, a cocoon for secs, then a butterfly;
+ * the leaves drift a cell every `drift` seconds).
  */
 export const LEVELS = Object.freeze([
   {
@@ -208,6 +224,98 @@ export const LEVELS = Object.freeze([
       '..o.......#.......A...',
       '..........#...........'),
   },
+  // ---- Off the rails: each one breaks a rule of the garden. ----
+  {
+    name: "Yesterday's Path", say: 'Your past self follows you. Keep away!', speed: 5.5, goal: 14, ghost: { delay: 22, len: 6 },
+    map: g(
+      '......................',
+      '......................',
+      '....o..........o......',
+      '......................',
+      '..........##..........',
+      '......................',
+      '..S...................',
+      '......................',
+      '..........##..........',
+      '......................',
+      '....o..........o......',
+      '......................',
+      '......................',
+      '......................'),
+  },
+  {
+    name: 'Twisty Garden', say: 'Off one side, back on the other, upside down!', speed: 5.5, goal: 15, twist: true,
+    map: g(
+      '......................',
+      '......o...............',
+      '...............o......',
+      '......................',
+      '.........####.........',
+      '......................',
+      '...S..................',
+      '......................',
+      '......................',
+      '.........####.........',
+      '......................',
+      '......o...............',
+      '...............o......',
+      '......................'),
+  },
+  {
+    name: 'Leafy Trail', say: 'Where you crawl, new leaves grow!', speed: 5.5, goal: 16, sprout: { every: 5, secs: 4, max: 3 },
+    map: g(
+      '......................',
+      '......................',
+      '...#######............',
+      '......................',
+      '..............o.......',
+      '......................',
+      '...S......o...........',
+      '......................',
+      '.......o..............',
+      '......................',
+      '............#######...',
+      '......................',
+      '......................',
+      '......................'),
+  },
+  {
+    name: 'Two Hearts', say: 'A mirror twin! Left makes it go right.', speed: 5, goal: 16, twin: true, onBoard: 2,
+    map: g(
+      '..........##..........',
+      '..........##..........',
+      '...o......##......o...',
+      '..........##..........',
+      '......o...##...o......',
+      '..........##..........',
+      '..S.......##..........',
+      '..........##..........',
+      '.....o....##....o.....',
+      '..........##..........',
+      '..o.......##.......o..',
+      '..........##..........',
+      '.......o..##..o.......',
+      '..........##..........'),
+  },
+  {
+    name: 'Metamorphosis', say: 'Halfway, you get wings!', speed: 6, goal: 18, onBoard: 2, twist: true, ghost: { delay: 22, len: 6 },
+    morph: { at: 8, secs: 1.8, drift: 0.8, speed: 7 },
+    map: g(
+      '......................',
+      '......................',
+      '....##........##......',
+      '....#..........#......',
+      '..........o...........',
+      '......................',
+      '...S..................',
+      '......................',
+      '...........o..........',
+      '....#..........#......',
+      '....##........##......',
+      '......................',
+      '......................',
+      '......................'),
+  },
 ]);
 
 export const DIRS = Object.freeze({ up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] });
@@ -256,6 +364,8 @@ export function newRound(index, seed = 1) {
     bugs: m.bugs.map((b) => ({ ...b })),
     body: [], prev: [], dir: 'right', queue: [], grow: 0, acc: 0, bugAcc: 0,
     lives: LIVES, eaten: 0, leaves: [],
+    twist: !!level.twist, trail: [], seeds: [], form: 'cat', cocoonT: 0,
+    wind: 'right', windT: WIND_SECS, driftAcc: 0,
     phase: 'ready', t: 0, ouchT: 0, stopped: false, steps: 0,
     rand: rng(7919 * (index + 1) + seed),
     events: [], result: null,
@@ -276,8 +386,11 @@ const at = (s, x, y) => y * s.w + x;
 function spawn(s) {
   const { x, y } = s.start;
   s.body = [];
-  for (let i = 0; i < START_LEN; i++) s.body.push({ x: Math.max(0, x - i), y });
+  const len = s.form === 'fly' ? 1 : START_LEN;
+  for (let i = 0; i < len; i++) s.body.push({ x: Math.max(0, x - i), y });
   s.prev = s.body.map((b) => ({ ...b }));
+  // The path so far, oldest first (the ghost walks it).
+  s.trail = s.body.map((b) => ({ x: b.x, y: b.y })).reverse();
   s.dir = 'right';
   s.queue = [];
   s.grow = 0;
@@ -286,13 +399,35 @@ function spawn(s) {
   s.phase = 'ready';
 }
 
-/** The cell one step from (x, y), or null off a garden with edges. */
+/**
+ * The cell one step from (x, y), or null off a garden with edges. In a
+ * twisted garden the side edges join upside down: { flip: true }.
+ */
 function next(s, x, y, d) {
   const [dx, dy] = DIRS[d];
   let nx = x + dx, ny = y + dy;
+  if (s.twist && ny >= 0 && ny < s.h && (nx < 0 || nx >= s.w)) return { x: (nx + s.w) % s.w, y: s.h - 1 - y, flip: true };
   if (s.wrap) { nx = (nx + s.w) % s.w; ny = (ny + s.h) % s.h; } else if (nx < 0 || ny < 0 || nx >= s.w || ny >= s.h) return null;
   return { x: nx, y: ny };
 }
+export const step1 = next;
+
+/** The twin's cell for a cell (the mirror image across the middle). */
+export const mirrorX = (s, x) => s.w - 1 - x;
+/** The twin's body (the caterpillar's, mirrored), or none. */
+export const twinBody = (s) => (s.level.twin ? s.body.map((b) => ({ ...b, x: mirrorX(s, b.x) })) : []);
+
+/** The ghost: the cells of the path it's on now, head first (none until it has caught up). */
+export function ghostCells(s, ahead = 0) {
+  const G = s.level.ghost;
+  if (!G || s.form !== 'cat') return [];
+  const head = s.trail.length - 1 - G.delay + ahead;
+  if (head < 0) return [];
+  const out = [];
+  for (let i = Math.min(head, s.trail.length - 1); i >= Math.max(0, head - G.len + 1); i--) out.push(s.trail[i]);
+  return out;
+}
+const ghostAt = (s, x, y) => ghostCells(s).some((g) => g.x === x && g.y === y);
 
 const onBody = (s, x, y) => s.body.some((b) => b.x === x && b.y === y);
 const bugAt = (s, x, y) => s.bugs.some((b) => b.x === x && b.y === y);
@@ -311,7 +446,7 @@ function reachable(s) {
       let n = next(s, x, y, d);
       if (!n) continue;
       let nc = at(s, n.x, n.y);
-      if (s.solid[nc]) continue;
+      if (s.solid[nc] && s.form !== 'fly') continue;
       if (s.tunnels.has(nc) && !seen[nc]) { seen[nc] = 1; nc = s.tunnels.get(nc); }
       if (!seen[nc]) { seen[nc] = 1; todo.push(nc); }
     }
@@ -321,6 +456,8 @@ function reachable(s) {
 
 /** Keep the right number of leaves out: on free grass the caterpillar can reach, not too close. */
 function topUp(s) {
+  // On a seedy level leaves only grow from seeds (one to start with, or if none are coming).
+  if (s.level.sprout && (s.leaves.length || s.seeds.length)) return;
   const want = Math.min(s.level.onBoard ?? 1, s.level.goal - s.eaten);
   if (s.leaves.length >= want) return;
   const ok = reachable(s);
@@ -328,8 +465,12 @@ function topUp(s) {
   const spots = [];
   for (let c = 0; c < s.w * s.h; c++) {
     const x = c % s.w, y = (c - x) / s.w;
-    if (!ok[c] || s.solid[c] || s.tunnels.has(c) || onBody(s, x, y) || bugAt(s, x, y) || leafAt(s, x, y) >= 0) continue;
+    // (The twin can reach the mirror of anywhere the caterpillar can.)
+    const reach = ok[c] || (s.level.twin && ok[y * s.w + mirrorX(s, x)]);
+    if (!reach || s.solid[c] || s.tunnels.has(c) || onBody(s, x, y) || bugAt(s, x, y) || leafAt(s, x, y) >= 0) continue;
+    if (s.level.twin && onBody(s, mirrorX(s, x), y)) continue;
     if (Math.abs(x - h.x) + Math.abs(y - h.y) < 4) continue;
+    if (s.level.twin && Math.abs(x - mirrorX(s, h.x)) + Math.abs(y - h.y) < 4) continue;
     // Not on a ladybug's lane.
     if (s.bugs.some((b) => (b.dy === 0 && b.y === y) || (b.dx === 0 && b.x === x))) continue;
     spots.push({ x, y });
@@ -385,7 +526,14 @@ export function step(s, dt) {
   }
   if (s.phase !== 'run') return;
   s.t += dt;
-  const every = 1 / s.level.speed;
+  if (s.form === 'cocoon') {
+    s.cocoonT -= dt;
+    if (s.cocoonT <= 0) hatch(s);
+    return;
+  }
+  if (s.form === 'fly') blow(s, dt);
+  if (s.seeds.length) sprout(s);
+  const every = 1 / (s.form === 'fly' ? s.level.morph.speed : s.level.speed);
   s.acc += dt;
   while (s.acc >= every && s.phase === 'run') {
     s.acc -= every;
@@ -407,37 +555,111 @@ function crawl(s) {
   const h = s.body[0];
   const n = next(s, h.x, h.y, s.dir);
   const c = n && at(s, n.x, n.y);
-  if (!n || s.solid[c]) {
+  const fly = s.form === 'fly';
+  if (!n || (s.solid[c] && !fly)) {
     if (!s.stopped) s.events.push({ type: 'stop', stuck: trapped(s) });
     s.stopped = true;
     return;
   }
   let { x, y } = n;
-  if (s.tunnels.has(c)) {
+  const under = n.flip ? !h.under : !!h.under;
+  if (n.flip) s.events.push({ type: 'twist', x, y, under });
+  if (s.tunnels.has(c) && !fly) {
     const o = s.tunnels.get(c);
     x = o % s.w;
     y = (o - x) / s.w;
     s.events.push({ type: 'tunnel', x, y });
   }
   const li = leafAt(s, x, y);
-  // Its own tail (the very end moves out of the way, unless it's growing).
-  const tailFree = s.grow === 0 && li < 0;
-  const hit = s.body.findIndex((b, i) => b.x === x && b.y === y && !(tailFree && i === s.body.length - 1));
+  // The twin, mirrored, might be on a leaf too.
+  const lj = s.level.twin ? leafAt(s, mirrorX(s, x), y) : -1;
+  // Its own tail (the very end moves out of the way, unless it's growing). A butterfly flies over.
+  const tailFree = s.grow === 0 && li < 0 && lj < 0;
+  const hit = fly ? -1 : s.body.findIndex((b, i) => b.x === x && b.y === y && !(tailFree && i === s.body.length - 1));
   if (hit >= 0) return ouch(s, 'tail', x, y);
   if (bugAt(s, x, y)) return ouch(s, 'bug', x, y);
   s.stopped = false;
   s.steps++;
-  s.body.unshift({ x, y });
-  if (li >= 0) {
-    s.leaves.splice(li, 1);
+  s.trail.push({ x, y });
+  if (s.trail.length > 400) s.trail.splice(0, 100);
+  // Bumped into yesterday?
+  if (ghostAt(s, x, y)) return ouch(s, 'ghost', x, y);
+  s.body.unshift(under ? { x, y, under } : { x, y });
+  for (const [k, ex, ey] of [[li, x, y], [lj, mirrorX(s, x), y]]) {
+    if (k < 0) continue;
+    s.leaves.splice(leafAt(s, ex, ey), 1);
     s.eaten++;
-    s.grow++;
-    s.events.push({ type: 'leaf', x, y, eaten: s.eaten });
+    if (!fly) s.grow++;
+    s.events.push({ type: 'leaf', x: ex, y: ey, eaten: s.eaten, twin: ex !== x });
   }
   if (s.grow > 0) s.grow--;
-  else s.body.pop();
+  else {
+    const tail = s.body.pop();
+    // On a seedy level, now and then a seed drops where it was.
+    const S = s.level.sprout;
+    if (S && s.steps % S.every === 0 && !fly) { s.seeds.push({ x: tail.x, y: tail.y, t: s.t }); s.events.push({ type: 'seed', x: tail.x, y: tail.y }); }
+  }
   if (s.eaten >= s.level.goal) return finish(s, true);
+  if (s.level.morph && s.form === 'cat' && s.eaten >= s.level.morph.at) return cocoon(s);
   topUp(s);
+}
+
+/** Seeds that have waited long enough grow into leaves (on free grass, a few at a time). */
+function sprout(s) {
+  const S = s.level.sprout;
+  for (let i = 0; i < s.seeds.length; i++) {
+    const sd = s.seeds[i];
+    if (s.t - sd.t < S.secs || s.leaves.length >= S.max || s.leaves.length + s.eaten >= s.level.goal) continue;
+    if (onBody(s, sd.x, sd.y) || leafAt(s, sd.x, sd.y) >= 0) continue;
+    s.seeds.splice(i--, 1);
+    s.leaves.push({ x: sd.x, y: sd.y });
+    s.events.push({ type: 'sprout', x: sd.x, y: sd.y });
+  }
+}
+
+/** Curl up: a cocoon for a moment. */
+function cocoon(s) {
+  s.form = 'cocoon';
+  s.cocoonT = s.level.morph.secs;
+  s.queue = [];
+  const h = s.body[0];
+  s.events.push({ type: 'cocoon', x: h.x, y: h.y });
+}
+
+/** Out comes a butterfly: just a head now, flying over everything. */
+function hatch(s) {
+  s.form = 'fly';
+  const h = s.body[0];
+  s.body = [{ x: h.x, y: h.y }];
+  s.prev = s.body.map((b) => ({ ...b }));
+  s.grow = 0;
+  s.acc = 0;
+  s.stopped = false;
+  s.windT = WIND_SECS;
+  s.events.push({ type: 'hatch', x: h.x, y: h.y });
+  topUp(s);
+}
+
+/** The wind (butterfly time): it turns now and then, and blows the leaves along. */
+function blow(s, dt) {
+  s.windT -= dt;
+  if (s.windT <= 0) {
+    s.windT = WIND_SECS;
+    const ds = Object.keys(DIRS).filter((d) => d !== s.wind);
+    s.wind = ds[Math.floor(s.rand() * ds.length)];
+    s.events.push({ type: 'wind', dir: s.wind });
+  }
+  s.driftAcc += dt;
+  while (s.driftAcc >= s.level.morph.drift) {
+    s.driftAcc -= s.level.morph.drift;
+    for (const l of s.leaves) {
+      const [dx, dy] = DIRS[s.wind];
+      const x = l.x + dx, y = l.y + dy;
+      // A leaf stops at the edge of the garden (and doesn't drift onto the butterfly).
+      if (x < 0 || y < 0 || x >= s.w || y >= s.h || onBody(s, x, y) || leafAt(s, x, y) >= 0) continue;
+      l.x = x; l.y = y;
+    }
+  }
 }
 
 /** Nose in a corner with nowhere to go but back? */
@@ -448,6 +670,7 @@ export function trapped(s) {
     const n = next(s, h.x, h.y, d);
     if (!n) return true;
     const c = at(s, n.x, n.y);
+    if (s.form === 'fly') return false;
     return !!s.solid[c] || s.body.slice(0, -1).some((b) => b.x === n.x && b.y === n.y);
   });
 }
@@ -477,7 +700,7 @@ export const starsFor = (lives) => Math.max(0, Math.min(3, lives));
 
 function finish(s, won) {
   s.phase = 'done';
-  s.result = { won, lives: s.lives, stars: won ? starsFor(s.lives) : 0, eaten: s.eaten, goal: s.level.goal, secs: s.t };
+  s.result = { won, lives: s.lives, stars: won ? starsFor(s.lives) : 0, eaten: s.eaten, goal: s.level.goal, secs: s.t, flying: s.form === 'fly' };
   s.events.push({ type: 'done', ...s.result });
 }
 
@@ -488,6 +711,7 @@ function room(s, x, y, cap) {
   const block = new Uint8Array(s.w * s.h);
   for (const b of s.body.slice(0, -1)) block[at(s, b.x, b.y)] = 1;
   for (const b of s.bugs) block[at(s, b.x, b.y)] = 1;
+  for (const g of ghostCells(s)) block[at(s, g.x, g.y)] = 1;
   const seen = new Uint8Array(s.w * s.h);
   const todo = [at(s, x, y)];
   seen[todo[0]] = 1;
@@ -500,7 +724,7 @@ function room(s, x, y, cap) {
       const m = next(s, cx, cy, d);
       if (!m) continue;
       let nc = at(s, m.x, m.y);
-      if (s.solid[nc] || block[nc] || seen[nc]) continue;
+      if ((s.solid[nc] && s.form !== 'fly') || block[nc] || seen[nc]) continue;
       seen[nc] = 1;
       if (s.tunnels.has(nc)) { nc = s.tunnels.get(nc); if (seen[nc]) continue; seen[nc] = 1; }
       todo.push(nc);
@@ -512,10 +736,14 @@ function room(s, x, y, cap) {
 /** Pick a way to go: the shortest safe path to a leaf, else the roomiest move. */
 export function autoplay(s) {
   if (s.phase === 'ready') return setDir(s, 'right') || setDir(s, 'up') || setDir(s, 'down');
-  if (s.phase !== 'run' || s.queue.length) return false;
+  if (s.phase !== 'run' || s.queue.length || s.form === 'cocoon') return false;
   const W = s.w, H = s.h;
+  const fly = s.form === 'fly';
   const block = new Uint8Array(W * H);
   s.body.forEach((b, i) => { if (i < s.body.length - 1) block[at(s, b.x, b.y)] = 1; });
+  // Keep clear of the ghost, and of where it's about to walk.
+  for (let k = 0; k <= 3; k++) for (const g of ghostCells(s, k)) block[at(s, g.x, g.y)] = 1;
+  const isLeaf = (x, y) => leafAt(s, x, y) >= 0 || (s.level.twin && leafAt(s, mirrorX(s, x), y) >= 0);
   for (const b of s.bugs) {
     block[at(s, b.x, b.y)] = 1;
     for (const k of [1, 2]) {
@@ -539,14 +767,14 @@ export function autoplay(s) {
       const m = next(s, x, y, d);
       if (!m) continue;
       let nc = at(s, m.x, m.y);
-      if (s.solid[nc] || block[nc]) continue;
+      if ((s.solid[nc] && !fly) || block[nc]) continue;
       if (s.tunnels.has(nc)) nc = s.tunnels.get(nc);
       if (from[nc] >= 0) continue;
       from[nc] = c;
       how[nc] = d;
       q.push(nc);
       const nx = nc % W, ny = (nc - nx) / W;
-      if (leafAt(s, nx, ny) >= 0) { goal = nc; break; }
+      if (isLeaf(nx, ny)) { goal = nc; break; }
     }
   }
   const need = s.body.length + 2;
@@ -567,10 +795,24 @@ export function autoplay(s) {
       const m = next(s, h.x, h.y, d);
       if (!m) continue;
       let mc = at(s, m.x, m.y);
-      if (s.solid[mc] || block[mc]) continue;
+      if ((s.solid[mc] && !fly) || block[mc]) continue;
       if (s.tunnels.has(mc)) mc = s.tunnels.get(mc);
       const r = room(s, mc % W, (mc - (mc % W)) / W, 400);
       if (r > best) { best = r; pick = d; }
+    }
+  }
+  if (!pick && ghostCells(s).length) {
+    // Hemmed in by where the ghost is going? It only matters where it is on the very next step.
+    const soon = [...ghostCells(s), ...ghostCells(s, 1)];
+    for (const d of Object.keys(DIRS)) {
+      if (d === OPP[s.dir]) continue;
+      const m = next(s, h.x, h.y, d);
+      if (!m) continue;
+      const mc = at(s, m.x, m.y);
+      if (s.solid[mc] && !fly) continue;
+      if (soon.some((g) => g.x === m.x && g.y === m.y) || s.body.slice(0, -1).some((b) => b.x === m.x && b.y === m.y)) continue;
+      pick = d;
+      break;
     }
   }
   if (pick && pick !== s.dir) return setDir(s, pick);
