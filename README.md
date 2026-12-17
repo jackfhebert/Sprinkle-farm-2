@@ -224,7 +224,15 @@ Live at **https://jackfhebert.github.io/Sprinkle-farm-2/**, published from
   them low, duck them high) and wide chocolate ponds, faster each time,
   and the ground changes too: hills, gaps to jump (fall in and the dino
   bounces out the far side, a heart down) and candy bridges, a high road
-  with the candy over a low road with things in the way.
+  with the candy over a low road with things in the way. Levels 11–15
+  step inside paintings, each bending a rule: Melting Time (soft clocks;
+  time slows to a glide and rushes, in waves), Mirror Room (a dark room of
+  glowing dots; an upside-down dino on the ceiling copies you, and the
+  spotty pumpkins hanging up there bump it), Floating Rocks (a day sky over
+  a night street; weak gravity and long floaty jumps between floating
+  rocks, over bowler hats and green apples), Boogie Grid (black lines and
+  red, yellow and blue blocks; the floor's blocks come and go on the beat)
+  and The Gallery (all four in a row, through golden frames).
   On the farm, the Dino Egg disaster asks "Race it?". Yes hatches the
   egg and opens Dino Dash over the farm, which waits, at that farm's next
   level; "Not now" leaves the disaster as usual. Reaching the flag pays

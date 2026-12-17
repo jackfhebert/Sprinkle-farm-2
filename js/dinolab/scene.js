@@ -2,13 +2,15 @@
 // grassy track with candy hills behind (parallax). Gumdrops, gumdrop towers,
 // chocolate puddles and ponds, flying lollipops, rolling gumballs and
 // bouncing marshmallows are in the way; wrapped sweets and
-// golden eggs to grab; a candy-stripe flag at the end.
+// golden eggs to grab; a candy-stripe flag at the end. Levels 11-15 are
+// paintings: see paintings.js for their worlds and things.
 // Style (PRD §8.0): palette colours only, light from the top-left, darker
 // outlines, soft shadows.
 import * as D from './round.js';
 import { CANDY, EARTH, SPRINKLES } from '../art/palette.js';
 import { ball, oval, outline, shade, mix, sparkle, hash, shadow, sprinkle, gloss } from '../art/kit.js';
 import { eyes, smile } from '../art/disasters.js';
+import { PAINT_THEMES, drawBackdrop, drawSoil, drawSkyGap, drawBeatBlock, drawFrame, drawArtThing } from './paintings.js';
 
 const TAU = Math.PI * 2;
 const rgba = (hex, a) => {
@@ -286,7 +288,9 @@ export function createScene() {
     /** Draw the round. pad: room the HUD (top) and buttons (bottom) take. */
     draw(ctx, s, W, H, now, pad = { top: 70, bottom: 110 }) {
       const t = now / 1000;
-      const th = THEMES[s.level.theme] ?? THEMES.meadow;
+      // In a painting, its world (in the gallery, the room the dino is in).
+      const art = D.artAt(s.level, s.x);
+      const th = art ? { ...THEMES.meadow, ...PAINT_THEMES[art] } : THEMES[s.level.theme] ?? THEMES.meadow;
       // Big enough to see the dino well, small enough to see what's coming
       // (and room above for a double jump).
       const k = Math.max(0.6, Math.min(1.7, (H - pad.top - pad.bottom - 30) / 300, W / 600));
@@ -317,6 +321,8 @@ export function createScene() {
         ctx.beginPath(); ctx.arc(mx + 13 * k, my - 7 * k, 23 * k, 0, TAU); ctx.fillStyle = th.sky[0]; ctx.fill();
         ctx.restore();
       }
+      if (art) drawBackdrop(ctx, art, s, { W, H, ground, k, x: s.x, t, ceil: Y(D.MIRROR_UP) });
+      else {
       // Clouds, slowly.
       for (let i = 0; i < 6; i++) {
         const cx = ((hash(i, 3) * 1600 - s.x * 0.05 * k - t * 8) % 1600 + 1600) % 1600 - 200;
@@ -362,6 +368,7 @@ export function createScene() {
         ctx.strokeStyle = rgba(CANDY.caramel, 0.6); ctx.lineWidth = 2;
         for (let i = 0; i < 12; i++) { const wx = ((i * 140 - s.x * 0.8 * k - t * 40) % (W + 140) + W + 140) % (W + 140) - 70; ctx.beginPath(); ctx.moveTo(wx, ground - 11 * k); ctx.quadraticCurveTo(wx + 15, ground - 15 * k, wx + 30, ground - 11 * k); ctx.stroke(); }
       }
+      }
       // The track: grass on top of candy soil, up and down the hills, with gaps.
       const so = s.x * k;
       const runs = [];
@@ -376,6 +383,10 @@ export function createScene() {
       for (const f of s.land) {
         if (!f.gap || X(f.x1) < -40 || X(f.x0) > W + 40) continue;
         const x0 = X(f.x0), x1 = X(f.x1), top = Y(f.h0);
+        // Among the floating rocks a gap is just sky.
+        if (D.artAt(s.level, f.x0) === 'float') { drawSkyGap(ctx, x0, x1, top, H, k, t); continue; }
+        // On the boogie grid it's an empty square of canvas.
+        if (f.beat) { ctx.fillStyle = mix(CANDY.cream, CANDY.licorice, 0.12); ctx.fillRect(x0, top, x1 - x0, H - top); continue; }
         const pg = ctx.createLinearGradient(0, top, 0, top + 120 * k);
         pg.addColorStop(0, shade(th.soil, 0.45)); pg.addColorStop(1, shade(th.soil, 0.25));
         ctx.fillStyle = pg; ctx.fillRect(x0 - 2, top, x1 - x0 + 4, H - top);
@@ -391,9 +402,24 @@ export function createScene() {
       }
       ctx.save();
       ctx.beginPath();
-      for (const r of runs) { ctx.moveTo(r[0][0], H); for (const [px, py] of r) ctx.lineTo(px, py); ctx.lineTo(r[r.length - 1][0], H); ctx.closePath(); }
+      if (art === 'float') {
+        // Floating rocks: the ground has an underside, narrowing to a point at each gap.
+        for (const r of runs) {
+          const a = r[0][0], b = r[r.length - 1][0];
+          ctx.moveTo(r[0][0], r[0][1]);
+          for (const [px, py] of r) ctx.lineTo(px, py);
+          for (let j = r.length - 1; j >= 0; j--) {
+            const [px, py] = r[j];
+            const edge = Math.min(a <= -6 ? Infinity : px - a, b >= W + 6 ? Infinity : b - px);
+            ctx.lineTo(px, py + Math.min(110 * k, 16 * k + edge * 0.7) + Math.sin(px * 0.09) * 6 * k);
+          }
+          ctx.closePath();
+        }
+      } else for (const r of runs) { ctx.moveTo(r[0][0], H); for (const [px, py] of r) ctx.lineTo(px, py); ctx.lineTo(r[r.length - 1][0], H); ctx.closePath(); }
       ctx.fillStyle = th.soil; ctx.fill();
       ctx.clip();
+      if (art) drawSoil(ctx, art, { W, H, ground: Y(0), k, x: s.x });
+      else {
       ctx.fillStyle = shade(th.soil, 0.15);
       for (let i = 0; i < W / 40 + 2; i++) {
         const sx = i * 40 - (so % 40);
@@ -406,6 +432,7 @@ export function createScene() {
         for (let x = 0; x <= W + 20; x += 20) ctx.lineTo(x, Y(0) + d * k + Math.sin((x + so * 0.999) / 60 + d) * 5 * k);
         ctx.lineTo(W, H); ctx.closePath();
         ctx.fillStyle = mix(c, th.soil, 0.45); ctx.fill();
+      }
       }
       ctx.restore();
       // Grass along the top.
@@ -424,8 +451,20 @@ export function createScene() {
         const gy = Y(g);
         ctx.beginPath(); ctx.moveTo(gx, gy); ctx.lineTo(gx + 4, gy - 6); ctx.lineTo(gx + 8, gy); ctx.fill();
       }
-      // Candy bridges: the high road.
-      for (const p of s.bridges) if (X(p.x1) > -40 && X(p.x0) < W + 40) bridge(ctx, X(p.x0), X(p.x1), Y(p.h), (gx) => Y(D.groundAt(s, gx) ?? p.h - 130), camX, k, t);
+      // The boogie blocks: there, then gone, on the beat.
+      s.land.forEach((f, i) => {
+        if (f.beat && X(f.x1) > -40 && X(f.x0) < W + 40) drawBeatBlock(ctx, s, f, X(f.x0), X(f.x1), Y(f.h0), k, i);
+      });
+      // The gallery's golden frames between rooms.
+      for (const fx0 of D.roomStarts(s.level)) {
+        if (X(fx0) > -120 && X(fx0) < W + 120) drawFrame(ctx, X(fx0), Y(D.groundAt(s, fx0) ?? 0), k, t);
+      }
+      // Candy bridges: the high road (among the floating rocks, a rock floating up high).
+      for (const p of s.bridges) {
+        if (X(p.x1) < -40 || X(p.x0) > W + 40 || D.artAt(s.level, p.x0) !== 'float') continue;
+        floatingRock(ctx, X(p.x0), X(p.x1), Y(p.h), k);
+      }
+      for (const p of s.bridges) if (X(p.x1) > -40 && X(p.x0) < W + 40 && D.artAt(s.level, p.x0) !== 'float') bridge(ctx, X(p.x0), X(p.x1), Y(p.h), (gx) => Y(D.groundAt(s, gx) ?? p.h - 130), camX, k, t);
       // The flag.
       if (!s.endless) {
         const fxp = X(s.level.length);
@@ -435,8 +474,9 @@ export function createScene() {
       for (const o of s.obstacles) {
         const ox = X(o.x);
         if (ox > W + 120 || ox + o.w * k < -120) continue;
-        ctx.save(); ctx.translate(ox, Y(o.base ?? 0)); ctx.scale(k, k);
-        drawObstacle(ctx, o, 0, 0, t);
+        // Things on the mirror ceiling hang upside down from it.
+        if (o.sky) { ctx.save(); ctx.translate(ox, Y((o.base ?? 0) + D.MIRROR_UP)); ctx.scale(k, -k); } else { ctx.save(); ctx.translate(ox, Y(o.base ?? 0)); ctx.scale(k, k); }
+        if (!drawArtThing(ctx, o, D.artAt(s.level, o.x), 0, 0, t)) drawObstacle(ctx, o, 0, 0, t);
         ctx.restore();
       }
       for (const c of s.candies) {
@@ -459,6 +499,16 @@ export function createScene() {
         dizzy: s.phase === 'tired' || (s.slowT > 0.5), happy: s.phase === 'won',
       });
       ctx.restore();
+      if (art === 'mirror') {
+        // The mirror dino: upside down on the ceiling, doing just what you do.
+        ctx.save(); ctx.translate(X(s.x), Y(D.MIRROR_UP)); ctx.scale(k, -k);
+        ctx.globalAlpha = 0.88;
+        drawRunner(ctx, 0, -s.h, 1.1, t, {
+          run: s.x / 22, duck: s.duck && !s.air, air: s.air, blink, shadow: 0.6,
+          dizzy: s.phase === 'tired' || (s.slowT > 0.5), happy: s.phase === 'won',
+        });
+        ctx.restore();
+      }
       for (const p of fx) drawFx(ctx, p, X, Y, k);
       // Speed lines when it's going fast.
       if (s.speed > 520 && s.phase === 'run') {
@@ -467,6 +517,22 @@ export function createScene() {
       }
     },
   };
+}
+
+/** A rock floating in the air from x0 to x1 (screen), its flat top at y. */
+function floatingRock(ctx, x0, x1, y, k) {
+  const w = x1 - x0;
+  ctx.beginPath();
+  ctx.moveTo(x0 - 6 * k, y);
+  ctx.lineTo(x1 + 6 * k, y);
+  ctx.quadraticCurveTo(x1, y + 30 * k, x0 + w * 0.62, y + 70 * k);
+  ctx.quadraticCurveTo(x0 + w * 0.4, y + 40 * k, x0 - 6 * k, y);
+  ctx.closePath();
+  const g = ctx.createLinearGradient(x0, y, x0 + w * 0.3, y + 70 * k);
+  g.addColorStop(0, mix(EARTH.stone, '#ffffff', 0.25)); g.addColorStop(1, shade(EARTH.stone, 0.3));
+  ctx.fillStyle = g; ctx.fill(); outline(ctx, shade(EARTH.stone, 0.4), 1.6);
+  ctx.strokeStyle = EARTH.grassDark; ctx.lineWidth = 8 * k; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(x0, y + 2 * k); ctx.lineTo(x1, y + 2 * k); ctx.stroke();
 }
 
 /** A candy bridge from x0 to x1 (screen), its top at y; legs down to the ground (groundY(world x)). */

@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as D from '../js/dinolab/round.js';
 import { createScene, drawRunner, drawObstacle, drawSweet } from '../js/dinolab/scene.js';
+import { drawArtThing } from '../js/dinolab/paintings.js';
 import { fakeCtx } from './fake-ctx.js';
 
 /** Play a round with the robot player; returns the events. */
@@ -38,15 +39,15 @@ test('levels bring in each thing in turn', () => {
 
 test('later levels bring rolling gumballs, pairs, bouncing marshmallows and big ponds', () => {
   const kinds = (i) => { const s = D.newRound(i); D.fill(s, D.LEVELS[i].length); return s.obstacles; };
-  assert.equal(D.LEVELS.length, 10);
+  assert.equal(D.LEVELS.length, 15);
   assert.ok(kinds(5).some((o) => o.kind === 'gumball'));
   assert.ok(kinds(6).some((o) => o.pair), 'pairs');
   assert.ok(kinds(7).some((o) => o.kind === 'marsh'));
   assert.ok(kinds(8).some((o) => o.kind === 'pond'));
   const last = new Set(kinds(9).map((o) => o.kind));
   for (const k of ['gumdrop', 'tall', 'lolly', 'gumball', 'marsh', 'pond']) assert.ok(last.has(k), k);
-  // Each level is a bit faster than the one before.
-  for (let i = 1; i < D.LEVELS.length; i++) assert.ok(D.LEVELS[i].speed[1] >= D.LEVELS[i - 1].speed[1], D.LEVELS[i].name);
+  // Each level is a bit faster than the one before (up to the paintings, which bend other rules).
+  for (let i = 1; i < 10; i++) assert.ok(D.LEVELS[i].speed[1] >= D.LEVELS[i - 1].speed[1], D.LEVELS[i].name);
   // A gumball sits still until it's close, then rolls at the dino.
   const s = D.newRound(5);
   const g = s.obstacles.find((o) => o.kind === 'gumball') ?? (D.fill(s, 20000), s.obstacles.find((o) => o.kind === 'gumball'));
@@ -237,9 +238,9 @@ test('stars by candy; endless keeps going and scores', () => {
 test('the scene draws cleanly', () => {
   const ctx = fakeCtx();
   const scene = createScene();
-  for (const i of [0, 2, 3, 4, 5, 7, 9, 'endless']) {
+  for (const i of [0, 2, 3, 4, 5, 7, 9, 10, 11, 12, 13, 14, 'endless']) {
     const s = D.newRound(i);
-    for (let n = 0; n < 2400 && s.phase === 'run'; n++) {
+    for (let n = 0; n < 2800 && s.phase === 'run'; n++) {
       D.autoplay(s); D.step(s, 1 / 60);
       for (const e of D.takeEvents(s)) scene.onEvent(e);
       scene.update(1 / 60);
@@ -247,6 +248,7 @@ test('the scene draws cleanly', () => {
     }
   }
   for (const k of Object.keys(D.KINDS)) drawObstacle(ctx, { kind: k, x: 5, ...D.KINDS[k] }, 0, 0, 1);
+  for (const art of ['melt', 'mirror', 'float', 'beat']) for (const k of Object.keys(D.KINDS)) drawArtThing(ctx, { kind: k, x: 7, ...D.KINDS[k] }, art, 0, 0, 1);
   drawRunner(ctx, 0, 0, 1, 0, { duck: true, dizzy: true });
   drawRunner(ctx, 0, 0, 1, 0, { air: true, happy: true });
   drawSweet(ctx, 0, 0, 0, true); drawSweet(ctx, 0, 0, 0, false, 3);
@@ -280,4 +282,97 @@ test('a slow computer (big frames) never drops the dino through the ground, and 
     for (let i = 0; i < 200 && s.x < gap.x1 + 10; i++) { D.step(s, dt); ev.push(...D.takeEvents(s)); }
     assert.ok(ev.some((e) => e.type === 'bump' && e.kind === 'gap'), `fell in at dt ${dt}`);
   }
+});
+
+// ---- Inside the paintings -----------------------------------------------------------------
+
+const P = (name) => D.LEVELS.findIndex((L) => L.name === name);
+const laidOut = (i) => { const s = D.newRound(i); D.fill(s, D.LEVELS[i].length); return s; };
+
+test('melting time: the whole world slows to a glide and rushes, in waves, but a jump covers the same ground', () => {
+  const s = D.newRound(P('Melting Time'));
+  const rates = [];
+  for (let x = 0; x < D.WARP_LEN; x += D.WARP_LEN / 8) { s.x = x; rates.push(D.timeAt(s)); }
+  assert.ok(Math.min(...rates) <= 1 - D.WARP * 0.9 && Math.max(...rates) >= 1 + D.WARP * 0.9);
+  assert.equal(D.timeAt(D.newRound(0)), 1, 'ordinary levels keep steady time');
+  // A jump in slow time and in fast time lands the same distance on.
+  const jumpLen = (x) => {
+    const r = D.newRound(P('Melting Time'));
+    r.obstacles = []; r.land = []; r.x = x;
+    D.jump(r);
+    while (r.air) D.step(r, 1 / 240);
+    return r.x - x;
+  };
+  const slow = jumpLen(D.WARP_LEN * 0.75), fast = jumpLen(D.WARP_LEN * 0.25);
+  assert.ok(Math.abs(slow - fast) / fast < 0.06, `${slow.toFixed(0)} vs ${fast.toFixed(0)}`);
+});
+
+test('mirror room: things hang from the ceiling too, and they bump the dino just the same', () => {
+  const s = laidOut(P('Mirror Room'));
+  const sky = s.obstacles.filter((o) => o.sky), floor = s.obstacles.filter((o) => !o.sky);
+  assert.ok(sky.length > 5 && floor.length > 5, 'some up, some down');
+  assert.ok(!laidOut(0).obstacles.some((o) => o.sky), 'not in ordinary levels');
+  // Run into a ceiling gumdrop without jumping: a bump.
+  const r = D.newRound(P('Mirror Room'));
+  r.obstacles = [{ kind: 'gumdrop', x: 600, w: 40, bottom: 0, top: 40, base: 0, hit: false, sky: true }];
+  r.candies = [];
+  r.x = 400;
+  const ev = [];
+  for (let n = 0; n < 60; n++) { D.step(r, 1 / 60); ev.push(...D.takeEvents(r)); }
+  assert.ok(ev.some((e) => e.type === 'bump'));
+});
+
+test('floating rocks: weak gravity and long floaty jumps over wide open gaps', () => {
+  const air = (i) => {
+    const r = D.newRound(i);
+    r.obstacles = []; r.land = [];
+    D.jump(r);
+    let top = 0, secs = 0;
+    while (r.air) { D.step(r, 1 / 240); top = Math.max(top, r.h); secs += 1 / 240; }
+    return { top, secs };
+  };
+  const floaty = air(P('Floating Rocks')), plain = air(0);
+  assert.ok(floaty.secs > plain.secs * 1.4, 'longer in the air');
+  assert.ok(floaty.top > plain.top * 1.1 && floaty.top < 260, 'higher, but still on screen');
+  const s = laidOut(P('Floating Rocks'));
+  const gaps = s.land.filter((f) => f.gap);
+  assert.ok(gaps.length >= 6);
+  for (const f of gaps) {
+    const w = f.x1 - f.x0, v = D.speedAt(s.level, f.x0);
+    assert.ok(w > v * 0.5, 'wider than ordinary gaps');
+    assert.ok(w < v * floaty.secs * 0.85, 'but one floaty jump clears it');
+    for (const o of s.obstacles) assert.ok(o.x + o.w < f.x0 || o.x > f.x1, 'nothing over a gap');
+  }
+});
+
+test('boogie grid: the floor blocks come and go on the beat, taking turns', () => {
+  const s = laidOut(P('Boogie Grid'));
+  const blocks = s.land.filter((f) => f.gap);
+  assert.ok(blocks.length >= 8 && blocks.every((f) => f.beat));
+  assert.ok(blocks.some((f) => f.off === 0) && blocks.some((f) => f.off === 0.5), 'on and off the beat');
+  const f = blocks[0], mid = (f.x0 + f.x1) / 2;
+  const states = [];
+  for (let k = 0; k < 4; k++) { s.t = (k * D.BEAT) / 2 + 0.1; states.push(D.groundAt(s, mid)); }
+  assert.ok(states.some((g) => g == null) && states.some((g) => g === f.h0), 'there, then gone, then there');
+  // Standing on a block when it goes: down into the gap, and bounced out the far side.
+  const r = D.newRound(P('Boogie Grid'));
+  D.fill(r, 20000);
+  const b = r.land.find((g) => g.gap);
+  r.obstacles = [];
+  r.x = (b.x0 + b.x1) / 2 - 60;
+  r.t = (1 - b.off) * D.BEAT - 0.05; // there, just before it goes
+  const ev = [];
+  for (let n = 0; n < 120 && r.x < b.x1 + 40; n++) { D.step(r, 1 / 60); ev.push(...D.takeEvents(r)); }
+  assert.ok(ev.some((e) => e.type === 'bump' && e.kind === 'gap'));
+});
+
+test('the gallery: four rooms in a row, each its own painting', () => {
+  const L = D.LEVELS[P('The Gallery')];
+  assert.deepEqual(L.rooms.map((r) => r.art), ['melt', 'mirror', 'float', 'beat']);
+  assert.equal(D.roomStarts(L).length, 3);
+  assert.equal(D.artAt(L, 100), 'melt');
+  assert.equal(D.artAt(L, L.length - 10), 'beat');
+  const s = laidOut(P('The Gallery'));
+  for (const o of s.obstacles) if (o.sky) assert.equal(D.artAt(L, o.x), 'mirror', 'ceiling things only in the mirror room');
+  for (const f of s.land) if (f.beat) assert.equal(D.artAt(L, f.x0), 'beat');
 });

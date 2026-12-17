@@ -97,7 +97,8 @@ function go() {
 }
 
 const BLURBS = ['Jump the gumdrops.', 'Puddles too.', 'Duck the lollipops!', 'Jump high!', 'Everything, fast!',
-  'Rolling gumballs!', 'Two at once!', 'Bouncy marshmallows!', 'Big ponds!', 'Super fast, at night!'];
+  'Rolling gumballs!', 'Two at once!', 'Bouncy marshmallows!', 'Big ponds!', 'Super fast, at night!',
+  'Soft clocks. Slow, then fast.', 'A mirror dino upstairs.', 'Floaty jumps, rock to rock.', 'The floor keeps the beat.', 'All four paintings!'];
 function showLevels() {
   paused = true;
   if (embedded) {
@@ -180,8 +181,16 @@ function handle(e) {
   const name = e.type === 'bump' ? (e.kind === 'puddle' || e.kind === 'pond' ? 'splash' : e.kind === 'gap' ? 'yip' : 'crunch') : SOUND_FOR[e.type];
   if (name) sound.play(name);
   if (e.type === 'bump') {
-    const tip = { gumdrop: 'Jump the gumdrops!', tall: 'Tall one! Jump early, or jump twice', puddle: 'Jump the puddles!', lolly: 'Hold Duck for the lollipops!',
+    // In a painting, the tip names its things (and the mirror dino's).
+    const ART_TIPS = {
+      melt: { gumdrop: 'Jump the soft clocks!', tall: 'A tall clock tree! Jump early, or twice', lolly: 'Duck the flying watches!', puddle: 'Jump the melted clocks!' },
+      mirror: { gumdrop: 'Jump the pumpkins!', tall: 'Two pumpkins! Jump early, or twice', lolly: 'Duck the spotty balls!' },
+      float: { gumdrop: 'Jump the hats!', lolly: 'Duck the apples!', marsh: 'Apples bob: jump low, duck high!', gap: 'Float over the gaps: jump at the edge' },
+      beat: { gumdrop: 'Jump the blocks!', tall: 'Tall blocks! Jump early, or twice', lolly: 'Duck the flying blocks!', marsh: 'Hopping block: jump low, duck high!', gap: 'Blocks come and go: jump when one is gone' },
+    };
+    let tip = ART_TIPS[e.art]?.[e.kind] ?? { gumdrop: 'Jump the gumdrops!', tall: 'Tall one! Jump early, or jump twice', puddle: 'Jump the puddles!', lolly: 'Hold Duck for the lollipops!',
       gumball: 'Gumballs roll at you: jump early!', marsh: 'Jump it low, duck it high!', pond: 'Big pond! Jump at the edge, or twice', gap: 'Boing! Jump at the edge of a gap' }[e.kind];
+    if (e.sky) tip = `The mirror dino bumped! ${tip}`;
     status(e.hearts === 1 ? `${tip} Last heart!` : tip, 1800);
   }
   if (e.type === 'golden') status('A golden egg! +5', 1400);

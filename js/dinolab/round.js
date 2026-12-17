@@ -14,6 +14,14 @@
 // and candy bridges up high: a second path, with the candy up top and the
 // things in the way down below.
 //
+// The last five levels step inside paintings, and each painting bends a
+// rule: melting time (Dali's soft clocks: everything slows to a glide then
+// rushes, in waves), a mirror room (Kusama's dots: an upside-down dino on
+// the ceiling copies you, and what hangs up there bumps it), floating rocks
+// (Magritte: weak gravity, long floaty jumps over open sky), a boogie grid
+// (Mondrian: the floor's blocks come and go on the beat), and a gallery
+// that runs through all four, one room each.
+//
 // Units: x along the track in px (the dino's front-ish middle), h is height
 // above the ground in px (up is +).
 
@@ -54,6 +62,11 @@ export const BRIDGE_UP = 130;
 export const PIT_DEPTH = 110;
 /** The dino stands on ground under its back foot or its front foot (a little forgiving). */
 const FOOT_BACK = 12, FOOT_FRONT = 14;
+/** Paintings: the mirror ceiling's height; floaty gravity and jumps; the beat; melting time's waves. */
+export const MIRROR_UP = 340;
+export const FLOAT_G = 0.45, FLOAT_JUMP = 0.75;
+export const BEAT = 1.2;               // seconds: a block is there for half, gone for half
+export const WARP = 0.5, WARP_LEN = 3000; // time runs 1 +/- WARP, a wave every WARP_LEN px
 
 /**
  * The levels. gap: seconds of running between one thing and the next
@@ -70,6 +83,20 @@ export const LEVELS = Object.freeze([
   { name: 'Bouncy Marsh', say: 'Marshmallows bounce! Watch them.', theme: 'meadow', length: 20000, speed: [430, 590], gap: [1.05, 1.55], kinds: ['marsh', 'marsh', 'gumdrop', 'gumball', 'lolly'], land: { chance: 0.3, kinds: ['bridge'] } },
   { name: 'Choc Lake', say: 'Big chocolate ponds: long jumps!', theme: 'river', length: 21000, speed: [450, 610], gap: [1.0, 1.5], kinds: ['pond', 'pond', 'tall', 'lolly', 'marsh'], pairs: 0.25, pairGap: 0.4, second: ['gumdrop', 'lolly'], land: { chance: 0.4, kinds: ['hill', 'gap'] } },
   { name: 'Starry Sprint', say: 'Everything, super fast. You got this!', theme: 'night', length: 23000, speed: [460, 630], gap: [0.95, 1.45], kinds: ['gumdrop', 'tall', 'lolly', 'gumball', 'marsh', 'pond', 'puddle'], pairs: 0.3, pairGap: 0.36, second: ['gumdrop', 'lolly'], land: { chance: 0.4, kinds: ['hill', 'gap', 'bridge'] } },
+  // ---- Inside the paintings: each one bends a rule. ----
+  { name: 'Melting Time', say: 'Time is melting. Slow... then fast!', art: 'melt', length: 16000, speed: [420, 520], gap: [1.0, 1.5], kinds: ['gumdrop', 'tall', 'lolly', 'puddle'], land: { chance: 0.3, kinds: ['hill'] } },
+  { name: 'Mirror Room', say: 'A mirror dino! Watch the ceiling too.', art: 'mirror', length: 17500, speed: [420, 540], gap: [1.05, 1.55], kinds: ['gumdrop', 'tall', 'lolly', 'gumdrop'] },
+  { name: 'Floating Rocks', say: 'Floaty jumps from rock to rock!', art: 'float', length: 17500, speed: [400, 500], gap: [1.1, 1.6], kinds: ['gumdrop', 'lolly', 'marsh'], land: { chance: 0.75, kinds: ['gap', 'gap', 'bridge'] } },
+  { name: 'Boogie Grid', say: 'The floor dances! Jump when it goes.', art: 'beat', length: 18500, speed: [430, 560], gap: [1.0, 1.5], kinds: ['gumdrop', 'marsh', 'lolly', 'tall'], land: { chance: 0.6, kinds: ['gap'] } },
+  {
+    name: 'The Gallery', say: 'Run through four paintings!', length: 22000, speed: [440, 570], gap: [1.0, 1.5], kinds: ['gumdrop'],
+    rooms: [
+      { art: 'melt', to: 5500, kinds: ['gumdrop', 'tall', 'lolly'], land: { chance: 0.3, kinds: ['hill'] } },
+      { art: 'mirror', to: 11000, kinds: ['gumdrop', 'tall', 'lolly'] },
+      { art: 'float', to: 16500, kinds: ['gumdrop', 'lolly', 'marsh'], land: { chance: 0.7, kinds: ['gap', 'bridge'] } },
+      { art: 'beat', to: Infinity, kinds: ['gumdrop', 'marsh', 'lolly'], land: { chance: 0.6, kinds: ['gap'] } },
+    ],
+  },
 ]);
 /** Endless: every kind, speeding up as you go, until the dino's too tired. */
 export const ENDLESS = Object.freeze({ name: 'Endless Run', say: 'How far can you go?', theme: 'castle', length: Infinity, speed: [380, 720], ramp: 40000, gap: [1.0, 1.7], kinds: ['gumdrop', 'puddle', 'tall', 'lolly'] });
@@ -94,6 +121,32 @@ export function speedAt(level, x) {
 }
 
 const START_CLEAR = 900; // nothing in the way at the very start
+
+// ---- The paintings ----------------------------------------------------------------------------
+
+/** The gallery room at x (or the whole level, for a one-painting level). */
+export function roomAt(L, x) {
+  if (!L.rooms) return L;
+  return L.rooms.find((r) => x < r.to) ?? L.rooms[L.rooms.length - 1];
+}
+/** Which painting x is in: 'melt', 'mirror', 'float', 'beat', or null (an ordinary level). */
+export const artAt = (L, x) => roomAt(L, x).art ?? null;
+/** Where the gallery's rooms start (the frames between them). */
+export const roomStarts = (L) => (L.rooms ?? []).slice(0, -1).map((r) => r.to);
+
+/** How fast time runs at the dino now: melting time swells slow and fast. */
+export function timeAt(s) {
+  if (artAt(s.level, s.x) !== 'melt') return 1;
+  return 1 + WARP * Math.sin((2 * Math.PI * s.x) / WARP_LEN);
+}
+/** Gravity here (weak among the floating rocks), and how hard a jump pushes. */
+export const gravityAt = (s) => (artAt(s.level, s.x) === 'float' ? GRAVITY * FLOAT_G : GRAVITY);
+const jumpScale = (s) => (artAt(s.level, s.x) === 'float' ? FLOAT_JUMP : 1);
+
+/** Is a boogie block gone right now (its gap open)? Blocks take turns on the beat. */
+export function beatOpen(s, f) {
+  return (((s.t / BEAT + f.off) % 1) + 1) % 1 < 0.5;
+}
 
 export function newRound(index, opts = {}) {
   const endless = index === 'endless';
@@ -130,7 +183,8 @@ export function fill(s, ahead = 2600) {
   const until = Math.min(s.x + ahead, L.length - 300);
   while (s.nextX < until) {
     const r = s.rand;
-    const kind = L.kinds[Math.floor(r() * L.kinds.length)];
+    const R = roomAt(L, s.nextX);
+    const kind = (R.kinds ?? L.kinds)[Math.floor(r() * (R.kinds ?? L.kinds).length)];
     const K = KINDS[kind];
     let x = s.nextX;
     const v = speedAt(L, x);
@@ -150,9 +204,11 @@ export function fill(s, ahead = 2600) {
     const gap = (L.gap[0] + r() * (L.gap[1] - L.gap[0])) * v;
     s.lastGap = gap;
     // Sometimes the ground changes between things: a hill, a gap, a bridge.
-    const from = end + gap * 0.6;
-    if (L.land && r() < L.land.chance && from + 1500 < L.length) {
-      const what = L.land.kinds[Math.floor(r() * L.land.kinds.length)];
+    // (Floaty jumps carry a long way: more room before a gap among the floating rocks.)
+    const from = end + gap * (artAt(L, end) === 'float' ? 1.5 : 0.6);
+    const land = L.rooms ? R.land : L.land;
+    if (land && r() < land.chance && from + 1500 < L.length) {
+      const what = land.kinds[Math.floor(r() * land.kinds.length)];
       s.nextX = feature(s, what, from, v) + gap * 0.85;
       continue;
     }
@@ -179,17 +235,25 @@ function feature(s, what, x, v) {
     return x + len;
   }
   if (what === 'gap') {
-    const w = v * (0.3 + r() * 0.12);
-    s.land.push({ x0: x, x1: x + w, h0: s.gh, h1: s.gh, gap: true });
-    // A little arc of candy shows where to jump.
-    for (let i = -1; i <= 1; i++) addCandy(s, x + w / 2 + i * 40, s.gh + 110 - i * i * 14);
+    const art = artAt(s.level, x);
+    // Among the floating rocks the gaps are wide open sky (the jumps are floaty).
+    const w = v * (art === 'float' ? 0.6 + r() * 0.2 : 0.3 + r() * 0.12);
+    const f = { x0: x, x1: x + w, h0: s.gh, h1: s.gh, gap: true };
+    // On the boogie grid a gap is a block that comes and goes (every other one off the beat).
+    if (art === 'beat') { f.beat = true; f.off = (s.made % 2) * 0.5; }
+    s.land.push(f);
+    // A little arc of candy shows where to jump (a higher, longer one for a floaty jump).
+    const fl = art === 'float' ? 1.6 : 1;
+    for (let i = -1; i <= 1; i++) addCandy(s, x + w / 2 + i * 40 * fl, s.gh + 110 * fl - i * i * 14);
     return x + w;
   }
   // A bridge: the high road (candy all along it) over the low road (a thing in the way).
   const len = v * (1.5 + r() * 0.6);
   const h = s.gh + BRIDGE_UP;
   s.bridges.push({ x0: x, x1: x + len, h });
-  for (let cx = x + 50; cx < x + len - 30; cx += 46) addCandy(s, cx, h + 22);
+  // (A floaty jump up onto a floating rock comes down well along it: candy from there.)
+  const land = artAt(s.level, x) === 'float' ? v * 0.9 : 0;
+  for (let cx = x + 50 + land; cx < x + len - 30; cx += 46) addCandy(s, cx, h + 22);
   place(s, r() < 0.5 ? 'gumdrop' : 'tall', x + len * 0.5, v, false, true);
   return x + len;
 }
@@ -199,7 +263,10 @@ export function groundAt(s, x) {
   for (let i = s.land.length - 1; i >= 0; i--) {
     const f = s.land[i];
     if (f.x0 > x) continue;
-    if (x < f.x1) return f.gap ? null : f.h0 + ((f.h1 - f.h0) * (x - f.x0)) / (f.x1 - f.x0);
+    if (x < f.x1) {
+      if (f.gap) return f.beat && !beatOpen(s, f) ? f.h0 : null;
+      return f.h0 + ((f.h1 - f.h0) * (x - f.x0)) / (f.x1 - f.x0);
+    }
     return f.h1;
   }
   return 0;
@@ -220,6 +287,8 @@ function place(s, kind, x, v, pair = false, under = false) {
   const K = KINDS[kind];
   const base = s.gh;
   const o = { kind, x, w: K.w, bottom: K.bottom, top: K.top, base, hit: false };
+  // In the mirror room, half the things hang from the ceiling, in the mirror dino's way.
+  if (artAt(s.level, x) === 'mirror' && !under && s.rand() < 0.5) o.sky = true;
   if (pair) o.pair = true;
   if (under) o.under = true;
   if (K.roll) {
@@ -236,10 +305,12 @@ function place(s, kind, x, v, pair = false, under = false) {
     // Over it or under it, you land on a row of candy just after.
     for (let i = 0; i < 4; i++) addCandy(s, x + K.w + 150 + i * 40, base + 16);
   } else if (!pair && !under) {
-    const mid = (o.meet ?? x) + K.w / 2;
-    const up = kind === 'tall' ? 150 : kind === 'pond' ? 130 : 120;
+    // Floaty jumps (among the floating rocks) go higher and further, and top out further on.
+    const fl = artAt(s.level, x) === 'float' ? 1.6 : 1;
+    const mid = (o.meet ?? x) + K.w / 2 + (fl > 1 ? v * 0.3 : 0);
+    const up = (kind === 'tall' ? 150 : kind === 'pond' ? 130 : 120) * fl;
     // Faster running makes a longer, flatter jump: spread the candy to match.
-    const step = (kind === 'pond' ? 40 : 34) * Math.max(1, v / 460);
+    const step = (kind === 'pond' ? 40 : 34) * Math.max(1, v / 460) * fl;
     for (let i = -2; i <= 2; i++) addCandy(s, mid + i * step, base + up - i * i * 9);
   }
   return x + K.w;
@@ -252,12 +323,12 @@ export const takeEvents = (s) => s.events.splice(0);
 export function jump(s) {
   if (s.phase !== 'run') return false;
   if (!s.air) {
-    s.vy = JUMP_V; s.jumps = 1; s.duck = false; s.air = true; s.on = null;
+    s.vy = JUMP_V * jumpScale(s); s.jumps = 1; s.duck = false; s.air = true; s.on = null;
     ev(s, 'jump');
     return true;
   }
   if (s.jumps < 2) {
-    s.vy = DOUBLE_V; s.jumps = 2; s.duck = false;
+    s.vy = DOUBLE_V * jumpScale(s); s.jumps = 2; s.duck = false;
     ev(s, 'jump2');
     return true;
   }
@@ -286,6 +357,7 @@ function landOn(s, h, bridge = null) {
 
 export function step(s, dt) {
   if (s.phase !== 'run') return;
+  dt *= timeAt(s);      // melting time: the whole world slows and rushes together
   s.t += dt;
   const base = speedAt(s.level, s.x);
   const slow = s.slowT > 0 ? SLOW_TO + (1 - SLOW_TO) * (1 - s.slowT / SLOW_SECS) : 1;
@@ -305,7 +377,7 @@ export function step(s, dt) {
   }
   // Up and down.
   if (s.air) {
-    s.vy -= GRAVITY * (s.duck && s.vy < 200 ? FAST_FALL : 1) * dt;
+    s.vy -= gravityAt(s) * (s.duck && s.vy < 200 ? FAST_FALL : 1) * dt;
     s.h += s.vy * dt;
     // Land on a bridge (from above: you can jump up through one).
     if (s.vy <= 0 && !s.pit) {
@@ -335,7 +407,7 @@ export function step(s, dt) {
       if (s.bumpT <= 0) {
         s.hearts--; s.bumps++;
         s.bumpT = BUMP_SECS; s.slowT = SLOW_SECS;
-        ev(s, 'bump', { kind: 'gap', hearts: s.hearts });
+        ev(s, 'bump', { kind: 'gap', hearts: s.hearts, art: artAt(s.level, pit.x0) });
         if (s.hearts <= 0) { s.phase = 'tired'; ev(s, 'tired'); return; }
       }
     }
@@ -352,7 +424,7 @@ export function step(s, dt) {
     if (s.bumpT > 0) continue;
     s.hearts--; s.bumps++;
     s.bumpT = BUMP_SECS; s.slowT = SLOW_SECS;
-    ev(s, 'bump', { kind: o.kind, hearts: s.hearts });
+    ev(s, 'bump', { kind: o.kind, hearts: s.hearts, sky: !!o.sky, art: artAt(s.level, o.x) });
     if (s.hearts <= 0) {
       s.phase = 'tired';
       ev(s, 'tired');
@@ -471,7 +543,8 @@ export function autoplay(s, greedy = true) {
     // Where will we come down? On something, in a gap, or under a marshmallow? Jump again.
     const floor = s.on?.h ?? standAt(s, s.x) ?? s.h - 200;
     const above = Math.max(0, s.h - floor);
-    const tl = (s.vy + Math.sqrt(s.vy * s.vy + 2 * GRAVITY * above)) / GRAVITY;
+    const g = gravityAt(s);
+    const tl = (s.vy + Math.sqrt(s.vy * s.vy + 2 * g * above)) / g;
     const xl = s.x + s.speed * tl;
     let risky = ahead.some((o) => {
       if (o.kind === 'lolly') return false;
