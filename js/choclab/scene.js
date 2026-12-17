@@ -2,7 +2,9 @@
 // behind, the crops along the bottom, a leaky chocolate pipe at the top, the
 // candy moulds, wafer walls and planks, pen lines, marshmallows, fans, the
 // spinning lolly, and the chocolate itself: lots of little drops drawn so
-// they run together into one gooey stream.
+// they run together into one gooey stream. The weird levels add a pipe
+// up from the ground (chocolate that falls up), magic holes, a candy lid
+// and a gravity arrow that swings when gravity wobbles.
 // Style (PRD §8.0): palette colours only, light from the top-left, darker
 // outlines, soft shadows.
 import * as G from './round.js';
@@ -207,6 +209,8 @@ export function drawMould(ctx, m, fill = 0) {
 export function drawSpout(ctx, sp, t, dripping) {
   const c = CHOC[sp.c];
   ctx.save();
+  // Pouring up (upside-down levels): the same pipe, coming up from the ground.
+  if (sp.vy < 0) { ctx.translate(0, 2 * sp.y); ctx.scale(1, -1); }
   // The pipe down from the top.
   const top = -10, bot = sp.y - 12;
   ctx.fillStyle = EARTH.stone;
@@ -236,6 +240,52 @@ export function drawSpout(ctx, sp, t, dripping) {
   ctx.restore();
 }
 
+/** A magic hole: chocolate goes in the purple one (out: false) and pops out of the blue one. */
+export function drawHole(ctx, x, y, t, out = false) {
+  const r = G.HOLE_R;
+  const col = out ? CANDY.sky : CANDY.grape;
+  shadow(ctx, x + 4, y + r * 0.9, r * 0.9, 6, 0.18);
+  ctx.fillStyle = rgba(col, 0.35);
+  ctx.beginPath(); ctx.arc(x, y, r * 1.25, 0, TAU); ctx.fill();
+  ball(ctx, x, y, r, shade(col, 0.15), { glossy: false, line: 2 });
+  // A swirl, turning in (or out).
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate((out ? -1 : 1) * t * 3);
+  ctx.strokeStyle = CANDY.cream;
+  ctx.lineWidth = 3;
+  ctx.lineCap = 'round';
+  for (let arm = 0; arm < 3; arm++) {
+    ctx.beginPath();
+    for (let a = 0; a < 2.4; a += 0.2) {
+      const rr = r * (0.15 + a * 0.3), aa = a + arm * TAU / 3;
+      a === 0 ? ctx.moveTo(Math.cos(aa) * rr, Math.sin(aa) * rr) : ctx.lineTo(Math.cos(aa) * rr, Math.sin(aa) * rr);
+    }
+    ctx.stroke();
+  }
+  ctx.restore();
+  gloss(ctx, x, y, r, 0.5);
+  for (let i = 0; i < 3; i++) sparkle(ctx, x + Math.cos(t * 2 + i * 2.1) * r * 1.3, y + Math.sin(t * 2 + i * 2.1) * r * 1.3, 6, t * 6 + i, CANDY.lemon);
+}
+
+/** The gravity arrow: points the way things fall (longer when it pulls harder). */
+export function drawGravity(ctx, x, y, g, t) {
+  const k = Math.max(-1, Math.min(1, g / G.GRAVITY));
+  ball(ctx, x, y, 34, CANDY.cream, { glossy: false, line: 2 });
+  const len = 26 * k;
+  ctx.strokeStyle = CANDY.berryRed;
+  ctx.fillStyle = CANDY.berryRed;
+  ctx.lineWidth = 6;
+  ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(x, y - len * 0.7); ctx.lineTo(x, y + len * 0.7); ctx.stroke();
+  if (Math.abs(k) > 0.15) {
+    const tip = y + len * 0.7, d = Math.sign(k);
+    ctx.beginPath(); ctx.moveTo(x - 10, tip - d * 4); ctx.lineTo(x + 10, tip - d * 4); ctx.lineTo(x, tip + d * 10); ctx.closePath(); ctx.fill();
+  } else {
+    ctx.beginPath(); ctx.arc(x, y, 6 + Math.sin(t * 8) * 1.5, 0, TAU); ctx.fill();
+  }
+}
+
 /** All the drops, run together. */
 export function drawDrops(ctx, drops) {
   for (const c of ['white', 'milk']) {
@@ -262,23 +312,29 @@ export function drawDrops(ctx, drops) {
 
 export function createScene() {
   let splats = [];
+  let floaters = [];   // chocolate floating off into the sky (upside-down levels)
   let time = 0;
   let wobble = 0;
   let view = { k: 1, ox: 0, oy: 0 };
   return {
     get view() { return view; },
-    reset() { splats = []; wobble = 0; },
+    reset() { splats = []; floaters = []; wobble = 0; },
     onEvent(e) {
-      if (e.type === 'splat') {
+      if (e.type === 'splat' && e.up) {
+        if (floaters.length < 60) floaters.push({ x: e.x, y: G.SKY, c: e.c, age: 0 });
+        wobble = 1;
+      } else if (e.type === 'splat') {
         if (splats.length < 90) splats.push({ x: e.x, c: e.c, r: 5 + hash(splats.length, 3) * 6, age: 0 });
         wobble = 1;
       }
-      if (e.type === 'pour') splats = [];
+      if (e.type === 'pour') { splats = []; floaters = []; }
     },
     update(dt) {
       time += dt;
       wobble = Math.max(0, wobble - dt * 2);
       for (const s of splats) s.age += dt;
+      for (const f of floaters) { f.age += dt; f.y -= 60 * dt; }
+      floaters = floaters.filter((f) => f.age < 1.5);
     },
     /** Board px from a screen point. */
     toBoard(x, y) { return { x: (x - view.ox) / view.k, y: (y - view.oy) / view.k }; },
@@ -338,6 +394,27 @@ export function createScene() {
       }
 
       const L = s.level;
+      for (const f of floaters) {
+        ctx.globalAlpha = Math.max(0, 1 - f.age / 1.5);
+        ctx.fillStyle = CHOC[f.c];
+        ctx.beginPath(); ctx.arc(f.x + Math.sin(f.age * 6 + f.x) * 6, f.y, 6, 0, TAU); ctx.fill();
+        ctx.globalAlpha = 1;
+      }
+      if (L.lid) {
+        drawWafer(ctx, 0, -2, B.w, -2, 16, CANDY.caramel);
+      }
+      for (const h of L.holes ?? []) {
+        // A dotted trail from the way in to the way out.
+        ctx.strokeStyle = rgba(CANDY.grape, 0.35);
+        ctx.lineWidth = 4;
+        ctx.setLineDash([4, 14]);
+        ctx.lineDashOffset = -t * 30;
+        ctx.beginPath(); ctx.moveTo(h.ax, h.ay); ctx.lineTo(h.bx, h.by); ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.lineDashOffset = 0;
+        drawHole(ctx, h.ax, h.ay, t, false);
+        drawHole(ctx, h.bx, h.by, t, true);
+      }
       for (const f of L.fans ?? []) drawFan(ctx, f, t);
       const counts = s.phase !== 'build' ? L.moulds.map((m) => s.drops.filter((d) => G.inMould(m, d)).length) : [];
       L.moulds.forEach((m, i) => drawMould(ctx, m, counts[i] ? Math.min(1, counts[i] / 60) : 0));
@@ -352,6 +429,10 @@ export function createScene() {
       });
       drawDrops(ctx, s.drops);
       for (const sp of L.spouts) drawSpout(ctx, sp, t, s.phase === 'build');
+      if (L.wobble || L.gravity != null) {
+        const g = s.phase === 'pour' ? G.gravityAt(L, s.t) : L.wobble ? G.gravityAt(L, t % L.wobble.period) : G.gravityAt(L, 99);
+        drawGravity(ctx, B.w - 60, 70, g, t);
+      }
       // Rotate knobs on the picked plank.
       if (ui.handles && ui.sel != null && s.planks[ui.sel] && s.phase === 'build') {
         const [x0, y0, x1, y1] = G.plankEnds(s.planks[ui.sel]);

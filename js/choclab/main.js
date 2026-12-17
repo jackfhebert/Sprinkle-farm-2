@@ -122,7 +122,7 @@ function retry() {
   hud();
 }
 
-const BLURBS = ['One plank.', 'Two planks.', 'Draw a bridge.', 'Round the marshmallow.', 'A windy fan.', 'Through the pipe.', 'Two leaks!', 'Milk and white.', 'A spinning lolly.', 'Everything!'];
+const BLURBS = ['One plank.', 'Two planks.', 'Draw a bridge.', 'Round the marshmallow.', 'A windy fan.', 'Through the pipe.', 'Two leaks!', 'Milk and white.', 'A spinning lolly.', 'Everything!', 'Bouncy!', 'It falls up!', 'Magic holes.', 'Wobbly gravity.', 'Topsy-turvy!'];
 function showLevels() {
   paused = true;
   if (embedded) {
@@ -213,8 +213,13 @@ function handle(e) {
     const now = performance.now();
     if (now - plopAt > 160) { plopAt = now; sound.play('tick'); }
   }
+  if (e.type === 'whoosh') {
+    const now = performance.now();
+    if (now - whooshAt > 220) { whooshAt = now; sound.play('pop'); }
+  }
   if (e.type === 'done') finish(e);
 }
+let whooshAt = 0;
 const flush = () => { for (const e of G.takeEvents(round)) handle(e); };
 
 function finish(r) {

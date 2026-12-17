@@ -10,6 +10,11 @@
 // two fountains, white chocolate (it wants its own mould) and a spinning
 // lollipop.
 //
+// The last five levels bend the rules: bouncy chocolate, chocolate that
+// falls up (into a mould hanging upside down; too high and it floats off
+// into the sky), magic holes (in one, out the other), gravity that wobbles
+// down, up and down again before settling, and a topsy-turvy finale.
+//
 // Units: px on a board BOARD.w x BOARD.h, y down. Time in seconds.
 
 export const BOARD = Object.freeze({ w: 1200, h: 700 });
@@ -24,6 +29,9 @@ export const WALL_W = 16;
 const ITER = 2;                    // pushes apart per step
 const DAMP = 0.15;                 // air drag (a share of speed per second)
 const WALL_BOUNCE = 0.05, WALL_SLIP = 0.015;
+/** Upside-down levels: chocolate this high has floated away. */
+export const SKY = 20;
+export const HOLE_R = 34;          // a magic hole
 const CELL = DROP_R * 2;
 
 /** Share of the chocolate in the right mould for each star (1 star wins the level). */
@@ -37,6 +45,11 @@ export const STAR_AT = [0.4, 0.65, 0.85];
  * spinning lollipops { x, y, len, speed (rad/s) }. planks: how many wafer
  * planks; ink: how much pen (px). hint: a placement that works (the tests
  * check it gets 3 stars).
+ * The weird ones: bounce: how bouncy the chocolate is on walls (0..1);
+ * gravity: px/s^2 (negative falls up; a mould with up: true hangs open at
+ * the bottom); wobble: { period, secs }: gravity swings down, up and back
+ * every period for secs, then stays down (lid: true puts a ceiling on top);
+ * holes: magic holes { ax, ay, bx, by }: chocolate in at a pops out at b.
  */
 export const LEVELS = Object.freeze([
   {
@@ -109,6 +122,43 @@ export const LEVELS = Object.freeze([
     walls: [[600, 430, 600, 676]], marshmallows: [{ x: 600, y: 330, r: 60 }],
     fans: [{ x0: 40, y0: 300, x1: 300, y1: 460, fx: 900, fy: 0 }], planks: 2, ink: 160,
     hint: { planks: [{ x: 140, y: 160, a: 0.21 }, { x: 1007, y: 253, a: -0.2 }], ink: [] },
+  },
+  // ---- Off the rails: each bends one rule, then all of them at once. ----
+  {
+    name: 'Bouncy Choc', say: 'This chocolate bounces!',
+    spouts: [{ x: 250, y: 70, vx: 0, vy: 60, n: 200, c: 'milk' }],
+    moulds: [{ x: 820, y: 470, w: 260, h: 200 }],
+    walls: [], bounce: 0.7, planks: 2, ink: 0,
+    hint: { planks: [{ x: 287, y: 152, a: 0.41 }, { x: 619, y: 326, a: 0.25 }] },
+  },
+  {
+    name: 'Upside Down', say: 'Uh oh, it falls up!',
+    spouts: [{ x: 380, y: 620, vx: 0, vy: -60, n: 200, c: 'milk' }],
+    moulds: [{ x: 640, y: 30, w: 260, h: 150, up: true }],
+    walls: [], gravity: -GRAVITY, planks: 1, ink: 0,
+    hint: { planks: [{ x: 433, y: 399, a: -0.36 }] },
+  },
+  {
+    name: 'Magic Holes', say: 'In one hole, out the other!',
+    spouts: [{ x: 950, y: 70, vx: 0, vy: 60, n: 200, c: 'milk' }],
+    moulds: [{ x: 90, y: 520, w: 230, h: 150 }],
+    walls: [[520, 120, 520, 676]], holes: [{ ax: 720, ay: 560, bx: 320, by: 150 }], planks: 2, ink: 0,
+    hint: { planks: [{ x: 1002, y: 199, a: -1 }, { x: 996, y: 176, a: -0.64 }] },
+  },
+  {
+    name: 'Wobbly Gravity', say: 'Gravity goes down, up, down!',
+    spouts: [{ x: 300, y: 70, vx: 0, vy: 60, n: 200, c: 'milk' }],
+    moulds: [{ x: 820, y: 520, w: 240, h: 150 }],
+    walls: [], wobble: { period: 3, secs: 9 }, lid: true, planks: 2, ink: 0,
+    hint: { planks: [{ x: 297, y: 112, a: 0.45 }, { x: 610, y: 204, a: 0.1 }] },
+  },
+  {
+    name: 'Topsy-Turvy', say: 'Bouncy, wobbly and magic!',
+    spouts: [{ x: 160, y: 70, vx: 0, vy: 60, n: 200, c: 'milk' }],
+    moulds: [{ x: 880, y: 520, w: 240, h: 150 }],
+    walls: [], marshmallows: [{ x: 600, y: 380, r: 70 }], holes: [{ ax: 330, ay: 470, bx: 1000, by: 150 }],
+    wobble: { period: 4, secs: 8 }, lid: true, bounce: 0.3, planks: 3, ink: 0,
+    hint: { planks: [{ x: 142, y: 403, a: 0.5 }, { x: 1160, y: 477, a: -0.52 }, { x: 699, y: 256, a: 0.05 }] },
   },
 ]);
 
@@ -207,6 +257,7 @@ export function useHint(s) {
 
 /** A mould: an open cup, as three walls. */
 export function mouldWalls(m) {
+  if (m.up) return [[m.x, m.y, m.x, m.y + m.h], [m.x + m.w, m.y, m.x + m.w, m.y + m.h], [m.x, m.y, m.x + m.w, m.y]];
   return [[m.x, m.y, m.x, m.y + m.h], [m.x + m.w, m.y, m.x + m.w, m.y + m.h], [m.x, m.y + m.h, m.x + m.w, m.y + m.h]];
 }
 
@@ -226,6 +277,8 @@ export function walls(s) {
   // A marshmallow: a wall that's just a fat dot.
   for (const m of L.marshmallows ?? []) out.push({ x0: m.x, y0: m.y, x1: m.x, y1: m.y, w: m.r * 2 });
   for (const sp of L.spinners ?? []) { const [x0, y0, x1, y1] = spinnerEnds(sp, s.t); out.push({ x0, y0, x1, y1, w: 14, spin: sp }); }
+  // A lid on top.
+  if (L.lid) out.push({ x0: -200, y0: -10, x1: BOARD.w + 200, y1: -10, w: 20 });
   // The sides of the board.
   out.push({ x0: -10, y0: -200, x1: -10, y1: BOARD.h, w: 20 }, { x0: BOARD.w + 10, y0: -200, x1: BOARD.w + 10, y1: BOARD.h, w: 20 });
   return out;
@@ -257,6 +310,12 @@ export function again(s) {
 
 const EMIT_RATE = 70; // drops a second from each spout
 
+/** Gravity now (px/s^2, down is +): wobbly levels swing it down, up and back, then settle down. */
+export function gravityAt(L, t) {
+  if (L.wobble && t < L.wobble.secs) return GRAVITY * Math.cos((2 * Math.PI * t) / L.wobble.period);
+  return L.gravity ?? GRAVITY;
+}
+
 export function step(s) {
   if (s.phase !== 'pour') return;
   const L = s.level;
@@ -271,9 +330,10 @@ export function step(s) {
     }
   }
   const ds = s.drops;
+  const g = gravityAt(L, s.t);
   // Move.
   for (const d of ds) {
-    d.vy += GRAVITY * DT;
+    d.vy += g * DT;
     for (const f of L.fans ?? []) {
       if (d.x > f.x0 && d.x < f.x1 && d.y > f.y0 && d.y < f.y1) { d.vx += f.fx * DT; d.vy += f.fy * DT; }
     }
@@ -282,11 +342,21 @@ export function step(s) {
     d.px = d.x; d.py = d.y; d.kick = false;
     d.x += d.vx * DT;
     d.y += d.vy * DT;
+    // Magic holes: in at one, out at the other (going the same way).
+    for (const h of L.holes ?? []) {
+      if ((d.x - h.ax) ** 2 + (d.y - h.ay) ** 2 < HOLE_R * HOLE_R) {
+        const ox = h.bx - h.ax, oy = h.by - h.ay;
+        d.x += ox; d.y += oy; d.px += ox; d.py += oy;
+        s.events.push({ type: 'whoosh', x: h.bx, y: h.by });
+        break;
+      }
+    }
   }
   const W = walls(s);
+  const bounce = L.bounce ?? WALL_BOUNCE;
   for (let it = 0; it < ITER; it++) {
     pushApart(ds);
-    for (const d of ds) hitWalls(d, W, s.t);
+    for (const d of ds) hitWalls(d, W, bounce);
   }
   // Speed from how far each drop really moved, so a pile comes to rest;
   // but never faster than it was going (pushes mustn't make splashes).
@@ -304,12 +374,12 @@ export function step(s) {
   s.lost ??= [];
   for (let i = ds.length - 1; i >= 0; i--) {
     const d = ds[i];
-    if (d.y > FLOOR) {
+    if (d.y > FLOOR || (L.gravity < 0 && d.y < SKY)) {
       ds.splice(i, 1);
       s.spilled++;
       spilledNow++;
       s.lost[d.src] = (s.lost[d.src] ?? 0) + 1;
-      s.events.push({ type: 'splat', x: d.x, c: d.c });
+      s.events.push({ type: 'splat', x: d.x, c: d.c, up: d.y < SKY });
     }
   }
   // Done when everything's poured and it's all settled (or it's been a while).
@@ -318,8 +388,9 @@ export function step(s) {
   // their speed and the pushes cancel out). A few always jiggle.
   const fast = (d) => (d.x - d.px) ** 2 + (d.y - d.py) ** 2 > (40 * DT) ** 2;
   const moving = ds.filter(fast).length > Math.max(2, ds.length * 0.03);
-  s.quiet = allOut && !moving ? s.quiet + DT : 0;
-  if (allOut && (s.quiet > 0.6 || s.t > 16)) finish(s);
+  const wobbling = L.wobble && s.t < L.wobble.secs;
+  s.quiet = allOut && !moving && !wobbling ? s.quiet + DT : 0;
+  if (allOut && (s.quiet > 0.6 || s.t > 16 + (L.wobble?.secs ?? 0))) finish(s);
 }
 
 function pushApart(ds) {
@@ -361,7 +432,7 @@ function pushApart(ds) {
   }
 }
 
-function hitWalls(d, W, t) {
+function hitWalls(d, W, bounce) {
   for (const w of W) {
     const ex = w.x1 - w.x0, ey = w.y1 - w.y0;
     const len2 = ex * ex + ey * ey || 1;
@@ -383,8 +454,10 @@ function hitWalls(d, W, t) {
     const vn = rvx * nx + rvy * ny;
     if (vn < 0) {
       const tvx = rvx - vn * nx, tvy = rvy - vn * ny;
-      d.vx = wx + tvx * (1 - WALL_SLIP) - vn * nx * WALL_BOUNCE;
-      d.vy = wy + tvy * (1 - WALL_SLIP) - vn * ny * WALL_BOUNCE;
+      d.vx = wx + tvx * (1 - WALL_SLIP) - vn * nx * bounce;
+      d.vy = wy + tvy * (1 - WALL_SLIP) - vn * ny * bounce;
+      // A real bounce (bouncy levels): keep the new speed this step.
+      if (bounce > 0.2 && vn < -120) d.kick = true;
     }
   }
 }
@@ -416,7 +489,7 @@ function finish(s) {
 }
 
 /** Run a whole pour without drawing (tests, and checking hints). */
-export function runPour(s, maxSecs = 30) {
+export function runPour(s, maxSecs = 40) {
   pour(s);
   for (let i = 0; i < maxSecs / DT && s.phase === 'pour'; i++) step(s);
   return s.result;

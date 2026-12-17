@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import * as C from '../js/choclab/round.js';
 
 test('every level can be solved for 3 stars with its hint, and none is solved with nothing placed', () => {
-  assert.equal(C.LEVELS.length, 10);
+  assert.equal(C.LEVELS.length, 15);
   for (const [i, L] of C.LEVELS.entries()) {
     assert.ok((L.hint.planks ?? []).length <= L.planks, `${L.name}: hint uses too many planks`);
     assert.ok((L.hint.ink ?? []).reduce((n, st) => n + C.strokeLen(st), 0) <= L.ink, `${L.name}: hint uses too much pen`);
@@ -91,4 +91,69 @@ test('the board draws cleanly in every level, building and pouring', async () =>
   assert.deepEqual(ctx.__bad, []);
   const v = fit(1200, 900, { top: 100, bottom: 100 });
   assert.ok(v.k > 0 && v.k <= 1);
+});
+
+// ---- The weird levels -----------------------------------------------------------------------
+
+const level = (i) => C.LEVELS.findIndex((L) => L.name === i);
+
+test('bouncy chocolate bounces off a plank; normal chocolate does not', () => {
+  const rise = (i) => {
+    const s = C.newRound(i);
+    C.placePlank(s, 0, s.level.spouts[0].x, 400, 0);
+    C.pour(s);
+    let fell = false, up = 0;
+    for (let n = 0; n < 1.5 / C.DT; n++) {
+      C.step(s);
+      for (const d of s.drops) { if (d.y > 360) fell = true; if (fell && d.vy < up) up = d.vy; }
+    }
+    return up;
+  };
+  assert.ok(rise(level('Bouncy Choc')) < -300, 'it bounced up');
+  assert.ok(rise(0) > -150, 'plain chocolate just splats');
+});
+
+test('upside down: chocolate falls up, and floats off into the sky if nothing stops it', () => {
+  const i = level('Upside Down');
+  const s = C.newRound(i);
+  C.pour(s);
+  for (let n = 0; n < 0.6 / C.DT; n++) C.step(s);
+  const sp = s.level.spouts[0];
+  assert.ok(Math.min(...s.drops.map((d) => d.y)) < sp.y - 200, 'the first ones are well up');
+  assert.ok(s.drops.every((d) => d.y < sp.y + 40), 'none fall down');
+  const r = C.runPour(C.newRound(i));
+  assert.equal(r.spilled, r.total, 'all floated off');
+  const m = s.level.moulds[0];
+  assert.equal(C.mouldWalls(m)[2][1], m.y, 'its bottom wall is at the top: open below');
+});
+
+test('magic holes: chocolate in one pops out the other, going the same way', () => {
+  const i = level('Magic Holes');
+  const s = C.newRound(i);
+  const h = s.level.holes[0];
+  C.pour(s);
+  s.drops = [{ x: h.ax - C.HOLE_R - 3, y: h.ay, vx: 600, vy: 0, c: 'milk', src: 0 }];
+  s.lost = [s.level.spouts[0].n - 1];
+  for (let n = 0; n < 4; n++) C.step(s);
+  const d = s.drops[0];
+  assert.ok(Math.hypot(d.x - h.bx, d.y - h.by) < C.HOLE_R + 10, 'out at the other hole');
+  assert.ok(d.vx > 300, 'still going right');
+  assert.ok(C.takeEvents(s).some((e) => e.type === 'whoosh'));
+});
+
+test('wobbly gravity swings down, up and down, then settles down; the lid holds it in', () => {
+  const L = C.LEVELS[level('Wobbly Gravity')];
+  assert.equal(C.gravityAt(L, 0), C.GRAVITY);
+  assert.ok(C.gravityAt(L, L.wobble.period / 2) < -C.GRAVITY * 0.9, 'up');
+  assert.ok(C.gravityAt(L, L.wobble.period) > C.GRAVITY * 0.9, 'down again');
+  assert.equal(C.gravityAt(L, L.wobble.secs + 1), C.GRAVITY, 'then it settles');
+  assert.equal(C.gravityAt(C.LEVELS[0], 3), C.GRAVITY, 'normal levels never wobble');
+  const s = C.newRound(level('Wobbly Gravity'));
+  C.useHint(s);
+  C.pour(s);
+  let top = Infinity;
+  while (s.phase === 'pour') { C.step(s); for (const d of s.drops) top = Math.min(top, d.y); }
+  assert.ok(top < 40, 'it went right up to the lid');
+  assert.ok(top > 0, 'but not through it');
+  assert.ok(s.t > L.wobble.secs, 'the pour waits for the wobbling to stop');
 });

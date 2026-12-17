@@ -67,11 +67,12 @@ test('a win pays by stars, counts as beating the flood, and opens the next level
 
 test('the level tops out at the last one, and is saved', () => {
   let s = cropFarm();
-  for (let i = 0; i < 9; i++) s = G.finishChoc(s, { won: true, stars: 3, level: G.chocLevel(s) });
+  const n = G.CHOC_LEVELS + 2;
+  for (let i = 0; i < n; i++) s = G.finishChoc(s, { won: true, stars: 3, level: G.chocLevel(s) });
   assert.equal(G.chocLevel(s), G.CHOC_LEVELS - 1);
   const back = deserialize(serialize(s, T0));
   assert.equal(G.chocLevel(back), G.CHOC_LEVELS - 1);
-  assert.equal(back.choc.played, 9);
+  assert.equal(back.choc.played, n);
   assert.equal(back.choc.offer, null);
   assert.equal(G.chocLevel(deserialize(serialize(cropFarm(), T0))), 0);
 });

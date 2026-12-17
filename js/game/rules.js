@@ -1631,7 +1631,7 @@ export function finishGum(s, result) {
 // flood, and opens the next level; leaving costs nothing.
 
 /** How many levels Choc Drop has (js/choclab/round.js LEVELS). */
-export const CHOC_LEVELS = 10;
+export const CHOC_LEVELS = 15;
 /** Reward: this many harvests of your current crop per star (1 to 3 for a win). */
 export const CHOC_PER_STAR = 15;
 
