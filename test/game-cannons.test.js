@@ -92,11 +92,11 @@ test('a loss (or leaving early) costs nothing and keeps the level', () => {
 
 test('the level tops out at the boss, and is saved', () => {
   let s = cropFarm();
-  for (let i = 0; i < 6; i++) s = G.finishCannons(s, { won: true, stars: 2, level: G.cannonsLevel(s) }, T0);
+  for (let i = 0; i < G.CANNONS_LEVELS + 2; i++) s = G.finishCannons(s, { won: true, stars: 2, level: G.cannonsLevel(s) }, T0);
   assert.equal(G.cannonsLevel(s), G.CANNONS_LEVELS - 1);
   const back = deserialize(serialize(s, T0));
   assert.equal(G.cannonsLevel(back), G.CANNONS_LEVELS - 1);
-  assert.equal(back.cannons.played, 6);
+  assert.equal(back.cannons.played, G.CANNONS_LEVELS + 2);
   assert.equal(back.cannons.offer, null);
   // A fresh farm saves nothing for it, and loads at level 0.
   assert.equal(G.cannonsLevel(deserialize(serialize(cropFarm(), T0))), 0);

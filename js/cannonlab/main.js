@@ -114,6 +114,12 @@ function showLevels() {
       'Wind! It changes every turn.',
       'Strong wind, and the ship rides the waves.',
       'Big hull, two cannons. Good luck!',
+      'Very windy! Watch the flag.',
+      'A fast little ship. Quick!',
+      'Two cannons on a smaller ship.',
+      'Wild wind and big waves.',
+      'A tough hull. Extra jawbreakers!',
+      'The biggest pirate of all!',
     ][i];
     b.innerHTML = `<b>${i + 1}. ${L.name}</b><span>${b.disabled ? '🔒 Beat the one before' : blurb}</span><div class="stars">${'★'.repeat(best)}${'☆'.repeat(3 - best)}</div>`;
     b.onclick = () => start(i);
@@ -286,10 +292,13 @@ window.addEventListener('keydown', (e) => {
 // ---- Loop -----------------------------------------------------------------------------------------
 
 let last = performance.now();
+const demo = params.has('demo'); // a robot player, for trying things out
+let aimedAt = 0;
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
   if (playing && document.visibilityState === 'visible') {
+    if (demo && R.canFire(round) && now - aimedAt > 900) { aimedAt = now; R.autoplay(round); }
     R.step(round, dt);
     for (const e of R.takeEvents(round)) handle(e);
   }

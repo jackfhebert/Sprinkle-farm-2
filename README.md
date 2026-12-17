@@ -151,9 +151,12 @@ Live at **https://jackfhebert.github.io/Sprinkle-farm-2/**, published from
   fire (or arrow keys and Space; 1–6 pick the ammo). You fire, they fire,
   then their galleon sails closer. Blasts dig craters in the island; shots
   that land in the sea turn it into rock candy, and a reef above the water
-  stops the ship. Sink it, or hold it off until the tide turns. Four
+  stops the ship. Sink it, or hold it off until the tide turns. Ten
   levels, unlocked one by one (`?all` opens them all, `?level=2&play`
-  starts one).
+  starts one, `?demo` for a robot player): after the first four, a very
+  windy one, a fast little sloop, two cannons on a smaller ship, a storm
+  with big waves, a tough iron hull (with extra jawbreakers) and the
+  Pirate Admiral.
   On the farm, the Candy Pirates disaster asks "Fire the cannons?". Yes
   sends the pirates off the farm (their gumballs are tidied) and opens
   Candy Cannons over the farm, which waits, at that farm's level; "Not

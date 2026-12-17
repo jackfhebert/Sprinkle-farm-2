@@ -247,3 +247,40 @@ test('the scene draws every phase cleanly', () => {
   for (const kind of [...R.LOADOUT_KINDS, 'pirate', 'bit']) drawAmmo(ctx, kind, 20, 20, 10, 1);
   assert.deepEqual(ctx.__bad, []);
 });
+
+test('ten levels, harder as they go; a robot player wins every one, even aiming a little off', () => {
+  assert.equal(R.LEVELS.length, 10);
+  for (const [i, L] of R.LEVELS.entries()) {
+    for (const off of [0, 0.06]) {
+      for (const k of [1, 2, 3]) {
+        const rng = seeded(k * 77);
+        const s = R.newRound(rng, i);
+        for (let n = 0; n < 60 * 600 && s.phase !== 'won' && s.phase !== 'lost'; n++) {
+          R.autoplay(s, off ? (rng() * 2 - 1) * off : 0);
+          R.step(s, 1 / 60, rng);
+          R.takeEvents(s);
+        }
+        assert.equal(s.phase, 'won', `${L.name} (off ${off}, seed ${k}): ${s.why}`);
+      }
+    }
+  }
+  // Bigger hulls and more shots later on; extra jawbreakers where the hull is toughest.
+  const last = R.LEVELS[R.LEVELS.length - 1];
+  assert.ok(last.hp > R.LEVELS[3].hp && last.shots === 2);
+  assert.equal(R.newRound(seeded(), R.LEVELS.findIndex((L) => L.name === 'Iron Hull')).ammo.jawbreaker, 6);
+  assert.equal(R.newRound(seeded(), 0).ammo.jawbreaker, 3);
+});
+
+test('the robot aims true: knowing the wind, its shot lands on the galleon', () => {
+  for (const wind of [-1.5, 0, 1.5]) {
+    const s = R.newRound(seeded(3), 4);
+    s.wind = wind;
+    R.pickAmmo(s, 'gumball');
+    const a = R.aimAt(s, 'gumball', s.ship.x, R.shipY(s) + 30);
+    R.setAim(s, a.angle, a.power);
+    R.fire(s);
+    let hit = false;
+    for (let n = 0; n < 600 && s.phase === 'flight'; n++) { R.step(s, 1 / 60, seeded()); if (R.takeEvents(s).some((e) => e.type === 'shipHit')) hit = true; }
+    assert.ok(hit, `wind ${wind}`);
+  }
+});

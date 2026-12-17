@@ -60,13 +60,20 @@ export const LOADOUT_KINDS = Object.freeze(['gumball', 'jawbreaker', 'sprinkle',
  * The levels. wind: the most wind a turn can have; err: how far off the
  * pirates' first shot is (it shrinks as they find their range); shots: shots
  * per pirate turn; sail: how far the galleon sails each turn; hold: pirate
- * turns to hold out for; bob: how much the galleon rides the waves.
+ * turns to hold out for; bob: how much the galleon rides the waves;
+ * ammo: more of some kinds than usual.
  */
 export const LEVELS = Object.freeze([
   { name: 'Calm Cove', wind: 0.25, hp: 90, err: 0.24, minErr: 0.06, shots: 1, sail: 85, hold: 10, bob: 0, start: 1380 },
   { name: 'Breezy Bay', wind: 1.0, hp: 110, err: 0.22, minErr: 0.05, shots: 1, sail: 95, hold: 10, bob: 0, start: 1380 },
   { name: 'Rough Water', wind: 1.5, hp: 120, err: 0.2, minErr: 0.045, shots: 1, sail: 95, hold: 11, bob: 14, start: 1400 },
   { name: 'The Boss Galleon', wind: 1.2, hp: 170, err: 0.26, minErr: 0.07, shots: 2, sail: 90, hold: 12, bob: 6, start: 1400, boss: true },
+  { name: 'Windy Point', wind: 2.0, hp: 130, err: 0.22, minErr: 0.05, shots: 1, sail: 95, hold: 11, bob: 0, start: 1400 },
+  { name: 'Swift Sloop', wind: 1.2, hp: 110, err: 0.22, minErr: 0.05, shots: 1, sail: 125, hold: 9, bob: 4, start: 1460 },
+  { name: 'Two Gunners', wind: 1.0, hp: 140, err: 0.24, minErr: 0.06, shots: 2, sail: 90, hold: 11, bob: 6, start: 1400 },
+  { name: 'Stormy Seas', wind: 2.0, hp: 150, err: 0.2, minErr: 0.045, shots: 1, sail: 95, hold: 12, bob: 20, start: 1420 },
+  { name: 'Iron Hull', wind: 1.3, hp: 230, err: 0.22, minErr: 0.05, shots: 1, sail: 85, hold: 13, bob: 8, start: 1420, ammo: { jawbreaker: 6 } },
+  { name: 'The Pirate Admiral', wind: 1.6, hp: 240, err: 0.22, minErr: 0.05, shots: 2, sail: 95, hold: 13, bob: 12, start: 1440, boss: true, ammo: { jawbreaker: 5, mine: 3 } },
 ]);
 const AMMO_COUNTS = { gumball: Infinity, jawbreaker: 3, sprinkle: 2, jelly: 2, rock: 3, mine: 2 };
 
@@ -121,7 +128,7 @@ export function newRound(rng = Math.random, levelIndex = 0) {
     scorch: new Float32Array(COLS),
     farmer: { x: FARMER_X, cheer: START_CHEER },
     ship: { x: level.start, hp: level.hp, max: level.hp, sailFrom: level.start, sailTo: level.start, aground: false, ashore: false },
-    ammo: { ...AMMO_COUNTS },
+    ammo: { ...AMMO_COUNTS, ...level.ammo },
     pick: 'gumball',
     aim: { angle: 0.75, power: 0.62 },   // angle in radians up from the right; power 0..1
     wind: 0,
@@ -632,4 +639,50 @@ export function summary(s) {
     // Stars: 1 for winning, +1 for sinking them, +1 for keeping most of your cheer.
     stars: s.phase !== 'won' ? 0 : 1 + (s.why === 'sunk' ? 1 : 0) + (s.farmer.cheer >= START_CHEER / 2 ? 1 : 0),
   };
+}
+
+// ---- A robot player (for the tests, and ?demo) ------------------------------------------------
+
+/** Where a shot of this kind, fired at (angle, speed), is when it crosses x = tx (or -Infinity if it never does). */
+function heightAtRight(s, kind, angle, v, tx) {
+  const m = muzzle(s, angle), a = AMMO[kind];
+  let x = m.x, y = m.y, vx = Math.cos(angle) * v, vy = Math.sin(angle) * v;
+  for (let t = 0; t < 8; t += STEP) {
+    vx += s.wind * WIND_ACC * a.drift * STEP;
+    vy -= G * STEP;
+    const nx = x + vx * STEP, ny = y + vy * STEP;
+    if (nx >= tx) return y + (ny - y) * ((tx - x) / Math.max(1e-6, nx - x));
+    x = nx; y = ny;
+    if (y < -200 || vx <= 0) break;
+  }
+  return -Infinity;
+}
+
+/** The aim (angle, power) that lands this kind of shot on (tx, ty), knowing the wind; null if it can't reach. */
+export function aimAt(s, kind, tx, ty) {
+  for (const angle of [0.72, 0.85, 0.6, 1.0]) {
+    let lo = MIN_SPEED, hi = MAX_SPEED;
+    if (heightAtRight(s, kind, angle, hi, tx) < ty) continue;
+    for (let k = 0; k < 30; k++) {
+      const mid = (lo + hi) / 2;
+      if (heightAtRight(s, kind, angle, mid, tx) < ty) lo = mid; else hi = mid;
+    }
+    return { angle, power: ((lo + hi) / 2 - MIN_SPEED) / (MAX_SPEED - MIN_SPEED) };
+  }
+  return null;
+}
+
+/**
+ * The robot's turn: a jawbreaker (while they last) or a gumball, aimed at
+ * the galleon. off: how far off its aim is (a share of the power, for
+ * trying a less perfect player).
+ */
+export function autoplay(s, off = 0) {
+  if (!canFire(s)) return false;
+  const kind = s.ammo.jawbreaker > 0 ? 'jawbreaker' : 'gumball';
+  pickAmmo(s, kind);
+  const a = aimAt(s, kind, s.ship.x - 10, shipY(s) + 30);
+  if (!a) return false;
+  setAim(s, a.angle, a.power * (1 + off));
+  return fire(s);
 }
