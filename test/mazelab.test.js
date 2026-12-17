@@ -36,8 +36,8 @@ const room = (rows, extra = {}) => {
   return s;
 };
 
-test('ten levels, each a closed maze with one mouse, a basket, a door and holes in pairs', () => {
-  assert.equal(M.LEVELS.length, 10);
+test('fifteen levels, each a closed maze with one mouse, a basket, a door and holes in pairs', () => {
+  assert.equal(M.LEVELS.length, 15);
   for (const L of M.LEVELS) {
     const w = L.map[0].length;
     for (const row of L.map) assert.equal(row.length, w, `${L.name}: ${row}`);
@@ -47,14 +47,16 @@ test('ten levels, each a closed maze with one mouse, a basket, a door and holes 
     for (const [k, v] of m.holes) assert.equal(v.length, 2, `${L.name}: hole ${k}`);
     for (let x = 0; x < w; x++) for (const y of [0, m.h - 1]) assert.ok(/[#1-9]/.test(m.grid[y * w + x]), `${L.name}: edge`);
     for (let y = 0; y < m.h; y++) for (const x of [0, w - 1]) assert.ok(/[#1-9]/.test(m.grid[y * w + x]), `${L.name}: edge`);
-    assert.ok([...m.food.values()].includes('cheese'), L.name);
+    assert.ok([...m.food.values()].includes('cheese') || m.rollers.length, L.name);
   }
 });
 
 test('every crumb can be reached, and no one-way door traps the mouse', () => {
   for (let i = 0; i < M.LEVELS.length; i++) {
     const s = M.newRound(i);
+    s.level = { ...s.level, blink: 0 }; // jelly doors open
     const from = reach(s, s.start.x, s.start.y);
+    for (const r of s.rollers) assert.ok(from.has(r.y * s.w + r.x), `${s.level.name}: cheese`);
     for (const k of s.food.keys()) assert.ok(from.has(k), `${s.level.name}: food at ${k % s.w},${Math.floor(k / s.w)}`);
     const home = s.start.y * s.w + s.start.x;
     for (const k of from) assert.ok(reach(s, k % s.w, Math.floor(k / s.w)).has(home), `${s.level.name}: stuck at ${k % s.w},${Math.floor(k / s.w)}`);
@@ -185,6 +187,80 @@ test('one-way doors only let you through their way; the basket door only lets ki
   assert.equal(M.canGo(s, 3, 1, 'down'), false, 'the mouse cannot use the basket door');
   assert.equal(M.canGo(s, 3, 1, 'down', { state: 'chase' }), false);
   assert.equal(M.canGo(s, 3, 3, 'up', { state: 'leave' }), true);
+});
+
+test('jelly doors: A and B take turns being open; the robot copes', () => {
+  const s = room(['#######', '#M.A.B#', '#######'], { blink: 2 });
+  s.clock = 0.5;
+  assert.equal(M.doorOpen(s, 'A'), true);
+  assert.equal(M.doorOpen(s, 'B'), false);
+  assert.equal(M.canGo(s, 2, 1, 'right'), true);
+  assert.equal(M.canGo(s, 4, 1, 'right'), false, 'B is shut');
+  s.clock = 2.5;
+  assert.equal(M.doorOpen(s, 'A'), false);
+  assert.equal(M.canGo(s, 2, 1, 'right'), false, 'A is shut now');
+  assert.equal(M.canGo(s, 4, 1, 'right'), true);
+  assert.ok(Math.abs(M.doorSwapIn(s) - 1.5) < 1e-9);
+  // Kittens are stopped by shut doors too.
+  assert.equal(M.canGo(s, 2, 1, 'right', { state: 'chase' }), false);
+  // A level with no blink: always open.
+  const n = room(['#####', '#MA.#', '#####']);
+  n.clock = 3;
+  assert.equal(M.doorOpen(n, 'A'), true);
+});
+
+test('runaway cheese rolls away from the mouse, and catching it makes the kittens dizzy', () => {
+  const s = room(['#########', '#M.....o#', '#########'], { runaway: true, dizzy: 5 });
+  assert.equal(s.rollers.length, 1);
+  assert.equal(s.food.size, 5);
+  assert.equal(M.foodLeft(s), 6);
+  // Mouse far off: it wanders (or rests). Put the mouse near the middle with the cheese beside it.
+  s.rollers[0] = { x: 4, y: 1, dir: null, k: 0 };
+  s.mouse.x = 2;
+  M.steer(s, 'right');
+  M.step(s, 0.05);
+  assert.equal(s.rollers[0].dir, 'right', 'away from the mouse');
+  // Cornered at the end, the mouse catches it.
+  const ev = [];
+  for (let k = 0; k < 120 && s.rollers.length; k++) { M.step(s, 1 / 60); ev.push(...M.takeEvents(s)); }
+  assert.equal(s.rollers.length, 0);
+  assert.ok(ev.some((e) => e.type === 'cheese'));
+  assert.ok(s.dizzy > 0);
+  M.steer(s, 'right');
+  run(s, 1.5);
+  M.steer(s, 'left');
+  run(s, 3);
+  assert.ok(s.result?.won, 'and with every crumb eaten too, a win');
+});
+
+test('messy kittens spill crumbs behind them, up to the level\'s limit', () => {
+  const i = M.LEVELS.findIndex((L) => L.messy && !L.blink);
+  const s = M.newRound(i);
+  const ev = [];
+  for (let n = 0; n < 60 * 120 && s.phase !== 'done'; n++) {
+    M.autoplay(s); M.step(s, 1 / 60);
+    for (const e of M.takeEvents(s)) ev.push(e);
+  }
+  const spills = ev.filter((e) => e.type === 'spill');
+  assert.ok(spills.length > 0, 'some spills');
+  assert.ok(spills.length <= s.level.messy);
+  assert.equal(s.total, M.parseMap(s.level).food.size + spills.length);
+});
+
+test('butter: the mouse slides straight across and can\'t turn or turn round on it', () => {
+  const s = room(['#######', '#M~~~.#', '##.##.#', '#######']);
+  M.steer(s, 'right');
+  M.step(s, 0.21); // onto the butter at x=2
+  assert.equal(s.mouse.x, 2);
+  M.steer(s, 'left'); // no turning round on butter
+  assert.equal(s.mouse.dir, 'right');
+  M.steer(s, 'down'); // there's a gap below x=2, but it's slippery
+  M.step(s, 0.21);
+  assert.equal(s.mouse.y, 1, 'slid past the gap');
+  assert.ok(s.mouse.x >= 3);
+  // Off the butter (x=5) it can turn again.
+  for (let k = 0; k < 60; k++) M.step(s, 1 / 60);
+  assert.deepEqual([s.mouse.x, s.mouse.y], [5, 2], 'turned down at x=5');
 });
 
 test('stars: one per try left', () => {

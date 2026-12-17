@@ -337,8 +337,10 @@ Live at **https://jackfhebert.github.io/Sprinkle-farm-2/**, published from
   cuddle: one catching the mouse costs one of 3 tries (crumbs eaten stay
   eaten). A cheese makes the kittens dizzy for a while, so the mouse can
   boop them back to the basket. Later levels add mouse holes (in one, out
-  the other; kittens don't fit), one-way arrow doors and more kittens. Ten
-  levels. On the farm, the Candy Mice ask "Find crumbs?". Yes sends the
+  the other; kittens don't fit), one-way arrow doors and more kittens.
+  Fifteen levels: 11 to 15 bend the rules (jelly doors that take turns
+  opening, runaway cheese to chase into a corner, messy kittens that spill
+  new crumbs, slippery butter you can't turn on, and all of them at once). On the farm, the Candy Mice ask "Find crumbs?". Yes sends the
   mice off (dropping what they grabbed) and opens it over the farm at that
   farm's next level; a win pays 15 harvests per star.
 - **The Big Table** (`strike-lab.html`): helper strikes, as a haggle,

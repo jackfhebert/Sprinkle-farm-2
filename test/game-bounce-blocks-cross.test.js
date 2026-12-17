@@ -65,11 +65,12 @@ for (const g of GAMES) {
     assert.equal(l.gold, s.gold);
     assert.equal(g.level(l), 0);
     let t = cropFarm();
-    for (let i = 0; i < 11; i++) t = g.finish(t, { won: true, stars: 3, level: g.level(t) });
+    const n = g.N + 1;
+    for (let i = 0; i < n; i++) t = g.finish(t, { won: true, stars: 3, level: g.level(t) });
     assert.equal(g.level(t), g.N - 1);
     const back = deserialize(serialize(t, T0));
     assert.equal(g.level(back), g.N - 1);
-    assert.equal(back[g.key].played, 11);
+    assert.equal(back[g.key].played, n);
     assert.equal(g.level(deserialize(serialize(cropFarm(), T0))), 0);
   });
 }

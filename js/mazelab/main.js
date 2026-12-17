@@ -80,6 +80,7 @@ let result = null;
 let demo = params.has('demo');
 
 function start(i = level) {
+  spillSaid = false;
   if (i !== level) tries = 0;
   level = i;
   tries++;
@@ -96,7 +97,7 @@ function start(i = level) {
   hud();
 }
 
-const BLURBS = ['One kitten.', 'Two kittens.', 'Mouse holes.', 'Three kittens.', 'One-way doors.', 'A big kitchen.', 'Lots of holes.', 'Four kittens!', 'Twisty!', 'Everything!'];
+const BLURBS = ['One kitten.', 'Two kittens.', 'Mouse holes.', 'Three kittens.', 'One-way doors.', 'A big kitchen.', 'Lots of holes.', 'Four kittens!', 'Twisty!', 'Everything!', 'Jelly doors!', 'The cheese runs!', 'Messy kittens!', 'Slippery butter!', 'All wobbly!'];
 function showLevels() {
   paused = true;
   if (embedded) {
@@ -155,7 +156,7 @@ function status(text, ms = 2200) {
 
 function hud() {
   const s = round;
-  $('vegNum').textContent = `${s.food.size}`;
+  $('vegNum').textContent = `${G.foodLeft(s)}`;
   $('hearts').innerHTML = '❤️'.repeat(Math.max(0, s.lives)) + `<i>${'❤️'.repeat(G.LIVES - Math.max(0, s.lives))}</i>`;
   $('lvlName').textContent = `${s.index + 1}. ${s.level.name}`;
   const k = Math.min(1, s.eaten / s.total);
@@ -166,6 +167,7 @@ function hud() {
 // ---- Events ----------------------------------------------------------------------------------------------------
 
 let crumbN = 0;
+let spillSaid = false;
 function handle(e) {
   scene.onEvent(e, round);
   if (e.type === 'go') $('hint').classList.add('fade');
@@ -173,6 +175,7 @@ function handle(e) {
   if (e.type === 'cheese') { sound.play('crystal'); status('Cheese! The kittens are dizzy. Boop them!', 2200); }
   if (e.type === 'dizzyEnd') status('The kittens woke up!', 1500);
   if (e.type === 'hole') sound.play('pop');
+  if (e.type === 'spill') { sound.play('tick'); if (!spillSaid) { spillSaid = true; status('Messy kitten! It dropped a crumb.', 1800); } }
   if (e.type === 'boop') { sound.play('whistle'); status(e.n > 1 ? `Boop! That's ${e.n}` : 'Boop! Back to the basket, kitty!', 1500); }
   if (e.type === 'ouch') {
     sound.play('giggle');

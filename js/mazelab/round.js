@@ -15,13 +15,22 @@
 // Maps: '#' wall, '.' a crumb, 'o' a cheese wheel, ' ' an empty path, 'M'
 // the mouse's start, 'K' a kitten in its basket, '-' the basket door (only
 // kittens), '1'..'9' mouse holes (two of each), '<' '>' '^' 'v' one-way
-// doors. x across, y down; time in seconds; speeds in cells a second.
+// doors, 'A' 'B' jelly doors (A open while B is shut, swapping every few
+// seconds, on levels with blink), '~' a butter patch (the mouse slides
+// across it and can't turn until it's off). x across, y down; time in
+// seconds; speeds in cells a second.
+//
+// Levels 11 to 15 bend the rules: jelly doors; runaway cheese (it rolls
+// away from the mouse: corner it); messy kittens (they spill new crumbs
+// behind them, up to a limit); butter floors; and all of them at once.
 
 export const LIVES = 3;
 export const MOUSE_SPEED = 5;
 export const OUCH_SECS = 1.3;
 export const CATCH = 0.62;          // closer than this (in cells): caught (or booped)
 export const HOME_WAIT = 3;          // a booped kitten's rest in the basket
+export const ROLL_SPEED = 2.6;       // runaway cheese (the mouse is faster)
+export const ROLL_SEES = 6;          // runaway cheese runs when the mouse is this close
 
 export const DIRS = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
 const OPP = { up: 'down', down: 'up', left: 'right', right: 'left' };
@@ -31,6 +40,8 @@ const ARROW = { '>': 'right', '<': 'left', '^': 'up', v: 'down' };
  * The levels. speed: the kittens' (the mouse does 5); smart: how often a
  * kitten heads the clever way (otherwise it wanders); dizzy: seconds the
  * cheese lasts; release: seconds between kittens leaving the basket.
+ * Rule benders: blink (jelly doors swap every this many seconds), runaway
+ * (cheese rolls away), messy (kittens spill up to this many crumbs).
  */
 export const LEVELS = Object.freeze([
   {
@@ -201,6 +212,96 @@ export const LEVELS = Object.freeze([
       '###################',
     ],
   },
+  {
+    name: 'Jelly Doors', say: 'Jelly doors open and shut. Watch the colours!', speed: 3.0, smart: 0.6, dizzy: 6, release: 3.5, blink: 4,
+    map: [
+      '###################',
+      '#o.......#.......o#',
+      '#.##.###.#.###.##.#',
+      '#....A.......B....#',
+      '#.##.#.##-##.#.##.#',
+      '#....#.#KKK#.#....#',
+      '##.#.#.#####.#.#.##',
+      '#..#.B.......A.#..#',
+      '#.##.##.###.##.##.#',
+      '#.....#..M..#.....#',
+      '#.###.#.###.#.###.#',
+      '#o...............o#',
+      '###################',
+    ],
+  },
+  {
+    name: 'Runaway Cheese', say: 'The cheese runs away! Chase it into a corner.', speed: 3.0, smart: 0.6, dizzy: 6, release: 3.5, runaway: true,
+    map: [
+      '###################',
+      '#........#........#',
+      '#.##.###.#.###.##.#',
+      '#.......o.o.......#',
+      '#.##.#.##-##.#.##.#',
+      '#....#.#KKK#.#....#',
+      '####.#.#####.#.####',
+      '#....#.......#....#',
+      '#.##.##.###.##.##.#',
+      '#.....#..M..#.....#',
+      '#.###.#.###.#.###.#',
+      '#.......o.o.......#',
+      '###################',
+    ],
+  },
+  {
+    name: 'Messy Kittens', say: 'The kittens spill crumbs! Tidy them up.', speed: 3.0, smart: 0.55, dizzy: 6, release: 3.5, messy: 16,
+    map: [
+      '###################',
+      '#o.......#.......o#',
+      '#.##.###.#.###.##.#',
+      '#.................#',
+      '#.##.#.##-##.#.##.#',
+      '#....#.KKKK#.#....#',
+      '##.#.#.#####.#.#.##',
+      '1..#...........#..1',
+      '#.##.##.###.##.##.#',
+      '#.....#..M..#.....#',
+      '#.###.#.###.#.###.#',
+      '#o...............o#',
+      '###################',
+    ],
+  },
+  {
+    name: 'Butter Floor', say: 'Slippery butter! You can\'t turn on it.', speed: 3.1, smart: 0.6, dizzy: 6, release: 3.5,
+    map: [
+      '###################',
+      '#o..~~~~.#.~~~~..o#',
+      '#.##.###.#.###.##.#',
+      '#...~~~~~~~~~~~...#',
+      '#.##.#.##-##.#.##.#',
+      '#....#.#KKK#.#....#',
+      '##~#.#.#####.#.#~##',
+      '1.~#...........#~.1',
+      '#.##.##.###.##.##.#',
+      '#.....#..M..#.....#',
+      '#.###.#.###.#.###.#',
+      '#o..~~~~~.~~~~~..o#',
+      '###################',
+    ],
+  },
+  {
+    name: 'Off the Shelf', say: 'Everything goes wobbly! Good luck!', speed: 3.0, smart: 0.6, dizzy: 6, release: 3.5, blink: 5, runaway: true, messy: 10,
+    map: [
+      '###################',
+      '#........#........#',
+      '#.##.###.#.###.##.#',
+      '2..~~A...o...B~~..2',
+      '#.##.#.##-##.#.##.#',
+      '#....#.KKKK#.#....#',
+      '##.#.#.#####.#.#.##',
+      '1..#...........#..1',
+      '#.##.##.###.##.##.#',
+      '#..~~.#..M..#.~~..#',
+      '#.###.#.###.#.###.#',
+      '#....B.o...o.A....#',
+      '###################',
+    ],
+  },
 ]);
 
 /** A seeded random (kittens wander the same way each time you play a level). */
@@ -221,11 +322,12 @@ export function parseMap(L) {
   const grid = [];
   const food = new Map();          // y * w + x -> 'crumb' | 'cheese'
   let start = null, door = null;
-  const kittens = [], holes = new Map();
+  const kittens = [], holes = new Map(), rollers = [];
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
       let ch = L.map[y][x];
       if (ch === '.') { food.set(y * w + x, 'crumb'); ch = ' '; }
+      else if (ch === 'o' && L.runaway) { rollers.push({ x, y, dir: null, k: 0 }); ch = ' '; }
       else if (ch === 'o') { food.set(y * w + x, 'cheese'); ch = ' '; }
       else if (ch === 'M') { start = { x, y }; ch = ' '; }
       else if (ch === 'K') { kittens.push({ x, y }); ch = ' '; }
@@ -234,7 +336,7 @@ export function parseMap(L) {
       grid.push(ch);
     }
   }
-  return { w, h, grid, food, start, kittens, door, holes };
+  return { w, h, grid, food, start, kittens, door, holes, rollers };
 }
 
 export function newRound(index, tries = 1) {
@@ -242,7 +344,8 @@ export function newRound(index, tries = 1) {
   const m = parseMap(level);
   const s = {
     index, level, ...m,
-    total: m.food.size,
+    total: m.food.size + m.rollers.length,
+    spilled: 0,
     rand: rng(4099 * (index + 1) + tries * 7919),
     mouse: null, cats: [], want: null,
     lives: LIVES, phase: 'ready', ouchT: 0, t: 0, dizzy: 0, boops: 0, eaten: 0,
@@ -279,12 +382,27 @@ export function canGo(s, x, y, dir, kitten = null) {
   if (c === '#') return false;
   if (c === '-') return !!kitten && (kitten.state === 'leave');
   if (kitten && /[1-9]/.test(c)) return false; // kittens don't fit in mouse holes
+  if ((c === 'A' || c === 'B') && !doorOpen(s, c)) return false;
   if (ARROW[c]) return ARROW[c] === dir;
   // Leaving an arrow door is only its way, too.
   const here = cell(s, x, y);
   if (ARROW[here] && ARROW[here] !== dir) return false;
   return true;
 }
+
+/** Is this jelly door open now? (A and B take turns; with no blink, always.) */
+export function doorOpen(s, c) {
+  const b = s.level?.blink;
+  if (!b) return true;
+  if (s.assume) return s.assume === 'open'; // the robot planning for the worst
+  return (Math.floor((s.clock ?? 0) / b) % 2 === 0) === (c === 'A');
+}
+
+/** Seconds until the jelly doors next swap (for the drawing to flash). */
+export const doorSwapIn = (s) => (s.level?.blink ? s.level.blink - ((s.clock ?? 0) % s.level.blink) : Infinity);
+
+/** Crumbs and cheeses still to eat. */
+export const foodLeft = (s) => s.food.size + s.rollers.length;
 
 /** Where someone is right now (between cells while moving). */
 export const posOf = (e) => (e.dir ? { x: e.x + DIRS[e.dir][0] * e.k, y: e.y + DIRS[e.dir][1] * e.k } : { x: e.x, y: e.y });
@@ -300,7 +418,7 @@ export function steer(s, dir) {
   }
   s.want = dir;
   const m = s.mouse;
-  if (m.dir && dir === OPP[m.dir]) {
+  if (m.dir && dir === OPP[m.dir] && cell(s, m.x, m.y) !== '~' && cell(s, m.x + DIRS[m.dir][0], m.y + DIRS[m.dir][1]) !== '~') {
     // Turn round on the spot.
     const [dx, dy] = DIRS[m.dir];
     m.x += dx; m.y += dy;
@@ -327,12 +445,66 @@ function arrive(s, e, isMouse) {
   if (f) {
     s.food.delete(key);
     s.eaten++;
-    if (f === 'cheese') {
-      s.dizzy = s.level.dizzy;
-      for (const c2 of s.cats) c2.booped = false;
-      s.events.push({ type: 'cheese', x: e.x, y: e.y });
-    } else s.events.push({ type: 'crumb', x: e.x, y: e.y, left: s.food.size });
+    if (f === 'cheese') cheese(s, e.x, e.y);
+    else s.events.push({ type: 'crumb', x: e.x, y: e.y, left: foodLeft(s) });
   }
+}
+
+function cheese(s, x, y) {
+  s.dizzy = s.level.dizzy;
+  for (const c2 of s.cats) c2.booped = false;
+  s.events.push({ type: 'cheese', x, y });
+}
+
+// ---- Runaway cheese --------------------------------------------------------------------------
+
+/** Did the mouse catch a rolling cheese? */
+function catchCheese(s) {
+  if (!s.rollers.length) return;
+  const mp = posOf(s.mouse);
+  for (const r of [...s.rollers]) {
+    const p = posOf(r);
+    if (d2(mp.x, mp.y, p.x, p.y) > CATCH * CATCH) continue;
+    s.rollers = s.rollers.filter((o) => o !== r);
+    s.eaten++;
+    cheese(s, Math.round(p.x), Math.round(p.y));
+  }
+}
+
+/** Where a rolling cheese can go: not into walls, holes, the basket or a shut door. */
+const canRoll = (s, x, y, d) => {
+  const c = cell(s, x + DIRS[d][0], y + DIRS[d][1]);
+  return !/[1-9]/.test(c) && canGo(s, x, y, d);
+};
+
+function roll(s, r, dt) {
+  let go = ROLL_SPEED * dt;
+  for (let n = 0; n < 3 && go > 0; n++) {
+    if (!r.dir) { r.dir = rollWay(s, r); if (!r.dir) return; }
+    const room = 1 - r.k;
+    if (go < room) { r.k += go; return; }
+    go -= room;
+    r.x += DIRS[r.dir][0]; r.y += DIRS[r.dir][1];
+    r.k = 0;
+    r.dir = rollWay(s, r);
+  }
+}
+
+/** A rolling cheese's way at a cell: away from the mouse if it's near, else a gentle wander. */
+function rollWay(s, r) {
+  const opts = Object.keys(DIRS).filter((d) => canRoll(s, r.x, r.y, d));
+  if (!opts.length) return null;
+  const m = posOf(s.mouse);
+  if (d2(r.x, r.y, m.x, m.y) <= ROLL_SEES * ROLL_SEES) {
+    let best = opts[0], bs = -1;
+    for (const d of opts) { const v = d2(r.x + DIRS[d][0], r.y + DIRS[d][1], m.x, m.y); if (v > bs) { bs = v; best = d; } }
+    // Cornered (the best way is towards the mouse): stay put and wobble.
+    return bs > d2(r.x, r.y, m.x, m.y) ? best : null;
+  }
+  const fwd = r.dir ? opts.filter((d) => d !== OPP[r.dir]) : opts;
+  const pick = fwd.length ? fwd : opts;
+  if (s.rand() < 0.4) return null; // a little rest
+  return pick[Math.floor(s.rand() * pick.length)];
 }
 
 function moveMouse(s, dt) {
@@ -350,9 +522,11 @@ function moveMouse(s, dt) {
     m.x += DIRS[m.dir][0]; m.y += DIRS[m.dir][1];
     m.k = 0;
     arrive(s, m, true);
-    if (s.food.size === 0) return;
+    if (foodLeft(s) === 0) return;
     // At a cell: turn the way wanted if we can, else keep going, else stop.
-    if (s.want && canGo(s, m.x, m.y, s.want)) m.dir = s.want;
+    // On butter you slide straight on while you can.
+    const sliding = cell(s, m.x, m.y) === '~' && canGo(s, m.x, m.y, m.dir);
+    if (!sliding && s.want && canGo(s, m.x, m.y, s.want)) m.dir = s.want;
     else if (!canGo(s, m.x, m.y, m.dir)) { m.dir = null; return; }
   }
 }
@@ -388,6 +562,18 @@ function choose(s, c) {
   return best;
 }
 
+/** A messy kitten drops a crumb now and then (up to the level's limit). */
+function spill(s, c) {
+  if (!s.level.messy || s.spilled >= s.level.messy || c.state !== 'chase') return;
+  const key = c.y * s.w + c.x;
+  if (cell(s, c.x, c.y) !== ' ' || s.food.has(key) || (s.mouse.x === c.x && s.mouse.y === c.y)) return;
+  if (s.rand() > 0.3) return;
+  s.food.set(key, 'crumb');
+  s.spilled++;
+  s.total++;
+  s.events.push({ type: 'spill', x: c.x, y: c.y });
+}
+
 function moveCat(s, c, dt) {
   if (c.state === 'wait') {
     if (s.clock >= c.leaveAt) c.state = 'leave';
@@ -407,6 +593,7 @@ function moveCat(s, c, dt) {
     c.k = 0;
     arrive(s, c, false);
     if (c.state === 'leave' && c.x === s.door.x && c.y === s.door.y - 1) c.state = 'chase';
+    spill(s, c);
     c.dir = choose(s, c);
   }
 }
@@ -427,8 +614,12 @@ export function step(s, dt) {
     if (s.dizzy === 0) s.events.push({ type: 'dizzyEnd' });
   }
   moveMouse(s, dt);
-  if (s.food.size === 0) return finish(s, true);
+  catchCheese(s);
+  if (foodLeft(s) === 0) return finish(s, true);
   for (const c of s.cats) moveCat(s, c, dt);
+  for (const r of s.rollers) roll(s, r, dt);
+  catchCheese(s);
+  if (foodLeft(s) === 0) return finish(s, true);
   // Bumping into kittens.
   const mp = posOf(s.mouse);
   for (const c of s.cats) {
@@ -471,7 +662,9 @@ function distances(s, from, kitten, ok = () => true, first = null) {
     const p = q.shift();
     const pk = p.y * s.w + p.x;
     const d = dist.get(pk);
-    for (const dir of Object.keys(DIRS)) {
+    // Sliding on butter: only straight on.
+    const slide = !kitten && p.dir && cell(s, p.x, p.y) === '~' && canGo(s, p.x, p.y, p.dir) ? [p.dir] : null;
+    for (const dir of slide ?? Object.keys(DIRS)) {
       if (!canGo(s, p.x, p.y, dir, fake)) continue;
       let nx = p.x + DIRS[dir][0], ny = p.y + DIRS[dir][1];
       const c = cell(s, nx, ny);
@@ -480,7 +673,7 @@ function distances(s, from, kitten, ok = () => true, first = null) {
       if (dist.has(nk) || !ok(nk, d + 1)) continue;
       dist.set(nk, d + 1);
       first?.set(nk, first.get(pk) ?? dir);
-      q.push({ x: nx, y: ny });
+      q.push({ x: nx, y: ny, dir });
     }
   }
   return dist;
@@ -500,6 +693,8 @@ export function autoplay(s) {
   const hc = cell(s, here.x, here.y);
   if (ahead && /[1-9]/.test(hc)) here = s.holes.get(hc).find((h) => h.x !== here.x || h.y !== here.y) ?? here; // about to pop out the other side
   const awake = s.cats.filter((c) => c.state !== 'wait' && !(s.dizzy > 2 && !c.booped));
+  // Jelly doors: kittens might find them open; the mouse might find them shut.
+  s.assume = doorSwapIn(s) < 1.5 ? 'open' : null;
   const catDist = distances(s, awake.flatMap((c) => {
     const p = [{ x: c.x, y: c.y, d: c.k }];
     if (c.dir) p.push({ x: c.x + DIRS[c.dir][0], y: c.y + DIRS[c.dir][1], d: 0 });
@@ -507,19 +702,23 @@ export function autoplay(s) {
   }), true);
   const ratio = MOUSE_SPEED / s.level.speed;
   const room = (k, d) => (catDist.has(k) ? catDist.get(k) * ratio - d : 99);
+  s.assume = doorSwapIn(s) < 1 ? 'shut' : null;
   const first = new Map();
-  const safe = distances(s, [here], false, (k, d) => room(k, d) > 2, first);
+  const safe = distances(s, [{ ...here, dir: m.dir }], false, (k, d) => room(k, d) > 2, first);
+  s.assume = null;
   // Keep going for the same crumb while it's still there and safe (no dithering).
   const bot = (s.bot ??= { goal: null });
-  if (!(bot.goal != null && s.food.has(bot.goal) && safe.has(bot.goal) && safe.get(bot.goal) > 0)) {
+  const goals = new Set(s.food.keys());
+  for (const r of s.rollers) goals.add(r.y * s.w + r.x);
+  if (!(bot.goal != null && goals.has(bot.goal) && safe.has(bot.goal) && safe.get(bot.goal) > 0)) {
     bot.goal = null;
     let best = null;
     for (const [k, d] of safe) {
       if (!d) continue;
-      const score = s.food.has(k) ? 1000 - d : Math.min(room(k, d), 30) - d * 0.05;
+      const score = goals.has(k) ? 1000 - d : Math.min(room(k, d), 30) - d * 0.05;
       if (!best || score > best.score) best = { k, score };
     }
-    if (best && s.food.has(best.k)) bot.goal = best.k;
+    if (best && goals.has(best.k)) bot.goal = best.k;
     else if (best) bot.hide = best.k;
   }
   const target = bot.goal ?? bot.hide;

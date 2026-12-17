@@ -9,7 +9,7 @@
 import { CANDY, EARTH } from '../art/palette.js';
 import { ball, oval, outline, shade, shadow, sparkle, rrect, hash } from '../art/kit.js';
 import { eyes, smile } from '../art/disasters.js';
-import { posOf } from './round.js';
+import { posOf, doorOpen, doorSwapIn } from './round.js';
 
 const TAU = Math.PI * 2;
 const rgba = (hex, a) => {
@@ -155,6 +155,7 @@ export function createScene() {
       if (e.type === 'cheese' || e.type === 'boop') {
         for (let i = 0; i < 6; i++) fx.push({ x: (e.x ?? 0) + 0.5, y: (e.y ?? 0) + 0.5, vx: Math.cos(i) * 2.5, vy: Math.sin(i) * 2.5, life: 0.7, max: 0.7, kind: 'star', c: e.type === 'boop' ? CANDY.bubblegum : CANDY.lemon });
       }
+      if (e.type === 'spill') fx.push({ x: e.x + 0.5, y: e.y + 0.5, life: 0.5, max: 0.5, kind: 'ring' });
       if (e.type === 'hole') fx.push({ x: e.x + 0.5, y: e.y + 0.5, life: 0.4, max: 0.4, kind: 'ring' });
       if (e.type === 'ouch') hugAt = time;
       if (e.type === 'done' && e.won) winAt = time;
@@ -211,6 +212,35 @@ export function createScene() {
           ctx.textBaseline = 'middle';
           ctx.fillStyle = CANDY.cream;
           ctx.fillText(c, X(x), Y(y) + u * 0.08);
+        } else if (c === 'A' || c === 'B') {
+          // A jelly door: a wobbly bar when shut, a faint outline when open; it flashes just before it swaps.
+          const col = c === 'A' ? CANDY.grape : CANDY.mint;
+          const open = doorOpen(s, c);
+          const flash = doorSwapIn(s) < 0.8 && Math.floor(time * 10) % 2 === 0;
+          const wob = Math.sin(t * 6 + x) * u * 0.03;
+          if (open) {
+            ctx.strokeStyle = rgba(col, flash ? 0.9 : 0.45);
+            ctx.lineWidth = Math.max(1.5, u * 0.06);
+            ctx.setLineDash([u * 0.12, u * 0.1]);
+            rrect(ctx, ox + x * u + u * 0.08, oy + y * u + u * 0.08, u * 0.84, u * 0.84, u * 0.2);
+            ctx.stroke();
+            ctx.setLineDash([]);
+          } else {
+            ctx.globalAlpha = flash ? 0.55 : 0.9;
+            ctx.fillStyle = col;
+            rrect(ctx, ox + x * u + u * 0.06 + wob, oy + y * u + u * 0.06, u * 0.88, u * 0.88, u * 0.22);
+            ctx.fill();
+            outline(ctx, col, 1.4);
+            ctx.globalAlpha = 1;
+            ctx.fillStyle = 'rgba(255,255,255,0.55)';
+            ctx.beginPath(); ctx.ellipse(ox + (x + 0.32) * u + wob, oy + (y + 0.28) * u, u * 0.14, u * 0.08, -0.5, 0, TAU); ctx.fill();
+          }
+        } else if (c === '~') {
+          // A slippery butter pat.
+          ctx.fillStyle = rgba(CANDY.lemon, 0.75);
+          ctx.beginPath(); ctx.ellipse(X(x), Y(y), u * 0.48, u * 0.4, (x + y) % 2 ? 0.3 : -0.3, 0, TAU); ctx.fill();
+          ctx.fillStyle = 'rgba(255,255,255,0.6)';
+          ctx.beginPath(); ctx.ellipse(X(x) - u * 0.14, Y(y) - u * 0.12, u * 0.14, u * 0.06, -0.4, 0, TAU); ctx.fill();
         } else if ('<>^v'.includes(c)) {
           const a = { '>': 0, v: Math.PI / 2, '<': Math.PI, '^': -Math.PI / 2 }[c];
           ctx.save();
@@ -235,6 +265,15 @@ export function createScene() {
           ctx.fill();
           ctx.restore();
         }
+      }
+      // Runaway cheese, rolling along.
+      for (const r of s.rollers ?? []) {
+        const p = posOf(r);
+        ctx.save();
+        ctx.translate(X(p.x), Y(p.y));
+        ctx.rotate((p.x + p.y) * 2.2);
+        drawCheese(ctx, 0, 0, u, t + r.x);
+        ctx.restore();
       }
       // Kittens.
       const hugging = s.phase === 'ouch';
