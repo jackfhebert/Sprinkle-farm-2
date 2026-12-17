@@ -314,7 +314,14 @@ Live at **https://jackfhebert.github.io/Sprinkle-farm-2/**, published from
   candy three; licorice never breaks. Sparkly bricks drop a treat to catch
   (a wide paddle, three jawbreakers, slow motion, an extra try). Missing
   costs one of 3 tries; stars for tries left. Stuck on the last few bricks
-  for a while, the paddle helps aim. Ten levels. On the farm, the
+  for a while, the paddle helps aim. Ten levels, then five strange ones:
+  Gumball Moon (a moon in the middle pulls the jawbreaker round in curves;
+  it dozes off, and pulls less, when nothing's been hit for a while), Shy
+  Sweets (sweets with eyes hop to an empty spot the first time they're
+  hit), Snowball (the jawbreaker grows with every smash, up to a giant),
+  Round Room (a round room with the paddle going round its edge; point
+  where you want it, and treats float outwards) and Candy Planet (shy
+  sweets round a moon in a round room). On the farm, the
   Jawbreaker Hail disaster asks "Smash?". Yes sweeps the hail and its
   crumbs off the farm and opens it over the farm at that farm's next level;
   a win pays 15 harvests of your current crop per star.

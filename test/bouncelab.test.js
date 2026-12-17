@@ -12,13 +12,19 @@ const run = (s, secs, robot = true) => {
   return ev;
 };
 
-test('ten levels, every row 12 bricks wide, all on the board', () => {
-  assert.equal(B.LEVELS.length, 10);
+test('fifteen levels, every row 12 bricks wide, all on the board', () => {
+  assert.equal(B.LEVELS.length, 15);
   for (const L of B.LEVELS) {
     for (const r of L.rows) assert.equal(r.length, 12, `${L.name}: ${r}`);
     const ks = B.bricksFor(L);
     assert.ok(ks.some((k) => k.kind !== '#'), L.name);
-    for (const k of ks) assert.ok(k.x >= 0 && k.x + k.w <= B.BOARD.w && k.y + k.h < B.PADDLE.y - 150, `${L.name} brick ${k.id}`);
+    const O = L.round;
+    for (const k of ks) {
+      if (O) assert.ok(Math.hypot(k.x - O.x, k.y - O.y) < O.R - 60 && Math.hypot(k.x + k.w - O.x, k.y + k.h - O.y) < O.R - 60, `${L.name} brick ${k.id} in the room`);
+      else assert.ok(k.x >= 0 && k.x + k.w <= B.BOARD.w && k.y + k.h < B.PADDLE.y - 150, `${L.name} brick ${k.id}`);
+      if (L.moon) assert.ok(Math.hypot(k.x + k.w / 2 - L.moon.x, k.y + k.h / 2 - L.moon.y) > L.moon.r + 20, `${L.name} brick ${k.id} off the moon`);
+    }
+    assert.ok(ks.length >= 12, `${L.name}: enough bricks`);
   }
 });
 
@@ -141,4 +147,101 @@ test('the board draws cleanly in every level', async () => {
     for (let k = 0; k < 5; k++) { scene.update(0.1); scene.draw(ctx, s, 390, 800, 2000 + k * 100, { top: 64 }); }
   }
   assert.deepEqual(ctx.__bad, []);
+});
+
+const byName = (name) => B.LEVELS.findIndex((L) => L.name === name);
+
+test('the gumball moon bends the jawbreaker towards it, and it bounces off', () => {
+  const s = B.newRound(byName('Gumball Moon'));
+  const M = s.level.moon;
+  B.launch(s);
+  s.bricks = [];
+  s.bricks.push({ id: 99, r: 0, c: 0, kind: '1', x: 0, y: 0, w: 1, h: 1, hp: 1, max: 1 });
+  // Flying straight up to the right of the moon: it curves left, towards it.
+  const b = s.balls[0];
+  Object.assign(b, { x: M.x + 150, y: M.y + 150, vx: 0, vy: -380 });
+  B.step(s, 0.2);
+  assert.ok(b.vx < -20, `curved towards the moon: vx ${b.vx}`);
+  assert.ok(Math.abs(Math.hypot(b.vx, b.vy) - 380) < 30, 'keeps its speed');
+  // Straight at it: it bounces back.
+  Object.assign(b, { x: M.x, y: M.y + M.r + 30, vx: 0, vy: -380 });
+  B.takeEvents(s);
+  B.step(s, 0.1);
+  assert.ok(b.vy > 0, 'bounced back off the moon');
+  assert.ok(B.takeEvents(s).some((e) => e.type === 'bonk' && e.what === 'moon'));
+  // Nothing hit for a while: it gets sleepy and pulls less.
+  assert.equal(B.sleepy(s), false);
+  s.sinceHit = 6;
+  assert.equal(B.sleepy(s), true);
+});
+
+test('a shy sweet hops somewhere empty the first time it is hit, then breaks', () => {
+  const s = B.newRound(byName('Shy Sweets'));
+  B.launch(s);
+  const k = s.bricks.find((q) => q.kind === 's');
+  assert.ok(k.shy);
+  const b = s.balls[0];
+  const was = { r: k.r, c: k.c };
+  Object.assign(b, { x: k.x + k.w / 2, y: k.y + k.h + B.BALL_R + 2, vx: 0, vy: -400 });
+  const n = s.bricks.length;
+  B.takeEvents(s);
+  B.step(s, 1 / 60);
+  assert.equal(s.bricks.length, n, 'not broken yet');
+  assert.equal(k.shy, false);
+  assert.notDeepEqual({ r: k.r, c: k.c }, was, 'it hopped');
+  assert.equal(s.bricks.filter((q) => q.r === k.r && q.c === k.c).length, 1, 'to an empty spot');
+  assert.ok(Math.hypot(k.x + k.w / 2 - b.x, k.y + k.h / 2 - b.y) > 100, 'away from the jawbreaker');
+  assert.ok(B.takeEvents(s).some((e) => e.type === 'hop' && e.id === k.id));
+  Object.assign(b, { x: k.x + k.w / 2, y: k.y + k.h + B.BALL_R + 2, vx: 0, vy: -400 });
+  B.step(s, 1 / 60);
+  assert.ok(!s.bricks.includes(k), 'the second hit breaks it');
+});
+
+test('a snowball grows with every smash, up to a giant, and stays big after a miss', () => {
+  const s = B.newRound(byName('Snowball'));
+  assert.equal(s.size, B.BALL_R);
+  run(s, 30);
+  assert.ok(s.size > B.BALL_R + 2, `grew to ${s.size}`);
+  const big = s.size;
+  s.balls = [{ x: 100, y: B.BOARD.h + 200, vx: 0, vy: 400 }];
+  B.step(s, 1 / 60);
+  assert.equal(s.size, big, 'a miss keeps the size');
+  run(s, 600);
+  assert.ok(s.size <= B.MAX_R);
+  assert.equal(B.newRound(0).level.grow, undefined);
+});
+
+test('a round room: the paddle goes round the edge, bounces it back in, and a miss flies off', () => {
+  const s = B.newRound(byName('Round Room'));
+  const O = s.level.round;
+  // Pointing to the left of the room swings the paddle round there.
+  B.aim(s, O.x - 200, O.y);
+  for (let i = 0; i < 60; i++) B.step(s, 1 / 60);
+  assert.ok(Math.abs(Math.abs(s.paddle.a) - Math.PI) < 0.01, `paddle at ${s.paddle.a}`);
+  const b = s.balls[0];
+  assert.ok(Math.hypot(b.x - O.x, b.y - O.y) > O.R - 40, 'held on the paddle at the edge');
+  B.launch(s);
+  assert.ok(b.vx > 0, 'launched in towards the middle');
+  // Heading out to the paddle: back in.
+  Object.assign(b, { x: O.x - O.R + 60, y: O.y, vx: -400, vy: 0 });
+  s.bricks = [];
+  s.bricks.push({ id: 99, r: 0, c: 0, kind: '#', x: 0, y: 0, w: 1, h: 1, hp: Infinity, max: Infinity });
+  s.bricks.push({ id: 98, r: 0, c: 0, kind: '1', x: O.x - 36, y: O.y - 300, w: 72, h: 28, hp: 1, max: 1 });
+  B.step(s, 0.2);
+  assert.ok(b.vx > 0, 'bounced back in');
+  // Heading out where the paddle isn't: it flies off, a try gone.
+  Object.assign(b, { x: O.x + O.R - 60, y: O.y, vx: 400, vy: 0 });
+  for (let i = 0; i < 30; i++) B.step(s, 1 / 60);
+  assert.equal(s.lives, B.LIVES - 1);
+  // Treats float outwards.
+  const q = B.newRound(byName('Round Room'));
+  B.launch(q);
+  const star = q.bricks.find((k) => k.kind === '*');
+  q.balls[0] = { x: star.x + star.w / 2, y: star.y + star.h + B.BALL_R + 2, vx: 0, vy: -300 };
+  B.step(q, 1 / 60);
+  const p = q.powers[0];
+  assert.ok(p, 'a treat came out');
+  const d0 = Math.hypot(p.x - O.x, p.y - O.y);
+  B.step(q, 0.2);
+  assert.ok(Math.hypot(p.x - O.x, p.y - O.y) > d0 + 20, 'floating outwards');
 });

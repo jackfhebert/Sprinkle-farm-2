@@ -88,6 +88,8 @@ function start(i = level) {
   endAt = 0;
   result = null;
   nudged = false;
+  hopped = false;
+  grown = false;
   $('intro').hidden = true;
   $('end').hidden = true;
   $('hint').textContent = 'Click to launch the jawbreaker!';
@@ -96,7 +98,7 @@ function start(i = level) {
   hud();
 }
 
-const BLURBS = ['Candy bricks.', 'Wrapped sweets.', 'A candy hill.', 'Rock candy!', 'Licorice!', 'A big heart.', 'Lots of treats.', 'A castle.', 'Faster!', 'Everything!'];
+const BLURBS = ['Candy bricks.', 'Wrapped sweets.', 'A candy hill.', 'Rock candy!', 'Licorice!', 'A big heart.', 'Lots of treats.', 'A castle.', 'Faster!', 'Everything!', 'A gumball moon.', 'Shy sweets.', 'It grows!', 'A round room.', 'A candy planet.'];
 function showLevels() {
   paused = true;
   if (embedded) {
@@ -174,6 +176,8 @@ function handle(e) {
   if (e.type === 'launch') $('hint').classList.add('fade');
   if (e.type === 'smash') sound.play('pop');
   if (e.type === 'crack') sound.play('crunch');
+  if (e.type === 'hop') { sound.play('giggle'); if (!hopped) { hopped = true; status('Eek! A shy sweet hopped away!', 2000); } }
+  if (e.type === 'grow' && e.size >= G.MAX_R && !grown) { grown = true; status('A giant jawbreaker!', 2000); }
   if (e.type === 'paddle' || e.type === 'bonk') {
     const now = performance.now();
     if (now - tickAt > 60) { tickAt = now; sound.play('tick'); }
@@ -191,7 +195,7 @@ function handle(e) {
   if (e.type === 'done') finish(e);
   if (e.type !== 'bonk' && e.type !== 'paddle') hud();
 }
-let nudged = false;
+let nudged = false, hopped = false, grown = false;
 const flush = () => { for (const e of G.takeEvents(round)) handle(e); };
 
 function finish(r) {
@@ -218,7 +222,8 @@ const playing = () => !paused && !demo && round.phase !== 'done';
 function pointTo(e) {
   if (!playing()) return;
   round.keys = 0;
-  G.aim(round, scene.toBoard(e.clientX, e.clientY).x);
+  const at = scene.toBoard(e.clientX, e.clientY);
+  G.aim(round, at.x, at.y);
 }
 canvas.addEventListener('pointermove', pointTo);
 canvas.addEventListener('pointerdown', (e) => {

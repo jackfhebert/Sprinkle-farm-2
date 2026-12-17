@@ -1,6 +1,9 @@
 // Jawbreaker Bounce: drawing. The board (B.BOARD) scaled to fit: a soft sky,
 // the candy bricks at the top, the wafer paddle, the jawbreaker(s), falling
 // treats, and the crops along the bottom that the paddle is keeping safe.
+// The strange levels add a gumball moon (it dozes off when nothing's been hit
+// for a while), shy sweets with eyes that hop away, and a round room with the
+// paddle curved round its edge.
 // Style (PRD §8.0): palette colours only, light from the top-left, darker
 // outlines, soft shadows.
 import * as B from './round.js';
@@ -21,6 +24,7 @@ export const POWER_LOOK = {
   slow: { c: CANDY.mint, label: 'slow' },
   life: { c: CANDY.cherry, label: 'try' },
 };
+const SPRINKLE_DOTS = [CANDY.cherry, CANDY.lemon, CANDY.bubblegum, '#ffffff', CANDY.grape];
 const CROP_ROW = [0, 3, 1, 7, 2, 5, 0, 3, 1, 7, 5, 2, 0, 3, 1, 7];
 
 export function fit(W, H, pad = {}) {
@@ -32,7 +36,32 @@ export function fit(W, H, pad = {}) {
 
 // ---- Pieces (board px) ------------------------------------------------------------------------
 
-export function drawBrick(ctx, k, t) {
+/** Eyes on a shy sweet, looking at (lx, ly); worried while it's still shy. */
+function drawEyes(ctx, k, lx, ly, t) {
+  const cy = k.y + k.h * 0.5;
+  const blink = Math.sin(t * 1.3 + k.id * 2.7) > 0.985;
+  for (const s of [-1, 1]) {
+    const ex = k.x + k.w / 2 + s * 12;
+    if (blink) { ctx.strokeStyle = CANDY.licorice; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(ex - 5, cy); ctx.lineTo(ex + 5, cy); ctx.stroke(); continue; }
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath(); ctx.arc(ex, cy, 6.5, 0, TAU); ctx.fill();
+    outline(ctx, shade(CANDY.mint, 0.5), 1.2);
+    const a = Math.atan2(ly - cy, lx - ex);
+    ctx.fillStyle = CANDY.licorice;
+    ctx.beginPath(); ctx.arc(ex + Math.cos(a) * 2.6, cy + Math.sin(a) * 2.6, 3.2, 0, TAU); ctx.fill();
+    if (k.shy) {
+      // Worried brows.
+      ctx.strokeStyle = shade(CANDY.mint, 0.55); ctx.lineWidth = 2; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(ex - s * 6, cy - 8); ctx.lineTo(ex + s * 4, cy - 11); ctx.stroke();
+    }
+  }
+  if (k.shy) {
+    ctx.fillStyle = rgba(CANDY.strawberry, 0.45);
+    for (const s of [-1, 1]) { ctx.beginPath(); ctx.ellipse(k.x + k.w / 2 + s * 25, cy + 5, 5, 3, 0, 0, TAU); ctx.fill(); }
+  }
+}
+
+export function drawBrick(ctx, k, t, look = null) {
   const { x, y, w, h } = k;
   const r = h * 0.35;
   ctx.fillStyle = rgba(CANDY.darkChocolate, 0.15);
@@ -68,7 +97,7 @@ export function drawBrick(ctx, k, t) {
     cracks(ctx, k);
     return;
   }
-  const base = k.kind === '*' ? CANDY.gold : k.kind === '2' ? CANDY.strawberry : ROW_COLOURS[k.r % ROW_COLOURS.length];
+  const base = k.kind === 's' ? CANDY.mint : k.kind === '*' ? CANDY.gold : k.kind === '2' ? CANDY.strawberry : ROW_COLOURS[k.r % ROW_COLOURS.length];
   if (k.kind === '2') {
     // A wrapped sweet: twisted ends.
     for (const s of [-1, 1]) {
@@ -99,6 +128,55 @@ export function drawBrick(ctx, k, t) {
   rrect(ctx, x, y, w, h, r);
   outline(ctx, shade(base, 0.4), 1.6);
   if (k.kind === '*') sparkle(ctx, x + w * 0.5, y + h * 0.5, 10, t * 4 + k.id, '#ffffff');
+  if (k.kind === 's') drawEyes(ctx, k, look?.x ?? x + w / 2, look?.y ?? y + 200, t);
+}
+
+/** The gumball moon, with a face; eyes shut (and a z) when it's sleepy. */
+export function drawMoon(ctx, M, t, sleepy) {
+  // Its pull: faint rings drifting inwards.
+  ctx.strokeStyle = rgba('#ffffff', sleepy ? 0.12 : 0.3);
+  ctx.lineWidth = 2;
+  ctx.setLineDash([5, 9]);
+  for (let i = 0; i < 3; i++) {
+    const k = 1 - ((t * 0.35 + i / 3) % 1);
+    ctx.beginPath(); ctx.arc(M.x, M.y, M.r * (1.25 + k * 1.6), t * 0.3 * (i % 2 ? 1 : -1), t * 0.3 * (i % 2 ? 1 : -1) + TAU); ctx.stroke();
+  }
+  ctx.setLineDash([]);
+  ball(ctx, M.x, M.y, M.r, CANDY.sky, { line: 2 });
+  for (let i = 0; i < 9; i++) {
+    const a = hash(i, 3) * TAU, d = M.r * (0.3 + 0.55 * hash(i, 4));
+    ctx.fillStyle = SPRINKLE_DOTS[i % SPRINKLE_DOTS.length];
+    ctx.save(); ctx.translate(M.x + Math.cos(a) * d, M.y + Math.sin(a) * d); ctx.rotate(a * 3);
+    ctx.fillRect(-4, -1.5, 8, 3); ctx.restore();
+  }
+  const ink = shade(CANDY.sky, 0.6);
+  ctx.strokeStyle = ink; ctx.fillStyle = ink; ctx.lineWidth = 2.4; ctx.lineCap = 'round';
+  for (const s of [-1, 1]) {
+    const ex = M.x + s * M.r * 0.3, ey = M.y - M.r * 0.12;
+    if (sleepy) { ctx.beginPath(); ctx.arc(ex, ey - 2, M.r * 0.11, 0.2, Math.PI - 0.2); ctx.stroke(); } else { ctx.beginPath(); ctx.arc(ex, ey, M.r * 0.08, 0, TAU); ctx.fill(); }
+  }
+  ctx.beginPath(); ctx.arc(M.x, M.y + M.r * 0.18, M.r * 0.18, 0.15, Math.PI - 0.15); ctx.stroke();
+  if (sleepy) {
+    ctx.fillStyle = rgba('#ffffff', 0.85);
+    ctx.font = `bold ${Math.round(M.r * 0.45)}px sans-serif`;
+    ctx.fillText('z', M.x + M.r * 0.8, M.y - M.r * 0.8 - Math.sin(t * 2) * 4);
+  }
+}
+
+/** The paddle bent round the edge of a round room. */
+export function drawArcPaddle(ctx, O, a, w) {
+  const half = w / 2 / O.R, r = O.R;
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = shade(CANDY.cookie, 0.45);
+  ctx.lineWidth = B.PADDLE.h + 4;
+  ctx.beginPath(); ctx.arc(O.x, O.y, r, a - half, a + half); ctx.stroke();
+  ctx.strokeStyle = CANDY.cookie;
+  ctx.lineWidth = B.PADDLE.h;
+  ctx.beginPath(); ctx.arc(O.x, O.y, r, a - half, a + half); ctx.stroke();
+  ctx.strokeStyle = rgba(CANDY.cream, 0.6);
+  ctx.lineWidth = 4;
+  ctx.beginPath(); ctx.arc(O.x, O.y, r - B.PADDLE.h * 0.25, a - half * 0.9, a + half * 0.9); ctx.stroke();
+  ctx.lineCap = 'butt';
 }
 
 function cracks(ctx, k) {
@@ -190,12 +268,13 @@ export function drawPower(ctx, q, t) {
 
 export function createScene() {
   let bits = [];
+  let hops = new Map(); // shy sweets mid-hop: id -> { fx, fy, at }
   let shake = 0;
   let time = 0;
   let view = { k: 1, ox: 0, oy: 0 };
   return {
     get view() { return view; },
-    reset() { bits = []; shake = 0; },
+    reset() { bits = []; hops = new Map(); shake = 0; },
     onEvent(e) {
       if (e.type === 'smash') {
         const c = e.kind === '*' ? CANDY.gold : e.kind === '2' ? CANDY.strawberry : e.kind === '3' ? CANDY.grape : ROW_COLOURS[e.r % ROW_COLOURS.length];
@@ -206,7 +285,11 @@ export function createScene() {
       }
       if (e.type === 'crack') for (let i = 0; i < 4; i++) bits.push({ x: e.x, y: e.y, vx: (i - 1.5) * 60, vy: -80, life: 0.4, c: CANDY.cream, r: 2 });
       if (e.type === 'miss') shake = 0.4;
-      if (e.type === 'power') for (let i = 0; i < 6; i++) bits.push({ x: e.x, y: B.PADDLE.y - 20, vx: (i - 2.5) * 50, vy: -160, life: 0.6, c: CANDY.lemon, r: 3, star: true });
+      if (e.type === 'hop') {
+        hops.set(e.id, { fx: e.fx, fy: e.fy, at: time });
+        for (let i = 0; i < 5; i++) bits.push({ x: e.fx + 36, y: e.fy + 14, vx: (i - 2) * 50, vy: -120, life: 0.5, c: CANDY.mint, r: 3, star: true });
+      }
+      if (e.type === 'power') for (let i = 0; i < 6; i++) bits.push({ x: e.x, y: e.y ?? B.PADDLE.y - 20, vx: (i - 2.5) * 50, vy: -160, life: 0.6, c: CANDY.lemon, r: 3, star: true });
     },
     update(dt) {
       time += dt;
@@ -235,29 +318,55 @@ export function createScene() {
       const sh = shake > 0 ? Math.sin(time * 60) * shake * 10 : 0;
       ctx.translate(ox + sh, oy);
       ctx.scale(k, k);
-      // The play area.
-      ctx.fillStyle = rgba('#ffffff', 0.18);
-      rrect(ctx, 0, 0, BW, BH - 14, 18);
-      ctx.fill();
-      ctx.strokeStyle = rgba('#ffffff', 0.55);
-      ctx.lineWidth = 3;
-      rrect(ctx, 0, 0, BW, BH - 14, 18);
-      ctx.stroke();
+      // The play area (round, in a round room).
+      const O = s.level.round;
+      if (O) {
+        ctx.fillStyle = rgba('#ffffff', 0.22);
+        ctx.beginPath(); ctx.arc(O.x, O.y, O.R + B.PADDLE.h, 0, TAU); ctx.fill();
+        ctx.strokeStyle = rgba('#ffffff', 0.55);
+        ctx.lineWidth = 3;
+        ctx.setLineDash([2, 12]);
+        ctx.beginPath(); ctx.arc(O.x, O.y, O.R, 0, TAU); ctx.stroke();
+        ctx.setLineDash([]);
+      } else {
+        ctx.fillStyle = rgba('#ffffff', 0.18);
+        rrect(ctx, 0, 0, BW, BH - 14, 18);
+        ctx.fill();
+        ctx.strokeStyle = rgba('#ffffff', 0.55);
+        ctx.lineWidth = 3;
+        rrect(ctx, 0, 0, BW, BH - 14, 18);
+        ctx.stroke();
+      }
       // Crops along the bottom.
       const n = CROP_ROW.length;
       for (let i = 0; i < n; i++) drawCrop(ctx, CROPS[CROP_ROW[i]], 30 + i * (BW - 60) / (n - 1), BH - 4, 0.45, 1, t, { phase: i * 1.3 });
 
-      for (const b of s.bricks) drawBrick(ctx, b, t);
+      if (s.level.moon) drawMoon(ctx, s.level.moon, t, B.sleepy(s) && s.phase === 'play');
+      const look = s.balls[0];
+      for (const b of s.bricks) {
+        const hp = hops.get(b.id);
+        const k = hp ? Math.min(1, (time - hp.at) / 0.4) : 1;
+        if (hp && k >= 1) hops.delete(b.id);
+        if (k < 1) {
+          // Mid-hop: an arc up and over, from where it was.
+          const e = k * k * (3 - 2 * k);
+          drawBrick(ctx, { ...b, x: hp.fx + (b.x - hp.fx) * e, y: hp.fy + (b.y - hp.fy) * e - Math.sin(k * Math.PI) * 50 }, t, look);
+        } else drawBrick(ctx, b, t, look);
+      }
       for (const q of s.powers) drawPower(ctx, q, t);
-      drawPaddle(ctx, s.paddle.x, s.paddle.w);
-      for (const b of s.balls) drawJawbreaker(ctx, b.x, b.y, B.BALL_R * 1.15, t * 3);
+      if (O) drawArcPaddle(ctx, O, s.paddle.a, s.paddle.w);
+      else drawPaddle(ctx, s.paddle.x, s.paddle.w);
+      for (const b of s.balls) drawJawbreaker(ctx, b.x, b.y, (s.size ?? B.BALL_R) * 1.15, t * 3);
       if (s.phase === 'serve') {
         const b = s.balls[0];
         if (b) {
+          // Which way it'll go: up, or in towards the middle of a round room.
+          const a = O ? s.paddle.a + Math.PI : -Math.PI / 2, ca = Math.cos(a), sa = Math.sin(a);
+          const r0 = (s.size ?? B.BALL_R) + 8, r1 = r0 + 52 + Math.sin(t * 5) * 6;
           ctx.strokeStyle = rgba('#ffffff', 0.8);
           ctx.lineWidth = 3;
           ctx.setLineDash([6, 8]);
-          ctx.beginPath(); ctx.moveTo(b.x, b.y - 18); ctx.lineTo(b.x, b.y - 70 - Math.sin(t * 5) * 6); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(b.x + ca * r0, b.y + sa * r0); ctx.lineTo(b.x + ca * r1, b.y + sa * r1); ctx.stroke();
           ctx.setLineDash([]);
         }
       }
