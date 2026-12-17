@@ -266,7 +266,9 @@ function frame(now) {
   const running = !paused && !ready && document.visibilityState === 'visible';
   if (running) {
     if (demo) D.autoplay(round);
-    D.step(round, dt);
+    // Small steps, so a slow frame plays the same as a quick one.
+    const n = Math.ceil(dt / (1 / 60) - 1e-6);
+    for (let i = 0; i < n && round.phase === 'run'; i++) D.step(round, dt / n);
     flush();
     if (now - hudAt > 100) { hudAt = now; hud(); }
   }

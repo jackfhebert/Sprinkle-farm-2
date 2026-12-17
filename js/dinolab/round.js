@@ -316,10 +316,11 @@ export function step(s, dt) {
     if (s.air && !s.pit) {
       const g = standAt(s, s.x);
       if (g != null && s.h <= g) {
-        if (s.h < g - 30) {
-          // Below the edge of a gap: in it.
-          s.pit = gapAt(s, s.x) ?? gapAt(s, s.x - FOOT_BACK) ?? gapAt(s, s.x + FOOT_FRONT);
-        } else if (s.vy <= 0) landOn(s, g);
+        // Well below the edge of a gap: in it. (Anywhere else, a big
+        // step can't drop the dino through the ground: it just lands.)
+        const pit = s.h < g - 30 ? gapAt(s, s.x) ?? gapAt(s, s.x - FOOT_BACK) ?? gapAt(s, s.x + FOOT_FRONT) : null;
+        if (pit) s.pit = pit;
+        else if (s.vy <= 0) landOn(s, g);
         else s.h = g;
       } else if (g == null && s.h < (gapAt(s, s.x)?.h0 ?? -Infinity) - 30) {
         s.pit = gapAt(s, s.x);

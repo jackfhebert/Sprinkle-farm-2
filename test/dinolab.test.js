@@ -252,3 +252,32 @@ test('the scene draws cleanly', () => {
   drawSweet(ctx, 0, 0, 0, true); drawSweet(ctx, 0, 0, 0, false, 3);
   assert.deepEqual(ctx.__bad, []);
 });
+
+test('a slow computer (big frames) never drops the dino through the ground, and gaps still catch it', () => {
+  for (const dt of [1 / 30, 0.05]) {
+    for (const i of [...D.LEVELS.keys(), 'endless']) {
+      for (const every of [40, 47, 61]) {
+        const s = D.newRound(i);
+        s.hearts = 1e9;
+        for (let n = 0; n < 60 * 40 && s.phase === 'run'; n++) {
+          if (n % every === 0 || n % every === 12) D.jump(s);
+          D.setDuck(s, n % every > 20);
+          D.step(s, dt);
+          D.takeEvents(s);
+          const g = D.standAt(s, s.x);
+          assert.ok(s.pit || g == null || s.h > g - 60, `${D.LEVELS[i]?.name ?? i}: under the ground at ${Math.round(s.x)}`);
+        }
+      }
+    }
+    // Run straight into a gap without jumping: in, and out the far side.
+    const s = D.newRound(6);
+    D.fill(s, 20000);
+    s.hearts = 9;
+    const gap = s.land.find((f) => f.gap);
+    s.obstacles = [];
+    s.x = gap.x0 - 300;
+    const ev = [];
+    for (let i = 0; i < 200 && s.x < gap.x1 + 10; i++) { D.step(s, dt); ev.push(...D.takeEvents(s)); }
+    assert.ok(ev.some((e) => e.type === 'bump' && e.kind === 'gap'), `fell in at dt ${dt}`);
+  }
+});
