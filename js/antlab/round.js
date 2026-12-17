@@ -15,8 +15,8 @@
 // candy in the basket. Losing a round costs nothing on the farm.
 //
 // Some levels have more than one route: the path forks, or there's a second
-// anthill. Each ant takes one route (they take turns, unless a wave says
-// which), there and back.
+// anthill. Each ant picks one at random (unless a wave says which), so
+// some waves lean one way and some the other; there and back.
 //
 // Levels 10 to 14 bend the rules, one new trick a level. Fire ants stop beside a tower and
 // chew it: each bite knocks it down a level, and a level 1 tower gets eaten
@@ -453,7 +453,8 @@ export function newRound(levelIndex = 0, opts = {}) {
     waveT: 0,
     time: 0,
     spawned: 0,
-    walked: 0,                 // ants sent down the paths (they take turns)
+    walked: 0,                 // ants sent down the paths
+    pickRoute: rng((seeded ? opts.seed : 1 + levelIndex) * 7919 + 13), // which way each ant goes (at random)
     flown: 0,                  // flying ants sent (they take turns too)
     sugar: base.sugar,
     candies: CANDIES,          // in the basket
@@ -820,11 +821,12 @@ export function isUnder(s, a) {
   return Boolean(u) && a.d > u[0] + 2 && a.d < u[1] - 2;
 }
 
-/** Which way a new ant goes: its turn, unless another route has had clearly fewer pops. */
+/** Which way a new ant goes: any route at random, unless another has had clearly fewer pops. */
 function chooseRoute(s) {
   const ground = s.path.routes.map((rt, i) => (rt.air ? -1 : i)).filter((i) => i >= 0);
   const n = ground.length;
-  const turn = ground[s.walked++ % n];
+  s.walked++;
+  const turn = ground[Math.floor(s.pickRoute() * n)];
   if (!clever(s) || n < 2) return turn;
   let best = turn;
   for (const r of ground) if (s.danger[r] < s.danger[best]) best = r;

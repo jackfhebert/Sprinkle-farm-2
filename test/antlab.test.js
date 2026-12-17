@@ -101,7 +101,7 @@ test('layouts: the same seed gives the same layout; new seeds mirror it and move
   assert.equal(b.basket.y, a.basket.y);
 });
 
-test('forking levels: ants take turns down the routes (or the one a wave names), there and back', () => {
+test('forking levels: each ant picks a route at random (or the one a wave names), there and back', () => {
   const forks = R.LEVELS.map((L, i) => [L, i]).filter(([L]) => R.routesOf(L).length > 1);
   assert.ok(forks.length >= 5, 'five levels with forks or more anthills');
   assert.ok(R.LEVELS.some((L) => new Set(R.routesOf(L).map((p) => p[0].join())).size > 1), 'a level with two anthills');
@@ -113,8 +113,19 @@ test('forking levels: ants take turns down the routes (or the one a wave names),
     R.step(s, 1 / 30);
     for (const e of R.takeEvents(s)) if (e.type === 'spawn') seen.push(e.route);
   }
-  assert.deepEqual(seen.slice(0, 6), [0, 1, 2, 0, 1, 2]);
+  for (const r of [0, 1, 2]) assert.ok(seen.includes(r), `someone takes route ${r}`);
+  assert.notDeepEqual(seen.slice(0, 6), [0, 1, 2, 0, 1, 2], 'not just taking turns');
   assert.ok(s.stolen > 0, 'they still get home with no towers');
+  // Different games split differently: sometimes most go one way, sometimes the other.
+  const shares = [];
+  for (let seed = 1; seed <= 12; seed++) {
+    const g = R.newRound(4, { seed }); // The Fork
+    R.sendWave(g);
+    const n = [0, 0];
+    for (let i = 0; i < 4000 && g.phase === 'wave' && g.queue.length; i++) { R.step(g, 1 / 30); for (const e of R.takeEvents(g)) if (e.type === 'spawn') n[e.route]++; }
+    shares.push(n[0] / (n[0] + n[1]));
+  }
+  assert.ok(Math.min(...shares) < 0.45 && Math.max(...shares) > 0.55, `the splits vary: ${shares.map((x) => x.toFixed(2))}`);
   // A wave can send its Queen down one route.
   const q = R.newRound(7);
   q.wave = q.waves - 1;
@@ -396,7 +407,7 @@ test('pop lots in one spot and clever ants dig a tunnel round it; underground th
   assert.equal(R.dig(s, 0, d), null, 'not the same route twice');
 });
 
-test('clever ants take the quieter route; plain levels still take turns', () => {
+test('clever ants take the quieter route; plain levels pick at random', () => {
   const i = R.LEVELS.findIndex((L) => L.smart);
   const s = R.newRound(i);
   s.danger = [6, 0];
@@ -409,7 +420,7 @@ test('clever ants take the quieter route; plain levels still take turns', () => 
   R.sendWave(f);
   const seen2 = [];
   for (let k = 0; k < 400 && seen2.length < 4; k++) { R.step(f, 1 / 30); for (const e of R.takeEvents(f)) if (e.type === 'spawn') seen2.push(e.route); }
-  assert.deepEqual(seen2, [0, 1, 0, 1]);
+  assert.notDeepEqual(seen2, [1, 1, 1, 1], 'plain ants ignore the pops');
 });
 
 test('flying ants fly straight over the grass to the basket: caramel cannot catch them, towers still can', () => {
