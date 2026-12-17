@@ -98,7 +98,7 @@ function start(i = level) {
   hud();
 }
 
-const BLURBS = ['Three flavours.', 'Stripes.', 'Four flavours.', 'Hanging grapes.', 'Rocks!', 'The fizz rises.', 'Five flavours.', 'A castle.', 'Lots of bubbles.', 'All six!'];
+const BLURBS = ['Three flavours.', 'Stripes.', 'Four flavours.', 'Hanging grapes.', 'Rocks!', 'The fizz rises.', 'Five flavours.', 'A castle.', 'Lots of bubbles.', 'All six!', 'Rainbows!', 'Swirly bubbles.', 'Windy!', 'Magic walls.', 'Everything!'];
 function showLevels() {
   paused = true;
   if (embedded) {
@@ -179,6 +179,9 @@ function handle(e) {
   if (e.type === 'drop') { sound.play('rustle'); if (e.n >= 3 && round.phase !== 'done') status(`${e.n} dropped!`, 1200); }
   if (e.type === 'bombEarned') { sound.play('unlock'); status('Big pop! A fizz bomb is next!', 2000); }
   if (e.type === 'boom') sound.play('crunch');
+  if (e.type === 'wrap') sound.play('whistle');
+  if (e.type === 'rainbow') { sound.play('golden'); status('Rainbow pop!', 1200); }
+  if (e.type === 'mood') sound.play('tick');
   if (e.type === 'swap') sound.play('tick');
   if (e.type === 'rise') { sound.play('splash'); status('The fizz rises! Pop some to stop it.', 2000); }
   if (e.type === 'ouch') {

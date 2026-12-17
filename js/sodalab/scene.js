@@ -2,13 +2,15 @@
 // fizz line near the bottom, and a little candy volcano that shoots them
 // (the bubble it's holding sits in the crater, the next one waits beside
 // it). Aiming dots show where the shot goes (shorter on later levels).
-// Pops burst into droplets; dropped bubbles tumble away.
+// Pops burst into droplets; dropped bubbles tumble away. The weird levels
+// add rainbow bubbles, swirly mood bubbles, a wind sock and glowing magic
+// side walls.
 // Style (PRD §8.0): palette colours only, light from the top-left, darker
 // outlines, soft shadows.
 import { CANDY, EARTH } from '../art/palette.js';
 import { ball, outline, shade, shadow, sparkle, rrect, hash } from '../art/kit.js';
 import { eyes, smile } from '../art/disasters.js';
-import { COLS, RH, DEAD, SHOOT, HEIGHT, ROCK, BOMB, OUCH_SECS, cellXY, trace } from './round.js';
+import { COLS, RH, DEAD, SHOOT, HEIGHT, ROCK, BOMB, RAINBOW, OUCH_SECS, cellXY, trace } from './round.js';
 
 const TAU = Math.PI * 2;
 const rgba = (hex, a) => {
@@ -17,6 +19,8 @@ const rgba = (hex, a) => {
 };
 /** Bubble colours by flavour: cherry, lemon, lime, blueberry, grape, orange. */
 export const FLAVOUR_COLOURS = [CANDY.cherry, CANDY.lemon, CANDY.lime, CANDY.blueberry, CANDY.grape, CANDY.tangerine];
+/** The colour a bubble's pop splashes. */
+const splash = (k) => (k >= 0 && k < 6 ? FLAVOUR_COLOURS[k] : k === RAINBOW ? CANDY.bubblegum : EARTH.stone);
 
 /** Where the board sits on a W x H screen (a bubble is u px across). */
 export function fit(W, H, pad = {}) {
@@ -27,9 +31,11 @@ export function fit(W, H, pad = {}) {
 }
 
 /** A flavoured soda bubble at (x, y), radius r. Each flavour has its own little mark too. */
-export function drawBubble(ctx, x, y, r, k, t = 0) {
+export function drawBubble(ctx, x, y, r, k, t = 0, opts = {}) {
   if (k === ROCK) return drawRockBubble(ctx, x, y, r);
   if (k === BOMB) return drawBomb(ctx, x, y, r, t);
+  if (k === RAINBOW) return drawRainbow(ctx, x, y, r, t);
+  if (opts.mood) drawMoodSwirl(ctx, x, y, r, t);
   const c = FLAVOUR_COLOURS[k % FLAVOUR_COLOURS.length];
   ball(ctx, x, y, r, c, { line: Math.max(1, r * 0.08) });
   // The flavour's mark, in a soft cream.
@@ -54,6 +60,68 @@ export function drawBubble(ctx, x, y, r, k, t = 0) {
   for (let i = 0; i < 2; i++) {
     const a = t * 0.8 + i * 2.6 + x;
     ctx.beginPath(); ctx.arc(x + Math.cos(a) * r * 0.45, y + Math.sin(a) * r * 0.35 + r * 0.15, r * 0.07, 0, TAU); ctx.fill();
+  }
+}
+
+/** A swirly ring round a mood bubble (it changes flavour every shot). */
+function drawMoodSwirl(ctx, x, y, r, t) {
+  ctx.save();
+  ctx.lineWidth = Math.max(1.5, r * 0.14);
+  ctx.lineCap = 'round';
+  const cols = [CANDY.bubblegum, CANDY.lemon, CANDY.sky];
+  for (let i = 0; i < 3; i++) {
+    const a = t * 2.5 + i * TAU / 3;
+    ctx.strokeStyle = cols[i];
+    ctx.beginPath(); ctx.arc(x, y, r * 1.12, a, a + 1.4); ctx.stroke();
+  }
+  ctx.restore();
+}
+
+/** A rainbow bubble: stripes of every flavour, shimmering. */
+function drawRainbow(ctx, x, y, r, t) {
+  ctx.fillStyle = rgba(CANDY.cream, 0.4 + 0.2 * Math.sin(t * 6));
+  ctx.beginPath(); ctx.arc(x, y, r * 1.2, 0, TAU); ctx.fill();
+  ball(ctx, x, y, r, CANDY.cream, { line: Math.max(1, r * 0.08) });
+  ctx.save();
+  ctx.beginPath(); ctx.arc(x, y, r * 0.9, 0, TAU); ctx.clip();
+  const band = (r * 1.8) / 6;
+  for (let i = 0; i < 6; i++) {
+    ctx.fillStyle = rgba(FLAVOUR_COLOURS[(i + Math.floor(t * 3)) % 6], 0.85);
+    ctx.fillRect(x - r, y - r * 0.9 + i * band, r * 2, band + 0.5);
+  }
+  ctx.restore();
+  ctx.fillStyle = rgba('#ffffff', 0.6);
+  ctx.beginPath(); ctx.ellipse(x - r * 0.35, y - r * 0.4, r * 0.25, r * 0.15, -0.6, 0, TAU); ctx.fill();
+  sparkle(ctx, x + r * 0.55, y - r * 0.6, r * 0.35, t * 5, CANDY.lemon);
+}
+
+/** The wind sock at the top of the glass: which way the wind blows, and how hard. */
+function drawWind(ctx, x, y, u, wind, max, t) {
+  const k = Math.min(1, Math.abs(wind) / max), dir = Math.sign(wind) || 1;
+  ctx.strokeStyle = CANDY.chocolate;
+  ctx.lineWidth = Math.max(2, u * 0.08);
+  ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(x, y + u * 0.9); ctx.lineTo(x, y - u * 0.3); ctx.stroke();
+  const len = u * (0.9 + k * 0.9);
+  for (let i = 0; i < 3; i++) {
+    const a = x + dir * (len * i / 3), b = x + dir * (len * (i + 1) / 3);
+    const flap = Math.sin(t * 8 + i) * u * 0.05 * (i + 1);
+    ctx.fillStyle = i % 2 ? CANDY.cream : CANDY.strawberry;
+    ctx.beginPath();
+    ctx.moveTo(a, y - u * (0.3 - i * 0.04) + flap);
+    ctx.lineTo(b, y - u * (0.26 - i * 0.04) + flap);
+    ctx.lineTo(b, y + u * (0.06 - i * 0.04) + flap);
+    ctx.lineTo(a, y + u * (0.1 - i * 0.04) + flap);
+    ctx.closePath();
+    ctx.fill();
+    outline(ctx, CANDY.berryRed, 1);
+  }
+  // Little gusts.
+  ctx.strokeStyle = rgba('#ffffff', 0.7);
+  ctx.lineWidth = Math.max(1.5, u * 0.05);
+  for (let i = 0; i < 3; i++) {
+    const gx = x + dir * (((t * 3 + i * 0.7) % 2.2) * u * 1.4 + u * 0.4), gy = y + u * (0.5 + i * 0.25);
+    ctx.beginPath(); ctx.moveTo(gx, gy); ctx.lineTo(gx + dir * u * 0.4 * (0.5 + k), gy); ctx.stroke();
   }
 }
 
@@ -131,7 +199,7 @@ export function createScene() {
       if (e.type === 'shoot') recoil = 0.15;
       if (e.type === 'pop' || e.type === 'ouch') {
         for (const b of e.at) {
-          const c = b.k >= 0 && b.k < 6 ? FLAVOUR_COLOURS[b.k] : EARTH.stone;
+          const c = splash(b.k);
           fx.push({ kind: 'ring', x: b.x, y: b.y, life: 0.35, max: 0.35, c });
           for (let i = 0; i < 5; i++) {
             const a = i * TAU / 5 + hash(Math.round(b.x * 10), Math.round(b.y * 10), i) * 1.2;
@@ -142,6 +210,13 @@ export function createScene() {
       if (e.type === 'drop') {
         for (const b of e.at) fx.push({ kind: 'fall', x: b.x, y: b.y, vx: (hash(Math.round(b.x * 10), Math.round(b.y * 10)) - 0.5) * 2, vy: -2, life: 1.2, max: 1.2, k: b.k });
       }
+      if (e.type === 'rainbow') {
+        for (let i = 0; i < 6; i++) fx.push({ kind: 'ring', x: e.x, y: e.y, life: 0.3 + i * 0.07, max: 0.3 + i * 0.07, c: FLAVOUR_COLOURS[i] });
+      }
+      if (e.type === 'mood') {
+        for (const b of e.at) fx.push({ kind: 'ring', x: b.x, y: b.y, life: 0.3, max: 0.3, c: splash(b.k) });
+      }
+      if (e.type === 'wrap') fx.push({ kind: 'ring', x: e.x, y: e.y, life: 0.35, max: 0.35, c: CANDY.grape });
       if (e.type === 'boom') {
         fx.push({ kind: 'ring', x: e.x, y: e.y, life: 0.5, max: 0.5, c: CANDY.mint, big: true });
         shake = 0.3;
@@ -193,6 +268,20 @@ export function createScene() {
       ctx.setLineDash([u * 0.25, u * 0.2]);
       ctx.beginPath(); ctx.moveTo(X(0), ly); ctx.lineTo(X(COLS), ly); ctx.stroke();
       ctx.setLineDash([]);
+      // Magic walls: glowing, so shots go through.
+      if (s.level.wrap) {
+        for (const wx of [X(-0.1), X(COLS + 0.1)]) {
+          for (let i = 0; i < 9; i++) {
+            const wy = Y(((i / 9 + t * 0.15) % 1) * HEIGHT);
+            ctx.fillStyle = rgba([CANDY.grape, CANDY.bubblegum, CANDY.sky][i % 3], 0.75);
+            ctx.beginPath(); ctx.arc(wx, wy, u * (0.12 + 0.05 * Math.sin(t * 4 + i)), 0, TAU); ctx.fill();
+          }
+          ctx.strokeStyle = rgba(CANDY.grape, 0.45 + 0.2 * Math.sin(t * 3));
+          ctx.lineWidth = Math.max(3, u * 0.12);
+          ctx.beginPath(); ctx.moveTo(wx, Y(0)); ctx.lineTo(wx, Y(HEIGHT - 0.2)); ctx.stroke();
+        }
+      }
+      if (s.level.wind && s.phase !== 'done') drawWind(ctx, X(SHOOT.x - 2.8), Y(SHOOT.y - 0.1), u * 0.7, s.wind, s.level.wind, t);
 
       // Aiming dots, along the shot's path (as far as the level's guide reaches).
       const r = u * 0.48;
@@ -203,6 +292,7 @@ export function createScene() {
         ctx.fillStyle = rgba('#ffffff', 0.9);
         for (let i = 1; i < path.length && left > 0; i++) {
           const a = path[i - 1], b = path[i];
+          if (b.jump) continue;     // through a magic wall: no dots across the board
           const len = Math.hypot(b.x - a.x, b.y - a.y);
           for (let d = (0.6 - walked % 0.6); d < Math.min(len, left); d += 0.6) {
             const k = d / len;
@@ -220,7 +310,7 @@ export function createScene() {
         const p = cellXY(s, key % 16, Math.floor(key / 16));
         const near = Math.floor(key / 16) >= DEAD - 1;
         const wob = near ? Math.sin(t * 12 + key) * u * 0.03 : 0;
-        drawBubble(ctx, X(p.x) + wob, Y(p.y), r, k, t);
+        drawBubble(ctx, X(p.x) + wob, Y(p.y), r, k, t, { mood: s.mood?.has(key) });
       }
       if (s.shot) drawBubble(ctx, X(s.shot.x), Y(s.shot.y), r, s.shot.k, t);
 

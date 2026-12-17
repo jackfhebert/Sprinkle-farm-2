@@ -17,12 +17,12 @@ function board(map, extra = {}) {
   return Object.assign(s, extra);
 }
 
-test('ten levels, every row the right length, with something to pop', () => {
-  assert.equal(S.LEVELS.length, 10);
+test('fifteen levels, every row the right length, with something to pop', () => {
+  assert.equal(S.LEVELS.length, 15);
   for (const L of S.LEVELS) {
     L.map.forEach((row, r) => assert.equal(row.length, r % 2 ? S.COLS - 1 : S.COLS, `${L.name} row ${r}`));
     assert.ok(L.map.length < S.DEAD - 3, `${L.name}: room to play`);
-    assert.match(L.map.join(''), /^[a-f#.]+$/, L.name);
+    assert.match(L.map.join(''), /^[a-fA-F#.]+$/, L.name);
   }
 });
 
@@ -163,7 +163,91 @@ test('the drawing copes with every level, aiming, popping, a bomb and a win', as
     scene.onEvent({ type: 'ouch', lives: 2, at: [{ x: 3, y: 9, k: 1 }] }, s);
     scene.draw(ctx, s, 1280, 800, 9000, {});
   }
-  for (const k of [0, 1, 2, 3, 4, 5, S.ROCK, S.BOMB]) drawBubble(ctx, 50, 50, 20, k, 1);
+  for (const k of [0, 1, 2, 3, 4, 5, S.ROCK, S.BOMB, S.RAINBOW]) drawBubble(ctx, 50, 50, 20, k, 1);
+  drawBubble(ctx, 50, 50, 20, 2, 1, { mood: true });
   drawVolcano(ctx, 80, 80, 40, 1, { happy: true });
   assert.deepEqual(ctx.__bad, []);
+});
+
+// ---- The weird levels -----------------------------------------------------------------------
+
+test('a rainbow pops every flavour group it touches, or turns into its neighbour', () => {
+  // Two cherries on the left, two lemons on the right: a rainbow between pops all four.
+  const s = board(['aa.bb.....']);
+  const o = S.outcome(s, { c: 2, r: 0 }, S.RAINBOW);
+  assert.equal(o.pops.length, 5);
+  assert.equal(o.cells.size, 0);
+  // Next to a lone lime: nothing to pop, so it becomes a lime.
+  const t = board(['c.........']);
+  const q = S.outcome(t, { c: 1, r: 0 }, S.RAINBOW);
+  assert.equal(q.pops.length, 0);
+  assert.equal(q.cells.get(S.cellKey(1, 0)), 2);
+  // Rainbow levels deal one every few bubbles.
+  const r = S.newRound(10);
+  let rainbows = 0;
+  for (let n = 0; n < 60 * 120 && r.phase !== 'done'; n++) {
+    S.autoplay(r); S.step(r, 1 / 60);
+    for (const e of S.takeEvents(r)) if (e.type === 'shoot' && e.k === S.RAINBOW) rainbows++;
+  }
+  assert.ok(rainbows >= Math.floor(r.shots / S.LEVELS[10].rainbow) - 1, `${rainbows} rainbows in ${r.shots} shots`);
+  assert.ok(rainbows > 0);
+});
+
+test('mood bubbles change flavour after every shot, and stop when popped', () => {
+  const s = S.newRound(11);
+  assert.ok(s.mood.size > 0);
+  const key = [...s.mood][0];
+  const k0 = s.cells.get(key);
+  s.aim = Math.PI / 2;
+  S.shoot(s);
+  flyOut(s);
+  if (s.cells.has(key) && s.mood.has(key)) assert.equal(s.cells.get(key), (k0 + 1) % s.flavours);
+  assert.ok(S.takeEvents(s).some((e) => e.type === 'mood'));
+  for (const m of s.mood) assert.ok(s.cells.has(m), 'only bubbles still there swirl');
+});
+
+test('the wind curves a shot, and the aiming dots curve with it', () => {
+  const s = board(['..........']);
+  s.level = S.LEVELS[12];
+  s.wind = 0;
+  const still = S.trace(s, Math.PI / 2).path.at(-1);
+  s.wind = S.LEVELS[12].wind;
+  const blown = S.trace(s, Math.PI / 2);
+  assert.ok(Math.abs(blown.path.at(-1).x - still.x) > 0.5, 'it went somewhere else');
+  assert.ok(blown.path.length > 4, 'a curved path');
+  // A new wind each shot, never quite still.
+  const r = S.newRound(12);
+  const winds = new Set();
+  for (let n = 0; n < 60 * 60 && r.phase !== 'done'; n++) {
+    winds.add(r.wind);
+    assert.ok(Math.abs(r.wind) >= S.WIND_MIN * S.LEVELS[12].wind - 1e-9);
+    S.autoplay(r); S.step(r, 1 / 60);
+  }
+  assert.ok(winds.size > 3);
+});
+
+test('magic walls: shots go through a side and come out the other', () => {
+  const s = board(['a.........']);
+  s.level = S.LEVELS[13];
+  const { path, cell } = S.trace(s, S.AIM_MIN);
+  assert.ok(cell);
+  const jump = path.findIndex((p) => p.jump);
+  assert.ok(jump > 0, 'it went through');
+  assert.ok(Math.abs(path[jump].x - path[jump - 1].x) > S.COLS / 2, 'out the far side');
+  for (const p of path) assert.ok(p.x >= 0.5 - 1e-9 && p.x <= S.COLS - 0.5 + 1e-9);
+  s.aim = S.AIM_MIN; s.ammo = 1;
+  S.shoot(s);
+  flyOut(s);
+  assert.ok(S.takeEvents(s).some((e) => e.type === 'wrap'));
+});
+
+test('the weird levels can be beaten every time by the robot, with all tries kept', () => {
+  for (let i = 10; i < S.LEVELS.length; i++) {
+    for (const tries of [3, 4]) {
+      const s = S.newRound(i, tries);
+      play(s, 600);
+      assert.ok(s.result?.won, `${S.LEVELS[i].name}: ${s.cells.size} left`);
+      assert.equal(s.result.stars, 3, S.LEVELS[i].name);
+    }
+  }
 });

@@ -17,6 +17,11 @@
 // are RH apart, and every other row sits half a bubble to the right (and
 // holds one fewer). Row 0 is the top. Which rows are shifted can flip when
 // a new row pushes in: see `par`.
+//
+// The last five levels bend the rules: rainbow bubbles that match any
+// flavour, swirly mood bubbles that change flavour after every shot, wind
+// that curves the shots (the aiming dots curve too), magic side walls that
+// shots go through and come out the other side, and a party with all of it.
 
 export const COLS = 10;
 export const RH = Math.sqrt(3) / 2;
@@ -32,6 +37,8 @@ export const BOMB_R = 2.05;                 // two rings of bubbles round where 
 export const OUCH_SECS = 1.2;
 export const ROCK = -1;
 export const BOMB = 9;
+export const RAINBOW = 8;                 // matches any flavour
+export const WIND_MIN = 0.4;              // the gentlest wind, as a share of the level's
 
 /** The flavours (index = colour): cherry, lemon, lime, blueberry, grape, orange. */
 export const FLAVOURS = ['cherry', 'lemon', 'lime', 'blueberry', 'grape', 'orange'];
@@ -41,6 +48,9 @@ export const FLAVOURS = ['cherry', 'lemon', 'lime', 'blueberry', 'grape', 'orang
  * empty; even rows have COLS places, odd rows one fewer. push: shots that
  * pop nothing before the fizz rises a row (0: never); extra: rows it can
  * rise. guide: how far the aiming dots reach (in bubbles).
+ * The weird ones: 'A'..'F' in a map is a swirly mood bubble of that
+ * flavour; rainbow: every this many bubbles is a rainbow; wind: how hard
+ * the wind can curve a shot; wrap: shots go through the side walls.
  */
 export const LEVELS = Object.freeze([
   {
@@ -82,6 +92,27 @@ export const LEVELS = Object.freeze([
   {
     name: 'Volcano Top', say: 'All six flavours!', guide: 10, push: 6, extra: 5,
     map: ['ab#cdef#ab', 'cdefabcde', 'ffeeddccbb', 'aa#ff#ee#', 'bbccddeeff', 'fedcbafed', 'aabbccddee'],
+  },
+  // ---- Off the rails: each bends one rule, then a party with all of them. ----
+  {
+    name: 'Rainbow Fizz', say: 'Rainbow bubbles match any flavour!', guide: 14, push: 7, extra: 3, rainbow: 4,
+    map: ['abcdefabcd', 'fabcdefab', 'ccddeeffaa', 'eeffaabbc', 'aabbccddee', 'dcbafedcb'],
+  },
+  {
+    name: 'Mood Bubbles', say: 'Swirly bubbles change flavour every shot!', guide: 14, push: 8, extra: 3,
+    map: ['aabbccddaa', 'bbCccDdaa', 'ccddaabbcc', 'dAabBbcCd', 'aabbccddaa', 'bbccddaab'],
+  },
+  {
+    name: 'Windy Sky', say: 'The wind blows your bubbles! Follow the dots.', guide: 30, push: 8, extra: 2, wind: 0.07,
+    map: ['abcdeabcde', 'bcdeabcde', 'ccddeeaabb', 'ddeeaabbc', 'aabbccddee', 'eeaabbccd'],
+  },
+  {
+    name: 'Magic Walls', say: 'Shoot into a wall, pop out the other side!', guide: 30, push: 8, extra: 2, wrap: true,
+    map: ['ab.cdedc.b', 'ab.cddc.a', 'eab.cc.bae', 'eab.c.bae', 'deab..baed', 'ddeaaaedd'],
+  },
+  {
+    name: 'Fizz Party', say: 'Rainbows, swirls, wind and magic walls!', guide: 16, push: 8, extra: 3, rainbow: 5, wind: 0.05, wrap: true,
+    map: ['ab#cdef#ab', 'cdEfaBcde', 'ffeeddccbb', 'aa#Ff#ee#', 'bbccddeeff', 'fedcbafed'],
   },
 ]);
 
@@ -133,16 +164,19 @@ export function newRound(index, tries = 1) {
     aim: Math.PI / 2, ammo: 0, next: 0, shot: null, bombNext: false,
     misses: 0, extra: level.extra, lives: LIVES, phase: 'play', ouchT: 0, t: 0, shots: 0,
     popped: 0, events: [], result: null,
+    mood: new Set(), dealt: 0, wind: 0,
   };
   level.map.forEach((row, r) => {
     [...row].forEach((ch, c) => {
       if (ch === '#') s.cells.set(K(c, r), ROCK);
       else if (ch >= 'a' && ch <= 'f') s.cells.set(K(c, r), ch.charCodeAt(0) - 97);
+      else if (ch >= 'A' && ch <= 'F') { s.cells.set(K(c, r), ch.charCodeAt(0) - 65); s.mood.add(K(c, r)); }
     });
   });
   s.flavours = Math.max(...bubbles(s).map((b) => b.k)) + 1;
   s.ammo = newAmmo(s);
-  s.next = newAmmo(s);
+  s.next = deal(s);
+  blow(s);
   return s;
 }
 
@@ -157,6 +191,19 @@ function newAmmo(s) {
   const have = [...new Set([...s.cells.values()].filter((k) => k >= 0))];
   const from = have.length ? have : [...Array(s.flavours).keys()];
   return from[Math.floor(s.rand() * from.length)];
+}
+
+/** The next bubble to wait beside the volcano: on rainbow levels, every so often a rainbow. */
+function deal(s) {
+  s.dealt++;
+  return s.level.rainbow && s.dealt % s.level.rainbow === 0 ? RAINBOW : newAmmo(s);
+}
+
+/** A new wind for the next shot (windy levels): a random way and strength, never quite still. */
+function blow(s) {
+  if (!s.level.wind) return;
+  const k = WIND_MIN + (1 - WIND_MIN) * s.rand();
+  s.wind = (s.rand() < 0.5 ? -1 : 1) * k * s.level.wind;
 }
 
 // ---- Aiming and flying ------------------------------------------------------------------------
@@ -176,8 +223,21 @@ const STEP = 0.05;
  */
 function fly(s, shot, dist) {
   for (let d = 0; d < dist; d += STEP) {
+    if (s.wind) {
+      // The wind bends the shot sideways (but it always keeps going up).
+      let vx = shot.vx + s.wind * STEP * 2, vy = shot.vy;
+      const n = Math.hypot(vx, vy);
+      vx /= n; vy /= n;
+      if (vy > -0.3) { vy = -0.3; vx = Math.sign(vx) * Math.sqrt(1 - 0.09); }
+      shot.vx = vx; shot.vy = vy;
+    }
     shot.x += shot.vx * STEP;
     shot.y += shot.vy * STEP;
+    if (s.level.wrap) {
+      // Magic walls: out one side, in the other.
+      if (shot.x < 0.5) { shot.x += COLS - 1; shot.wraps = (shot.wraps ?? 0) + 1; }
+      if (shot.x > COLS - 0.5) { shot.x -= COLS - 1; shot.wraps = (shot.wraps ?? 0) + 1; }
+    }
     if (shot.x < 0.5) { shot.x = 1 - shot.x; shot.vx = -shot.vx; shot.bounces++; }
     if (shot.x > COLS - 0.5) { shot.x = 2 * (COLS - 0.5) - shot.x; shot.vx = -shot.vx; shot.bounces++; }
     if (shot.y <= 0.5) return snap(s, shot.x, shot.y);
@@ -217,20 +277,26 @@ function snap(s, x, y) {
   return best;
 }
 
-const launch = (a) => ({ x: SHOOT.x, y: SHOOT.y, vx: Math.cos(a), vy: -Math.sin(a), bounces: 0 });
+const launch = (a) => ({ x: SHOOT.x, y: SHOOT.y, vx: Math.cos(a), vy: -Math.sin(a), bounces: 0, wraps: 0 });
 
 /**
  * Where a shot at angle a would go: { path: [points: start, each bounce,
- * the end], cell }. For the aiming dots, and the robot.
+ * the end], cell }. For the aiming dots, and the robot. In the wind the
+ * path has a point every little way (it curves); through a magic wall, the
+ * point it comes out at has jump: true (no dots across the board).
  */
 export function trace(s, a = s.aim) {
   const shot = launch(clampAim(a));
   const path = [{ x: shot.x, y: shot.y }];
   let cell = null, n = 0;
   while (!cell && n++ < 2000) {
-    const b = shot.bounces;
+    const b = shot.bounces, w = shot.wraps, x0 = shot.x;
     cell = fly(s, shot, STEP);
     if (shot.bounces !== b) path.push({ x: shot.vx > 0 ? 0.5 : COLS - 0.5, y: shot.y });
+    else if (shot.wraps !== w) {
+      const out = x0 < COLS / 2 ? 0.5 : COLS - 0.5;
+      path.push({ x: out, y: shot.y }, { x: COLS - out, y: shot.y, jump: true });
+    } else if (s.wind && n % 8 === 0) path.push({ x: shot.x, y: shot.y });
   }
   path.push({ x: shot.x, y: shot.y });
   return { path, cell };
@@ -262,9 +328,10 @@ export function step(s, dt) {
     return;
   }
   if (!s.shot) return;
-  const b = s.shot.bounces;
+  const b = s.shot.bounces, w = s.shot.wraps;
   const cell = fly(s, s.shot, SPEED * dt);
   if (s.shot.bounces !== b) s.events.push({ type: 'bounce', x: s.shot.x, y: s.shot.y });
+  if (s.shot.wraps !== w) s.events.push({ type: 'wrap', x: s.shot.x, y: s.shot.y });
   if (cell) land(s, cell, s.shot.k, { x: s.shot.x, y: s.shot.y });
   else if (s.shot.y > HEIGHT + 2) s.shot = null;
 }
@@ -281,22 +348,40 @@ export function outcome(s, cell, k) {
       const q = cellXY(s, key % 16, Math.floor(key / 16));
       if ((q.x - p.x) ** 2 + (q.y - p.y) ** 2 <= BOMB_R * BOMB_R) pops.push(key);
     }
+  } else if (k === RAINBOW) {
+    // A rainbow joins every flavour it touches: each group of 2 or more pops with it.
+    const here = K(cell.c, cell.r);
+    let biggest = null;
+    for (const f of new Set(around(s, cell.c, cell.r).map(([c, r]) => cells.get(K(c, r))).filter((f) => f >= 0))) {
+      const group = groupOf(s, cells, cell, f);
+      if (group.length >= 3) pops.push(...group.filter((key) => key !== here && !pops.includes(key)));
+      if (!biggest || group.length > biggest.n) biggest = { f, n: group.length };
+    }
+    if (pops.length) pops.push(here);
+    // Nothing to pop: it turns into the flavour it touches most (or any flavour, alone).
+    else cells.set(here, biggest ? biggest.f : Math.max(0, Math.min(...[...cells.values()].filter((f) => f >= 0))));
   } else {
     cells.set(K(cell.c, cell.r), k);
-    const group = [K(cell.c, cell.r)];
-    const seen = new Set(group);
-    for (let i = 0; i < group.length; i++) {
-      const key = group[i];
-      for (const [nc, nr] of around(s, key % 16, Math.floor(key / 16))) {
-        const nk = K(nc, nr);
-        if (!seen.has(nk) && cells.get(nk) === k) { seen.add(nk); group.push(nk); }
-      }
-    }
+    const group = groupOf(s, cells, cell, k);
     if (group.length >= 3) pops.push(...group);
   }
   for (const key of pops) cells.delete(key);
   const drops = floating(s, cells);
   return { pops, drops, cells };
+}
+
+/** The cell plus every bubble of flavour k joined to it through others of k. */
+function groupOf(s, cells, cell, k) {
+  const group = [K(cell.c, cell.r)];
+  const seen = new Set(group);
+  for (let i = 0; i < group.length; i++) {
+    const key = group[i];
+    for (const [nc, nr] of around(s, key % 16, Math.floor(key / 16))) {
+      const nk = K(nc, nr);
+      if (!seen.has(nk) && cells.get(nk) === k) { seen.add(nk); group.push(nk); }
+    }
+  }
+  return group;
 }
 
 /** The bubbles hanging from nothing (not joined to the top row). */
@@ -322,8 +407,10 @@ function land(s, cell, k, at) {
   const { pops, drops, cells } = outcome(s, cell, k);
   for (const key of drops) cells.delete(key);
   s.cells = cells;
+  keepMood(s);
   if (k === BOMB) s.events.push({ type: 'boom', ...cellXY(s, cell.c, cell.r) });
   else s.events.push({ type: 'stick', c: cell.c, r: cell.r, k, ...at });
+  if (k === RAINBOW && pops.length) s.events.push({ type: 'rainbow', ...cellXY(s, cell.c, cell.r) });
   if (pops.length) s.events.push({ type: 'pop', n: pops.length, k, at: pops.map((key) => spot(s, key, before.get(key) ?? k)) });
   if (drops.length) s.events.push({ type: 'drop', n: drops.length, at: drops.map((key) => spot(s, key, before.get(key) ?? k)) });
   s.popped += pops.length + drops.length;
@@ -337,14 +424,28 @@ function land(s, cell, k, at) {
   // Too low?
   const low = [...s.cells.keys()].some((key) => Math.floor(key / 16) >= DEAD);
   if (low) return ouch(s);
+  moodSwing(s);
   load(s);
 }
 
 function load(s) {
   s.ammo = s.bombNext ? BOMB : s.next;
   if (s.bombNext) s.bombNext = false;
-  else s.next = newAmmo(s);
-  if (s.ammo !== BOMB && ![...s.cells.values()].includes(s.ammo)) s.ammo = newAmmo(s);
+  else s.next = deal(s);
+  if (s.ammo !== BOMB && s.ammo !== RAINBOW && ![...s.cells.values()].includes(s.ammo)) s.ammo = newAmmo(s);
+  blow(s);
+}
+
+/** Forget mood bubbles that popped or dropped. */
+function keepMood(s) {
+  if (s.mood.size) s.mood = new Set([...s.mood].filter((key) => s.cells.has(key)));
+}
+
+/** After a shot, every mood bubble turns to the next flavour. */
+function moodSwing(s) {
+  if (!s.mood.size) return;
+  for (const key of s.mood) s.cells.set(key, (s.cells.get(key) + 1) % s.flavours);
+  s.events.push({ type: 'mood', at: [...s.mood].map((key) => spot(s, key, s.cells.get(key))) });
 }
 
 /** The fizz rises: everything moves down a row and a new row comes in at the top. */
@@ -354,6 +455,7 @@ function rise(s) {
   const moved = new Map();
   for (const [key, k] of s.cells) moved.set(key + 16, k);
   s.cells = moved;
+  s.mood = new Set([...s.mood].map((key) => key + 16));
   s.par ^= 1;
   for (let c = 0; c < rowLen(s, 0); c++) s.cells.set(K(c, 0), newAmmo(s));
   s.events.push({ type: 'rise' });
@@ -367,6 +469,7 @@ function ouch(s) {
   for (const key of gone) s.cells.delete(key);
   const drops = floating(s, s.cells);
   for (const key of drops) { at.push(spot(s, key, s.cells.get(key))); s.cells.delete(key); }
+  keepMood(s);
   s.events.push({ type: 'ouch', lives: s.lives, at });
   if (s.lives <= 0) return finish(s, false);
   if (cleared(s)) return finish(s, true);
@@ -387,6 +490,7 @@ function finish(s, won) {
   }
   s.phase = 'done';
   s.shot = null;
+  if (won) s.mood = new Set();
   s.result = { won, lives: s.lives, stars: won ? starsFor(s.lives) : 0, left: s.cells.size, shots: s.shots, secs: s.t };
   s.events.push({ type: 'done', ...s.result });
 }

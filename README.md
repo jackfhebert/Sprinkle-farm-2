@@ -331,7 +331,9 @@ Live at **https://jackfhebert.github.io/Sprinkle-farm-2/**, published from
   right click swaps in the next bubble; a big pop earns a fizz bomb. Rocks
   only drop. Later levels have fewer aiming dots and the fizz rises after
   missed shots; bubbles past the pink line cost one of 3 tries (the bottom
-  rows fizz away). Ten levels. On the farm, the Soda Volcano asks "Pop
+  rows fizz away). Ten levels, then five weird ones: rainbow bubbles,
+  swirly bubbles that change flavour, wind that curves shots, magic walls
+  to shoot through, and a party with all of it. On the farm, the Soda Volcano asks "Pop
   them?". Yes cleans up its sticky splashes and opens it over the farm at
   that farm's next level; a win pays 15 harvests per star.
 - **Mouse Maze** (`maze-lab.html`): a prototype maze chase. Steer a little

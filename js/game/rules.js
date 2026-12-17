@@ -1922,7 +1922,7 @@ export function finishCross(s, result) {
 // nothing.
 
 /** How many levels Fizz Pop has. */
-export const SODA_LEVELS = 10;
+export const SODA_LEVELS = 15;
 /** Reward: this many harvests of your current crop per star (1 to 3 for a win). */
 export const SODA_PER_STAR = 15;
 
