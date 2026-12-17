@@ -55,8 +55,10 @@ showSound();
 const SOUND_FOR = {
   fire: 'pew', march: 'step', pop: 'pop', bonk: 'crunch', zap: 'blast', chomp: 'crunch', beam: 'pop',
   farmerHit: 'yip', bubblePop: 'pop', mother: 'ufo', motherHit: 'golden', powerUp: 'unlock',
-  win: 'fanfare', lose: 'sneak',
+  win: 'fanfare', lose: 'sneak', split: 'pop', merge: 'giggle',
 };
+const demo = params.has('demo');
+let told = {};
 
 // ---- Size -----------------------------------------------------------------------------------------
 
@@ -90,10 +92,11 @@ function start(i = level) {
   paused = false;
   endAt = 0;
   result = null;
+  told = {};
   $('intro').hidden = true;
   $('end').hidden = true;
   hud();
-  status('Get ready…', 1400);
+  status(R.LEVELS[level].say ?? 'Get ready…', R.LEVELS[level].say ? 2600 : 1400);
 }
 
 const BLURBS = [
@@ -101,6 +104,17 @@ const BLURBS = [
   'More saucers, more beans.',
   'Fast and full of beans!',
   'Tough top row, and the Mothership comes often.',
+  'A storm of jelly beans!',
+  'Two tough rows.',
+  'Less cloud to hide behind.',
+  'They start low!',
+  'Motherships everywhere.',
+  'The biggest fleet.',
+  'Shots wiggle in waves.',
+  'They move the other way.',
+  'A spinning mandala.',
+  'Blobs that split.',
+  'Everything, far out!',
 ];
 function showLevels() {
   paused = playing && !endAt && $('end').hidden;
@@ -175,6 +189,8 @@ function handle(e) {
   if (e.type === 'go') status('Go!', 900);
   if (e.type === 'mother') status('The Mothership! Hit it!', 1800);
   if (e.type === 'powerUp') status(R.POWER_NAMES[e.kind], 1600);
+  if (e.type === 'split' && !told.split) { told.split = true; status('It split in two!', 1600); }
+  if (e.type === 'merge') status('Two blobs merged!', 1400);
   if (e.type === 'descend' && R.aliveSaucers(round).length && Math.max(...R.aliveSaucers(round).map((sc) => R.saucerAt(round, sc).y)) > R.SHIELD_Y - 40) status('They\'re getting close!', 1500);
   if (e.type === 'win' || e.type === 'lose') finish(e);
 }
@@ -253,7 +269,8 @@ function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
   if (playing && !paused && document.visibilityState === 'visible') {
-    if (holding || keyFire) R.fire(round);
+    if (demo) R.autoplay(round);
+    else if (holding || keyFire) R.fire(round);
     R.step(round, dt);
     for (const e of R.takeEvents(round)) handle(e);
     if (now - hudAt > 100) { hudAt = now; hud(); }

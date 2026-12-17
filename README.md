@@ -165,8 +165,17 @@ Live at **https://jackfhebert.github.io/Sprinkle-farm-2/**, published from
   down at the edges and drop jelly beans; cotton candy clouds give cover
   and get nibbled away. Hit the Mothership for a power-up (triple spray,
   rapid fire, gumball bubble). Pop them all to win; lose if they land or
-  three beans splat you. Four levels, unlocked one by one (`?all`,
-  `?level=2&play`).
+  three beans splat you. Fifteen levels, unlocked one by one (`?all`,
+  `?level=2&play`, `?demo` for a robot player). Levels 5 to 10 get harder
+  (a jelly bean storm, two tough rows, fewer and nibbled clouds, a fleet
+  that starts low, motherships everywhere, the biggest fleet). Levels 11
+  to 15 are dreamy and strange, under a sky that slowly drifts through the
+  rainbow: Wavy Gravy (shots wiggle up in waves with rainbow trails and
+  bounce off the walls; the fleet sways), Mirror Mirror (the fleet glides
+  the opposite way to you, with a ghostly echo across a mirror line),
+  Kaleidoscope (a turning mandala of saucers), Lava Lamp (wobbly blobs
+  that split in two when popped, and sometimes merge) and Far Out (a
+  mandala of saucers that split, with wavy shots).
   On the farm, the Gumdrop UFO disaster asks "Pop the fleet?". Yes sends
   the UFO off the farm (dropping any crops it took) and opens Gumdrop
   Invaders over the farm, which waits, at that farm's level; "Not now"

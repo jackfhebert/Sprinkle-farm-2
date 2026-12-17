@@ -91,11 +91,11 @@ test('a loss (or leaving early) costs nothing and keeps the level', () => {
 
 test('the level tops out at the last one, and is saved', () => {
   let s = cropFarm();
-  for (let i = 0; i < 6; i++) s = G.finishInvaders(s, { won: true, stars: 2, level: G.invadersLevel(s) });
+  for (let i = 0; i < G.INVADERS_LEVELS + 2; i++) s = G.finishInvaders(s, { won: true, stars: 2, level: G.invadersLevel(s) });
   assert.equal(G.invadersLevel(s), G.INVADERS_LEVELS - 1);
   const back = deserialize(serialize(s, T0));
   assert.equal(G.invadersLevel(back), G.INVADERS_LEVELS - 1);
-  assert.equal(back.invaders.played, 6);
+  assert.equal(back.invaders.played, G.INVADERS_LEVELS + 2);
   assert.equal(back.invaders.offer, null);
   assert.equal(G.invadersLevel(deserialize(serialize(cropFarm(), T0))), 0);
 });

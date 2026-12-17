@@ -1,6 +1,10 @@
 // Gumdrop Invaders: drawing. A candy dusk sky over the farm: rows of little
 // gumdrop saucers, fluffy cotton candy clouds for cover, and the farmer with
 // a candy cane sprinkle blaster. The world (900 x 640) is scaled to fit.
+// The strange levels (11 to 15) are dreamy: the sky slowly shifts through
+// the rainbow round a turning swirly lollipop sun, shots leave rainbow
+// trails, a mirror level shows a ghostly echo, a mandala has petals, and lava
+// blobs wobble. Colours drift slowly: no flashing.
 // Style (PRD §8.0): palette colours only, light from the top-left, darker
 // outlines, soft shadows.
 import * as R from './round.js';
@@ -24,6 +28,40 @@ export const SAUCER_LOOK = {
 };
 const POWER_LOOK = { triple: CANDY.sky, rapid: CANDY.lemon, bubble: CANDY.bubblegum };
 const BEAN_COLORS = [CANDY.cherry, CANDY.lime, CANDY.grape, CANDY.tangerine, CANDY.lemon];
+/** The rainbow the dreamy levels drift through. */
+export const RAINBOW = [CANDY.cherry, CANDY.tangerine, CANDY.lemon, CANDY.lime, CANDY.sky, CANDY.grape, CANDY.bubblegum];
+/** A colour u of the way round the rainbow (wrapping, blended smoothly). */
+export function rainbow(u) {
+  const n = RAINBOW.length, x = ((u % n) + n) % n, i = Math.floor(x);
+  return mix(RAINBOW[i], RAINBOW[(i + 1) % n], x - i);
+}
+
+/** A wobbly lava lamp blob with a sleepy smile, size r, colour drifting with u. */
+export function drawLavaBlob(ctx, x, y, r, t, u, id = 0) {
+  const c = rainbow(u);
+  const pts = 20;
+  const path = () => {
+    ctx.beginPath();
+    for (let i = 0; i <= pts; i++) {
+      const a = (i / pts) * TAU;
+      const rr = r * (1 + 0.08 * Math.sin(a * 3 + t * 2 + id) + 0.05 * Math.sin(a * 2 - t * 1.3));
+      const px = x + Math.cos(a) * rr, py = y + Math.sin(a) * rr * 1.08;
+      if (i) ctx.lineTo(px, py); else ctx.moveTo(px, py);
+    }
+    ctx.closePath();
+  };
+  path();
+  const g = ctx.createRadialGradient(x - r * 0.4, y - r * 0.45, r * 0.1, x, y, r * 1.1);
+  g.addColorStop(0, mix(c, '#ffffff', 0.6));
+  g.addColorStop(0.6, c);
+  g.addColorStop(1, shade(c, 0.2));
+  ctx.fillStyle = g;
+  ctx.fill();
+  outline(ctx, c, 1.6);
+  gloss(ctx, x - r * 0.35, y - r * 0.4, r * 0.7, 0.6);
+  eyes(ctx, x, y - r * 0.1, r * 0.13, r * 0.09, t + id);
+  smile(ctx, x, y + r * 0.22, r * 0.12, false);
+}
 
 /**
  * A little gumdrop saucer at (x, y), radius r. frame flips with the march
@@ -162,6 +200,7 @@ export function createScene() {
   const view = { k: 1, ox: 0, oy: 0 };
   let farmerAction = 0;
   let hitTime = 0;
+  const trails = new Map(); // shot id -> recent points (rainbow trails)
 
   function confetti(x, y, n, colors, speed = 180) {
     for (let i = 0; i < n; i++) {
@@ -175,7 +214,7 @@ export function createScene() {
 
   return {
     view,
-    reset() { fx.length = 0; shake = 0; hitTime = 0; },
+    reset() { fx.length = 0; shake = 0; hitTime = 0; trails.clear(); },
     onEvent(e, s) {
       switch (e.type) {
         case 'fire': farmerAction = 1; fx.push({ kind: 'ring', x: e.x, y: e.y, life: 0, max: 0.2, color: CANDY.cream, r: 10 }); break;
@@ -193,6 +232,8 @@ export function createScene() {
           text(e.x, e.y + 20, `+${e.points}`, CANDY.lemon, 26);
           shake = 0.25;
           break;
+        case 'split': fx.push({ kind: 'ring', x: e.x, y: e.y, life: 0, max: 0.4, color: rainbow(e.x * 0.01), r: 34 }); break;
+        case 'merge': fx.push({ kind: 'ring', x: e.x, y: e.y, life: 0, max: 0.5, color: '#ffffff', r: 40 }); confetti(e.x, e.y, 10, RAINBOW, 90); break;
         case 'zap': confetti(e.x, e.y, 8, BEAN_COLORS, 110); break;
         case 'chomp': confetti(e.x, e.y, e.gone ? 8 : 4, [CANDY.bubblegum, CANDY.sky, '#ffffff'], 70); break;
         case 'beam': fx.push({ kind: 'beam', x: e.x, y: e.y, life: 0, max: 0.7, color: CANDY.lemon, r: 16 }); break;
@@ -234,7 +275,7 @@ export function createScene() {
       view.k = k;
       view.ox = (W - s.W * k) / 2;
       view.oy = H - R.WORLD_H * k - 6;
-      sky(ctx, W, H, t, view);
+      if (s.level.trippy) trippySky(ctx, W, H, t, view, s); else sky(ctx, W, H, t, view);
       ctx.save();
       const sh = shake > 0 ? shake * 14 : 0;
       ctx.translate(view.ox + (Math.random() - 0.5) * sh, view.oy + (Math.random() - 0.5) * sh);
@@ -256,16 +297,72 @@ export function createScene() {
         if (alive.length) sparkle(ctx, alive[0].x + 6, alive[0].y - 8, 4, t * 3 + shld.x, '#ffffff');
       }
       // The fleet.
+      const L = s.level;
+      if (L.mandala) petals(ctx, s, t);
+      if (L.lava) {
+        // The lowest the blobs go: a wavy line of light.
+        ctx.strokeStyle = rgba('#ffffff', 0.25);
+        ctx.lineWidth = 3;
+        ctx.setLineDash([4, 10]);
+        ctx.beginPath();
+        for (let x = 0; x <= s.W; x += 20) ctx.lineTo(x, s.fleet.floor + Math.sin(x * 0.02 + t) * 4);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+      if (L.mirror) {
+        // The mirror line, shimmering, and a ghostly echo of everything on the far side.
+        const g = ctx.createLinearGradient(0, 0, 0, R.GROUND);
+        g.addColorStop(0, rgba(rainbow(t * 0.3), 0));
+        g.addColorStop(0.5, rgba(rainbow(t * 0.3 + 2), 0.5));
+        g.addColorStop(1, rgba(rainbow(t * 0.3 + 4), 0));
+        ctx.strokeStyle = g;
+        ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.moveTo(s.W / 2, 0); ctx.lineTo(s.W / 2, R.GROUND); ctx.stroke();
+        ctx.save();
+        ctx.globalAlpha = 0.2;
+        for (const sc of s.saucers) {
+          if (!sc.alive) continue;
+          const p = R.saucerAt(s, sc);
+          drawSaucer(ctx, s.W - p.x, p.y, R.SAUCER_R, sc.kind, t, s.fleet.frame ^ 1);
+        }
+        farmer(ctx, { ...s.farmer, x: s.W - s.farmer.x, moving: -(s.farmer.moving || 0) }, t, 0, s);
+        ctx.restore();
+      }
       for (const sc of s.saucers) {
         if (!sc.alive) continue;
         const p = R.saucerAt(s, sc);
         const bob = Math.sin(t * 3 + sc.col * 0.7 + sc.row) * 1.5;
         const fl = flash[sc.id];
-        drawSaucer(ctx, p.x, p.y + bob, R.SAUCER_R, sc.kind, t, s.fleet.frame, { hit: fl ? 1 - fl * 2 : 0, hurt: s.level.tough && sc.row === 0 && sc.hp < 2 });
+        const r = R.saucerR(s, sc);
+        if (sc.free) { drawLavaBlob(ctx, p.x, p.y, r, t, t * 0.25 + sc.id * 0.9, sc.id); continue; }
+        if (L.trippy) {
+          // A soft glow, drifting through the rainbow.
+          ctx.fillStyle = rgba(rainbow(t * 0.4 + sc.id * 0.37), 0.28);
+          ctx.beginPath(); ctx.arc(p.x, p.y + bob, r * 1.45, 0, TAU); ctx.fill();
+        }
+        drawSaucer(ctx, p.x, p.y + bob, r, sc.kind, t, s.fleet.frame, { hit: fl ? 1 - fl * 2 : 0, hurt: sc.max === 2 && sc.hp < 2 });
       }
       if (s.mother) drawMother(ctx, s.mother.x, s.mother.y, 1, t);
       // Jelly beans and sprinkle shots.
       for (const b of s.bombs) bean(ctx, b.x, b.y, t, b.spin);
+      if (L.trippy) {
+        // Rainbow trails behind the shots.
+        for (const sh of s.shots) {
+          const tr = trails.get(sh.id) ?? [];
+          tr.push({ x: sh.x, y: sh.y });
+          if (tr.length > 18) tr.shift();
+          trails.set(sh.id, tr);
+        }
+        for (const id of trails.keys()) if (!s.shots.some((sh) => sh.id === id)) trails.delete(id);
+        ctx.lineCap = 'round';
+        for (const [id, tr] of trails) {
+          for (let i = 1; i < tr.length; i++) {
+            ctx.strokeStyle = rgba(rainbow(i * 0.45 + id), (i / tr.length) * 0.8);
+            ctx.lineWidth = 2 + (i / tr.length) * 5;
+            ctx.beginPath(); ctx.moveTo(tr[i - 1].x, tr[i - 1].y); ctx.lineTo(tr[i].x, tr[i].y); ctx.stroke();
+          }
+        }
+      }
       for (const sh of s.shots) shot(ctx, sh, t);
       for (const d of s.drops) drawPower(ctx, d.x, d.y, 10, d.kind, t);
       // The farmer.
@@ -332,6 +429,74 @@ function sky(ctx, W, H, t, view) {
   // The field runs right across the screen.
   ctx.fillStyle = EARTH.grass;
   ctx.fillRect(0, base, W, H - base);
+}
+
+/** A dreamy sky: slowly shifting rainbow colours, rings rolling out, and a swirly lollipop sun turning. */
+function trippySky(ctx, W, H, t, view, s) {
+  const u = t * 0.08;
+  const g = ctx.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, shade(rainbow(u + 5), 0.45));
+  g.addColorStop(0.5, rainbow(u + 6));
+  g.addColorStop(1, mix(rainbow(u + 1), '#ffffff', 0.4));
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, W, H);
+  // Soft rings rolling out from the middle of the sky.
+  const cx = view.ox + (s.W / 2) * view.k, cy = view.oy + 250 * view.k;
+  const far = Math.hypot(W, H);
+  for (let i = 0; i < 9; i++) {
+    const k = ((t * 0.05 + i / 9) % 1);
+    ctx.strokeStyle = rgba(rainbow(u * 3 + i), 0.12 * (1 - k));
+    ctx.lineWidth = 30 * view.k;
+    ctx.beginPath(); ctx.arc(cx, cy, k * far * 0.7, 0, TAU); ctx.stroke();
+  }
+  for (let i = 0; i < 50; i++) sparkle(ctx, hash(i, 3) * W, hash(i, 7) * H * 0.55, 1.5 + hash(i, 11) * 2.5, t * (1 + hash(i, 5)) + i, '#ffffff');
+  // A swirly lollipop sun, top-left, slowly turning.
+  const mx = Math.max(70, view.ox + 70), my = 110, mr = 40;
+  ctx.save();
+  ctx.translate(mx, my);
+  ctx.rotate(t * 0.4);
+  ball(ctx, 0, 0, mr, CANDY.cream, { glossy: false, line: 1.5 });
+  for (let arm = 0; arm < 4; arm++) {
+    ctx.strokeStyle = RAINBOW[(arm * 2) % RAINBOW.length];
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    for (let k = 0; k <= 30; k++) { const a = arm * (TAU / 4) + k * 0.2, r = (k / 30) * mr * 0.92; ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
+    ctx.stroke();
+  }
+  ctx.restore();
+  gloss(ctx, mx - 12, my - 14, 22, 0.5);
+  // Wavy candy hills.
+  const base = view.oy + R.GROUND * view.k;
+  for (const [amp, off, c] of [[30, t * 0.3, rainbow(u + 2)], [18, 2 - t * 0.2, rainbow(u + 4)]]) {
+    ctx.beginPath();
+    ctx.moveTo(0, base);
+    for (let x = 0; x <= W; x += 20) ctx.lineTo(x, base - 34 - amp + Math.sin(x * 0.006 + off) * amp + Math.sin(x * 0.017 + off) * amp * 0.3);
+    ctx.lineTo(W, H); ctx.lineTo(0, H); ctx.closePath();
+    ctx.fillStyle = mix(c, CANDY.grape, 0.3); ctx.fill();
+  }
+  ctx.fillStyle = EARTH.grass;
+  ctx.fillRect(0, base, W, H - base);
+}
+
+/** A mandala's petals behind its rings, turning with them. */
+function petals(ctx, s, t) {
+  const M = s.level.mandala;
+  M.rings.forEach((ring, i) => {
+    const r = R.ringRadius(s, i), n = ring[0];
+    ctx.strokeStyle = rgba('#ffffff', 0.18);
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(s.fleet.x, s.fleet.y, r, 0, TAU); ctx.stroke();
+    for (let k = 0; k < n; k++) {
+      const a = s.fleet.spin[i] + (k / n) * TAU + Math.PI / n;
+      ctx.save();
+      ctx.translate(s.fleet.x + Math.cos(a) * r * 0.75, s.fleet.y + Math.sin(a) * r * 0.75);
+      ctx.rotate(a);
+      ctx.fillStyle = rgba(rainbow(t * 0.3 + i * 2 + k * 0.5), 0.22);
+      ctx.beginPath(); ctx.ellipse(0, 0, r * 0.32, r * 0.1, 0, 0, TAU); ctx.fill();
+      ctx.restore();
+    }
+  });
+  ball(ctx, s.fleet.x, s.fleet.y, 14, rainbow(t * 0.3), { line: 1.2 });
 }
 
 /** The field the farmer runs along, with a row of crops behind. */
