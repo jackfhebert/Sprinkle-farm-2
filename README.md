@@ -415,6 +415,23 @@ Live at **https://jackfhebert.github.io/Sprinkle-farm-2/**, published from
   back). On the farm, the Sneezy Sugar Dragon asks "Fly it home?". Yes
   sends it off with the crops it sneezed away given back, and opens it over
   the farm at that farm's next level; a win pays 15 harvests per star.
+- **Gumball Tower** (`tower-lab.html`): a prototype ladder-climbing game.
+  The Giant Gumball's machine sits at the top of a candy tower, rolling
+  gumballs down the sloping planks. Walk with the arrows, climb ladders
+  with up and down, Space to jump the gumballs, and turn the crank at the
+  top to switch the machine off. A bonk sends you back to where you got
+  to (the stars count bonks); nothing ends the climb. Lollipop mallets
+  smash gumballs for a while (no climbing while you hold one). Levels add
+  broken ladders, taffy belts, lifts, bouncy gumballs, syrup and big and
+  little gumballs. Five rule-bending levels: Ladder Maker (no ladders: click
+  to build them, and the gumballs use them too), Upside Down (a star flips
+  you under the planks; fall upwards off their ends), You Are the Gumball
+  (roll down to the jar three times without bonking the climbers), Melting
+  Tower (the floors melt into cotton candy cloud below you) and Inside the
+  Machine (hop up ledges of gumballs inside the glass globe). On the farm,
+  the Giant Gumball asks "Climb the tower?". Yes sends it rolling off with
+  the crops it squashed given back, and opens it over the farm at that
+  farm's next level; a win pays 15 harvests per star.
 - **The Big Table** (`strike-lab.html`): helper strikes, as a haggle,
   Monkey Island style. Pick what to say from a short list of lines (never
   more than 4; some open a smaller list, and you can tap a helper to talk to
@@ -578,6 +595,7 @@ soda-lab.html        Fizz Pop (a bubble shooter; the farm opens it too)
 maze-lab.html        Mouse Maze (a maze chase; the farm opens it too)
 pipe-lab.html        Cocoa Pipes (pipe connecting; the farm opens it too)
 dragon-lab.html      Achoo Flight (a side-scrolling flyer; the farm opens it too)
+tower-lab.html       Gumball Tower (a ladder climber; the farm opens it too)
 js/version.js        APP_VERSION, shown on screen
 js/analytics.js      counting plays with GoatCounter (no cookies, no names or
                      saves: page views, devices, bonus games started/won)

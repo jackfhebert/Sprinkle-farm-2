@@ -19,7 +19,7 @@
 // in so tests can control time and chance. Things the UI should react to
 // (sounds, effects) are queued in `state.events`.
 import { ISLANDS, newFarm, grow, currentIsland, progressOf, setLayout, CLASSIC_ISLANDS } from '../farmgrowth.js';
-import { disasterTick, newDisasters, shooPirates, shooUfo, shooAnts, shooRobot, friendlyRobot, shooDino, shooBlob, shooFlood, shooCaterpillars, shooHail, shooQuake, shooSnail, shooVolcano, shooMice, shooBlizzard, shooSneezer } from './disasters.js';
+import { disasterTick, newDisasters, shooPirates, shooUfo, shooAnts, shooRobot, friendlyRobot, shooDino, shooBlob, shooFlood, shooCaterpillars, shooHail, shooQuake, shooSnail, shooVolcano, shooMice, shooBlizzard, shooSneezer, shooGumball } from './disasters.js';
 import { moflinNear, moveMoflins, MOFLIN_MULT } from './moflins.js';
 export * from './moflins.js';
 import { newFactory, offerHarvest, factoryTick } from './factory.js';
@@ -192,6 +192,7 @@ export function newGame() {
     maze: newMaze(), // Mouse Maze (maze chase), offered by the Candy Mice (see "Mouse Maze" below)
     pipes: newPipes(), // Cocoa Pipes (pipe connecting), offered by the Sprinkle Blizzard (see "Cocoa Pipes" below)
     dragon: newDragon(), // Achoo Flight (a side-scrolling flyer), offered by the Sneezy Sugar Dragon (see "Achoo Flight" below)
+    tower: newTower(), // Gumball Tower (a ladder climber), offered by the Giant Gumball (see "Gumball Tower" below)
     crawl: newCrawl(), // Caterpillar Crawl (a snake game), offered by the Hungry Caterpillars (see "Caterpillar Crawl" below)
     choc: newChoc(), // Choc Drop (catch the chocolate), offered by the Chocolate Flood (see "Choc Drop" below)
     rescue: newRescue(), // Robot Rescue (card programming), offered by the Gingerbread Robot (see "Robot Rescue" below)
@@ -2136,5 +2137,61 @@ export function finishDragon(s, result) {
     dragon: { ...d, offer: null, playing: null, played: (d.played ?? 0) + 1, level: next },
     disasters: { ...s.disasters, beaten },
     events: [...s.events, { type: 'dragonReward', gold, won, stars: won ? Math.max(1, Math.min(3, result?.stars || 1)) : 0 }],
+  };
+}
+
+// ---- Gumball Tower --------------------------------------------------------------------------------
+// When the Giant Gumball rolls in, a card offers Gumball Tower
+// (tower-lab.html: climb a candy tower past rolling gumballs and turn the
+// crank on the gumball machine, in a frame over the farm, which waits). Yes
+// sends it rolling off and gives back the crops it squashed; Not now leaves
+// it to tap as usual. A win pays gold by stars (bonks), counts as beating
+// the gumball, and opens the next level; leaving costs nothing.
+
+/** How many levels Gumball Tower has. */
+export const TOWER_LEVELS = 15;
+/** Reward: this many harvests of your current crop per star (1 to 3 for a win). */
+export const TOWER_PER_STAR = 15;
+
+export function newTower() {
+  return { played: 0, level: 0, offer: null };
+}
+
+/** The level this farm plays next: the first it hasn't finished yet (the last, once all are). */
+export const towerLevel = (s) => Math.max(0, Math.min(TOWER_LEVELS - 1, s.tower?.level ?? 0));
+
+export function acceptTower(s, now) {
+  const offer = s.tower?.offer;
+  if (!offer) return s;
+  const s2 = shooGumball(s, now);
+  return { ...s2, tower: { ...(s2.tower ?? newTower()), offer: null, playing: { island: offer.island, at: now } } };
+}
+
+export function declineTower(s) {
+  if (!s.tower?.offer) return s;
+  return { ...s, tower: { ...s.tower, offer: null } };
+}
+
+/** Gold for a Gumball Tower win: scales with the farm (your current crop and Plow). */
+export function towerReward(s, { won = false, stars = 0 } = {}) {
+  if (!won) return 0;
+  const n = Math.max(1, Math.min(3, Math.floor(stars) || 1));
+  return Math.round(harvestValue(activeCrop(s), s.plowLevel) * TOWER_PER_STAR * n);
+}
+
+/** Back from Gumball Tower. result: { won, stars, bonks, level }. */
+export function finishTower(s, result) {
+  const d = s.tower ?? newTower();
+  const won = result?.won === true;
+  const gold = towerReward(s, result ?? {});
+  const level = towerLevel(s);
+  const next = won && (result?.level ?? level) >= level ? Math.min(TOWER_LEVELS - 1, level + 1) : level;
+  const beaten = won ? { ...s.disasters.beaten, gumball: (s.disasters.beaten.gumball || 0) + 1 } : s.disasters.beaten;
+  return {
+    ...s,
+    gold: s.gold + gold,
+    tower: { ...d, offer: null, playing: null, played: (d.played ?? 0) + 1, level: next },
+    disasters: { ...s.disasters, beaten },
+    events: [...s.events, { type: 'towerReward', gold, won, stars: won ? Math.max(1, Math.min(3, result?.stars || 1)) : 0 }],
   };
 }

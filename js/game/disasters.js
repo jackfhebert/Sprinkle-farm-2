@@ -208,7 +208,13 @@ export function startDisaster(s, kind, now, rng = Math.random) {
     dragon = { ...(s.dragon ?? { played: 0, level: 0 }), offer: { island } };
     events.push({ type: 'dragon', island });
   }
-  return { ...s, tiles, events, disasters, disaster, cannons, invaders, ants, rescue, dash, gum, choc, crawl, bounce, blocks, cross, soda, maze, pipes, dragon };
+  // The Giant Gumball: climb its machine's tower and switch it off instead (Gumball Tower, tower-lab.html).
+  let tower = s.tower;
+  if (kind === 'gumball') {
+    tower = { ...(s.tower ?? { played: 0, level: 0 }), offer: { island } };
+    events.push({ type: 'tower', island });
+  }
+  return { ...s, tiles, events, disasters, disaster, cannons, invaders, ants, rescue, dash, gum, choc, crawl, bounce, blocks, cross, soda, maze, pipes, dragon, tower };
 }
 
 /**
@@ -316,8 +322,20 @@ export function shooBlizzard(s) {
  * here: Achoo Flight pays its own), and the crops it sneezed away come back.
  */
 export function shooSneezer(s, now) {
+  return shooGiant(s, now, 'sneezer');
+}
+
+/**
+ * Yes, climb the tower: the Giant Gumball rolls off (no banner, no bonus
+ * here: Gumball Tower pays its own), and the crops it squashed come back.
+ */
+export function shooGumball(s, now) {
+  return shooGiant(s, now, 'gumball');
+}
+
+function shooGiant(s, now, kind) {
   const d = s.disaster;
-  if (d?.kind !== 'sneezer') return s;
+  if (d?.kind !== kind) return s;
   const { tiles } = giveBack(s, { ...d, taken: (d.held ?? []).map((cropType) => ({ cropType, golden: false })) }, now, false);
   return { ...s, tiles, disaster: null };
 }
@@ -427,6 +445,7 @@ function endDisaster(s, beaten, extra = {}) {
     maze: d.kind === 'mice' && s.maze?.offer ? { ...s.maze, offer: null } : s.maze,
     pipes: d.kind === 'blizzard' && s.pipes?.offer ? { ...s.pipes, offer: null } : s.pipes,
     dragon: d.kind === 'sneezer' && s.dragon?.offer ? { ...s.dragon, offer: null } : s.dragon,
+    tower: d.kind === 'gumball' && s.tower?.offer ? { ...s.tower, offer: null } : s.tower,
     disasters: { ...s.disasters, beaten: beatenCounts },
     events: [...s.events, { type: 'disasterOver', kind: d.kind, beaten, ...spotOf(d), ...extra }],
   };
