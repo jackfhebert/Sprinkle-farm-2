@@ -604,6 +604,7 @@ request.
 
 ```
 index.html           landing page
+games.html           mini game picker (linked from the landing page; list in js/gamelist.js)
 robots.txt, sitemap.xml  for search engines (sprinkle.farm)
 play.html            the game
 v1.html              the original v1, rebuilt
