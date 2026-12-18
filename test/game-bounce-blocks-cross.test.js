@@ -10,6 +10,7 @@ import { LEVELS as MAZE } from '../js/mazelab/round.js';
 import { LEVELS as PIPES } from '../js/pipelab/round.js';
 import { LEVELS as DRAGON } from '../js/dragonlab/round.js';
 import { LEVELS as TOWER } from '../js/towerlab/round.js';
+import { LEVELS as SONG } from '../js/songlab/round.js';
 import { LEVELS as WHACK } from '../js/whacklab/round.js';
 
 const T0 = new Date(2026, 0, 5, 9).getTime();
@@ -32,6 +33,7 @@ const GAMES = [
   { name: 'Cocoa Pipes', key: 'pipes', kind: 'blizzard', N: G.PIPES_LEVELS, levels: PIPES, PER: G.PIPES_PER_STAR, accept: G.acceptPipes, decline: G.declinePipes, finish: G.finishPipes, level: G.pipesLevel },
   { name: 'Achoo Flight', key: 'dragon', kind: 'sneezer', N: G.DRAGON_LEVELS, levels: DRAGON, PER: G.DRAGON_PER_STAR, accept: G.acceptDragon, decline: G.declineDragon, finish: G.finishDragon, level: G.dragonLevel },
   { name: 'Gumball Tower', key: 'tower', kind: 'gumball', N: G.TOWER_LEVELS, levels: TOWER, PER: G.TOWER_PER_STAR, accept: G.acceptTower, decline: G.declineTower, finish: G.finishTower, level: G.towerLevel },
+  { name: 'Storm Song', key: 'song', kind: 'storm', N: G.SONG_LEVELS, levels: SONG, PER: G.SONG_PER_STAR, accept: G.acceptSong, decline: G.declineSong, finish: G.finishSong, level: G.songLevel },
   { name: 'Piñata Bop', key: 'whack', kind: 'pinata', N: G.WHACK_LEVELS, levels: WHACK, PER: G.WHACK_PER_STAR, accept: G.acceptWhack, decline: G.declineWhack, finish: G.finishWhack, level: G.whackLevel },
 ];
 
@@ -130,4 +132,10 @@ test('yes to the runaway piñata gives back the crops it bumped', () => {
   const a = G.acceptWhack(s, T0 + n * 100);
   assert.equal(a.disaster, null);
   assert.equal(crops(a), crops(s) + held);
+});
+test('yes to the storm sends it off: no more zaps', () => {
+  const s = G.startDisaster(cropFarm(), 'storm', T0, () => 0.5);
+  const a = G.acceptSong(s, T0 + 100);
+  assert.equal(a.disaster, null);
+  assert.equal(a.song.playing.island, s.song.offer.island);
 });

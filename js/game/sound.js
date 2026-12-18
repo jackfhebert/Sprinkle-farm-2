@@ -240,7 +240,13 @@ export function createSound() {
     // step (low and soft), and the mothership's wobbly hum.
     pew: () => tone(1500, { dur: 0.12, type: 'square', vol: 0.07, slide: 0.35 }),
     step: () => tone(stepNote = stepNote === 98 ? 87 : stepNote === 87 ? 78 : stepNote === 78 ? 73 : 98, { dur: 0.09, type: 'triangle', vol: 0.32 }),
-    ufo: () => [0, 1, 2, 3].forEach((i) => tone(i % 2 ? 660 : 520, { at: i * 0.12, dur: 0.12, type: 'sine', vol: 0.12 })),
+    ufo: () => [0, 1, 2, 3].forEach((i) => tone(i % 2 ? 660 : 520, { at: i * 0.12, dur: 0.12, type: 'sine', vol: 0.12 })),    // Storm Song (song lab): each cloud sings one note of a pentatonic scale
+    // (no two notes clash, whatever order they come in): a soft triangle
+    // with a quiet octave above, like a music box.
+    ...Object.fromEntries([523, 587, 659, 784, 880, 1046, 1175, 1318, 1568].map((f, i) => [`note${i}`, () => {
+      tone(f, { dur: 0.45, type: 'triangle', vol: 0.28 });
+      tone(f * 2, { dur: 0.25, type: 'sine', vol: 0.05 });
+    }])),
   };
 
   function play(name) {

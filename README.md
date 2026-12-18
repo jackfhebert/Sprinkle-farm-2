@@ -448,6 +448,21 @@ Live at **https://jackfhebert.github.io/Sprinkle-farm-2/**, published from
   the farm, the Runaway Piñata asks "Bop them?". Yes sends it off with the
   crops it bumped given back, and opens it over the farm at that farm's
   next level; a win pays 15 harvests per star.
+- **Storm Song** (`song-lab.html`): a prototype copy-the-tune game. The
+  Lollipop Lightning Storm's clouds each sing their own note in their own
+  colour. The storm sings a tune, lighting its clouds one by one; click
+  them in the same order (or press 1-8) and the tune grows a note, until
+  the song is long enough and the clouds turn into happy rain clouds under
+  a rainbow. A wrong note just has the storm sing it again; the stars
+  count wrong notes. Levels add clouds, speed, drifting clouds, a quiet
+  storm that only lights up, and a long song. Five rule-bending levels:
+  Backwards (last note first), Duet (you start; take turns adding a note
+  each), Mirror Sky (click the cloud across the mirror), Sky Drawing (the
+  tune draws a star in lightning round a ring of clouds; drag to draw it
+  back) and Two at Once (two clouds sing together; click both). On the
+  farm, the storm asks "Sing with it?". Yes sends it floating off (no more
+  zaps) and opens it over the farm at that farm's next level; a win pays
+  15 harvests per star.
 - **The Big Table** (`strike-lab.html`): helper strikes, as a haggle,
   Monkey Island style. Pick what to say from a short list of lines (never
   more than 4; some open a smaller list, and you can tap a helper to talk to
@@ -613,6 +628,7 @@ pipe-lab.html        Cocoa Pipes (pipe connecting; the farm opens it too)
 dragon-lab.html      Achoo Flight (a side-scrolling flyer; the farm opens it too)
 tower-lab.html       Gumball Tower (a ladder climber; the farm opens it too)
 whack-lab.html       Piñata Bop (whack-a-mole; the farm opens it too)
+song-lab.html        Storm Song (copy the tune; the farm opens it too)
 js/version.js        APP_VERSION, shown on screen
 js/analytics.js      counting plays with GoatCounter (no cookies, no names or
                      saves: page views, devices, bonus games started/won)

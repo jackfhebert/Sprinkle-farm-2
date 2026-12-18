@@ -22,6 +22,7 @@ import { drawMouse, drawKitten, drawCheese } from '../mazelab/scene.js';
 import { drawKettle, drawPipe, drawFrozen } from '../pipelab/scene.js';
 import { drawDragon } from '../dragonlab/scene.js';
 import { drawMachine, drawGumball, drawMallet, GUM } from '../towerlab/scene.js';
+import { drawSingCloud, NOTE_COLORS } from '../songlab/scene.js';
 import { drawPinata } from '../whacklab/scene.js';
 import { walkTo } from './farmer.js';
 import { fmt } from './format.js';
@@ -184,7 +185,7 @@ factoryPanel.refresh();
 let readyCount = 0;
 let tickN = 0;
 setInterval(() => {
-  if (document.hidden || roundupOpen || strikeOpen || lightsOpen || cannonsOpen || invadersOpen || antsOpen || rescueOpen || dashOpen || gumOpen || chocOpen || crawlOpen || bounceOpen || blocksOpen || crossOpen || sodaOpen || mazeOpen || pipesOpen || dragonOpen || towerOpen || whackOpen) return; // the farm waits while a bonus game is open over it
+  if (document.hidden || roundupOpen || strikeOpen || lightsOpen || cannonsOpen || invadersOpen || antsOpen || rescueOpen || dashOpen || gumOpen || chocOpen || crawlOpen || bounceOpen || blocksOpen || crossOpen || sodaOpen || mazeOpen || pipesOpen || dragonOpen || towerOpen || whackOpen || songOpen) return; // the farm waits while a bonus game is open over it
   set(G.tick(game, Date.now()));
   factoryPanel.ticked();
   // A tiny twinkle when crops become ready (rate-limited in the sound module).
@@ -355,6 +356,18 @@ function handleEvent(e) {
       break;
     case 'tower':
       showTowerOffer(e.island);
+      break;
+    case 'song':
+      showSongOffer(e.island);
+      break;
+    case 'songReward':
+      if (e.won) {
+        showBanner(e.stars === 3 ? 'Not one wrong note!' : 'The storm sang happily!', `${'★'.repeat(e.stars)} · +${fmt(e.gold)} gold`);
+        burstConfetti(ui.confetti, W, H, now, reduced ? 40 : 120);
+        sound.play('fanfare');
+      } else {
+        showBanner('The storm floated off on its own', 'Nothing lost. Try again next time!');
+      }
       break;
     case 'whack':
       showWhackOffer(e.island);
@@ -571,6 +584,7 @@ function handleEvent(e) {
       if (e.kind === 'blizzard') hidePipesOffer();
       if (e.kind === 'sneezer') hideDragonOffer();
       if (e.kind === 'gumball') hideTowerOffer();
+      if (e.kind === 'storm') hideSongOffer();
       if (e.kind === 'pinata') hideWhackOffer();
       const name = G.DISASTER_NAMES[e.kind];
       if (e.beaten) {
@@ -1590,6 +1604,61 @@ function answerTower(yes) {
 $('towerYes').onclick = () => answerTower(true);
 $('towerNo').onclick = () => answerTower(false);
 
+// ---- Storm Song ---------------------------------------------------------------------------------
+// When the Lollipop Lightning Storm rolls in, a card offers to sing
+// along with its clouds (Storm Song, in a frame over the farm, which
+// waits). "Not now" leaves it to tap; the card goes when it does.
+
+let songOpen = false;
+let songTimer = 0;
+
+function showSongOffer(island) {
+  const name = ISLANDS[island]?.shape.name ?? 'your';
+  $('songSub').textContent = `A Lollipop Lightning Storm on ${name} island! Its clouds want to sing. Sing their song back?`;
+  $('songOffer').hidden = false;
+  $('songOffer').dataset.island = name;
+  const art = $('songArt').getContext('2d');
+  if (art) {
+    art.clearRect(0, 0, 168, 120);
+    drawSingCloud(art, 40, 78, 34, NOTE_COLORS[0], { t: 0 });
+    drawSingCloud(art, 128, 72, 34, NOTE_COLORS[5], { t: 1 });
+    drawSingCloud(art, 84, 54, 38, NOTE_COLORS[2], { glow: 0.8, t: 2 });
+  }
+  let nudges = 0;
+  clearInterval(songTimer);
+  songTimer = setInterval(() => {
+    const card = $('songOffer');
+    if (card.hidden) return clearInterval(songTimer);
+    card.classList.remove('nudge');
+    void card.offsetWidth;
+    card.classList.add('nudge');
+    if (nudges++ < NUDGE_YIPS) sound.play('tick');
+  }, NUDGE_MS);
+}
+
+function hideSongOffer() {
+  clearInterval(songTimer);
+  $('songOffer').hidden = true;
+}
+
+function answerSong(yes) {
+  const card = $('songOffer');
+  if (card.hidden) return;
+  hideSongOffer();
+  if (!yes || !game.song?.offer) return set(G.declineSong(game));
+  set(G.acceptSong(game, Date.now()));
+  persist();
+  songOpen = true;
+  rFrame.title = 'Storm Song';
+  rFrame.style.background = '#b48cff';
+  rFrame.src = `song-lab.html?embed=1&level=${G.songLevel(game)}&island=${encodeURIComponent(card.dataset.island)}`;
+  gameOpened('song');
+  rFrame.hidden = false;
+  rFrame.focus();
+}
+$('songYes').onclick = () => answerSong(true);
+$('songNo').onclick = () => answerSong(false);
+
 // ---- Piñata Bop ---------------------------------------------------------------------------------
 // When the Runaway Piñata hops in, a card offers to bop the little
 // piñatas popping up out of the garden (Piñata Bop, in a frame over the
@@ -1708,7 +1777,7 @@ let strikeOpen = false;
 
 function showStrike() {
   const n = G.striking(game).length;
-  if (!$('roundupOffer').hidden || !$('lightsOffer').hidden || !$('cannonsOffer').hidden || !$('invadersOffer').hidden || !$('antsOffer').hidden || !$('rescueOffer').hidden || !$('dashOffer').hidden || !$('gumOffer').hidden || !$('chocOffer').hidden || !$('crawlOffer').hidden || !$('bounceOffer').hidden || !$('blocksOffer').hidden || !$('crossOffer').hidden || !$('sodaOffer').hidden || !$('mazeOffer').hidden || !$('pipesOffer').hidden || !$('dragonOffer').hidden || !$('towerOffer').hidden || !$('whackOffer').hidden || strikeOpen || roundupOpen || lightsOpen || cannonsOpen || invadersOpen || antsOpen || rescueOpen || dashOpen || gumOpen || chocOpen || crawlOpen || bounceOpen || blocksOpen || crossOpen || sodaOpen || mazeOpen || pipesOpen || dragonOpen || towerOpen || whackOpen) return; // the badge will do
+  if (!$('roundupOffer').hidden || !$('lightsOffer').hidden || !$('cannonsOffer').hidden || !$('invadersOffer').hidden || !$('antsOffer').hidden || !$('rescueOffer').hidden || !$('dashOffer').hidden || !$('gumOffer').hidden || !$('chocOffer').hidden || !$('crawlOffer').hidden || !$('bounceOffer').hidden || !$('blocksOffer').hidden || !$('crossOffer').hidden || !$('sodaOffer').hidden || !$('mazeOffer').hidden || !$('pipesOffer').hidden || !$('dragonOffer').hidden || !$('towerOffer').hidden || !$('whackOffer').hidden || !$('songOffer').hidden || strikeOpen || roundupOpen || lightsOpen || cannonsOpen || invadersOpen || antsOpen || rescueOpen || dashOpen || gumOpen || chocOpen || crawlOpen || bounceOpen || blocksOpen || crossOpen || sodaOpen || mazeOpen || pipesOpen || dragonOpen || towerOpen || whackOpen || songOpen) return; // the badge will do
   $('strikeSub').textContent = `${n} helpers put down their tools. They want to talk!`;
   $('strikeOffer').hidden = false;
   const art = $('strikeArt').getContext('2d');
@@ -1722,7 +1791,7 @@ function showStrike() {
 function openTable() {
   $('strikeOffer').hidden = true;
   renderHud();
-  if (!G.striking(game).length || roundupOpen || strikeOpen || lightsOpen || cannonsOpen || invadersOpen || antsOpen || rescueOpen || dashOpen || gumOpen || chocOpen || crawlOpen || bounceOpen || blocksOpen || crossOpen || sodaOpen || mazeOpen || pipesOpen || dragonOpen || towerOpen || whackOpen) return;
+  if (!G.striking(game).length || roundupOpen || strikeOpen || lightsOpen || cannonsOpen || invadersOpen || antsOpen || rescueOpen || dashOpen || gumOpen || chocOpen || crawlOpen || bounceOpen || blocksOpen || crossOpen || sodaOpen || mazeOpen || pipesOpen || dragonOpen || towerOpen || whackOpen || songOpen) return;
   persist();
   strikeOpen = true;
   rFrame.title = 'The Big Table';
@@ -1772,6 +1841,12 @@ window.addEventListener('message', (e) => {
     whackOpen = false;
     closeFrame();
     set(G.finishWhack(game, e.data));
+    return;
+  }
+  if (songOpen && e.data?.type === 'song-done') {
+    songOpen = false;
+    closeFrame();
+    set(G.finishSong(game, e.data));
     return;
   }
   if (towerOpen && e.data?.type === 'tower-done') {
