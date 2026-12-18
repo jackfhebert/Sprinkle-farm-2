@@ -20,6 +20,7 @@ import { drawCrossSnail, drawVeg } from '../crosslab/scene.js';
 import { drawBubble, drawVolcano } from '../sodalab/scene.js';
 import { drawMouse, drawKitten, drawCheese } from '../mazelab/scene.js';
 import { drawKettle, drawPipe, drawFrozen } from '../pipelab/scene.js';
+import { drawDragon } from '../dragonlab/scene.js';
 import { walkTo } from './farmer.js';
 import { fmt } from './format.js';
 import { ISLANDS } from '../farmgrowth.js';
@@ -181,7 +182,7 @@ factoryPanel.refresh();
 let readyCount = 0;
 let tickN = 0;
 setInterval(() => {
-  if (document.hidden || roundupOpen || strikeOpen || lightsOpen || cannonsOpen || invadersOpen || antsOpen || rescueOpen || dashOpen || gumOpen || chocOpen || crawlOpen || bounceOpen || blocksOpen || crossOpen || sodaOpen || mazeOpen || pipesOpen) return; // the farm waits while a bonus game is open over it
+  if (document.hidden || roundupOpen || strikeOpen || lightsOpen || cannonsOpen || invadersOpen || antsOpen || rescueOpen || dashOpen || gumOpen || chocOpen || crawlOpen || bounceOpen || blocksOpen || crossOpen || sodaOpen || mazeOpen || pipesOpen || dragonOpen) return; // the farm waits while a bonus game is open over it
   set(G.tick(game, Date.now()));
   factoryPanel.ticked();
   // A tiny twinkle when crops become ready (rate-limited in the sound module).
@@ -346,6 +347,18 @@ function handleEvent(e) {
       break;
     case 'pipes':
       showPipesOffer(e.island);
+      break;
+    case 'dragon':
+      showDragonOffer(e.island);
+      break;
+    case 'dragonReward':
+      if (e.won) {
+        showBanner(e.stars === 3 ? 'Home without a bump!' : 'The dragon got home!', `${'★'.repeat(e.stars)} · +${fmt(e.gold)} gold`);
+        burstConfetti(ui.confetti, W, H, now, reduced ? 40 : 120);
+        sound.play('fanfare');
+      } else {
+        showBanner('The dragon flew off on its own', 'Nothing lost. Try again next time!');
+      }
       break;
     case 'pipesReward':
       if (e.won) {
@@ -530,6 +543,7 @@ function handleEvent(e) {
       if (e.kind === 'volcano') hideSodaOffer();
       if (e.kind === 'mice') hideMazeOffer();
       if (e.kind === 'blizzard') hidePipesOffer();
+      if (e.kind === 'sneezer') hideDragonOffer();
       const name = G.DISASTER_NAMES[e.kind];
       if (e.beaten) {
         const sub = {
@@ -1440,6 +1454,59 @@ function answerPipes(yes) {
 $('pipesYes').onclick = () => answerPipes(true);
 $('pipesNo').onclick = () => answerPipes(false);
 
+// ---- Achoo Flight -------------------------------------------------------------------------------
+// When the Sneezy Sugar Dragon stomps in, a card offers to fly it home
+// (Achoo Flight, in a frame over the farm, which waits). "Not now" leaves
+// it to tap with tissues; the card goes when it does.
+
+let dragonOpen = false;
+let dragonTimer = 0;
+
+function showDragonOffer(island) {
+  const name = ISLANDS[island]?.shape.name ?? 'your';
+  $('dragonSub').textContent = `A Sneezy Sugar Dragon on ${name} island! Fly it home through the candy sky?`;
+  $('dragonOffer').hidden = false;
+  $('dragonOffer').dataset.island = name;
+  const art = $('dragonArt').getContext('2d');
+  if (art) {
+    art.clearRect(0, 0, 168, 120);
+    drawDragon(art, 88, 64, 40, 0.3, { flapping: true, sneezy: true });
+  }
+  let nudges = 0;
+  clearInterval(dragonTimer);
+  dragonTimer = setInterval(() => {
+    const card = $('dragonOffer');
+    if (card.hidden) return clearInterval(dragonTimer);
+    card.classList.remove('nudge');
+    void card.offsetWidth;
+    card.classList.add('nudge');
+    if (nudges++ < NUDGE_YIPS) sound.play('tick');
+  }, NUDGE_MS);
+}
+
+function hideDragonOffer() {
+  clearInterval(dragonTimer);
+  $('dragonOffer').hidden = true;
+}
+
+function answerDragon(yes) {
+  const card = $('dragonOffer');
+  if (card.hidden) return;
+  hideDragonOffer();
+  if (!yes || !game.dragon?.offer) return set(G.declineDragon(game));
+  set(G.acceptDragon(game, Date.now()));
+  persist();
+  dragonOpen = true;
+  rFrame.title = 'Achoo Flight';
+  rFrame.style.background = '#7cc6ff';
+  rFrame.src = `dragon-lab.html?embed=1&level=${G.dragonLevel(game)}&island=${encodeURIComponent(card.dataset.island)}`;
+  gameOpened('dragon');
+  rFrame.hidden = false;
+  rFrame.focus();
+}
+$('dragonYes').onclick = () => answerDragon(true);
+$('dragonNo').onclick = () => answerDragon(false);
+
 // ---- Caterpillar Crawl --------------------------------------------------------------------------
 // When Hungry Caterpillars turn up, a card offers to steer one to the
 // leaves (Caterpillar Crawl, in a frame over the farm, which waits). "Not
@@ -1504,7 +1571,7 @@ let strikeOpen = false;
 
 function showStrike() {
   const n = G.striking(game).length;
-  if (!$('roundupOffer').hidden || !$('lightsOffer').hidden || !$('cannonsOffer').hidden || !$('invadersOffer').hidden || !$('antsOffer').hidden || !$('rescueOffer').hidden || !$('dashOffer').hidden || !$('gumOffer').hidden || !$('chocOffer').hidden || !$('crawlOffer').hidden || !$('bounceOffer').hidden || !$('blocksOffer').hidden || !$('crossOffer').hidden || !$('sodaOffer').hidden || !$('mazeOffer').hidden || !$('pipesOffer').hidden || strikeOpen || roundupOpen || lightsOpen || cannonsOpen || invadersOpen || antsOpen || rescueOpen || dashOpen || gumOpen || chocOpen || crawlOpen || bounceOpen || blocksOpen || crossOpen || sodaOpen || mazeOpen || pipesOpen) return; // the badge will do
+  if (!$('roundupOffer').hidden || !$('lightsOffer').hidden || !$('cannonsOffer').hidden || !$('invadersOffer').hidden || !$('antsOffer').hidden || !$('rescueOffer').hidden || !$('dashOffer').hidden || !$('gumOffer').hidden || !$('chocOffer').hidden || !$('crawlOffer').hidden || !$('bounceOffer').hidden || !$('blocksOffer').hidden || !$('crossOffer').hidden || !$('sodaOffer').hidden || !$('mazeOffer').hidden || !$('pipesOffer').hidden || !$('dragonOffer').hidden || strikeOpen || roundupOpen || lightsOpen || cannonsOpen || invadersOpen || antsOpen || rescueOpen || dashOpen || gumOpen || chocOpen || crawlOpen || bounceOpen || blocksOpen || crossOpen || sodaOpen || mazeOpen || pipesOpen || dragonOpen) return; // the badge will do
   $('strikeSub').textContent = `${n} helpers put down their tools. They want to talk!`;
   $('strikeOffer').hidden = false;
   const art = $('strikeArt').getContext('2d');
@@ -1518,7 +1585,7 @@ function showStrike() {
 function openTable() {
   $('strikeOffer').hidden = true;
   renderHud();
-  if (!G.striking(game).length || roundupOpen || strikeOpen || lightsOpen || cannonsOpen || invadersOpen || antsOpen || rescueOpen || dashOpen || gumOpen || chocOpen || crawlOpen || bounceOpen || blocksOpen || crossOpen || sodaOpen || mazeOpen || pipesOpen) return;
+  if (!G.striking(game).length || roundupOpen || strikeOpen || lightsOpen || cannonsOpen || invadersOpen || antsOpen || rescueOpen || dashOpen || gumOpen || chocOpen || crawlOpen || bounceOpen || blocksOpen || crossOpen || sodaOpen || mazeOpen || pipesOpen || dragonOpen) return;
   persist();
   strikeOpen = true;
   rFrame.title = 'The Big Table';
@@ -1562,6 +1629,12 @@ window.addEventListener('message', (e) => {
     bounceOpen = false;
     closeFrame();
     set(G.finishBounce(game, e.data));
+    return;
+  }
+  if (dragonOpen && e.data?.type === 'dragon-done') {
+    dragonOpen = false;
+    closeFrame();
+    set(G.finishDragon(game, e.data));
     return;
   }
   if (pipesOpen && e.data?.type === 'pipes-done') {

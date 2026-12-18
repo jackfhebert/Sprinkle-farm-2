@@ -401,6 +401,20 @@ Live at **https://jackfhebert.github.io/Sprinkle-farm-2/**, published from
   rainbow snow globe. On the farm, the Sprinkle Blizzard asks "Warm them
   up?". Yes stops the blizzard and melts its snow, and opens it over the
   farm at that farm's next level; a win pays 15 harvests per star.
+- **Achoo Flight** (`dragon-lab.html`): a prototype side-scrolling flyer.
+  Fly the Sneezy Sugar Dragon home through the candy sky: hold (mouse,
+  Space or a finger) to flap up, let go to glide down. Bumping a cloud is
+  just an oof (the stars count bumps); nothing ends the flight. Pepper
+  flowers give sneezes that smash rock-candy rocks (right click or X).
+  Levels add a canyon, wind, gumdrop gates, a dark night, soda bubbles and
+  zappy thunderclouds. Five rule-bending levels: Flap Time (time only moves
+  while you hold), Tiny Planet (round and round a little world, blooming
+  every flower), You Are the Wind (the dragon flies itself; click to puff
+  it along), Two Skies (one dragon in two skies at once) and The Big
+  Sneeze (fly into a giant dragon's nose and get sneezed all the way
+  back). On the farm, the Sneezy Sugar Dragon asks "Fly it home?". Yes
+  sends it off with the crops it sneezed away given back, and opens it over
+  the farm at that farm's next level; a win pays 15 harvests per star.
 - **The Big Table** (`strike-lab.html`): helper strikes, as a haggle,
   Monkey Island style. Pick what to say from a short list of lines (never
   more than 4; some open a smaller list, and you can tap a helper to talk to
@@ -563,6 +577,7 @@ cross-lab.html       Snail Crossing (a road-crossing game; the farm opens it too
 soda-lab.html        Fizz Pop (a bubble shooter; the farm opens it too)
 maze-lab.html        Mouse Maze (a maze chase; the farm opens it too)
 pipe-lab.html        Cocoa Pipes (pipe connecting; the farm opens it too)
+dragon-lab.html      Achoo Flight (a side-scrolling flyer; the farm opens it too)
 js/version.js        APP_VERSION, shown on screen
 js/analytics.js      counting plays with GoatCounter (no cookies, no names or
                      saves: page views, devices, bonus games started/won)

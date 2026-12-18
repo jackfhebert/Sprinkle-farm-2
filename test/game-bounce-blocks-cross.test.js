@@ -8,6 +8,7 @@ import { LEVELS as CROSS } from '../js/crosslab/round.js';
 import { LEVELS as SODA } from '../js/sodalab/round.js';
 import { LEVELS as MAZE } from '../js/mazelab/round.js';
 import { LEVELS as PIPES } from '../js/pipelab/round.js';
+import { LEVELS as DRAGON } from '../js/dragonlab/round.js';
 
 const T0 = new Date(2026, 0, 5, 9).getTime();
 
@@ -27,6 +28,7 @@ const GAMES = [
   { name: 'Fizz Pop', key: 'soda', kind: 'volcano', N: G.SODA_LEVELS, levels: SODA, PER: G.SODA_PER_STAR, accept: G.acceptSoda, decline: G.declineSoda, finish: G.finishSoda, level: G.sodaLevel },
   { name: 'Mouse Maze', key: 'maze', kind: 'mice', N: G.MAZE_LEVELS, levels: MAZE, PER: G.MAZE_PER_STAR, accept: G.acceptMaze, decline: G.declineMaze, finish: G.finishMaze, level: G.mazeLevel },
   { name: 'Cocoa Pipes', key: 'pipes', kind: 'blizzard', N: G.PIPES_LEVELS, levels: PIPES, PER: G.PIPES_PER_STAR, accept: G.acceptPipes, decline: G.declinePipes, finish: G.finishPipes, level: G.pipesLevel },
+  { name: 'Achoo Flight', key: 'dragon', kind: 'sneezer', N: G.DRAGON_LEVELS, levels: DRAGON, PER: G.DRAGON_PER_STAR, accept: G.acceptDragon, decline: G.declineDragon, finish: G.finishDragon, level: G.dragonLevel },
 ];
 
 for (const g of GAMES) {
@@ -90,4 +92,16 @@ test('yes to the quake closes its cracks', () => {
   assert.ok(Object.values(s.tiles).some((t) => t.crack));
   const a = G.acceptBlocks(s, T0);
   assert.equal(Object.values(a.tiles).filter((t) => t.crack).length, 0);
+});
+
+test('yes to the sneezy dragon gives back the crops it sneezed away', () => {
+  let s = G.startDisaster(cropFarm(), 'sneezer', T0, () => 0.5);
+  let n = 0;
+  for (; n < 20000 && s.disaster && s.disaster.held.length < 2; n++) s = G.tick(s, T0 + n * 100, () => 0.5);
+  const held = s.disaster.held.length;
+  assert.ok(held >= 2);
+  const crops = (t) => Object.values(t.tiles).filter((x) => x.cropType).length;
+  const a = G.acceptDragon(s, T0 + n * 100);
+  assert.equal(a.disaster, null);
+  assert.equal(crops(a), crops(s) + held);
 });

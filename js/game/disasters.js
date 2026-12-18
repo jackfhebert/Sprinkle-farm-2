@@ -202,7 +202,13 @@ export function startDisaster(s, kind, now, rng = Math.random) {
     pipes = { ...(s.pipes ?? { played: 0, level: 0 }), offer: { island } };
     events.push({ type: 'pipes', island });
   }
-  return { ...s, tiles, events, disasters, disaster, cannons, invaders, ants, rescue, dash, gum, choc, crawl, bounce, blocks, cross, soda, maze, pipes };
+  // The Sneezy Sugar Dragon: fly it home through the candy sky instead (Achoo Flight, dragon-lab.html).
+  let dragon = s.dragon;
+  if (kind === 'sneezer') {
+    dragon = { ...(s.dragon ?? { played: 0, level: 0 }), offer: { island } };
+    events.push({ type: 'dragon', island });
+  }
+  return { ...s, tiles, events, disasters, disaster, cannons, invaders, ants, rescue, dash, gum, choc, crawl, bounce, blocks, cross, soda, maze, pipes, dragon };
 }
 
 /**
@@ -303,6 +309,17 @@ export function shooBlizzard(s) {
   const d = s.disaster;
   if (d?.kind !== 'blizzard') return s;
   return { ...s, tiles: clearMess(s.tiles, messesOn(s.tiles, d.island, 'snow')), disaster: null };
+}
+
+/**
+ * Yes, fly it home: the Sneezy Sugar Dragon flies off (no banner, no bonus
+ * here: Achoo Flight pays its own), and the crops it sneezed away come back.
+ */
+export function shooSneezer(s, now) {
+  const d = s.disaster;
+  if (d?.kind !== 'sneezer') return s;
+  const { tiles } = giveBack(s, { ...d, taken: (d.held ?? []).map((cropType) => ({ cropType, golden: false })) }, now, false);
+  return { ...s, tiles, disaster: null };
 }
 
 /**
@@ -409,6 +426,7 @@ function endDisaster(s, beaten, extra = {}) {
     soda: d.kind === 'volcano' && s.soda?.offer ? { ...s.soda, offer: null } : s.soda,
     maze: d.kind === 'mice' && s.maze?.offer ? { ...s.maze, offer: null } : s.maze,
     pipes: d.kind === 'blizzard' && s.pipes?.offer ? { ...s.pipes, offer: null } : s.pipes,
+    dragon: d.kind === 'sneezer' && s.dragon?.offer ? { ...s.dragon, offer: null } : s.dragon,
     disasters: { ...s.disasters, beaten: beatenCounts },
     events: [...s.events, { type: 'disasterOver', kind: d.kind, beaten, ...spotOf(d), ...extra }],
   };
