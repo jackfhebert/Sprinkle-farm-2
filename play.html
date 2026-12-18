@@ -541,10 +541,12 @@ canvas{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
     </form>
     <button type="button" class="link movelink" id="moveLink">Move farms to another computer…</button>
     <div id="moveBox" hidden>
-      <p>Moving to a new computer or a new web address? Copy this code, open the game there, and paste it in. It brings every farmer's name, farm size, gold, upgrades and game levels. (Crops start fresh.)</p>
-      <textarea id="moveOut" readonly aria-label="The code for all the farms here"></textarea>
-      <button type="button" id="moveCopy">Copy the code</button>
-      <p class="label">Got a code? Paste it here:</p>
+      <div id="moveOutBox">
+        <p>Moving to a new computer or a new web address? Copy this code, open the game there, and paste it in. It brings every farmer's name, farm size, gold, upgrades and game levels. (Crops start fresh.)</p>
+        <textarea id="moveOut" readonly aria-label="The code for all the farms here"></textarea>
+        <button type="button" id="moveCopy">Copy the code</button>
+      </div>
+      <p class="label" id="moveInLabel">Got a code? Paste it here:</p>
       <textarea id="moveIn" aria-label="Paste a farm code" placeholder="FARMS1-…" autocomplete="off" spellcheck="false"></textarea>
       <button type="button" id="moveGo">Bring the farms here</button>
       <p id="moveMsg" role="status"></p>
