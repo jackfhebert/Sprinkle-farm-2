@@ -432,6 +432,22 @@ Live at **https://jackfhebert.github.io/Sprinkle-farm-2/**, published from
   the Giant Gumball asks "Climb the tower?". Yes sends it rolling off with
   the crops it squashed given back, and opens it over the farm at that
   farm's next level; a win pays 15 harvests per star.
+- **Piñata Bop** (`whack-lab.html`): a prototype whack-a-mole game. The
+  Runaway Piñata has gone underground, and little piñatas pop up out of
+  the holes in the candy garden: click one while it's up to bop it and out
+  comes candy. They come in a set parade and the level ends when it's
+  over; the stars count misses (ones that ducked away, and helpers bopped
+  by mistake). Levels add more holes, quick ones, helpers not to bop, two
+  at once, stripy ones that take three bops, peekaboo ones, golden ones
+  worth five and a dirt trail that shows where the next one is coming.
+  Five rule-bending levels: You're the Piñata (pop up by the candy and
+  duck the giant mallet), Shh! (piñatas asleep in every hole: bop the
+  noisy drums, not the sleepers), Conveyor Belt (the holes slide along),
+  Giant Mallet (it grows with every bop) and The Whole Piñata (one giant
+  piñata under the whole garden: bop its nose, not its paws or tail). On
+  the farm, the Runaway Piñata asks "Bop them?". Yes sends it off with the
+  crops it bumped given back, and opens it over the farm at that farm's
+  next level; a win pays 15 harvests per star.
 - **The Big Table** (`strike-lab.html`): helper strikes, as a haggle,
   Monkey Island style. Pick what to say from a short list of lines (never
   more than 4; some open a smaller list, and you can tap a helper to talk to
@@ -596,6 +612,7 @@ maze-lab.html        Mouse Maze (a maze chase; the farm opens it too)
 pipe-lab.html        Cocoa Pipes (pipe connecting; the farm opens it too)
 dragon-lab.html      Achoo Flight (a side-scrolling flyer; the farm opens it too)
 tower-lab.html       Gumball Tower (a ladder climber; the farm opens it too)
+whack-lab.html       Piñata Bop (whack-a-mole; the farm opens it too)
 js/version.js        APP_VERSION, shown on screen
 js/analytics.js      counting plays with GoatCounter (no cookies, no names or
                      saves: page views, devices, bonus games started/won)

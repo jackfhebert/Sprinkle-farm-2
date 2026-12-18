@@ -214,7 +214,13 @@ export function startDisaster(s, kind, now, rng = Math.random) {
     tower = { ...(s.tower ?? { played: 0, level: 0 }), offer: { island } };
     events.push({ type: 'tower', island });
   }
-  return { ...s, tiles, events, disasters, disaster, cannons, invaders, ants, rescue, dash, gum, choc, crawl, bounce, blocks, cross, soda, maze, pipes, dragon, tower };
+  // The Runaway Piñata: bop the little piñatas popping up instead (Piñata Bop, whack-lab.html).
+  let whack = s.whack;
+  if (kind === 'pinata') {
+    whack = { ...(s.whack ?? { played: 0, level: 0 }), offer: { island } };
+    events.push({ type: 'whack', island });
+  }
+  return { ...s, tiles, events, disasters, disaster, cannons, invaders, ants, rescue, dash, gum, choc, crawl, bounce, blocks, cross, soda, maze, pipes, dragon, tower, whack };
 }
 
 /**
@@ -333,6 +339,14 @@ export function shooGumball(s, now) {
   return shooGiant(s, now, 'gumball');
 }
 
+/**
+ * Yes, bop them: the Runaway Piñata runs off (no banner, no bonus here:
+ * Piñata Bop pays its own), and the crops it bumped come back.
+ */
+export function shooPinata(s, now) {
+  return shooGiant(s, now, 'pinata');
+}
+
 function shooGiant(s, now, kind) {
   const d = s.disaster;
   if (d?.kind !== kind) return s;
@@ -446,6 +460,7 @@ function endDisaster(s, beaten, extra = {}) {
     pipes: d.kind === 'blizzard' && s.pipes?.offer ? { ...s.pipes, offer: null } : s.pipes,
     dragon: d.kind === 'sneezer' && s.dragon?.offer ? { ...s.dragon, offer: null } : s.dragon,
     tower: d.kind === 'gumball' && s.tower?.offer ? { ...s.tower, offer: null } : s.tower,
+    whack: d.kind === 'pinata' && s.whack?.offer ? { ...s.whack, offer: null } : s.whack,
     disasters: { ...s.disasters, beaten: beatenCounts },
     events: [...s.events, { type: 'disasterOver', kind: d.kind, beaten, ...spotOf(d), ...extra }],
   };
