@@ -20,24 +20,24 @@ test('every level can be finished by the robot player, in a good time for a kid'
     const s = G.newRound(i);
     const ev = play(s);
     assert.equal(s.phase, 'won', L.name);
-    assert.ok(s.r >= L.goal);
-    const want = i === G.LEVELS.length - 1 ? 'galaxy' : L.goal === G.PLANET_GOAL ? 'planet' : 'goal';
+    if (!L.unroll && !L.chase) assert.ok(s.r >= L.goal);
+    const want = L.goal >= G.GALAXY_GOAL ? 'galaxy' : L.goal === G.PLANET_GOAL ? 'planet' : 'goal';
     assert.ok(ev.some((e) => e.type === want), L.name);
     assert.equal(G.inSpace(s), !!L.space, L.name);
     // About two minutes each: long enough to grow a lot, short enough for a kid.
-    assert.ok(s.t > 50 && s.t < 300, `${L.name} takes ${s.t.toFixed(1)}s`);
+    assert.ok(s.t > 40 && s.t < 300, `${L.name} takes ${s.t.toFixed(1)}s`);
     assert.ok(G.stars(s) >= 1);
     assert.ok(L.say.length < 45);
   }
 });
 
-test('ten levels follow on: each starts the size the one before ends, up to the planet, then a galaxy', () => {
-  assert.equal(G.LEVELS.length, 10);
+test('the first ten levels follow on: each starts the size the one before ends, up to the planet, then a galaxy', () => {
+  assert.equal(G.LEVELS.length, 15);
   assert.equal(G.LEVELS.findIndex((L) => L.goal === G.PLANET_GOAL), 5);
-  assert.ok(G.LEVELS.slice(6).every((L) => L.space) && !G.LEVELS.slice(0, 6).some((L) => L.space));
+  assert.ok(G.LEVELS.slice(6, 10).every((L) => L.space) && !G.LEVELS.slice(0, 6).some((L) => L.space) && !G.LEVELS.slice(10).some((L) => L.space));
   assert.equal(G.LEVELS[0].start, G.FREE.start);
-  for (let i = 1; i < G.LEVELS.length; i++) assert.equal(G.LEVELS[i].start, G.LEVELS[i - 1].goal);
-  assert.equal(G.LEVELS.at(-1).goal, G.GALAXY_GOAL);
+  for (let i = 1; i < 10; i++) assert.equal(G.LEVELS[i].start, G.LEVELS[i - 1].goal);
+  assert.equal(G.LEVELS[9].goal, G.GALAXY_GOAL);
   assert.ok(G.PLANET_GOAL < G.PLANET_R);
 });
 
@@ -173,5 +173,90 @@ test('drawing every thing, the ball and the scene stays clean at every size', ()
   const scene = createScene();
   scene.onEvent({ type: 'planet' }, f);
   for (let i = 0; i < 10; i++) { scene.update(0.4); scene.draw(ctx, f, 800, 600, 2000 + i * 400); }
+  assert.deepEqual(ctx.__bad, []);
+});
+
+test('five strange levels to finish: melt, shy, flip, unroll and chase', () => {
+  const odd = G.LEVELS.slice(10);
+  assert.ok(odd[0].melt && odd[1].shy && odd[2].flip && odd[3].unroll && odd[4].chase);
+  assert.ok(G.LEVELS.slice(0, 10).every((L) => !L.melt && !L.shy && !L.flip && !L.unroll && !L.chase));
+});
+
+test('Hot Day: standing still, the gum melts, but never below where it started', () => {
+  const s = G.newRound(10);
+  s.r = 120;
+  for (let i = 0; i < 60 * 3; i++) G.step(s, 1 / 60);
+  assert.ok(s.r < 120);
+  for (let i = 0; i < 60 * 120; i++) G.step(s, 1 / 60);
+  assert.equal(s.r, s.level.start);
+});
+
+test('Shy Sweets: candy near the ball runs off, but never far from its spot', () => {
+  const s = G.newRound(11);
+  const box = s.r * 2;
+  const near = [];
+  for (let i = G.tinyTier(s.r); i <= s.top; i++) near.push(...G.itemsIn(s.world, i, -box, -box, box, box).filter((o) => G.canTake(s.r, o)));
+  for (let i = 0; i < 30; i++) G.step(s, 1 / 60);
+  const ran = near.filter((o) => o.runT != null);
+  assert.ok(ran.length > 0);
+  for (const o of ran) assert.ok(Math.hypot(o.x - o.hx, o.y - o.hy) <= G.SHY_TETHER * s.r + 1e-6);
+  assert.ok(ran.some((o) => Math.hypot(o.x - o.hx, o.y - o.hy) > 0));
+});
+
+test('Upside-Down Sticky: only things about the ball\'s size stick; little ones roll under', () => {
+  const s = G.newRound(12);
+  assert.ok(G.takeable(s, { s: s.r }));
+  assert.ok(G.takeable(s, { s: s.r * 1.2 }));
+  assert.ok(!G.takeable(s, { s: s.r * 0.1 }));
+  assert.ok(!G.takeable(s, { s: s.r * 2 }));
+  const n = G.newRound(1);
+  assert.ok(G.takeable(n, { s: n.r * 0.1 }) && !G.takeable(n, { s: n.r }));
+});
+
+test('Give It Back: an empty world; each spot rolled over puts a thing back and shrinks the ball', () => {
+  const s = G.newRound(13);
+  assert.equal(s.spots.length, s.level.unroll);
+  assert.equal(s.stuck.length, s.level.unroll);
+  assert.equal(G.itemsIn(s.world, 5, -1e5, -1e5, 1e5, 1e5).length, 0);
+  const r0 = s.r, p = s.spots[0];
+  s.x = p.x; s.y = p.y;
+  G.step(s, 1 / 60);
+  const ev = G.takeEvents(s);
+  assert.ok(ev.some((e) => e.type === 'putBack' && e.left === s.level.unroll - 1));
+  assert.ok(s.r < r0 && p.done && s.stuck.length === s.level.unroll - 1);
+  assert.ok(G.progress(s) > 0);
+});
+
+test('Runaway Gumdrop: it goes round its loop; it is in the way until you are big enough to catch it', () => {
+  const s = G.newRound(14);
+  const a = { x: s.runner.x, y: s.runner.y };
+  G.step(s, 1);
+  assert.ok(Math.hypot(s.runner.x - a.x, s.runner.y - a.y) > 0);
+  // too small: it pushes the ball off
+  s.x = s.runner.x; s.y = s.runner.y;
+  G.step(s, 1 / 60);
+  assert.equal(s.phase, 'run');
+  assert.ok(Math.hypot(s.x - s.runner.x, s.y - s.runner.y) > s.r);
+  // big enough: caught, and the level's won
+  s.r = s.runner.s / G.ABSORB + 1;
+  s.x = s.runner.x; s.y = s.runner.y;
+  G.step(s, 1 / 60);
+  assert.equal(s.phase, 'won');
+  assert.ok(G.takeEvents(s).some((e) => e.type === 'goal' && e.caught));
+});
+
+test('drawing the strange levels (drips, hopping candy, spots, the gumdrop, arrows) stays clean', () => {
+  const ctx = fakeCtx();
+  for (let i = 10; i < 15; i++) {
+    const s = G.newRound(i);
+    const scene = createScene();
+    for (let n = 0; n < 60 * 8 && s.phase === 'run'; n++) {
+      G.autoplay(s);
+      G.step(s, 1 / 60);
+      for (const e of G.takeEvents(s)) scene.onEvent(e, s);
+      scene.update(1 / 60);
+      if (n % 30 === 0) scene.draw(ctx, s, n % 60 ? 390 : 1100, 700, 1000 + n * 16);
+    }
+  }
   assert.deepEqual(ctx.__bad, []);
 });

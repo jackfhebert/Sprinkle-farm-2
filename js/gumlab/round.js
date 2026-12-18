@@ -10,6 +10,19 @@
 // keeps going: star candy, space rocks, friendly aliens, comets, moons,
 // other planets, candy suns, and at last a whole galaxy.
 //
+// The last five levels bend what a rolling-up game is:
+//   melt    Hot Day: the sun melts the gum: stop rolling things up and the
+//           ball shrinks (never below where it started). Keep rolling!
+//   shy     Shy Sweets: candy you could roll up runs away from you (not
+//           far: it's tied to its spot, so you can always catch it).
+//   flip    Upside-Down Sticky: only big things stick. Little ones just
+//           roll under the ball, and much bigger ones are still in the way.
+//   unroll  Give It Back: the ball starts big and covered in candy. Roll
+//           over the candy-shaped spots on the empty ground to put each
+//           thing back, and the ball shrinks back down.
+//   chase   Runaway Gumdrop: a giant gumdrop rolls round and round. Grow
+//           big enough, then catch it!
+//
 // Units: mm on the ground. x, y: the ball's middle (where it touches the
 // ground); r: its radius. Everything in the world has a size s (about its
 // footprint's radius) and stands on a spot.
@@ -107,6 +120,13 @@ export const PLANET_GOAL = 150000;
 /** The last level ends when the ball is this big: big enough to roll up a galaxy. */
 export const GALAXY_GOAL = 150e6; // 150 km
 
+/** Upside-Down Sticky: things this big (share of the ball) stick; smaller roll under. */
+export const FLIP_MIN = 0.3, FLIP_MAX = 1.3;
+/** Shy Sweets: candy this near (ball radii) runs, this fast (radii a second), this far at most. */
+export const SHY_NEAR = 2.5, SHY_SPEED = 1.1, SHY_TETHER = 1.6;
+/** Runaway Gumdrop: how fast it goes (start radii a second), round a loop this many start radii across. */
+export const RUNNER_SPEED = 1.6, RUNNER_LOOP = 22;
+
 /** World layout: a tier's things sit in a grid of cells this many sizes wide. */
 const CELL = 7;
 /** How likely a cell has anything, and how many at most (a little patch). */
@@ -127,6 +147,12 @@ export const LEVELS = Object.freeze([
   { name: 'Comet Chase', say: 'Roll up rockets and comets!', start: 700e3, goal: 3.5e6, par: 130, space: true },
   { name: 'Moon Hop', say: 'Moons and little planets!', start: 3.5e6, goal: 16e6, par: 125, space: true },
   { name: 'Candy Galaxy', say: 'Planets, suns... a whole galaxy!', start: 16e6, goal: GALAXY_GOAL, par: 130, space: true },
+  // ---- The weird ones (back on the ground, small again) ----
+  { name: 'Hot Day', say: 'The sun melts gum! Keep rolling!', start: 40, goal: 160, par: 140, melt: 0.05 },
+  { name: 'Shy Sweets', say: 'The candy runs away! Catch it!', start: 40, goal: 160, par: 160, shy: true },
+  { name: 'Upside-Down Sticky', say: 'Only BIG things stick now!', start: 40, goal: 400, par: 95, flip: true },
+  { name: 'Give It Back', say: 'Put the candy back in its spots!', start: 400, goal: 50, par: 60, unroll: 16 },
+  { name: 'Runaway Gumdrop', say: 'Grow big, then catch the gumdrop!', start: 100, goal: 100 * 3 / ABSORB, par: 130, chase: 3 },
 ]);
 /** Free roll: from a tiny gumball to the planet, then on through space, no clock. */
 export const FREE = Object.freeze({ name: 'Free Roll', say: 'Start tiny. Grow as big as a galaxy!', start: 10, goal: GALAXY_GOAL, par: Infinity });
@@ -146,8 +172,8 @@ export function hash(a, b, c, d) {
  * A new world. seed: which world; clear: keep things too big to roll up
  * away from the start, this far out (so the ball isn't boxed in).
  */
-export function newWorld(seed = 1, clear = 0, startR = 10, realm = 'ground') {
-  return { seed, clear, startR, realm, cells: new Map(), picked: new Set() };
+export function newWorld(seed = 1, clear = 0, startR = 10, realm = 'ground', empty = false) {
+  return { seed, clear, startR, realm, empty, flee: 0, cells: new Map(), picked: new Set() };
 }
 
 const cellSize = (i, realm) => tierSize(i, realm) * CELL;
@@ -159,6 +185,7 @@ export function cellItems(w, i, cx, cy) {
   if (list) return list;
   if (w.cells.size > 80000) w.cells.clear(); // it's all made again the same way
   list = [];
+  if (w.empty) { w.cells.set(k, list); return list; }
   const kinds = REALMS[w.realm].kinds;
   const C = cellSize(i, w.realm), base = tierSize(i, w.realm), sd = w.seed * 31 + i;
   if (hash(sd, cx, cy, 1) < FILL) {
@@ -197,7 +224,7 @@ function underBigger(w, i, x, y, s) {
 
 /** Every thing (not yet rolled up) of tier i within the box x0..x1, y0..y1. */
 export function itemsIn(w, i, x0, y0, x1, y1, out = []) {
-  const C = cellSize(i, w.realm), pad = tierSize(i, w.realm) * 4;
+  const C = cellSize(i, w.realm), pad = tierSize(i, w.realm) * 4 + w.flee;
   const ax = Math.floor((x0 - pad) / C), bx = Math.floor((x1 + pad) / C);
   const ay = Math.floor((y0 - pad) / C), by = Math.floor((y1 + pad) / C);
   for (let cy = ay; cy <= by; cy++) {
@@ -218,6 +245,13 @@ export const topTier = (r, realm = 'ground') => Math.floor(Math.log((r * ABSORB)
 export const inSpace = (s) => s.world.realm === 'space';
 /** Can a ball of radius r roll this up? */
 export const canTake = (r, o) => o.s <= r * ABSORB;
+/** Can this round's ball roll this up (Upside-Down Sticky: only big things)? */
+export function takeable(s, o) {
+  if (s.level.flip) return o.s >= s.r * FLIP_MIN && o.s <= s.r * FLIP_MAX;
+  return canTake(s.r, o);
+}
+/** Upside-Down Sticky: things this small just roll under the ball. */
+const rollsUnder = (s, o) => s.level.flip && o.s < s.r * FLIP_MIN;
 
 // ---- A round ---------------------------------------------------------------------------------
 
@@ -227,9 +261,11 @@ export function newRound(index, opts = {}) {
   const r = level.start;
   const seed = opts.seed ?? (free ? 7 : 11 + index * 13);
   const realm = level.space ? 'space' : 'ground';
+  // (Upside-Down Sticky: keep only things too big even for it away from the start.)
+  const clearR = level.flip ? (r * FLIP_MAX) / ABSORB : r;
   const s = {
     index, level, free,
-    world: newWorld(seed, r * 5, r, realm),
+    world: newWorld(seed, r * 5, clearR, realm, !!level.unroll),
     x: 0, y: 0, vx: 0, vy: 0, r,
     aim: { x: 0, y: 0 },          // where the player wants to go (length 0..1)
     spin: [1, 0, 0, 0, 1, 0, 0, 0, 1], // the ball's turn (a 3x3 matrix), for drawing what's stuck on it
@@ -239,7 +275,38 @@ export function newRound(index, opts = {}) {
     top: topTier(r, realm),        // the biggest tier it can roll up so far
     phase: 'run', t: 0, events: [],
   };
+  if (level.unroll) setUpUnroll(s);
+  if (level.chase) {
+    s.runner = { x: 0, y: 0, s: r * level.chase, a: 0.3, kind: 'gumdrop', v: 0.35 };
+    Object.assign(s.runner, runnerAt(level, s.runner.a));
+  }
   return s;
+}
+
+/**
+ * Give It Back: spots for every thing on the ball, along a winding trail,
+ * each a little smaller (and nearer) than the one before, as the ball
+ * shrinks. The ball starts with all of them stuck on.
+ */
+function setUpUnroll(s) {
+  const L = s.level, n = L.unroll;
+  const f = (L.goal / L.start) ** (1 / n);
+  s.spots = [];
+  let x = 0, y = 0, a = hash(s.world.seed, 5, 5, 5) * TAU;
+  for (let j = 0; j < n; j++) {
+    const rj = L.start * f ** j;               // about how big the ball is by then
+    const tier = Math.max(0, topTier(rj) - 1);
+    const sz = Math.min(rj * 0.5, tierSize(tier) * (0.9 + hash(s.world.seed, j, 1, 2) * 0.2));
+    a += (hash(s.world.seed, j, 3, 4) - 0.5) * 2.4;
+    const d = rj * (9 + hash(s.world.seed, j, 5, 6) * 4);
+    x += Math.cos(a) * d;
+    y += Math.sin(a) * d;
+    s.spots.push({ id: j, x, y, s: sz, kind: KINDS[tier].kind, tier, v: hash(s.world.seed, j, 7, 8), done: false });
+    const u = hash(s.world.seed, j, 9, 1) * TAU, w = hash(s.world.seed, j, 9, 2) * 2 - 1;
+    const q = Math.sqrt(1 - w * w);
+    s.stuck.push({ kind: KINDS[tier].kind, tier, s: sz, v: hash(s.world.seed, j, 7, 8), at: [Math.cos(u) * q, Math.sin(u) * q, w], spot: j });
+  }
+  s.unrollF = f;
 }
 
 export function takeEvents(s) {
@@ -257,6 +324,7 @@ export function setAim(s, x, y) {
 /** How far through the level: 0..1, by size (on a log scale, so it ticks along steadily). */
 export function progress(s) {
   const L = s.level;
+  if (L.unroll) return s.spots.filter((p) => p.done).length / s.spots.length;
   return Math.max(0, Math.min(1, Math.log(s.r / L.start) / Math.log(L.goal / L.start)));
 }
 
@@ -268,6 +336,16 @@ export function step(s, dt) {
   if (s.touching && s.since > SQUISH_AFTER) s.squish = Math.min(1, s.squish + dt * SQUISH_RATE);
   else if (!s.touching) s.squish = Math.max(0, s.squish - dt * 0.3);
   s.touching = false;
+  const L = s.level;
+  if (L.melt) {
+    // Hot Day: the gum melts in the sun whenever it stops rolling things up
+    // (more the longer it stops), but never below the start.
+    const r0 = s.r;
+    s.r = Math.max(L.start, s.r * (1 - L.melt * Math.min(1, s.since / 1.5) * dt));
+    s.melting = s.r < r0;
+  }
+  if (L.shy) shyStep(s, dt);
+  if (L.chase && s.runner) runnerStep(s, dt);
   const top = SPEED * s.r;
   const k = Math.min(1, dt * ACCEL);
   s.vx += (s.aim.x * top - s.vx) * k;
@@ -276,6 +354,49 @@ export function step(s, dt) {
   const dist = Math.hypot(s.vx, s.vy) * dt;
   const n = Math.max(1, Math.ceil(dist / (s.r * 0.4)));
   for (let i = 0; i < n && s.phase === 'run'; i++) move(s, (s.vx * dt) / n, (s.vy * dt) / n);
+}
+
+/** Shy Sweets: candy near the ball that it could roll up runs off; the rest wanders home. */
+function shyStep(s, dt) {
+  const w = s.world;
+  w.flee = SHY_TETHER * s.r * 1.2;
+  const near = SHY_NEAR * s.r, box = near * 1.5;
+  // (only the bigger candy runs: the littlest bits don't bother)
+  for (let i = Math.max(tinyTier(s.r), s.top - 2); i <= Math.min(TIERS - 1, s.top); i++) {
+    for (const o of itemsIn(w, i, s.x - box, s.y - box, s.x + box, s.y + box)) {
+      o.hx ??= o.x;
+      o.hy ??= o.y;
+      const dx = o.x - s.x, dy = o.y - s.y, d = Math.hypot(dx, dy) || 1;
+      if (d < near && canTake(s.r, o)) {
+        o.x += (dx / d) * SHY_SPEED * s.r * dt;
+        o.y += (dy / d) * SHY_SPEED * s.r * dt;
+        o.runT = s.t;
+      } else {
+        // wander back home, slowly
+        const hx = o.hx - o.x, hy = o.hy - o.y, h = Math.hypot(hx, hy);
+        if (h > 1e-6) { const k = Math.min(1, (0.3 * s.r * dt) / h); o.x += hx * k; o.y += hy * k; }
+      }
+      // never far from its spot (so it can be caught)
+      const tx = o.x - o.hx, ty = o.y - o.hy, tl = Math.hypot(tx, ty), max = SHY_TETHER * s.r;
+      if (tl > max) { o.x = o.hx + (tx / tl) * max; o.y = o.hy + (ty / tl) * max; }
+    }
+  }
+}
+
+/**
+ * Runaway Gumdrop: where it is a way round its loop. The loop passes
+ * right by the start, so you meet it (huge) straight away.
+ */
+export function runnerAt(L, a) {
+  const R = RUNNER_LOOP * L.start * 0.5;
+  const wob = 1 + Math.sin(a * 3) * 0.18;
+  return { x: Math.sin(a) * R * wob, y: R - Math.cos(a) * R * wob };
+}
+
+function runnerStep(s, dt) {
+  const g = s.runner, L = s.level;
+  g.a += (RUNNER_SPEED * L.start * dt) / (RUNNER_LOOP * L.start * 0.5);
+  Object.assign(g, runnerAt(L, g.a));
 }
 
 function move(s, dx, dy) {
@@ -289,6 +410,9 @@ function move(s, dx, dy) {
 /** Roll things up, and get stopped by the ones that are too big. */
 function touch(s) {
   const w = s.world;
+  if (s.spots) putBack(s);
+  if (s.runner) touchRunner(s);
+  if (s.phase !== 'run') return;
   const from = tinyTier(s.r, w.realm), n = tierCount(w.realm);
   for (let i = from; i < n; i++) {
     const big = tierSize(i, w.realm) * 1.2;
@@ -296,8 +420,9 @@ function touch(s) {
     const near = itemsIn(w, i, s.x - reach, s.y - reach, s.x + reach, s.y + reach);
     for (const o of near) {
       if (s.phase !== 'run') return;
+      if (rollsUnder(s, o)) continue;
       const d = Math.hypot(o.x - s.x, o.y - s.y);
-      if (canTake(s.r, o)) {
+      if (takeable(s, o)) {
         if (d < s.r + o.s * PICK_REACH) pick(s, o);
       } else if (d < s.r + o.s * SOLID * (1 - SQUISH * s.squish)) {
         // Too big: slide off it.
@@ -313,11 +438,61 @@ function touch(s) {
           if (s.bumpT <= 0 && -into > SPEED * s.r * 0.35) {
             s.bumpT = BUMP_SECS;
             s.bumps++;
-            s.events.push({ type: 'bump', kind: o.kind, tier: o.tier, need: o.s / ABSORB });
+            s.events.push({ type: 'bump', kind: o.kind, tier: o.tier, need: o.s / (s.level.flip ? FLIP_MAX : ABSORB) });
           }
         }
       }
     }
+  }
+}
+
+/** Give It Back: rolling over an empty spot puts its thing back, and the ball shrinks. */
+function putBack(s) {
+  for (const p of s.spots) {
+    if (p.done || Math.hypot(p.x - s.x, p.y - s.y) > s.r * 0.8 + p.s) continue;
+    p.done = true;
+    s.got++;
+    s.since = 0;
+    const k = s.stuck.findIndex((st) => st.spot === p.id);
+    if (k >= 0) s.stuck.splice(k, 1);
+    s.r = Math.max(s.level.goal, s.r * s.unrollF);
+    const left = s.spots.filter((q) => !q.done).length;
+    s.events.push({ type: 'putBack', kind: p.kind, tier: p.tier, x: p.x, y: p.y, s: p.s, left });
+    if (!left) {
+      s.phase = 'won';
+      s.events.push({ type: 'goal', t: s.t, unrolled: true });
+      return;
+    }
+  }
+}
+
+/** Runaway Gumdrop: too big, it's in the way; big enough, catch it and win. */
+function touchRunner(s) {
+  const g = s.runner;
+  const d = Math.hypot(g.x - s.x, g.y - s.y);
+  if (canTake(s.r, g)) {
+    if (d < s.r + g.s * PICK_REACH) {
+      s.got++;
+      s.stuck.push({ kind: g.kind, tier: 0, s: g.s, v: g.v, at: [0, 0, 1] });
+      s.runner = null;
+      s.phase = 'won';
+      s.events.push({ type: 'pick', kind: g.kind, tier: s.top, x: g.x, y: g.y, s: g.s });
+      s.events.push({ type: 'goal', t: s.t, caught: true });
+    }
+    return;
+  }
+  const want = s.r + g.s * SOLID;
+  if (d >= want) return;
+  s.touching = true;
+  const nx = d ? (s.x - g.x) / d : 1, ny = d ? (s.y - g.y) / d : 0;
+  s.x = g.x + nx * want;
+  s.y = g.y + ny * want;
+  const into = s.vx * nx + s.vy * ny;
+  if (into < 0) { s.vx -= into * nx * 1.3; s.vy -= into * ny * 1.3; }
+  if (s.bumpT <= 0) {
+    s.bumpT = BUMP_SECS * 2;
+    s.bumps++;
+    s.events.push({ type: 'bump', kind: g.kind, tier: 0, need: g.s / ABSORB, runner: true });
   }
 }
 
@@ -342,7 +517,9 @@ function pick(s, o) {
     s.top = top;
     if (top < kinds.length) s.events.push({ type: 'grow', tier: top, name: kinds[top].name });
   }
-  if (s.r >= s.level.goal) {
+  if (s.level.chase) {
+    // (the goal is catching the gumdrop: see touchRunner)
+  } else if (s.r >= s.level.goal) {
     s.phase = 'won';
     s.events.push({ type: s.level.goal >= GALAXY_GOAL ? 'galaxy' : s.level.goal === PLANET_GOAL ? 'planet' : 'goal', t: s.t });
   } else if (w.realm === 'ground' && s.r >= PLANET_GOAL) {
@@ -412,6 +589,25 @@ export function sizeText(r) {
  */
 export function autoplay(s) {
   const w = s.world;
+  if (s.spots) {
+    // Give It Back: to the nearest empty spot.
+    let best = null, bd = Infinity;
+    for (const p of s.spots) {
+      if (p.done) continue;
+      const d = Math.hypot(p.x - s.x, p.y - s.y);
+      if (d < bd) { bd = d; best = p; }
+    }
+    if (best) setAim(s, best.x - s.x, best.y - s.y);
+    return;
+  }
+  if (s.runner && canTake(s.r, s.runner)) {
+    // Big enough: go and catch the gumdrop (aiming a little ahead of it).
+    const g = s.runner, R = RUNNER_LOOP * s.level.start * 0.5;
+    const ahead = Math.min(1, Math.hypot(g.x - s.x, g.y - s.y) / (SPEED * s.r)) * (RUNNER_SPEED * s.level.start) / R;
+    const p = runnerAt(s.level, g.a + ahead);
+    setAim(s, p.x - s.x, p.y - s.y);
+    return;
+  }
   const look = s.r * 9;
   s.skip ??= new Set();
   // Stuck against something too big? Give up on that target and go round.
@@ -437,9 +633,10 @@ export function autoplay(s) {
   s.targetT = (s.targetT ?? 0) - 1;
   if (!tgt) {
     let best = -Infinity;
-    for (let i = tinyTier(s.r, w.realm); i <= Math.min(tierCount(w.realm) - 1, s.top + 1); i++) {
+    const upTo = s.level.flip ? tierCount(w.realm) - 1 : s.top + 1;
+    for (let i = tinyTier(s.r, w.realm); i <= Math.min(tierCount(w.realm) - 1, upTo); i++) {
       for (const o of itemsIn(w, i, s.x - look, s.y - look, s.x + look, s.y + look)) {
-        if (!canTake(s.r, o) || s.skip.has(o.id)) continue;
+        if (!takeable(s, o) || s.skip.has(o.id)) continue;
         const d = Math.hypot(o.x - s.x, o.y - s.y);
         const score = (o.s * o.s) / (s.r * s.r) / (0.4 + d / s.r);
         if (score > best) { best = score; tgt = o; }

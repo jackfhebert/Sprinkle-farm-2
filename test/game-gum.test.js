@@ -67,11 +67,11 @@ test('a win pays by stars, counts as beating the blob, and opens the next level;
 
 test('the level tops out at the last one, and is saved', () => {
   let s = cropFarm();
-  for (let i = 0; i < 9; i++) s = G.finishGum(s, { won: true, stars: 3, level: G.gumLevel(s) });
+  for (let i = 0; i < G.GUM_LEVELS - 1; i++) s = G.finishGum(s, { won: true, stars: 3, level: G.gumLevel(s) });
   assert.equal(G.gumLevel(s), G.GUM_LEVELS - 1);
   const back = deserialize(serialize(s, T0));
   assert.equal(G.gumLevel(back), G.GUM_LEVELS - 1);
-  assert.equal(back.gum.played, 9);
+  assert.equal(back.gum.played, G.GUM_LEVELS - 1);
   assert.equal(back.gum.offer, null);
   assert.equal(G.gumLevel(deserialize(serialize(cropFarm(), T0))), 0);
 });

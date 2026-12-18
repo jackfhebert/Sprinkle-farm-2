@@ -266,7 +266,14 @@ Live at **https://jackfhebert.github.io/Sprinkle-farm-2/**, published from
   way to a galaxy with no clock (`?all`,
   `?level=3&play`, `?demo` for a robot player). If the ball is ever boxed
   in by things too big to roll up, the gum squishes after a few seconds
-  and squeezes out through the gaps.
+  and squeezes out through the gaps. Then five rule-bending levels, back
+  on the ground: Hot Day (stop rolling things up and the gum melts),
+  Shy Sweets (candy runs away from you, but never far), Upside-Down
+  Sticky (only big things stick; little ones roll under), Give It Back
+  (start big and covered in candy, and roll over the spots on the empty
+  ground to put each thing back, shrinking as you go) and Runaway Gumdrop
+  (a giant gumdrop rolls round a big loop: grow big enough, then catch
+  it).
   On the farm, the Bubblegum Blob disaster asks "Roll it up?". Yes rolls
   the blob (and all its gum) off the farm and opens Gum Roll over the
   farm, which waits, at that farm's next level; "Not now" leaves the

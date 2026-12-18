@@ -91,7 +91,7 @@ function start(i = level) {
   hud();
 }
 
-const BLURBS = ['Little sweets.', 'Cupcakes!', 'A candy town.', 'Candy trees.', 'Mountains!', 'The whole planet!', 'Star candy in space.', 'Rockets and comets!', 'Moons!', 'Suns and galaxies!'];
+const BLURBS = ['Little sweets.', 'Cupcakes!', 'A candy town.', 'Candy trees.', 'Mountains!', 'The whole planet!', 'Star candy in space.', 'Rockets and comets!', 'Moons!', 'Suns and galaxies!', 'Melting in the sun!', 'Candy that runs away.', 'Only big things stick.', 'Put it all back.', 'Catch the gumdrop!'];
 function showLevels() {
   paused = true;
   if (embedded) {
@@ -165,6 +165,8 @@ function hud() {
   $('barBall').style.left = `${k * 100}%`;
   $('barGoal').textContent = s.level.goal >= G.GALAXY_GOAL ? '🌌' : s.level.goal === G.PLANET_GOAL ? '🌍' : '🏁';
   $('barGoal').title = `Grow to ${G.sizeText(s.level.goal)}`;
+  if (s.level.unroll) { $('barGoal').textContent = '🧺'; $('barGoal').title = 'Put everything back'; }
+  if (s.level.chase) { $('barGoal').textContent = '🍬'; $('barGoal').title = `Grow to ${G.sizeText(s.level.goal)}, then catch the gumdrop`; }
 }
 
 // ---- Events ----------------------------------------------------------------------------------------------------
@@ -178,12 +180,17 @@ function handle(e) {
     const now = performance.now();
     if (now - tipAt > 4000) {
       tipAt = now;
-      status(`Too big! Grow to ${G.sizeText(e.need)} to roll that up`, 2200);
+      status(e.runner ? `Too big to catch! Grow to ${G.sizeText(e.need)} first` : `Too big! Grow to ${G.sizeText(e.need)} to roll that up`, 2200);
     }
   }
   if (e.type === 'grow') {
     sound.play('unlock');
-    status(`You can roll up ${e.name} now!`, 2200);
+    if (round.level.chase && round.runner && G.canTake(round.r, round.runner)) status('Big enough! Catch the gumdrop!', 2600);
+    else if (!round.level.flip) status(`You can roll up ${e.name} now!`, 2200);
+  }
+  if (e.type === 'putBack') {
+    sound.play('pop');
+    status(e.left ? `Put back! ${e.left} more to go` : 'All put back!', 1400);
   }
   if (e.type === 'planet' && e.on) {
     sound.play('fanfare');
@@ -210,9 +217,11 @@ function finish(e) {
       progress.best[level] = Math.max(progress.best[level] ?? 0, sum.stars);
       saveProgress();
     }
-    $('endTitle').textContent = galaxy ? 'You rolled up a galaxy!' : planet ? 'You rolled up the planet!' : sum.stars === 3 ? 'Super sticky!' : 'So big!';
+    $('endTitle').textContent = galaxy ? 'You rolled up a galaxy!' : planet ? 'You rolled up the planet!' : e.caught ? 'Caught the gumdrop!' : e.unrolled ? 'All put back!' : sum.stars === 3 ? 'Super sticky!' : 'So big!';
     $('endStars').innerHTML = `${'★'.repeat(sum.stars)}<i>${'★'.repeat(3 - sum.stars)}</i>`;
-    $('endLine').textContent = `${sum.size} wide in ${clock(sum.secs)}, with ${sum.got} things stuck on!${sum.stars < 3 ? ' Roll faster for more stars.' : ''}`;
+    $('endLine').textContent = e.unrolled
+      ? `Every candy back in its spot, in ${clock(sum.secs)}!${sum.stars < 3 ? ' Roll faster for more stars.' : ''}`
+      : `${sum.size} wide in ${clock(sum.secs)}, with ${sum.got} things stuck on!${sum.stars < 3 ? ' Roll faster for more stars.' : ''}`;
     if (embedded) $('endLine').textContent += ' Your farm gets a reward!';
     $('againBtn').hidden = embedded;
     $('nextBtn').hidden = embedded || level >= G.LEVELS.length - 1;

@@ -654,6 +654,52 @@ export function drawGumBall(ctx, x, y, rp, t, round = null, squash = 0, float = 
   ball(ctx, x + rp * 0.45, fy + rp * 0.2, rp * 0.09, CANDY.strawberry, { glossy: false, line: 0 });
 }
 
+/** Hot Day: drips of melting gum running down the ball (more while it melts). */
+function drawDrips(ctx, x, y, rp, t, melting) {
+  const cy = y - rp * 0.92;
+  for (let i = 0; i < 6; i++) {
+    const a = 0.35 + i * 0.47;
+    const k = ((t * (melting ? 0.6 : 0.25) + i * 0.29) % 1);
+    const px = x + Math.cos(a) * rp * 0.9, py = cy + Math.sin(a) * rp * 0.55;
+    const len = rp * (0.08 + 0.18 * k);
+    ctx.fillStyle = rgba(CANDY.bubblegum, 0.9);
+    ctx.beginPath();
+    ctx.moveTo(px - rp * 0.05, py);
+    ctx.lineTo(px + rp * 0.05, py);
+    ctx.lineTo(px + rp * 0.04, py + len);
+    ctx.arc(px, py + len, rp * 0.04, 0, Math.PI);
+    ctx.closePath();
+    ctx.fill();
+    outline(ctx, CANDY.strawberry, 1);
+  }
+}
+
+/** Runaway Gumdrop: a giant gumdrop with a face (worried once you're big enough to catch it). */
+function drawRunner(ctx, x, y, u, t, catchable) {
+  const bob = Math.abs(Math.sin(t * 6)) * u * 0.12;
+  drawThing(ctx, 'gumdrop', x, y - bob, u, 0.35, 0);
+  const fy = y - bob - u * 0.75;
+  eyes(ctx, x, fy, u * 0.22, u * 0.12, t);
+  smile(ctx, x, fy + u * 0.3, u * 0.16, catchable);
+  // a twinkle of sparkles round it, so it stands out
+  for (let i = 0; i < 3; i++) {
+    const k = t * 1.3 + i * 2.1;
+    sparkle(ctx, x + Math.cos(k) * u * 1.1, y - bob - u * 0.6 + Math.sin(k) * u * 0.6, Math.max(3, u * 0.14), t * 4 + i, CANDY.lemon);
+  }
+}
+
+/** A little candy arrow just outside the ball, pointing the way (world angle a; screen y is down). */
+function drawArrow(ctx, x, y, rp, a, t, hot = false) {
+  const d = rp * 1.35 + Math.sin(t * 5) * rp * 0.06;
+  const ax = x + Math.cos(a) * d, ay = y + Math.sin(a) * d * TILT_C;
+  const s = Math.max(8, rp * 0.28);
+  ctx.save();
+  ctx.translate(ax, ay);
+  ctx.rotate(Math.atan2(Math.sin(a) * TILT_C, Math.cos(a)));
+  poly(ctx, [[s, 0], [-s * 0.6, s * 0.6], [-s * 0.3, 0], [-s * 0.6, -s * 0.6]], hot ? CANDY.cherry : CANDY.lemon, 1.6);
+  ctx.restore();
+}
+
 // ---- The scene ---------------------------------------------------------------------------------
 
 export function createScene() {
@@ -781,6 +827,20 @@ export function createScene() {
       if (p.x < -reach || p.x > W + reach || p.y < -reach || p.y > H + reach) continue;
       list.push({ o, p, u });
     }
+    // Give It Back: the spots, empty (a ghost of the thing) or filled again.
+    for (const sp of round.spots ?? []) {
+      const p = project(sp.x, sp.y);
+      if (!p) continue;
+      const u = sp.s * z * shrink;
+      if (p.x < -u * 3 || p.x > W + u * 3 || p.y < -u * 3 || p.y > H + u * 3) continue;
+      list.push({ spot: sp, p, u });
+    }
+    // Runaway Gumdrop.
+    const g = round.runner;
+    if (g) {
+      const p = project(g.x, g.y);
+      if (p) list.push({ runner: g, p, u: g.s * z * shrink });
+    }
     list.push({ ball: true, p: { x: cx, y: cy } });
     list.sort((a, b) => a.p.y - b.p.y);
     const rp = round.r * z * (finale >= 0 ? 1 + Math.min(1, finale / 2.2) * 0.6 : 1);
@@ -793,12 +853,49 @@ export function createScene() {
           ctx.strokeStyle = rgba(CANDY.lemon, 1 - g.t / 0.8); ctx.lineWidth = 4; ctx.stroke();
         }
         drawGumBall(ctx, cx, cy, rp, t, round, Math.max(squash, round.squish * 0.7));
+        if (round.level.melt) drawDrips(ctx, cx, cy, rp, t, round.melting);
+        continue;
+      }
+      if (it.spot) {
+        const sp = it.spot;
+        if (sp.done) drawThing(ctx, sp.kind, it.p.x, it.p.y, it.u, sp.v, it.p.rot);
+        else {
+          // a dotted ring on the ground, and a faint ghost of what goes there
+          ctx.save();
+          ctx.setLineDash([Math.max(2, it.u * 0.25), Math.max(2, it.u * 0.2)]);
+          ctx.beginPath(); ctx.ellipse(it.p.x, it.p.y, it.u * 1.1, it.u * 0.6, 0, 0, TAU);
+          ctx.strokeStyle = rgba(CANDY.licorice, 0.45); ctx.lineWidth = Math.max(1.5, it.u * 0.08); ctx.stroke();
+          ctx.restore();
+          ctx.globalAlpha = 0.3 + 0.1 * Math.sin(t * 3 + sp.id);
+          drawThing(ctx, sp.kind, it.p.x, it.p.y, it.u, sp.v, it.p.rot);
+          ctx.globalAlpha = 1;
+        }
+        continue;
+      }
+      if (it.runner) {
+        drawRunner(ctx, it.p.x, it.p.y, it.u, t, G.canTake(round.r, it.runner));
         continue;
       }
       const fade = Math.min(1, (HALF_PI - it.p.th) / 0.06);
       if (fade < 1) ctx.globalAlpha = Math.max(0, fade);
-      drawThing(ctx, it.o.kind, it.p.x, it.p.y, it.u, it.o.v, it.p.rot);
+      // Shy Sweets: running candy hops as it goes.
+      const hop = it.o.runT != null && round.t - it.o.runT < 0.25 ? Math.abs(Math.sin(t * 14 + it.o.v * 9)) * it.u * 0.6 : 0;
+      drawThing(ctx, it.o.kind, it.p.x, it.p.y - hop, it.u, it.o.v, it.p.rot);
       ctx.globalAlpha = 1;
+    }
+    // An arrow at the ball's edge to the next empty spot, or to the gumdrop.
+    let aim = null;
+    if (round.spots) {
+      let bd = Infinity;
+      for (const sp of round.spots) {
+        const d = Math.hypot(sp.x - bx, sp.y - by);
+        if (!sp.done && d < bd) { bd = d; aim = sp; }
+      }
+    } else if (round.runner) aim = round.runner;
+    if (aim) {
+      const q = project(aim.x, aim.y);
+      const off = !q || q.x < 0 || q.x > W || q.y < pad.top || q.y > H;
+      if (off || round.spots) drawArrow(ctx, cx, cy - rp * 0.92, rp, Math.atan2(aim.y - by, aim.x - bx), t, round.runner && G.canTake(round.r, round.runner));
     }
     // Pops of sprinkles flying onto the ball.
     for (const p of parts) {
