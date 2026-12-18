@@ -19,7 +19,7 @@
 // in so tests can control time and chance. Things the UI should react to
 // (sounds, effects) are queued in `state.events`.
 import { ISLANDS, newFarm, grow, currentIsland, progressOf, setLayout, CLASSIC_ISLANDS } from '../farmgrowth.js';
-import { disasterTick, newDisasters, shooPirates, shooUfo, shooAnts, shooRobot, friendlyRobot, shooDino, shooBlob, shooFlood, shooCaterpillars, shooHail, shooQuake, shooSnail, shooVolcano, shooMice } from './disasters.js';
+import { disasterTick, newDisasters, shooPirates, shooUfo, shooAnts, shooRobot, friendlyRobot, shooDino, shooBlob, shooFlood, shooCaterpillars, shooHail, shooQuake, shooSnail, shooVolcano, shooMice, shooBlizzard } from './disasters.js';
 import { moflinNear, moveMoflins, MOFLIN_MULT } from './moflins.js';
 export * from './moflins.js';
 import { newFactory, offerHarvest, factoryTick } from './factory.js';
@@ -190,6 +190,7 @@ export function newGame() {
     cross: newCross(), // Snail Crossing (road crossing), offered by the Giant Hungry Snail (see "Snail Crossing" below)
     soda: newSoda(), // Fizz Pop (bubble shooter), offered by the Soda Volcano (see "Fizz Pop" below)
     maze: newMaze(), // Mouse Maze (maze chase), offered by the Candy Mice (see "Mouse Maze" below)
+    pipes: newPipes(), // Cocoa Pipes (pipe connecting), offered by the Sprinkle Blizzard (see "Cocoa Pipes" below)
     crawl: newCrawl(), // Caterpillar Crawl (a snake game), offered by the Hungry Caterpillars (see "Caterpillar Crawl" below)
     choc: newChoc(), // Choc Drop (catch the chocolate), offered by the Chocolate Flood (see "Choc Drop" below)
     rescue: newRescue(), // Robot Rescue (card programming), offered by the Gingerbread Robot (see "Robot Rescue" below)
@@ -2022,5 +2023,61 @@ export function finishMaze(s, result) {
     maze: { ...d, offer: null, playing: null, played: (d.played ?? 0) + 1, level: next },
     disasters: { ...s.disasters, beaten },
     events: [...s.events, { type: 'mazeReward', gold, won, stars: won ? Math.max(1, Math.min(3, result?.stars || 1)) : 0 }],
+  };
+}
+
+// ---- Cocoa Pipes --------------------------------------------------------------------------------
+// When the Sprinkle Blizzard blows in, a card offers Cocoa Pipes
+// (pipe-lab.html: lay candy pipes so warm cocoa runs from a kettle to every
+// frozen crop, in a frame over the farm, which waits). Yes stops the
+// blizzard and clears its snow; Not now leaves it to shovel by hand as
+// usual. A win pays gold by stars (spills), counts as beating the blizzard,
+// and opens the next level; leaving costs nothing.
+
+/** How many levels Cocoa Pipes has. */
+export const PIPES_LEVELS = 15;
+/** Reward: this many harvests of your current crop per star (1 to 3 for a win). */
+export const PIPES_PER_STAR = 15;
+
+export function newPipes() {
+  return { played: 0, level: 0, offer: null };
+}
+
+/** The level this farm plays next: the first it hasn't finished yet (the last, once all are). */
+export const pipesLevel = (s) => Math.max(0, Math.min(PIPES_LEVELS - 1, s.pipes?.level ?? 0));
+
+export function acceptPipes(s, now) {
+  const offer = s.pipes?.offer;
+  if (!offer) return s;
+  const s2 = shooBlizzard(s);
+  return { ...s2, pipes: { ...(s2.pipes ?? newPipes()), offer: null, playing: { island: offer.island, at: now } } };
+}
+
+export function declinePipes(s) {
+  if (!s.pipes?.offer) return s;
+  return { ...s, pipes: { ...s.pipes, offer: null } };
+}
+
+/** Gold for a Cocoa Pipes win: scales with the farm (your current crop and Plow). */
+export function pipesReward(s, { won = false, stars = 0 } = {}) {
+  if (!won) return 0;
+  const n = Math.max(1, Math.min(3, Math.floor(stars) || 1));
+  return Math.round(harvestValue(activeCrop(s), s.plowLevel) * PIPES_PER_STAR * n);
+}
+
+/** Back from Cocoa Pipes. result: { won, stars, spills, level }. */
+export function finishPipes(s, result) {
+  const d = s.pipes ?? newPipes();
+  const won = result?.won === true;
+  const gold = pipesReward(s, result ?? {});
+  const level = pipesLevel(s);
+  const next = won && (result?.level ?? level) >= level ? Math.min(PIPES_LEVELS - 1, level + 1) : level;
+  const beaten = won ? { ...s.disasters.beaten, blizzard: (s.disasters.beaten.blizzard || 0) + 1 } : s.disasters.beaten;
+  return {
+    ...s,
+    gold: s.gold + gold,
+    pipes: { ...d, offer: null, playing: null, played: (d.played ?? 0) + 1, level: next },
+    disasters: { ...s.disasters, beaten },
+    events: [...s.events, { type: 'pipesReward', gold, won, stars: won ? Math.max(1, Math.min(3, result?.stars || 1)) : 0 }],
   };
 }

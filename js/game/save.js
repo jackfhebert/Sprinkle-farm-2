@@ -4,7 +4,7 @@
 // so they carry on growing while the game is closed. Version 1 saves from
 // before M5 load fine: the newer fields (collection, crop pick, sound,
 // brambles, golden crops) just take their defaults.
-import { newGame, makeHelper, TILE, ISLAND_OF, CROP_ORDER, GROW_MS, DISASTERS, PROP_IDS, MOFLIN_COLORS, MOFLIN_PER_COLOR, MOFLIN_ISLANDS, CANNONS_LEVELS, INVADERS_LEVELS, ANTS_LEVELS, RESCUE_LEVELS, DASH_LEVELS, GUM_LEVELS, CHOC_LEVELS, CRAWL_LEVELS, BOUNCE_LEVELS, BLOCKS_LEVELS, CROSS_LEVELS, SODA_LEVELS, MAZE_LEVELS, key } from './rules.js';
+import { newGame, makeHelper, TILE, ISLAND_OF, CROP_ORDER, GROW_MS, DISASTERS, PROP_IDS, MOFLIN_COLORS, MOFLIN_PER_COLOR, MOFLIN_ISLANDS, CANNONS_LEVELS, INVADERS_LEVELS, ANTS_LEVELS, RESCUE_LEVELS, DASH_LEVELS, GUM_LEVELS, CHOC_LEVELS, CRAWL_LEVELS, BOUNCE_LEVELS, BLOCKS_LEVELS, CROSS_LEVELS, SODA_LEVELS, MAZE_LEVELS, PIPES_LEVELS, key } from './rules.js';
 import { ISLANDS, LAYOUT, newFarm, grow } from '../farmgrowth.js';
 import { readFactory } from './factory.js';
 
@@ -54,6 +54,7 @@ export function serialize(s, now) {
     cross: s.cross?.played || s.cross?.level ? { played: s.cross.played, level: s.cross.level } : undefined,
     soda: s.soda?.played || s.soda?.level ? { played: s.soda.played, level: s.soda.level } : undefined,
     maze: s.maze?.played || s.maze?.level ? { played: s.maze.played, level: s.maze.level } : undefined,
+    pipes: s.pipes?.played || s.pipes?.level ? { played: s.pipes.played, level: s.pipes.level } : undefined,
     rescue: s.rescue?.played || s.rescue?.level ? { played: s.rescue.played, level: s.rescue.level } : undefined,
     pets: s.pets || undefined,
     moflins: s.moflins?.length ? s.moflins.map((m) => [m.color, m.x, m.y]) : undefined,
@@ -172,7 +173,7 @@ export function deserialize(text) {
       level: Math.min(CRAWL_LEVELS - 1, Math.floor(num(data.crawl.level, 0, 0))),
     };
   }
-  for (const [k, n] of [['bounce', BOUNCE_LEVELS], ['blocks', BLOCKS_LEVELS], ['cross', CROSS_LEVELS], ['soda', SODA_LEVELS], ['maze', MAZE_LEVELS]]) {
+  for (const [k, n] of [['bounce', BOUNCE_LEVELS], ['blocks', BLOCKS_LEVELS], ['cross', CROSS_LEVELS], ['soda', SODA_LEVELS], ['maze', MAZE_LEVELS], ['pipes', PIPES_LEVELS]]) {
     if (data[k] && typeof data[k] === 'object') {
       s[k] = { ...s[k], played: Math.floor(num(data[k].played, 0, 0)), level: Math.min(n - 1, Math.floor(num(data[k].level, 0, 0))) };
     }

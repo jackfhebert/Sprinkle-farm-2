@@ -7,6 +7,7 @@ import { LEVELS as BLOCKS } from '../js/blockslab/round.js';
 import { LEVELS as CROSS } from '../js/crosslab/round.js';
 import { LEVELS as SODA } from '../js/sodalab/round.js';
 import { LEVELS as MAZE } from '../js/mazelab/round.js';
+import { LEVELS as PIPES } from '../js/pipelab/round.js';
 
 const T0 = new Date(2026, 0, 5, 9).getTime();
 
@@ -25,6 +26,7 @@ const GAMES = [
   { name: 'Snail Crossing', key: 'cross', kind: 'snail', N: G.CROSS_LEVELS, levels: CROSS, PER: G.CROSS_PER_STAR, accept: G.acceptCross, decline: G.declineCross, finish: G.finishCross, level: G.crossLevel },
   { name: 'Fizz Pop', key: 'soda', kind: 'volcano', N: G.SODA_LEVELS, levels: SODA, PER: G.SODA_PER_STAR, accept: G.acceptSoda, decline: G.declineSoda, finish: G.finishSoda, level: G.sodaLevel },
   { name: 'Mouse Maze', key: 'maze', kind: 'mice', N: G.MAZE_LEVELS, levels: MAZE, PER: G.MAZE_PER_STAR, accept: G.acceptMaze, decline: G.declineMaze, finish: G.finishMaze, level: G.mazeLevel },
+  { name: 'Cocoa Pipes', key: 'pipes', kind: 'blizzard', N: G.PIPES_LEVELS, levels: PIPES, PER: G.PIPES_PER_STAR, accept: G.acceptPipes, decline: G.declinePipes, finish: G.finishPipes, level: G.pipesLevel },
 ];
 
 for (const g of GAMES) {

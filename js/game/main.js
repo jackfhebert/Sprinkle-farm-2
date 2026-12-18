@@ -19,10 +19,11 @@ import { drawBlock } from '../blockslab/scene.js';
 import { drawCrossSnail, drawVeg } from '../crosslab/scene.js';
 import { drawBubble, drawVolcano } from '../sodalab/scene.js';
 import { drawMouse, drawKitten, drawCheese } from '../mazelab/scene.js';
+import { drawKettle, drawPipe, drawFrozen } from '../pipelab/scene.js';
 import { walkTo } from './farmer.js';
 import { fmt } from './format.js';
 import { ISLANDS } from '../farmgrowth.js';
-import { CROP_BY_ID, drawCrop, setCropSkin } from '../art/crops.js';
+import { CROPS, CROP_BY_ID, drawCrop, setCropSkin } from '../art/crops.js';
 import { drawFox, drawHelper, drawBurglar } from '../art/characters.js';
 import { PROP_NAMES } from '../art/bigtable.js';
 import { APP_VERSION } from '../version.js';
@@ -180,7 +181,7 @@ factoryPanel.refresh();
 let readyCount = 0;
 let tickN = 0;
 setInterval(() => {
-  if (document.hidden || roundupOpen || strikeOpen || lightsOpen || cannonsOpen || invadersOpen || antsOpen || rescueOpen || dashOpen || gumOpen || chocOpen || crawlOpen || bounceOpen || blocksOpen || crossOpen || sodaOpen || mazeOpen) return; // the farm waits while a bonus game is open over it
+  if (document.hidden || roundupOpen || strikeOpen || lightsOpen || cannonsOpen || invadersOpen || antsOpen || rescueOpen || dashOpen || gumOpen || chocOpen || crawlOpen || bounceOpen || blocksOpen || crossOpen || sodaOpen || mazeOpen || pipesOpen) return; // the farm waits while a bonus game is open over it
   set(G.tick(game, Date.now()));
   factoryPanel.ticked();
   // A tiny twinkle when crops become ready (rate-limited in the sound module).
@@ -342,6 +343,19 @@ function handleEvent(e) {
       break;
     case 'maze':
       showMazeOffer(e.island);
+      break;
+    case 'pipes':
+      showPipesOffer(e.island);
+      break;
+    case 'pipesReward':
+      if (e.won) {
+        showBanner(e.stars === 3 ? 'Warm crops, not one spill!' : 'Every crop is thawed!', `${'★'.repeat(e.stars)} · +${fmt(e.gold)} gold`);
+        burstConfetti(ui.confetti, W, H, now, reduced ? 40 : 120);
+        sound.play('fanfare');
+      } else {
+        showBanner('The snow melted on its own', 'Nothing lost. Try again next blizzard!');
+      }
+      persist();
       break;
     case 'mazeReward':
       if (e.won) {
@@ -515,6 +529,7 @@ function handleEvent(e) {
       if (e.kind === 'snail') hideCrossOffer();
       if (e.kind === 'volcano') hideSodaOffer();
       if (e.kind === 'mice') hideMazeOffer();
+      if (e.kind === 'blizzard') hidePipesOffer();
       const name = G.DISASTER_NAMES[e.kind];
       if (e.beaten) {
         const sub = {
@@ -1367,6 +1382,64 @@ function answerMaze(yes) {
 $('mazeYes').onclick = () => answerMaze(true);
 $('mazeNo').onclick = () => answerMaze(false);
 
+// ---- Cocoa Pipes --------------------------------------------------------------------------------
+// When the Sprinkle Blizzard blows in, a card offers to pipe warm cocoa to
+// the frozen crops (Cocoa Pipes, in a frame over the farm, which waits).
+// "Not now" leaves the snow to shovel by hand; the card goes when it does.
+
+let pipesOpen = false;
+let pipesTimer = 0;
+
+function showPipesOffer(island) {
+  const name = ISLANDS[island]?.shape.name ?? 'your';
+  $('pipesSub').textContent = `A Sprinkle Blizzard on ${name} island! Pipe warm cocoa to thaw the frozen crops?`;
+  $('pipesOffer').hidden = false;
+  $('pipesOffer').dataset.island = name;
+  const art = $('pipesArt').getContext('2d');
+  if (art) {
+    art.clearRect(0, 0, 168, 120);
+    const u = 40;
+    drawPipe(art, 44, 60, u, 10, { wet: [{ in: 3, outs: [1], k: 0.7, color: 'cocoa' }] });
+    drawPipe(art, 84, 60, u, 9);
+    drawKettle(art, 24, 80, u, 1, 'cocoa', 0, { pouring: true });
+    drawFrozen(art, 84, 18, u, 0, CROPS[3], 0);
+    drawFrozen(art, 124, 60, u, 0, CROPS[1], 0);
+  }
+  let nudges = 0;
+  clearInterval(pipesTimer);
+  pipesTimer = setInterval(() => {
+    const card = $('pipesOffer');
+    if (card.hidden) return clearInterval(pipesTimer);
+    card.classList.remove('nudge');
+    void card.offsetWidth;
+    card.classList.add('nudge');
+    if (nudges++ < NUDGE_YIPS) sound.play('tick');
+  }, NUDGE_MS);
+}
+
+function hidePipesOffer() {
+  clearInterval(pipesTimer);
+  $('pipesOffer').hidden = true;
+}
+
+function answerPipes(yes) {
+  const card = $('pipesOffer');
+  if (card.hidden) return;
+  hidePipesOffer();
+  if (!yes || !game.pipes?.offer) return set(G.declinePipes(game));
+  set(G.acceptPipes(game, Date.now()));
+  persist();
+  pipesOpen = true;
+  rFrame.title = 'Cocoa Pipes';
+  rFrame.style.background = '#7cc6ff';
+  rFrame.src = `pipe-lab.html?embed=1&level=${G.pipesLevel(game)}&island=${encodeURIComponent(card.dataset.island)}`;
+  gameOpened('pipes');
+  rFrame.hidden = false;
+  rFrame.focus();
+}
+$('pipesYes').onclick = () => answerPipes(true);
+$('pipesNo').onclick = () => answerPipes(false);
+
 // ---- Caterpillar Crawl --------------------------------------------------------------------------
 // When Hungry Caterpillars turn up, a card offers to steer one to the
 // leaves (Caterpillar Crawl, in a frame over the farm, which waits). "Not
@@ -1431,7 +1504,7 @@ let strikeOpen = false;
 
 function showStrike() {
   const n = G.striking(game).length;
-  if (!$('roundupOffer').hidden || !$('lightsOffer').hidden || !$('cannonsOffer').hidden || !$('invadersOffer').hidden || !$('antsOffer').hidden || !$('rescueOffer').hidden || !$('dashOffer').hidden || !$('gumOffer').hidden || !$('chocOffer').hidden || !$('crawlOffer').hidden || !$('bounceOffer').hidden || !$('blocksOffer').hidden || !$('crossOffer').hidden || !$('sodaOffer').hidden || !$('mazeOffer').hidden || strikeOpen || roundupOpen || lightsOpen || cannonsOpen || invadersOpen || antsOpen || rescueOpen || dashOpen || gumOpen || chocOpen || crawlOpen || bounceOpen || blocksOpen || crossOpen || sodaOpen || mazeOpen) return; // the badge will do
+  if (!$('roundupOffer').hidden || !$('lightsOffer').hidden || !$('cannonsOffer').hidden || !$('invadersOffer').hidden || !$('antsOffer').hidden || !$('rescueOffer').hidden || !$('dashOffer').hidden || !$('gumOffer').hidden || !$('chocOffer').hidden || !$('crawlOffer').hidden || !$('bounceOffer').hidden || !$('blocksOffer').hidden || !$('crossOffer').hidden || !$('sodaOffer').hidden || !$('mazeOffer').hidden || !$('pipesOffer').hidden || strikeOpen || roundupOpen || lightsOpen || cannonsOpen || invadersOpen || antsOpen || rescueOpen || dashOpen || gumOpen || chocOpen || crawlOpen || bounceOpen || blocksOpen || crossOpen || sodaOpen || mazeOpen || pipesOpen) return; // the badge will do
   $('strikeSub').textContent = `${n} helpers put down their tools. They want to talk!`;
   $('strikeOffer').hidden = false;
   const art = $('strikeArt').getContext('2d');
@@ -1445,7 +1518,7 @@ function showStrike() {
 function openTable() {
   $('strikeOffer').hidden = true;
   renderHud();
-  if (!G.striking(game).length || roundupOpen || strikeOpen || lightsOpen || cannonsOpen || invadersOpen || antsOpen || rescueOpen || dashOpen || gumOpen || chocOpen || crawlOpen || bounceOpen || blocksOpen || crossOpen || sodaOpen || mazeOpen) return;
+  if (!G.striking(game).length || roundupOpen || strikeOpen || lightsOpen || cannonsOpen || invadersOpen || antsOpen || rescueOpen || dashOpen || gumOpen || chocOpen || crawlOpen || bounceOpen || blocksOpen || crossOpen || sodaOpen || mazeOpen || pipesOpen) return;
   persist();
   strikeOpen = true;
   rFrame.title = 'The Big Table';
@@ -1489,6 +1562,12 @@ window.addEventListener('message', (e) => {
     bounceOpen = false;
     closeFrame();
     set(G.finishBounce(game, e.data));
+    return;
+  }
+  if (pipesOpen && e.data?.type === 'pipes-done') {
+    pipesOpen = false;
+    closeFrame();
+    set(G.finishPipes(game, e.data));
     return;
   }
   if (mazeOpen && e.data?.type === 'maze-done') {

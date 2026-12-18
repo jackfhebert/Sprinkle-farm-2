@@ -196,7 +196,13 @@ export function startDisaster(s, kind, now, rng = Math.random) {
     maze = { ...(s.maze ?? { played: 0, level: 0 }), offer: { island } };
     events.push({ type: 'maze', island });
   }
-  return { ...s, tiles, events, disasters, disaster, cannons, invaders, ants, rescue, dash, gum, choc, crawl, bounce, blocks, cross, soda, maze };
+  // The Sprinkle Blizzard: pipe warm cocoa to the frozen crops instead (Cocoa Pipes, pipe-lab.html).
+  let pipes = s.pipes;
+  if (kind === 'blizzard') {
+    pipes = { ...(s.pipes ?? { played: 0, level: 0 }), offer: { island } };
+    events.push({ type: 'pipes', island });
+  }
+  return { ...s, tiles, events, disasters, disaster, cannons, invaders, ants, rescue, dash, gum, choc, crawl, bounce, blocks, cross, soda, maze, pipes };
 }
 
 /**
@@ -287,6 +293,16 @@ export function shooQuake(s) {
 export function shooSnail(s) {
   if (s.disaster?.kind !== 'snail') return s;
   return { ...s, disaster: null };
+}
+
+/**
+ * Yes, warm them up: the Sprinkle Blizzard stops and its snow melts away
+ * (no banner, no bonus here: Cocoa Pipes pays its own).
+ */
+export function shooBlizzard(s) {
+  const d = s.disaster;
+  if (d?.kind !== 'blizzard') return s;
+  return { ...s, tiles: clearMess(s.tiles, messesOn(s.tiles, d.island, 'snow')), disaster: null };
 }
 
 /**
@@ -392,6 +408,7 @@ function endDisaster(s, beaten, extra = {}) {
     cross: d.kind === 'snail' && s.cross?.offer ? { ...s.cross, offer: null } : s.cross,
     soda: d.kind === 'volcano' && s.soda?.offer ? { ...s.soda, offer: null } : s.soda,
     maze: d.kind === 'mice' && s.maze?.offer ? { ...s.maze, offer: null } : s.maze,
+    pipes: d.kind === 'blizzard' && s.pipes?.offer ? { ...s.pipes, offer: null } : s.pipes,
     disasters: { ...s.disasters, beaten: beatenCounts },
     events: [...s.events, { type: 'disasterOver', kind: d.kind, beaten, ...spotOf(d), ...extra }],
   };

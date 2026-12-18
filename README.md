@@ -386,6 +386,21 @@ Live at **https://jackfhebert.github.io/Sprinkle-farm-2/**, published from
   new crumbs, slippery butter you can't turn on, and all of them at once). On the farm, the Candy Mice ask "Find crumbs?". Yes sends the
   mice off (dropping what they grabbed) and opens it over the farm at that
   farm's next level; a win pays 15 harvests per star.
+- **Cocoa Pipes** (`pipe-lab.html`): a prototype pipe-connecting game. The
+  Sprinkle Blizzard froze the crops: lay candy pipes so warm cocoa runs
+  from the kettle to every frozen crop. The cocoa pours when a countdown
+  runs out (or press Pour now!). Levels 1 and 2 start full of pipes to
+  click and turn; from level 3 the NEXT pipes wait in a line and you click
+  where each goes (clicking a dry pipe swaps it). Later levels add T pipes,
+  candy rocks, crossing pipes, bolted pipes, two kettles and faster cocoa.
+  No losing: cocoa at an open end waits, then spills (a star fewer); fix it
+  and it runs on, or it drains back to pour again. Levels 11 to 15 get
+  strange: red and blue cocoa that mix to purple in a pot, slippery ice
+  (flick pipes in from the edge and they slide), pipe rain (steer and turn
+  falling pipes), a field that turns round now and then, and a spinning
+  rainbow snow globe. On the farm, the Sprinkle Blizzard asks "Warm them
+  up?". Yes stops the blizzard and melts its snow, and opens it over the
+  farm at that farm's next level; a win pays 15 harvests per star.
 - **The Big Table** (`strike-lab.html`): helper strikes, as a haggle,
   Monkey Island style. Pick what to say from a short list of lines (never
   more than 4; some open a smaller list, and you can tap a helper to talk to
@@ -547,6 +562,7 @@ blocks-lab.html      Sugar Blocks (falling blocks; the farm opens it too)
 cross-lab.html       Snail Crossing (a road-crossing game; the farm opens it too)
 soda-lab.html        Fizz Pop (a bubble shooter; the farm opens it too)
 maze-lab.html        Mouse Maze (a maze chase; the farm opens it too)
+pipe-lab.html        Cocoa Pipes (pipe connecting; the farm opens it too)
 js/version.js        APP_VERSION, shown on screen
 js/analytics.js      counting plays with GoatCounter (no cookies, no names or
                      saves: page views, devices, bonus games started/won)
