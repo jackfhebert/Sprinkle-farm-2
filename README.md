@@ -470,6 +470,22 @@ Live at **https://jackfhebert.github.io/Sprinkle-farm-2/**, published from
   farm, the storm asks "Sing with it?". Yes sends it floating off (no more
   zaps) and opens it over the farm at that farm's next level; a win pays
   15 harvests per star.
+- **Lullaby Hop** (`lull-lab.html`): a prototype timing game. The Giant
+  Jelly Bunny won't stop bouncing on its jelly trampoline. Click (or press
+  Space) just as it lands, when the ring closes in, to pat it: each pat
+  makes the next bounce lower and its eyes sleepier, until it curls up
+  asleep. A missed landing just makes it giggle and bounce a bit higher;
+  the stars count misses. Levels add speed, wobbly bounces, two and three
+  bunnies in their own rhythms, stars to catch at the top, an alarm clock
+  to click before it rings, and baby bunnies hopping on. Five rule-bending
+  levels: Backwards Bounce (pat at the top), Pillow Fort (drop pillows
+  while it's up high, never as it lands), You're the Bunny (pats send you
+  higher, up to the moon), Dream Hop (the dream's gravity drifts, so the
+  bounces stretch and squash) and The Giant Bunny (it hops across the farm;
+  click its shadow as it lands). On the farm, the Giant Jelly Bunny asks
+  "Pat it to sleep?". Yes sends it off to bed with the crops it took given
+  back, and opens it over the farm at that farm's next level; a win pays
+  15 harvests per star.
 - **The Big Table** (`strike-lab.html`): helper strikes, as a haggle,
   Monkey Island style. Pick what to say from a short list of lines (never
   more than 4; some open a smaller list, and you can tap a helper to talk to
@@ -637,6 +653,7 @@ dragon-lab.html      Achoo Flight (a side-scrolling flyer; the farm opens it too
 tower-lab.html       Gumball Tower (a ladder climber; the farm opens it too)
 whack-lab.html       Piñata Bop (whack-a-mole; the farm opens it too)
 song-lab.html        Storm Song (copy the tune; the farm opens it too)
+lull-lab.html        Lullaby Hop (a timing game; the farm opens it too)
 js/version.js        APP_VERSION, shown on screen
 js/analytics.js      counting plays with GoatCounter (no cookies, no names or
                      saves: page views, devices, bonus games started/won)

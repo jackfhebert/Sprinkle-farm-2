@@ -20,10 +20,10 @@ import { layoutFor } from './strikefarm.js';
 /** Every code starts with this (and the format's number). */
 export const PREFIX = 'FARMS1-';
 /** The bonus games with levels, in a fixed order (add new ones at the end). */
-export const GAMES = ['cannons', 'invaders', 'ants', 'rescue', 'dash', 'gum', 'choc', 'crawl', 'bounce', 'blocks', 'cross', 'soda', 'maze', 'pipes', 'dragon', 'tower', 'whack', 'song'];
+export const GAMES = ['cannons', 'invaders', 'ants', 'rescue', 'dash', 'gum', 'choc', 'crawl', 'bounce', 'blocks', 'cross', 'soda', 'maze', 'pipes', 'dragon', 'tower', 'whack', 'song', 'lull'];
 const LEVELS_OF = {
   cannons: G.CANNONS_LEVELS, invaders: G.INVADERS_LEVELS, ants: G.ANTS_LEVELS, rescue: G.RESCUE_LEVELS, dash: G.DASH_LEVELS,
-  gum: G.GUM_LEVELS, choc: G.CHOC_LEVELS, crawl: G.CRAWL_LEVELS, bounce: G.BOUNCE_LEVELS, blocks: G.BLOCKS_LEVELS, cross: G.CROSS_LEVELS, soda: G.SODA_LEVELS, maze: G.MAZE_LEVELS, pipes: G.PIPES_LEVELS, dragon: G.DRAGON_LEVELS, tower: G.TOWER_LEVELS, whack: G.WHACK_LEVELS, song: G.SONG_LEVELS,
+  gum: G.GUM_LEVELS, choc: G.CHOC_LEVELS, crawl: G.CRAWL_LEVELS, bounce: G.BOUNCE_LEVELS, blocks: G.BLOCKS_LEVELS, cross: G.CROSS_LEVELS, soda: G.SODA_LEVELS, maze: G.MAZE_LEVELS, pipes: G.PIPES_LEVELS, dragon: G.DRAGON_LEVELS, tower: G.TOWER_LEVELS, whack: G.WHACK_LEVELS, song: G.SONG_LEVELS, lull: G.LULL_LEVELS,
 };
 
 const int = (v, min = 0, max = Infinity) => (Number.isFinite(v) ? Math.max(min, Math.min(max, Math.floor(v))) : min);

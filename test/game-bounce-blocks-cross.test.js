@@ -10,6 +10,7 @@ import { LEVELS as MAZE } from '../js/mazelab/round.js';
 import { LEVELS as PIPES } from '../js/pipelab/round.js';
 import { LEVELS as DRAGON } from '../js/dragonlab/round.js';
 import { LEVELS as TOWER } from '../js/towerlab/round.js';
+import { LEVELS as LULL } from '../js/lulllab/round.js';
 import { LEVELS as SONG } from '../js/songlab/round.js';
 import { LEVELS as WHACK } from '../js/whacklab/round.js';
 
@@ -33,6 +34,7 @@ const GAMES = [
   { name: 'Cocoa Pipes', key: 'pipes', kind: 'blizzard', N: G.PIPES_LEVELS, levels: PIPES, PER: G.PIPES_PER_STAR, accept: G.acceptPipes, decline: G.declinePipes, finish: G.finishPipes, level: G.pipesLevel },
   { name: 'Achoo Flight', key: 'dragon', kind: 'sneezer', N: G.DRAGON_LEVELS, levels: DRAGON, PER: G.DRAGON_PER_STAR, accept: G.acceptDragon, decline: G.declineDragon, finish: G.finishDragon, level: G.dragonLevel },
   { name: 'Gumball Tower', key: 'tower', kind: 'gumball', N: G.TOWER_LEVELS, levels: TOWER, PER: G.TOWER_PER_STAR, accept: G.acceptTower, decline: G.declineTower, finish: G.finishTower, level: G.towerLevel },
+  { name: 'Lullaby Hop', key: 'lull', kind: 'bunny', N: G.LULL_LEVELS, levels: LULL, PER: G.LULL_PER_STAR, accept: G.acceptLull, decline: G.declineLull, finish: G.finishLull, level: G.lullLevel },
   { name: 'Storm Song', key: 'song', kind: 'storm', N: G.SONG_LEVELS, levels: SONG, PER: G.SONG_PER_STAR, accept: G.acceptSong, decline: G.declineSong, finish: G.finishSong, level: G.songLevel },
   { name: 'Piñata Bop', key: 'whack', kind: 'pinata', N: G.WHACK_LEVELS, levels: WHACK, PER: G.WHACK_PER_STAR, accept: G.acceptWhack, decline: G.declineWhack, finish: G.finishWhack, level: G.whackLevel },
 ];
@@ -138,4 +140,15 @@ test('yes to the storm sends it off: no more zaps', () => {
   const a = G.acceptSong(s, T0 + 100);
   assert.equal(a.disaster, null);
   assert.equal(a.song.playing.island, s.song.offer.island);
+});
+test('yes to the giant jelly bunny gives back the crops it took', () => {
+  let s = G.startDisaster(cropFarm(), 'bunny', T0, () => 0.5);
+  let n = 0;
+  for (; n < 20000 && s.disaster && s.disaster.held.length < 2; n++) s = G.tick(s, T0 + n * 100, () => 0.5);
+  const held = s.disaster.held.length;
+  assert.ok(held >= 2);
+  const crops = (t) => Object.values(t.tiles).filter((x) => x.cropType).length;
+  const a = G.acceptLull(s, T0 + n * 100);
+  assert.equal(a.disaster, null);
+  assert.equal(crops(a), crops(s) + held);
 });

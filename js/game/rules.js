@@ -19,7 +19,7 @@
 // in so tests can control time and chance. Things the UI should react to
 // (sounds, effects) are queued in `state.events`.
 import { ISLANDS, newFarm, grow, currentIsland, progressOf, setLayout, CLASSIC_ISLANDS } from '../farmgrowth.js';
-import { disasterTick, newDisasters, shooPirates, shooUfo, shooAnts, shooRobot, friendlyRobot, shooDino, shooBlob, shooFlood, shooCaterpillars, shooHail, shooQuake, shooSnail, shooVolcano, shooMice, shooBlizzard, shooSneezer, shooGumball, shooPinata, shooStorm } from './disasters.js';
+import { disasterTick, newDisasters, shooPirates, shooUfo, shooAnts, shooRobot, friendlyRobot, shooDino, shooBlob, shooFlood, shooCaterpillars, shooHail, shooQuake, shooSnail, shooVolcano, shooMice, shooBlizzard, shooSneezer, shooGumball, shooPinata, shooStorm, shooBunny } from './disasters.js';
 import { moflinNear, moveMoflins, MOFLIN_MULT } from './moflins.js';
 export * from './moflins.js';
 import { newFactory, offerHarvest, factoryTick } from './factory.js';
@@ -193,6 +193,7 @@ export function newGame() {
     pipes: newPipes(), // Cocoa Pipes (pipe connecting), offered by the Sprinkle Blizzard (see "Cocoa Pipes" below)
     dragon: newDragon(), // Achoo Flight (a side-scrolling flyer), offered by the Sneezy Sugar Dragon (see "Achoo Flight" below)
     tower: newTower(), // Gumball Tower (a ladder climber), offered by the Giant Gumball (see "Gumball Tower" below)
+    lull: newLull(), // Lullaby Hop (a timing game), offered by the Giant Jelly Bunny (see "Lullaby Hop" below)
     song: newSong(), // Storm Song (copy the tune), offered by the Lollipop Lightning Storm (see "Storm Song" below)
     whack: newWhack(), // Piñata Bop (whack-a-mole), offered by the Runaway Piñata (see "Piñata Bop" below)
     crawl: newCrawl(), // Caterpillar Crawl (a snake game), offered by the Hungry Caterpillars (see "Caterpillar Crawl" below)
@@ -2307,5 +2308,62 @@ export function finishSong(s, result) {
     song: { ...d, offer: null, playing: null, played: (d.played ?? 0) + 1, level: next },
     disasters: { ...s.disasters, beaten },
     events: [...s.events, { type: 'songReward', gold, won, stars: won ? Math.max(1, Math.min(3, result?.stars || 1)) : 0 }],
+  };
+}
+
+// ---- Lullaby Hop ----------------------------------------------------------------------------------
+// When the Giant Jelly Bunny bounces in, a card offers Lullaby Hop
+// (lull-lab.html: pat the bouncing bunny just as it lands, until it
+// falls asleep, in a frame over the farm, which waits). Yes sends the
+// big one hopping off to bed and gives back the crops it squashed;
+// Not now leaves it to tap as usual. A win pays gold by stars (misses),
+// counts as beating the bunny, and opens the next level; leaving
+// costs nothing.
+
+/** How many levels Lullaby Hop has. */
+export const LULL_LEVELS = 15;
+/** Reward: this many harvests of your current crop per star (1 to 3 for a win). */
+export const LULL_PER_STAR = 15;
+
+export function newLull() {
+  return { played: 0, level: 0, offer: null };
+}
+
+/** The level this farm plays next: the first it hasn't finished yet (the last, once all are). */
+export const lullLevel = (s) => Math.max(0, Math.min(LULL_LEVELS - 1, s.lull?.level ?? 0));
+
+export function acceptLull(s, now) {
+  const offer = s.lull?.offer;
+  if (!offer) return s;
+  const s2 = shooBunny(s, now);
+  return { ...s2, lull: { ...(s2.lull ?? newLull()), offer: null, playing: { island: offer.island, at: now } } };
+}
+
+export function declineLull(s) {
+  if (!s.lull?.offer) return s;
+  return { ...s, lull: { ...s.lull, offer: null } };
+}
+
+/** Gold for a Lullaby Hop win: scales with the farm (your current crop and Plow). */
+export function lullReward(s, { won = false, stars = 0 } = {}) {
+  if (!won) return 0;
+  const n = Math.max(1, Math.min(3, Math.floor(stars) || 1));
+  return Math.round(harvestValue(activeCrop(s), s.plowLevel) * LULL_PER_STAR * n);
+}
+
+/** Back from Lullaby Hop. result: { won, stars, misses, level }. */
+export function finishLull(s, result) {
+  const d = s.lull ?? newLull();
+  const won = result?.won === true;
+  const gold = lullReward(s, result ?? {});
+  const level = lullLevel(s);
+  const next = won && (result?.level ?? level) >= level ? Math.min(LULL_LEVELS - 1, level + 1) : level;
+  const beaten = won ? { ...s.disasters.beaten, bunny: (s.disasters.beaten.bunny || 0) + 1 } : s.disasters.beaten;
+  return {
+    ...s,
+    gold: s.gold + gold,
+    lull: { ...d, offer: null, playing: null, played: (d.played ?? 0) + 1, level: next },
+    disasters: { ...s.disasters, beaten },
+    events: [...s.events, { type: 'lullReward', gold, won, stars: won ? Math.max(1, Math.min(3, result?.stars || 1)) : 0 }],
   };
 }

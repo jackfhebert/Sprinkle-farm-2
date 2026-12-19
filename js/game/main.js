@@ -22,6 +22,7 @@ import { drawMouse, drawKitten, drawCheese } from '../mazelab/scene.js';
 import { drawKettle, drawPipe, drawFrozen } from '../pipelab/scene.js';
 import { drawDragon } from '../dragonlab/scene.js';
 import { drawMachine, drawGumball, drawMallet, GUM } from '../towerlab/scene.js';
+import { drawJellyBunny } from '../lulllab/scene.js';
 import { drawSingCloud, NOTE_COLORS } from '../songlab/scene.js';
 import { drawPinata } from '../whacklab/scene.js';
 import { walkTo } from './farmer.js';
@@ -185,7 +186,7 @@ factoryPanel.refresh();
 let readyCount = 0;
 let tickN = 0;
 setInterval(() => {
-  if (document.hidden || roundupOpen || strikeOpen || lightsOpen || cannonsOpen || invadersOpen || antsOpen || rescueOpen || dashOpen || gumOpen || chocOpen || crawlOpen || bounceOpen || blocksOpen || crossOpen || sodaOpen || mazeOpen || pipesOpen || dragonOpen || towerOpen || whackOpen || songOpen) return; // the farm waits while a bonus game is open over it
+  if (document.hidden || roundupOpen || strikeOpen || lightsOpen || cannonsOpen || invadersOpen || antsOpen || rescueOpen || dashOpen || gumOpen || chocOpen || crawlOpen || bounceOpen || blocksOpen || crossOpen || sodaOpen || mazeOpen || pipesOpen || dragonOpen || towerOpen || whackOpen || songOpen || lullOpen) return; // the farm waits while a bonus game is open over it
   set(G.tick(game, Date.now()));
   factoryPanel.ticked();
   // A tiny twinkle when crops become ready (rate-limited in the sound module).
@@ -356,6 +357,18 @@ function handleEvent(e) {
       break;
     case 'tower':
       showTowerOffer(e.island);
+      break;
+    case 'lull':
+      showLullOffer(e.island);
+      break;
+    case 'lullReward':
+      if (e.won) {
+        showBanner(e.stars === 3 ? 'Not one miss!' : 'The bunny is fast asleep!', `${'★'.repeat(e.stars)} · +${fmt(e.gold)} gold`);
+        burstConfetti(ui.confetti, W, H, now, reduced ? 40 : 120);
+        sound.play('fanfare');
+      } else {
+        showBanner('The bunny hopped off on its own', 'Nothing lost. Try again next time!');
+      }
       break;
     case 'song':
       showSongOffer(e.island);
@@ -584,6 +597,7 @@ function handleEvent(e) {
       if (e.kind === 'blizzard') hidePipesOffer();
       if (e.kind === 'sneezer') hideDragonOffer();
       if (e.kind === 'gumball') hideTowerOffer();
+      if (e.kind === 'bunny') hideLullOffer();
       if (e.kind === 'storm') hideSongOffer();
       if (e.kind === 'pinata') hideWhackOffer();
       const name = G.DISASTER_NAMES[e.kind];
@@ -1604,6 +1618,59 @@ function answerTower(yes) {
 $('towerYes').onclick = () => answerTower(true);
 $('towerNo').onclick = () => answerTower(false);
 
+// ---- Lullaby Hop --------------------------------------------------------------------------------
+// When the Giant Jelly Bunny bounces in, a card offers to pat it to
+// sleep (Lullaby Hop, in a frame over the farm, which waits).
+// "Not now" leaves it to tap; the card goes when it does.
+
+let lullOpen = false;
+let lullTimer = 0;
+
+function showLullOffer(island) {
+  const name = ISLANDS[island]?.shape.name ?? 'your';
+  $('lullSub').textContent = `A Giant Jelly Bunny on ${name} island! It won't stop bouncing. Pat it to sleep?`;
+  $('lullOffer').hidden = false;
+  $('lullOffer').dataset.island = name;
+  const art = $('lullArt').getContext('2d');
+  if (art) {
+    art.clearRect(0, 0, 168, 120);
+    drawJellyBunny(art, 84, 98, 46, { t: 0, squash: 0.2 });
+  }
+  let nudges = 0;
+  clearInterval(lullTimer);
+  lullTimer = setInterval(() => {
+    const card = $('lullOffer');
+    if (card.hidden) return clearInterval(lullTimer);
+    card.classList.remove('nudge');
+    void card.offsetWidth;
+    card.classList.add('nudge');
+    if (nudges++ < NUDGE_YIPS) sound.play('tick');
+  }, NUDGE_MS);
+}
+
+function hideLullOffer() {
+  clearInterval(lullTimer);
+  $('lullOffer').hidden = true;
+}
+
+function answerLull(yes) {
+  const card = $('lullOffer');
+  if (card.hidden) return;
+  hideLullOffer();
+  if (!yes || !game.lull?.offer) return set(G.declineLull(game));
+  set(G.acceptLull(game, Date.now()));
+  persist();
+  lullOpen = true;
+  rFrame.title = 'Lullaby Hop';
+  rFrame.style.background = '#6a5aa8';
+  rFrame.src = `lull-lab.html?embed=1&level=${G.lullLevel(game)}&island=${encodeURIComponent(card.dataset.island)}`;
+  gameOpened('lull');
+  rFrame.hidden = false;
+  rFrame.focus();
+}
+$('lullYes').onclick = () => answerLull(true);
+$('lullNo').onclick = () => answerLull(false);
+
 // ---- Storm Song ---------------------------------------------------------------------------------
 // When the Lollipop Lightning Storm rolls in, a card offers to sing
 // along with its clouds (Storm Song, in a frame over the farm, which
@@ -1777,7 +1844,7 @@ let strikeOpen = false;
 
 function showStrike() {
   const n = G.striking(game).length;
-  if (!$('roundupOffer').hidden || !$('lightsOffer').hidden || !$('cannonsOffer').hidden || !$('invadersOffer').hidden || !$('antsOffer').hidden || !$('rescueOffer').hidden || !$('dashOffer').hidden || !$('gumOffer').hidden || !$('chocOffer').hidden || !$('crawlOffer').hidden || !$('bounceOffer').hidden || !$('blocksOffer').hidden || !$('crossOffer').hidden || !$('sodaOffer').hidden || !$('mazeOffer').hidden || !$('pipesOffer').hidden || !$('dragonOffer').hidden || !$('towerOffer').hidden || !$('whackOffer').hidden || !$('songOffer').hidden || strikeOpen || roundupOpen || lightsOpen || cannonsOpen || invadersOpen || antsOpen || rescueOpen || dashOpen || gumOpen || chocOpen || crawlOpen || bounceOpen || blocksOpen || crossOpen || sodaOpen || mazeOpen || pipesOpen || dragonOpen || towerOpen || whackOpen || songOpen) return; // the badge will do
+  if (!$('roundupOffer').hidden || !$('lightsOffer').hidden || !$('cannonsOffer').hidden || !$('invadersOffer').hidden || !$('antsOffer').hidden || !$('rescueOffer').hidden || !$('dashOffer').hidden || !$('gumOffer').hidden || !$('chocOffer').hidden || !$('crawlOffer').hidden || !$('bounceOffer').hidden || !$('blocksOffer').hidden || !$('crossOffer').hidden || !$('sodaOffer').hidden || !$('mazeOffer').hidden || !$('pipesOffer').hidden || !$('dragonOffer').hidden || !$('towerOffer').hidden || !$('whackOffer').hidden || !$('songOffer').hidden || !$('lullOffer').hidden || strikeOpen || roundupOpen || lightsOpen || cannonsOpen || invadersOpen || antsOpen || rescueOpen || dashOpen || gumOpen || chocOpen || crawlOpen || bounceOpen || blocksOpen || crossOpen || sodaOpen || mazeOpen || pipesOpen || dragonOpen || towerOpen || whackOpen || songOpen || lullOpen) return; // the badge will do
   $('strikeSub').textContent = `${n} helpers put down their tools. They want to talk!`;
   $('strikeOffer').hidden = false;
   const art = $('strikeArt').getContext('2d');
@@ -1791,7 +1858,7 @@ function showStrike() {
 function openTable() {
   $('strikeOffer').hidden = true;
   renderHud();
-  if (!G.striking(game).length || roundupOpen || strikeOpen || lightsOpen || cannonsOpen || invadersOpen || antsOpen || rescueOpen || dashOpen || gumOpen || chocOpen || crawlOpen || bounceOpen || blocksOpen || crossOpen || sodaOpen || mazeOpen || pipesOpen || dragonOpen || towerOpen || whackOpen || songOpen) return;
+  if (!G.striking(game).length || roundupOpen || strikeOpen || lightsOpen || cannonsOpen || invadersOpen || antsOpen || rescueOpen || dashOpen || gumOpen || chocOpen || crawlOpen || bounceOpen || blocksOpen || crossOpen || sodaOpen || mazeOpen || pipesOpen || dragonOpen || towerOpen || whackOpen || songOpen || lullOpen) return;
   persist();
   strikeOpen = true;
   rFrame.title = 'The Big Table';
@@ -1847,6 +1914,12 @@ window.addEventListener('message', (e) => {
     songOpen = false;
     closeFrame();
     set(G.finishSong(game, e.data));
+    return;
+  }
+  if (lullOpen && e.data?.type === 'lull-done') {
+    lullOpen = false;
+    closeFrame();
+    set(G.finishLull(game, e.data));
     return;
   }
   if (towerOpen && e.data?.type === 'tower-done') {
