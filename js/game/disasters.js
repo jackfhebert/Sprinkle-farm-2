@@ -250,7 +250,13 @@ export function startDisaster(s, kind, now, rng = Math.random) {
     glide = { ...(s.glide ?? { played: 0, level: 0 }), offer: { island } };
     events.push({ type: 'glide', island });
   }
-  return { ...s, tiles, events, disasters, disaster, cannons, invaders, ants, rescue, dash, gum, choc, crawl, bounce, blocks, cross, soda, maze, pipes, dragon, tower, whack, song, lull, toast, snack, glide };
+  // The Sky Whale: hop up the clouds to it instead (Cloud Hop, cloud-lab.html).
+  let cloud = s.cloud;
+  if (kind === 'whale') {
+    cloud = { ...(s.cloud ?? { played: 0, level: 0 }), offer: { island } };
+    events.push({ type: 'cloud', island });
+  }
+  return { ...s, tiles, events, disasters, disaster, cannons, invaders, ants, rescue, dash, gum, choc, crawl, bounce, blocks, cross, soda, maze, pipes, dragon, tower, whack, song, lull, toast, snack, glide, cloud };
 }
 
 /**
@@ -424,6 +430,14 @@ export function shooTornado(s, now) {
   return shooGiant(s, now, 'tornado');
 }
 
+/**
+ * Yes, hop up and pat it: the Sky Whale floats off (no banner, no bonus
+ * here: Cloud Hop pays its own), and the crops it slurped come back.
+ */
+export function shooWhale(s, now) {
+  return shooGiant(s, now, 'whale');
+}
+
 function shooGiant(s, now, kind) {
   const d = s.disaster;
   if (d?.kind !== kind) return s;
@@ -537,6 +551,7 @@ function endDisaster(s, beaten, extra = {}) {
     pipes: d.kind === 'blizzard' && s.pipes?.offer ? { ...s.pipes, offer: null } : s.pipes,
     dragon: d.kind === 'sneezer' && s.dragon?.offer ? { ...s.dragon, offer: null } : s.dragon,
     tower: d.kind === 'gumball' && s.tower?.offer ? { ...s.tower, offer: null } : s.tower,
+    cloud: d.kind === 'whale' && s.cloud?.offer ? { ...s.cloud, offer: null } : s.cloud,
     glide: d.kind === 'tornado' && s.glide?.offer ? { ...s.glide, offer: null } : s.glide,
     snack: d.kind === 'monster' && s.snack?.offer ? { ...s.snack, offer: null } : s.snack,
     toast: d.kind === 'meteor' && s.toast?.offer ? { ...s.toast, offer: null } : s.toast,

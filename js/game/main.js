@@ -22,6 +22,7 @@ import { drawMouse, drawKitten, drawCheese } from '../mazelab/scene.js';
 import { drawKettle, drawPipe, drawFrozen } from '../pipelab/scene.js';
 import { drawDragon } from '../dragonlab/scene.js';
 import { drawMachine, drawGumball, drawMallet, GUM } from '../towerlab/scene.js';
+import { drawWhale, drawBear, drawHopCloud } from '../cloudlab/scene.js';
 import { drawGlider, drawTwister, drawCrop as drawGlideCrop } from '../glidelab/scene.js';
 import { drawGummyMonster, drawFood } from '../snacklab/scene.js';
 import { drawRocket, drawMallow } from '../toastlab/scene.js';
@@ -189,7 +190,7 @@ factoryPanel.refresh();
 let readyCount = 0;
 let tickN = 0;
 setInterval(() => {
-  if (document.hidden || roundupOpen || strikeOpen || lightsOpen || cannonsOpen || invadersOpen || antsOpen || rescueOpen || dashOpen || gumOpen || chocOpen || crawlOpen || bounceOpen || blocksOpen || crossOpen || sodaOpen || mazeOpen || pipesOpen || dragonOpen || towerOpen || whackOpen || songOpen || lullOpen || toastOpen || snackOpen || glideOpen) return; // the farm waits while a bonus game is open over it
+  if (document.hidden || roundupOpen || strikeOpen || lightsOpen || cannonsOpen || invadersOpen || antsOpen || rescueOpen || dashOpen || gumOpen || chocOpen || crawlOpen || bounceOpen || blocksOpen || crossOpen || sodaOpen || mazeOpen || pipesOpen || dragonOpen || towerOpen || whackOpen || songOpen || lullOpen || toastOpen || snackOpen || glideOpen || cloudOpen) return; // the farm waits while a bonus game is open over it
   set(G.tick(game, Date.now()));
   factoryPanel.ticked();
   // A tiny twinkle when crops become ready (rate-limited in the sound module).
@@ -360,6 +361,18 @@ function handleEvent(e) {
       break;
     case 'tower':
       showTowerOffer(e.island);
+      break;
+    case 'cloud':
+      showCloudOffer(e.island);
+      break;
+    case 'cloudReward':
+      if (e.won) {
+        showBanner(e.stars === 3 ? 'Not one fall!' : 'The whale got a pat!', `${'★'.repeat(e.stars)} · +${fmt(e.gold)} gold`);
+        burstConfetti(ui.confetti, W, H, now, reduced ? 40 : 120);
+        sound.play('fanfare');
+      } else {
+        showBanner('The whale floated off on its own', 'Nothing lost. Try again next time!');
+      }
       break;
     case 'glide':
       showGlideOffer(e.island);
@@ -636,6 +649,7 @@ function handleEvent(e) {
       if (e.kind === 'blizzard') hidePipesOffer();
       if (e.kind === 'sneezer') hideDragonOffer();
       if (e.kind === 'gumball') hideTowerOffer();
+      if (e.kind === 'whale') hideCloudOffer();
       if (e.kind === 'tornado') hideGlideOffer();
       if (e.kind === 'monster') hideSnackOffer();
       if (e.kind === 'meteor') hideToastOffer();
@@ -1660,6 +1674,61 @@ function answerTower(yes) {
 $('towerYes').onclick = () => answerTower(true);
 $('towerNo').onclick = () => answerTower(false);
 
+// ---- Cloud Hop ----------------------------------------------------------------------------------
+// When the Sky Whale floats in, a card offers to hop up the clouds and
+// pat it (Cloud Hop, in a frame over the farm, which waits).
+// "Not now" leaves it to tap; the card goes when it does.
+
+let cloudOpen = false;
+let cloudTimer = 0;
+
+function showCloudOffer(island) {
+  const name = ISLANDS[island]?.shape.name ?? 'your';
+  $('cloudSub').textContent = `A Sky Whale over ${name} island! It slurped up some crops. Hop up the clouds and pat its nose?`;
+  $('cloudOffer').hidden = false;
+  $('cloudOffer').dataset.island = name;
+  const art = $('cloudArt').getContext('2d');
+  if (art) {
+    art.clearRect(0, 0, 168, 120);
+    drawWhale(art, 106, 40, 96, 0, {});
+    drawHopCloud(art, 46, 96, 62, 24, 'puff', 0);
+    drawBear(art, 46, 92, 26, 0, 0, { armsUp: true });
+  }
+  let nudges = 0;
+  clearInterval(cloudTimer);
+  cloudTimer = setInterval(() => {
+    const card = $('cloudOffer');
+    if (card.hidden) return clearInterval(cloudTimer);
+    card.classList.remove('nudge');
+    void card.offsetWidth;
+    card.classList.add('nudge');
+    if (nudges++ < NUDGE_YIPS) sound.play('tick');
+  }, NUDGE_MS);
+}
+
+function hideCloudOffer() {
+  clearInterval(cloudTimer);
+  $('cloudOffer').hidden = true;
+}
+
+function answerCloud(yes) {
+  const card = $('cloudOffer');
+  if (card.hidden) return;
+  hideCloudOffer();
+  if (!yes || !game.cloud?.offer) return set(G.declineCloud(game));
+  set(G.acceptCloud(game, Date.now()));
+  persist();
+  cloudOpen = true;
+  rFrame.title = 'Cloud Hop';
+  rFrame.style.background = '#7cc6ff';
+  rFrame.src = `cloud-lab.html?embed=1&level=${G.cloudLevel(game)}&island=${encodeURIComponent(card.dataset.island)}`;
+  gameOpened('cloud');
+  rFrame.hidden = false;
+  rFrame.focus();
+}
+$('cloudYes').onclick = () => answerCloud(true);
+$('cloudNo').onclick = () => answerCloud(false);
+
 // ---- Gust Glider --------------------------------------------------------------------------------
 // When the Cotton Candy Tornado whirls in, a card offers to fly up and
 // catch the crops (Gust Glider, in a frame over the farm, which waits).
@@ -2050,7 +2119,7 @@ let strikeOpen = false;
 
 function showStrike() {
   const n = G.striking(game).length;
-  if (!$('roundupOffer').hidden || !$('lightsOffer').hidden || !$('cannonsOffer').hidden || !$('invadersOffer').hidden || !$('antsOffer').hidden || !$('rescueOffer').hidden || !$('dashOffer').hidden || !$('gumOffer').hidden || !$('chocOffer').hidden || !$('crawlOffer').hidden || !$('bounceOffer').hidden || !$('blocksOffer').hidden || !$('crossOffer').hidden || !$('sodaOffer').hidden || !$('mazeOffer').hidden || !$('pipesOffer').hidden || !$('dragonOffer').hidden || !$('towerOffer').hidden || !$('whackOffer').hidden || !$('songOffer').hidden || !$('lullOffer').hidden || !$('toastOffer').hidden || !$('snackOffer').hidden || !$('glideOffer').hidden || strikeOpen || roundupOpen || lightsOpen || cannonsOpen || invadersOpen || antsOpen || rescueOpen || dashOpen || gumOpen || chocOpen || crawlOpen || bounceOpen || blocksOpen || crossOpen || sodaOpen || mazeOpen || pipesOpen || dragonOpen || towerOpen || whackOpen || songOpen || lullOpen || toastOpen || snackOpen || glideOpen) return; // the badge will do
+  if (!$('roundupOffer').hidden || !$('lightsOffer').hidden || !$('cannonsOffer').hidden || !$('invadersOffer').hidden || !$('antsOffer').hidden || !$('rescueOffer').hidden || !$('dashOffer').hidden || !$('gumOffer').hidden || !$('chocOffer').hidden || !$('crawlOffer').hidden || !$('bounceOffer').hidden || !$('blocksOffer').hidden || !$('crossOffer').hidden || !$('sodaOffer').hidden || !$('mazeOffer').hidden || !$('pipesOffer').hidden || !$('dragonOffer').hidden || !$('towerOffer').hidden || !$('whackOffer').hidden || !$('songOffer').hidden || !$('lullOffer').hidden || !$('toastOffer').hidden || !$('snackOffer').hidden || !$('glideOffer').hidden || !$('cloudOffer').hidden || strikeOpen || roundupOpen || lightsOpen || cannonsOpen || invadersOpen || antsOpen || rescueOpen || dashOpen || gumOpen || chocOpen || crawlOpen || bounceOpen || blocksOpen || crossOpen || sodaOpen || mazeOpen || pipesOpen || dragonOpen || towerOpen || whackOpen || songOpen || lullOpen || toastOpen || snackOpen || glideOpen || cloudOpen) return; // the badge will do
   $('strikeSub').textContent = `${n} helpers put down their tools. They want to talk!`;
   $('strikeOffer').hidden = false;
   const art = $('strikeArt').getContext('2d');
@@ -2064,7 +2133,7 @@ function showStrike() {
 function openTable() {
   $('strikeOffer').hidden = true;
   renderHud();
-  if (!G.striking(game).length || roundupOpen || strikeOpen || lightsOpen || cannonsOpen || invadersOpen || antsOpen || rescueOpen || dashOpen || gumOpen || chocOpen || crawlOpen || bounceOpen || blocksOpen || crossOpen || sodaOpen || mazeOpen || pipesOpen || dragonOpen || towerOpen || whackOpen || songOpen || lullOpen || toastOpen || snackOpen || glideOpen) return;
+  if (!G.striking(game).length || roundupOpen || strikeOpen || lightsOpen || cannonsOpen || invadersOpen || antsOpen || rescueOpen || dashOpen || gumOpen || chocOpen || crawlOpen || bounceOpen || blocksOpen || crossOpen || sodaOpen || mazeOpen || pipesOpen || dragonOpen || towerOpen || whackOpen || songOpen || lullOpen || toastOpen || snackOpen || glideOpen || cloudOpen) return;
   persist();
   strikeOpen = true;
   rFrame.title = 'The Big Table';
@@ -2144,6 +2213,12 @@ window.addEventListener('message', (e) => {
     glideOpen = false;
     closeFrame();
     set(G.finishGlide(game, e.data));
+    return;
+  }
+  if (cloudOpen && e.data?.type === 'cloud-done') {
+    cloudOpen = false;
+    closeFrame();
+    set(G.finishCloud(game, e.data));
     return;
   }
   if (towerOpen && e.data?.type === 'tower-done') {

@@ -543,6 +543,21 @@ Live at **https://jackfhebert.github.io/Sprinkle-farm-2/**, published from
   On the farm, the tornado asks "Fly up and catch them?". Yes sends it
   off with the crops it took given back, and opens it over the farm at
   that farm's next level; a win pays 15 harvests per star.
+- **Cloud Hop** (`cloud-lab.html`): a prototype bouncing game. A little
+  gummy bear bounces up from cloud to cloud by itself; move the mouse (or
+  the arrow keys) to steer it, and the sky wraps round at the sides. Land
+  on the big cloud at the top to pat the Sky Whale's nose, grabbing crops
+  on balloons on the way. Miss a cloud and you just land on a lower one
+  (or the haystack); the stars count long falls. Levels add higher skies,
+  wobbly clouds, pink puffs that pop (and grow back), springs, wind,
+  little clouds and rain clouds you fall through. Five rule-bending
+  levels: Down We Go (everything upside down), Peekaboo Clouds (they only
+  show up when you're near), Sideways Sky (gravity pulls sideways), Whale
+  Spout (land as a baby whale spouts to shoot way up) and You're the
+  Cloud (move a cloud under the bear). On the farm, the Sky Whale asks
+  "Hop up the clouds and pat its nose?". Yes sends it off with the crops
+  it slurped given back, and opens it over the farm at that farm's next
+  level; a win pays 15 harvests per star.
 - **The Big Table** (`strike-lab.html`): helper strikes, as a haggle,
   Monkey Island style. Pick what to say from a short list of lines (never
   more than 4; some open a smaller list, and you can tap a helper to talk to
@@ -714,6 +729,7 @@ lull-lab.html        Lullaby Hop (a timing game; the farm opens it too)
 toast-lab.html       Toasty Space (a space game; the farm opens it too)
 snack-lab.html       Snack Toss (a throwing game; the farm opens it too)
 glide-lab.html       Gust Glider (a flying game; the farm opens it too)
+cloud-lab.html       Cloud Hop (a bouncing game; the farm opens it too)
 js/version.js        APP_VERSION, shown on screen
 js/analytics.js      counting plays with GoatCounter (no cookies, no names or
                      saves: page views, devices, bonus games started/won)

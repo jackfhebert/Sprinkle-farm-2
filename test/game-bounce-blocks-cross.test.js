@@ -10,6 +10,7 @@ import { LEVELS as MAZE } from '../js/mazelab/round.js';
 import { LEVELS as PIPES } from '../js/pipelab/round.js';
 import { LEVELS as DRAGON } from '../js/dragonlab/round.js';
 import { LEVELS as TOWER } from '../js/towerlab/round.js';
+import { LEVELS as CLOUD } from '../js/cloudlab/round.js';
 import { LEVELS as GLIDE } from '../js/glidelab/round.js';
 import { LEVELS as SNACK } from '../js/snacklab/round.js';
 import { LEVELS as TOAST } from '../js/toastlab/round.js';
@@ -37,6 +38,7 @@ const GAMES = [
   { name: 'Cocoa Pipes', key: 'pipes', kind: 'blizzard', N: G.PIPES_LEVELS, levels: PIPES, PER: G.PIPES_PER_STAR, accept: G.acceptPipes, decline: G.declinePipes, finish: G.finishPipes, level: G.pipesLevel },
   { name: 'Achoo Flight', key: 'dragon', kind: 'sneezer', N: G.DRAGON_LEVELS, levels: DRAGON, PER: G.DRAGON_PER_STAR, accept: G.acceptDragon, decline: G.declineDragon, finish: G.finishDragon, level: G.dragonLevel },
   { name: 'Gumball Tower', key: 'tower', kind: 'gumball', N: G.TOWER_LEVELS, levels: TOWER, PER: G.TOWER_PER_STAR, accept: G.acceptTower, decline: G.declineTower, finish: G.finishTower, level: G.towerLevel },
+  { name: 'Cloud Hop', key: 'cloud', kind: 'whale', N: G.CLOUD_LEVELS, levels: CLOUD, PER: G.CLOUD_PER_STAR, accept: G.acceptCloud, decline: G.declineCloud, finish: G.finishCloud, level: G.cloudLevel },
   { name: 'Gust Glider', key: 'glide', kind: 'tornado', N: G.GLIDE_LEVELS, levels: GLIDE, PER: G.GLIDE_PER_STAR, accept: G.acceptGlide, decline: G.declineGlide, finish: G.finishGlide, level: G.glideLevel },
   { name: 'Snack Toss', key: 'snack', kind: 'monster', N: G.SNACK_LEVELS, levels: SNACK, PER: G.SNACK_PER_STAR, accept: G.acceptSnack, decline: G.declineSnack, finish: G.finishSnack, level: G.snackLevel },
   { name: 'Toasty Space', key: 'toast', event: 'toastOffer', kind: 'meteor', N: G.TOAST_LEVELS, levels: TOAST, PER: G.TOAST_PER_STAR, accept: G.acceptToast, decline: G.declineToast, finish: G.finishToast, level: G.toastLevel },
@@ -178,6 +180,17 @@ test('yes to the cotton candy tornado gives back the crops it took', () => {
   assert.ok(held >= 2);
   const crops = (t) => Object.values(t.tiles).filter((x) => x.cropType).length;
   const a = G.acceptGlide(s, T0 + n * 100);
+  assert.equal(a.disaster, null);
+  assert.equal(crops(a), crops(s) + held);
+});
+test('yes to the sky whale gives back the crops it slurped', () => {
+  let s = G.startDisaster(cropFarm(), 'whale', T0, () => 0.5);
+  let n = 0;
+  for (; n < 20000 && s.disaster && s.disaster.held.length < 2; n++) s = G.tick(s, T0 + n * 100, () => 0.5);
+  const held = s.disaster.held.length;
+  assert.ok(held >= 2);
+  const crops = (t) => Object.values(t.tiles).filter((x) => x.cropType).length;
+  const a = G.acceptCloud(s, T0 + n * 100);
   assert.equal(a.disaster, null);
   assert.equal(crops(a), crops(s) + held);
 });

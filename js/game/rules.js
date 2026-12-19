@@ -19,7 +19,7 @@
 // in so tests can control time and chance. Things the UI should react to
 // (sounds, effects) are queued in `state.events`.
 import { ISLANDS, newFarm, grow, currentIsland, progressOf, setLayout, CLASSIC_ISLANDS } from '../farmgrowth.js';
-import { disasterTick, newDisasters, shooPirates, shooUfo, shooAnts, shooRobot, friendlyRobot, shooDino, shooBlob, shooFlood, shooCaterpillars, shooHail, shooQuake, shooSnail, shooVolcano, shooMice, shooBlizzard, shooSneezer, shooGumball, shooPinata, shooStorm, shooBunny, shooMeteor, shooMonster, shooTornado } from './disasters.js';
+import { disasterTick, newDisasters, shooPirates, shooUfo, shooAnts, shooRobot, friendlyRobot, shooDino, shooBlob, shooFlood, shooCaterpillars, shooHail, shooQuake, shooSnail, shooVolcano, shooMice, shooBlizzard, shooSneezer, shooGumball, shooPinata, shooStorm, shooBunny, shooMeteor, shooMonster, shooTornado, shooWhale } from './disasters.js';
 import { moflinNear, moveMoflins, MOFLIN_MULT } from './moflins.js';
 export * from './moflins.js';
 import { newFactory, offerHarvest, factoryTick } from './factory.js';
@@ -193,6 +193,7 @@ export function newGame() {
     pipes: newPipes(), // Cocoa Pipes (pipe connecting), offered by the Sprinkle Blizzard (see "Cocoa Pipes" below)
     dragon: newDragon(), // Achoo Flight (a side-scrolling flyer), offered by the Sneezy Sugar Dragon (see "Achoo Flight" below)
     tower: newTower(), // Gumball Tower (a ladder climber), offered by the Giant Gumball (see "Gumball Tower" below)
+    cloud: newCloud(), // Cloud Hop (a bouncing game), offered by the Sky Whale (see "Cloud Hop" below)
     glide: newGlide(), // Gust Glider (a flying game), offered by the Cotton Candy Tornado (see "Gust Glider" below)
     snack: newSnack(), // Snack Toss (a throwing game), offered by the Gummy Monster (see "Snack Toss" below)
     toast: newToast(), // Toasty Space (a space game), offered by the Marshmallow Meteors (see "Toasty Space" below)
@@ -2536,5 +2537,61 @@ export function finishGlide(s, result) {
     glide: { ...d, offer: null, playing: null, played: (d.played ?? 0) + 1, level: next },
     disasters: { ...s.disasters, beaten },
     events: [...s.events, { type: 'glideReward', gold, won, stars: won ? Math.max(1, Math.min(3, result?.stars || 1)) : 0 }],
+  };
+}
+
+// ---- Cloud Hop ------------------------------------------------------------------------------------
+// When the Sky Whale floats in, a card offers Cloud Hop (cloud-lab.html:
+// steer a bouncing gummy bear up through the clouds to pat the whale's
+// nose, in a frame over the farm, which waits). Yes sends the whale
+// floating off and gives back the crops it slurped; Not now leaves it to
+// tap as usual. A win pays gold by stars (falls), counts as beating the
+// whale, and opens the next level; leaving costs nothing.
+
+/** How many levels Cloud Hop has. */
+export const CLOUD_LEVELS = 15;
+/** Reward: this many harvests of your current crop per star (1 to 3 for a win). */
+export const CLOUD_PER_STAR = 15;
+
+export function newCloud() {
+  return { played: 0, level: 0, offer: null };
+}
+
+/** The level this farm plays next: the first it hasn't finished yet (the last, once all are). */
+export const cloudLevel = (s) => Math.max(0, Math.min(CLOUD_LEVELS - 1, s.cloud?.level ?? 0));
+
+export function acceptCloud(s, now) {
+  const offer = s.cloud?.offer;
+  if (!offer) return s;
+  const s2 = shooWhale(s, now);
+  return { ...s2, cloud: { ...(s2.cloud ?? newCloud()), offer: null, playing: { island: offer.island, at: now } } };
+}
+
+export function declineCloud(s) {
+  if (!s.cloud?.offer) return s;
+  return { ...s, cloud: { ...s.cloud, offer: null } };
+}
+
+/** Gold for a Cloud Hop win: scales with the farm (your current crop and Plow). */
+export function cloudReward(s, { won = false, stars = 0 } = {}) {
+  if (!won) return 0;
+  const n = Math.max(1, Math.min(3, Math.floor(stars) || 1));
+  return Math.round(harvestValue(activeCrop(s), s.plowLevel) * CLOUD_PER_STAR * n);
+}
+
+/** Back from Cloud Hop. result: { won, stars, falls, level }. */
+export function finishCloud(s, result) {
+  const d = s.cloud ?? newCloud();
+  const won = result?.won === true;
+  const gold = cloudReward(s, result ?? {});
+  const level = cloudLevel(s);
+  const next = won && (result?.level ?? level) >= level ? Math.min(CLOUD_LEVELS - 1, level + 1) : level;
+  const beaten = won ? { ...s.disasters.beaten, whale: (s.disasters.beaten.whale || 0) + 1 } : s.disasters.beaten;
+  return {
+    ...s,
+    gold: s.gold + gold,
+    cloud: { ...d, offer: null, playing: null, played: (d.played ?? 0) + 1, level: next },
+    disasters: { ...s.disasters, beaten },
+    events: [...s.events, { type: 'cloudReward', gold, won, stars: won ? Math.max(1, Math.min(3, result?.stars || 1)) : 0 }],
   };
 }
