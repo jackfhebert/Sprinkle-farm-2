@@ -110,10 +110,13 @@ function start(i = level) {
 function startTip(s) {
   if (s.level.noBuild) return 'Tap a tower to upgrade it';
   const kinds = R.towerKinds(s);
+  // A tower you've never had before gets the first word.
+  const fresh = kinds.find((k) => !R.CLASSIC.includes(k) && R.LEVELS.findIndex((L) => (L.only ?? []).includes(k)) === s.levelIndex);
+  if (fresh) return `New tower: ${R.TOWERS[fresh].name}! ${R.TOWERS[fresh].say}`;
   const bits = [];
-  const off = R.TOWER_KINDS.filter((k) => !kinds.includes(k));
-  if (off.length === 1) bits.push(`No ${R.TOWERS[off[0]].name} here`);
-  else if (off.length) bits.push(`Only ${kinds.map((k) => R.TOWERS[k].name).join(' and ')} here`);
+  const off = R.CLASSIC.filter((k) => !kinds.includes(k));
+  if (kinds.length <= 2) bits.push(`Only ${kinds.map((k) => R.TOWERS[k].name).join(' and ')} here`);
+  else if (off.length === 1 && kinds.length === 3) bits.push(`No ${R.TOWERS[off[0]].name} here`);
   if (s.level.most) bits.push(`${s.level.most} towers at most`);
   const top = R.topLevel(s);
   if (top < R.MAX_LEVEL) bits.push(top === 1 ? 'no upgrades' : `upgrade once`);
@@ -233,6 +236,8 @@ function status(text, ms = 2200) {
   if (ms) statusTimer = setTimeout(() => $('status').classList.add('fade'), ms);
 }
 
+const SHORT = { fizzer: 'Fizzer', caramel: 'Caramel', fan: 'Mint Fan', cannon: 'Cannon', spinner: 'Spinner', licorice: 'Licorice', lantern: 'Lantern', honey: 'Honey' };
+
 function buildDock() {
   $('towers').replaceChildren(...R.TOWER_KINDS.map((kind, i) => {
     const T = R.TOWERS[kind];
@@ -240,11 +245,11 @@ function buildDock() {
     b.className = 'tw';
     b.type = 'button';
     b.dataset.kind = kind;
-    b.title = `${T.name} (${i + 1}): ${T.say}`;
+    b.title = `${T.name}: ${T.say}`;
     const c = document.createElement('canvas');
     c.width = 88; c.height = 88;
     const name = document.createElement('span');
-    name.textContent = T.name.replace('Soda ', '').replace(' Pot', '');
+    name.textContent = SHORT[kind] ?? T.name;
     const cost = document.createElement('em');
     cost.textContent = `${T.cost} 🧊`;
     b.append(c, name, cost);
@@ -255,7 +260,7 @@ function buildDock() {
 function pick(kind) {
   scene.picked = scene.picked === kind ? null : kind;
   closePop();
-  if (scene.picked) status(`${R.TOWERS[kind].name}: ${R.TOWERS[kind].say}. Tap the grass!`, 2400);
+  if (scene.picked) status(`${R.TOWERS[kind].name}: ${R.TOWERS[kind].say}. Tap the ${kind === 'jawbreaker' ? 'path' : 'grass'}!`, 2400);
   sound.play('tick');
   hud();
 }
@@ -390,11 +395,15 @@ canvas.addEventListener('pointerdown', (e) => {
     flush();
     // Keep the tower picked while you can afford another.
     if (round.sugar < R.TOWERS[kind].cost) scene.picked = null;
-  } else if (round.path.keys.has(`${c},${r}`)) {
+  } else if (kind === 'jawbreaker' && !round.path.keys.has(`${c},${r}`)) {
+    status('Jawbreakers go on the path!', 1800);
+  } else if (kind === 'jawbreaker' && !R.onPathSpot(round, c, r)) {
+    status('Not right by the anthill or the basket', 1800);
+  } else if (kind !== 'jawbreaker' && round.path.keys.has(`${c},${r}`)) {
     status('Not on the path! Build on the grass beside it', 1800);
   } else if (round.level.noBuild) {
     status('No building here! Tap a tower to upgrade it', 2000);
-  } else if (R.towersLeft(round) < 1 && R.canBuildHere(round, c, r)) {
+  } else if (R.towersLeft(round) < 1 && R.canBuildHere(round, c, r, kind)) {
     status('No more towers on this level! Upgrade or sell one', 2200);
   } else if (!R.inZone(round, c, r)) {
     status('Build on the bright side only!', 1800);
@@ -411,7 +420,8 @@ $('fastBtn').onclick = () => { fast = !fast; $('fastBtn').classList.toggle('on',
 
 window.addEventListener('keydown', (e) => {
   if (!playing || !$('intro').hidden) return;
-  if (e.key >= '1' && e.key <= '4' && R.towerKinds(round).includes(R.TOWER_KINDS[Number(e.key) - 1])) pick(R.TOWER_KINDS[Number(e.key) - 1]);
+  const shown = R.TOWER_KINDS.filter((k) => R.towerKinds(round).includes(k));
+  if (e.key >= '1' && e.key <= '9' && shown[Number(e.key) - 1]) pick(shown[Number(e.key) - 1]);
   else if (e.key === ' ' || e.key === 'Enter') $('waveBtn').click();
   else if (e.key === 'f') $('fastBtn').click();
   else if (e.key === 'u' && scene.selected) $('upBtn').click();

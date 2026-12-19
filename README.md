@@ -210,10 +210,18 @@ Live at **https://jackfhebert.github.io/Sprinkle-farm-2/**, published from
   baskets, build on one side only, night waves where towers see less, a
   sugar rush, Switcheroo where anthill and basket swap ends, upgrade
   only, one tower kind only, surprise anthills), ending with The Giant
-  Ant and The Big Picnic. From 0.91 the towers change from level to
-  level too: most levels offer only some of the four kinds, a few cap
-  how many towers you can build (sell one to make room), and a few cap
-  upgrades; the first hint of a level says what's different. Every game the layout changes: the level may be mirrored,
+  Ant and The Big Picnic. From 0.91 there are six more towers, each
+  first met on the level whose ants it answers: the Honey Pot (ants
+  popped near it give double sugar), the Jawbreaker (the one thing you
+  put on the path: it bonks the ants that walk over it, then it's used
+  up; hoppers jump it), the Peppermint Spinner (hits every ant close
+  by), the Licorice Root (reaches ants underground), the Lantern Lolly
+  (towers in its light see further, even at night, and sneaky ants in
+  it are spotted) and the Gumball Cannon (slow, long reach, one big hit
+  that cracks beetle shells). Each level offers its own set of towers
+  (up to seven; keys 1 to 7 pick from those shown), a few cap how many
+  you can build (sell one to make room) or how far they upgrade, and
+  the first hint of a level says what's new or different. Every game the layout changes: the level may be mirrored,
   and candy rocks land on some of the grass (often on the best inside
   corners, never all of them), where nothing can be built. On a phone
   held upright the board is turned on its side.

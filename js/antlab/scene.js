@@ -182,6 +182,7 @@ export function drawTower(ctx, kind, x, y, s, t, opts = {}) {
   const k = s / R.TILE;
   const level = opts.level ?? 1;
   const chewed = opts.chewed ?? 0;
+  if (kind === 'jawbreaker') return jawbreaker(ctx, x, y, k, level, opts.uses ?? R.towerStats('jawbreaker', level).uses, t);
   if (chewed > 0) x += Math.sin(t * 40) * 1.5 * k;
   shadow(ctx, x + 3 * k, y + 14 * k, 22 * k, 9 * k, 0.25);
   // A round cookie pad.
@@ -238,6 +239,70 @@ export function drawTower(ctx, kind, x, y, s, t, opts = {}) {
     }
     ctx.restore();
     ball(ctx, 0, -16, 3, CANDY.mint, { glossy: false, line: 1 });
+  } else if (kind === 'cannon') {
+    // A chocolate cannon on a cookie pad, barrel turned to the ants, a gumball in the mouth.
+    const shake = opts.recoil > 0 ? opts.recoil * 6 : 0;
+    oval(ctx, 0, 4, 14, 8, CANDY.darkChocolate, { glossy: false, line: 1.2 });
+    const aim = opts.aim ?? -Math.PI / 4;
+    ctx.save();
+    ctx.translate(0, -4);
+    ctx.rotate(aim);
+    ctx.translate(-shake, 0);
+    tube(ctx, () => { ctx.beginPath(); ctx.moveTo(-4, 0); ctx.lineTo(16, 0); }, CANDY.chocolate, 12);
+    rrect(ctx, 13, -7.5, 5, 15, 2); ctx.fillStyle = CANDY.toffee; ctx.fill(); outline(ctx, CANDY.toffee, 1);
+    ball(ctx, 19, 0, 4.5, [CANDY.cherry, CANDY.grape, CANDY.sky][level - 1], { line: 0.8 });
+    ctx.restore();
+    ball(ctx, 0, -4, 7, CANDY.chocolate, { line: 1.2 });
+    // spare gumballs
+    ball(ctx, -11, 7, 3.4, CANDY.lime, { line: 0.7 }); ball(ctx, -6, 9, 3.4, CANDY.lemon, { line: 0.7 });
+  } else if (kind === 'spinner') {
+    // A peppermint swirl on a stick, spinning.
+    tube(ctx, () => { ctx.beginPath(); ctx.moveTo(0, 10); ctx.lineTo(0, -4); }, CANDY.cream, 3);
+    const R0 = 12 + level;
+    ball(ctx, 0, -12, R0, '#ffffff', { glossy: false, line: 1.3 });
+    ctx.save();
+    ctx.beginPath(); ctx.arc(0, -12, R0 - 0.8, 0, TAU); ctx.clip();
+    ctx.translate(0, -12); ctx.rotate(t * (5 + level * 2));
+    ctx.fillStyle = [CANDY.cherry, CANDY.lime, CANDY.grape][level - 1];
+    for (let i = 0; i < 6; i++) {
+      ctx.rotate(TAU / 6);
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(R0 * 0.7, -R0 * 0.2, R0, -R0 * 0.55); ctx.lineTo(R0, R0 * 0.05); ctx.quadraticCurveTo(R0 * 0.5, R0 * 0.1, 0, 0); ctx.fill();
+    }
+    ctx.restore();
+    ctx.beginPath(); ctx.arc(0, -12, R0, 0, TAU); outline(ctx, CANDY.cherry, 0.8);
+    gloss(ctx, -4, -17, 6, 0.6);
+  } else if (kind === 'licorice') {
+    // Licorice twists coming up out of a little hole, a red bud on top.
+    ctx.fillStyle = EARTH.soilDark; ctx.beginPath(); ctx.ellipse(0, 8, 12, 4.5, 0, 0, TAU); ctx.fill();
+    const col = [CANDY.licorice, CANDY.berryRed, CANDY.cherry][level - 1];
+    const wig = Math.sin(t * 3) * 2;
+    for (const [dx, h] of [[-6, 16], [5, 22], [0, 12]]) {
+      tube(ctx, () => { ctx.beginPath(); ctx.moveTo(dx, 8); ctx.bezierCurveTo(dx - 6, 0, dx + 6 + wig, -h * 0.5, dx + wig * 0.5, -h); }, col, 5);
+      ctx.strokeStyle = 'rgba(255,255,255,0.35)'; ctx.lineWidth = 1;
+      for (let i = 1; i < 4; i++) { const yy = 8 - (h + 8) * i / 4; ctx.beginPath(); ctx.moveTo(dx - 2.5, yy + 1.5); ctx.lineTo(dx + 2.5, yy - 1.5); ctx.stroke(); }
+    }
+    ball(ctx, 5 + wig * 0.5, -23, 3.5, CANDY.strawberry, { line: 0.8 });
+  } else if (kind === 'lantern') {
+    // A glowing candy lantern on a lollipop stick.
+    const glow = ctx.createRadialGradient(0, -16, 2, 0, -16, 26);
+    glow.addColorStop(0, rgba(CANDY.lemon, 0.55)); glow.addColorStop(1, rgba(CANDY.lemon, 0));
+    ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(0, -16, 26, 0, TAU); ctx.fill();
+    tube(ctx, () => { ctx.beginPath(); ctx.moveTo(0, 10); ctx.lineTo(0, -6); }, CANDY.cream, 3.2);
+    rrect(ctx, -8, -26, 16, 20, 5); ctx.fillStyle = [CANDY.lemon, CANDY.tangerine, CANDY.vanilla][level - 1]; ctx.fill(); outline(ctx, CANDY.gold, 1.3);
+    rrect(ctx, -9.5, -28, 19, 4, 2); ctx.fillStyle = CANDY.cherry; ctx.fill(); outline(ctx, CANDY.cherry, 0.8);
+    rrect(ctx, -9.5, -8, 19, 4, 2); ctx.fillStyle = CANDY.cherry; ctx.fill(); outline(ctx, CANDY.cherry, 0.8);
+    ball(ctx, 0, -16, 3.2 + Math.sin(t * 4) * 0.6, '#ffffff', { glossy: false, line: 0 });
+    gloss(ctx, -3.5, -21, 5, 0.6);
+  } else if (kind === 'honey') {
+    // A round honey pot with a dipper, honey running over the rim.
+    oval(ctx, 0, 0, 14, 12, [CANDY.gold, CANDY.toffee, CANDY.caramel][level - 1], { line: 1.4 });
+    oval(ctx, 0, -10, 10, 3.5, CANDY.toffee, { glossy: false, line: 1 });
+    ctx.fillStyle = CANDY.gold;
+    for (const dx of [-7, 3]) { rrect(ctx, dx - 1.8, -10, 3.6, 7 + Math.sin(t * 2 + dx) * 1.5, 1.8); ctx.fill(); }
+    tube(ctx, () => { ctx.beginPath(); ctx.moveTo(3, -9); ctx.lineTo(11, -24); }, CANDY.peanut, 2.6);
+    ball(ctx, 11.5, -25, 3.4, CANDY.peanut, { glossy: false, line: 0.8 });
+    rrect(ctx, -7, -1, 14, 6, 2); ctx.fillStyle = CANDY.cream; ctx.fill();
+    ctx.fillStyle = CANDY.gold; ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(2.4, 2.6, 0, 4.2); ctx.quadraticCurveTo(-2.4, 2.6, 0, 0); ctx.fill();
   }
   ctx.restore();
   if (chewed > 0) {
@@ -250,6 +315,20 @@ export function drawTower(ctx, kind, x, y, s, t, opts = {}) {
   }
   // Level pips: one gold dot per upgrade.
   for (let i = 1; i < level; i++) ball(ctx, x + (i - level / 2) * 8 * k, y + 22 * k, 3 * k, CANDY.gold, { glossy: false, line: 0.8 * k });
+}
+
+/** A jawbreaker sitting on the path: rings of candy, dots for the bonks left. */
+function jawbreaker(ctx, x, y, k, level, uses, t) {
+  shadow(ctx, x + 2 * k, y + 9 * k, 14 * k, 5 * k, 0.28);
+  const r = (11 + level) * k;
+  const rings = [CANDY.bubblegum, CANDY.lemon, CANDY.sky, CANDY.lime, CANDY.grape];
+  ball(ctx, x, y, r, rings[0], { glossy: false, line: 1.3 * k });
+  ctx.save();
+  ctx.beginPath(); ctx.arc(x, y, r - 0.6 * k, 0, TAU); ctx.clip();
+  for (let i = 1; i < 5; i++) { ctx.beginPath(); ctx.arc(x + r * 0.35, y + r * 0.35, r * (1.4 - i * 0.28), 0, TAU); ctx.fillStyle = rings[i]; ctx.fill(); }
+  ctx.restore();
+  gloss(ctx, x - r * 0.35, y - r * 0.4, r * 0.6, 0.7);
+  for (let i = 0; i < uses; i++) ball(ctx, x + (i - (uses - 1) / 2) * 5 * k, y + r + 5 * k, 2 * k, CANDY.cream, { glossy: false, line: 0.6 * k });
 }
 
 // ---- The scene --------------------------------------------------------------------------------------
@@ -295,7 +374,12 @@ export function createScene() {
           confetti(e.x, e.y, 10, [CANDY.mint, '#ffffff', CANDY.sky], 90);
           break;
         case 'gust': fx.push({ kind: 'gust', x: e.x, y: e.y, life: 0, max: 0.45, color: '#ffffff', r: e.range }); break;
-        case 'bonk': confetti(e.x, e.y, 3, [CANDY.strawberry, '#ffffff'], 60); break;
+        case 'bonk': confetti(e.x, e.y, e.big ? 8 : 3, e.big ? [CANDY.cherry, CANDY.lime, CANDY.lemon] : [CANDY.strawberry, '#ffffff'], e.big ? 120 : 60); break;
+        case 'spin': fx.push({ kind: 'ring', x: e.x, y: e.y, life: 0, max: 0.35, color: CANDY.cherry, r: e.range }); break;
+        case 'root': fx.push({ kind: 'root', x: e.x, y: e.y, life: 0, max: 0.5, color: CANDY.licorice, r: 14 }); if (e.under) text(e.x, e.y - 26, 'Got you!', CANDY.cream, 14); break;
+        case 'crunch': text(e.x, e.y - 26, 'Bonk!', CANDY.bubblegum, 16); confetti(e.x, e.y, 6, [CANDY.bubblegum, CANDY.lemon, CANDY.sky], 90); break;
+        case 'usedUp': text(e.x, e.y - 30, 'All gone!', CANDY.cream, 16); confetti(e.x, e.y, 12, [CANDY.bubblegum, CANDY.lemon, CANDY.sky, CANDY.lime], 140); break;
+        case 'honey': confetti(e.x, e.y - 6, 5, [CANDY.gold, CANDY.toffee], 70); break;
         case 'grab': break;
         case 'chew': text(e.x, e.y - 34, 'Chomp chomp!', CANDY.tangerine, 16); break;
         case 'chomp': text(e.x, e.y - 34, 'Nibbled!', CANDY.tangerine); confetti(e.x, e.y, 8, [CANDY.cookie, CANDY.tangerine]); break;
@@ -368,10 +452,19 @@ export function createScene() {
         ctx.fillStyle = rgba(CANDY.caramel, 0.16); ctx.fill();
         ctx.setLineDash([6, 6]); ctx.strokeStyle = rgba(CANDY.toffee, 0.45); ctx.lineWidth = 2; ctx.stroke(); ctx.setLineDash([]);
       }
+      // Lantern light and honey patches, under everything too.
+      for (const tw of s.towers) {
+        if (tw.kind !== 'lantern' && tw.kind !== 'honey') continue;
+        const r = R.towerStats(tw.kind, tw.level).range;
+        const col = tw.kind === 'lantern' ? CANDY.lemon : CANDY.gold;
+        const g2 = ctx.createRadialGradient(tw.x, tw.y, 0, tw.x, tw.y, r);
+        g2.addColorStop(0, rgba(col, 0.22)); g2.addColorStop(1, rgba(col, 0.05));
+        ctx.beginPath(); ctx.arc(tw.x, tw.y, r, 0, TAU); ctx.fillStyle = g2; ctx.fill();
+        ctx.setLineDash([4, 6]); ctx.strokeStyle = rgba(col, 0.6); ctx.lineWidth = 2; ctx.stroke(); ctx.setLineDash([]);
+      }
       // The selected tower's reach.
       if (this.selected && s.towers.includes(this.selected)) {
-        const st = R.towerStats(this.selected.kind, this.selected.level);
-        ring(ctx, this.selected.x, this.selected.y, st.range, CANDY.cream);
+        ring(ctx, this.selected.x, this.selected.y, R.reach(s, this.selected), CANDY.cream);
       }
       // Anthill and basket.
       (s.hills ?? [s.hill]).forEach((h, i) => anthill(ctx, h.x, h.y, t, s, i === 0));
@@ -379,7 +472,7 @@ export function createScene() {
       bs.forEach((b, i) => basket(ctx, b.x, b.y, Math.floor(s.candies / bs.length) + (i < s.candies % bs.length ? 1 : 0), t));
       // Towers and ants, back to front.
       const things = [
-        ...s.towers.map((tw) => ({ y: tw.y, draw: () => drawTower(ctx, tw.kind, tw.x, tw.y, R.TILE, t, { level: tw.level, aim: tw.aim, recoil: recoil[`${tw.x},${tw.y}`] ?? 0, chewed: tw.chewer ? Math.max(0.05, tw.chewed ?? 0) : 0 }) })),
+        ...s.towers.map((tw) => ({ y: tw.y, draw: () => drawTower(ctx, tw.kind, tw.x, tw.y, R.TILE, t, { level: tw.level, aim: tw.aim, uses: tw.uses, recoil: recoil[`${tw.x},${tw.y}`] ?? 0, chewed: tw.chewer ? Math.max(0.05, tw.chewed ?? 0) : 0 }) })),
         ...s.ants.map((a) => {
           const p = R.antAt(s, a);
           const ang = Math.atan2(p.dy * a.dir, p.dx * a.dir);
@@ -396,7 +489,10 @@ export function createScene() {
       for (const th of things) th.draw();
       // Shots.
       for (const shot of s.shots) {
-        if (shot.kind === 'lollipop') {
+        if (shot.kind === 'cannon') {
+          shadow(ctx, shot.x, shot.y + 10, 6, 2.5, 0.2);
+          ball(ctx, shot.x, shot.y, 7, CANDY.cherry, { line: 1 });
+        } else if (shot.kind === 'lollipop') {
           ctx.save(); ctx.translate(shot.x, shot.y); ctx.rotate(shot.spin ?? 0);
           tube(ctx, () => { ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, 9); }, CANDY.cream, 2);
           ball(ctx, 0, 0, 5, CANDY.strawberry, { line: 1 });
@@ -542,9 +638,9 @@ function weather(ctx, s, t) {
     ctx.fillRect(0, 0, s.W, s.H);
     ctx.globalCompositeOperation = 'lighter';
     for (const tw of s.towers) {
-      const r = R.towerStats(tw.kind, tw.level).range * R.NIGHT_RANGE;
+      const r = tw.kind === 'lantern' ? R.towerStats('lantern', tw.level).range : R.reach(s, tw);
       const g = ctx.createRadialGradient(tw.x, tw.y, 0, tw.x, tw.y, r);
-      g.addColorStop(0, rgba(CANDY.lemon, 0.22)); g.addColorStop(1, rgba(CANDY.lemon, 0));
+      g.addColorStop(0, rgba(CANDY.lemon, tw.kind === 'lantern' ? 0.45 : 0.22)); g.addColorStop(1, rgba(CANDY.lemon, 0));
       ctx.fillStyle = g; ctx.beginPath(); ctx.arc(tw.x, tw.y, r, 0, TAU); ctx.fill();
     }
     ctx.restore();
@@ -694,9 +790,9 @@ function ring(ctx, x, y, r, color) {
 function ghost(ctx, s, kind, c, r, t) {
   if (c < 0 || r < 0 || c >= s.cols || r >= s.rows) return;
   const x = (c + 0.5) * R.TILE, y = (r + 0.5) * R.TILE;
-  const ok = R.canBuildHere(s, c, r) && s.sugar >= R.TOWERS[kind].cost;
+  const ok = R.canBuildHere(s, c, r, kind) && s.sugar >= R.TOWERS[kind].cost && R.towersLeft(s) > 0;
   if (R.towerOn(s, c, r)) return;
-  ring(ctx, x, y, R.towerStats(kind, 1).range, ok ? CANDY.cream : CANDY.cherry);
+  ring(ctx, x, y, R.reach(s, { kind, level: 1, x, y }), ok ? CANDY.cream : CANDY.cherry);
   ctx.save();
   ctx.globalAlpha = ok ? 0.75 : 0.35;
   drawTower(ctx, kind, x, y, R.TILE, t);
@@ -726,6 +822,10 @@ function drawFx(ctx, p) {
       const a = i * (TAU / 6) + k * 2;
       ctx.beginPath(); ctx.arc(p.x, p.y, p.r * (0.3 + 0.7 * k), a, a + 0.6); ctx.stroke();
     }
+  } else if (p.kind === 'root') {
+    // A licorice spike pokes up and sinks back.
+    const h = p.r * 2 * Math.sin(k * Math.PI);
+    tube(ctx, () => { ctx.beginPath(); ctx.moveTo(p.x - 3, p.y + 6); ctx.quadraticCurveTo(p.x + 4, p.y - h * 0.4, p.x, p.y - h); }, p.color, 4);
   } else if (p.kind === 'text') {
     ctx.globalAlpha = Math.min(1, (1 - k) * 2);
     ctx.font = `800 ${p.r}px "Baloo 2", system-ui, sans-serif`;

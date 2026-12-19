@@ -754,7 +754,8 @@ test('the Giant Ant: big, slow, and too grand to be blown far', () => {
 test('the scene draws the new places, ants and rules cleanly', () => {
   const ctx = fakeCtx();
   for (const kind of Object.keys(R.ANTS)) drawAnt(ctx, 0, 0, 1, R.ANTS[kind].r, kind, 1, { carry: 1, hit: 0, id: 2, shield: 2 });
-  for (const name of ['Picnic Blanket', 'Kitchen Floor', 'Sandpit', 'Snowy Farm', 'Rainy Day', 'Conveyor Belt', 'Two Baskets', 'One Side Only', 'Night and Day', 'Upgrade Only', 'The Big Picnic', 'The Giant Ant']) {
+  for (const kind of R.TOWER_KINDS) for (let l = 1; l <= 3; l++) drawTower(ctx, kind, 50, 50, 64, 1, { level: l, aim: 1, recoil: 0.2, chewed: 0.5, uses: 2 });
+  for (const name of ['Picnic Blanket', 'Kitchen Floor', 'Sandpit', 'Snowy Farm', 'Rainy Day', 'Conveyor Belt', 'Two Baskets', 'One Side Only', 'Night and Day', 'Upgrade Only', 'The Big Picnic', 'The Giant Ant', 'Everything Ants', 'Tiny Swarm', 'Rainy Night']) {
     const s = R.newRound(byName(name), { seed: 2, tall: name === 'Sandpit' });
     const scene = createScene();
     for (let w = 0; w < 3 && s.phase === 'build'; w++) {
@@ -810,4 +811,146 @@ test('defenses change from level to level: tower kinds, how many, how far up', (
   const kp = bestSpots(k)[0];
   assert.equal(R.build(k, 'lollipop', kp.c, kp.r), false);
   assert.ok(R.build(k, 'fan', kp.c, kp.r));
+});
+
+/** A fresh round on The Queen with every tower allowed, lots of sugar, and a tower of this kind beside the path at d. */
+function withTower(kind, d = 200) {
+  const s = anyTower(R.newRound(byName('The Queen')));
+  s.level.only = R.TOWER_KINDS;
+  s.sugar = 1000;
+  const p = R.pointAt(s, d);
+  const [c, r] = R.cellAt(p.x, p.y);
+  const spot = [[c, r - 1], [c, r + 1], [c - 1, r], [c + 1, r], [c - 1, r - 1], [c + 1, r + 1], [c - 1, r + 1], [c + 1, r - 1]].find(([x, y]) => R.canBuildHere(s, x, y));
+  const t = R.build(s, kind, ...spot);
+  assert.ok(t, kind);
+  return { s, t };
+}
+/** Step a round, holding the given ants still, and collect events. */
+function hold(s, ants, secs) {
+  const ev = [];
+  const ds = ants.map((a) => a.d);
+  for (let k = 0; k < secs * 60; k++) { R.step(s, 1 / 60); ev.push(...R.takeEvents(s)); ants.forEach((a, i) => { a.d = ds[i]; }); }
+  return ev;
+}
+
+test('new towers: each turns up on its own level first, and every level keeps the dock small', () => {
+  for (const kind of R.TOWER_KINDS.filter((k) => !R.CLASSIC.includes(k))) {
+    const first = R.LEVELS.findIndex((L) => (L.only ?? []).includes(kind));
+    assert.ok(first >= 14, `${kind} first on level ${first + 1}`);
+    assert.ok(R.LEVELS.filter((L) => (L.only ?? []).includes(kind)).length >= 3, `${kind} comes back`);
+  }
+  for (const L of R.LEVELS) assert.ok((L.only ?? R.CLASSIC).length <= 7, L.name);
+  assert.deepEqual(R.towerKinds(R.newRound(0)).filter((k) => !R.CLASSIC.includes(k)), []);
+});
+
+test('gumball cannon: a big slow hit that cracks a beetle shell', () => {
+  const { s } = withTower('cannon');
+  const be = place(s, 'beetle', 200);
+  be.hp = be.max = 500;
+  const ev = hold(s, [be], 1.5);
+  assert.ok(ev.some((e) => e.type === 'shoot' && e.kind === 'cannon'));
+  assert.ok(500 - be.hp >= R.TOWERS.cannon.dmg * R.SHELL_CRACK - 0.01, `${500 - be.hp}`);
+  const { s: l } = withTower('lollipop');
+  const lb = place(l, 'beetle', 200);
+  lb.hp = lb.max = 500;
+  hold(l, [lb], 1.5);
+  assert.ok(500 - lb.hp < 500 - be.hp);
+});
+
+test('peppermint spinner: bonks every ant close by at once', () => {
+  const { s } = withTower('spinner');
+  const ants = [198, 202, 206].map((d) => place(s, 'worker', d));
+  ants.forEach((a) => { a.hp = a.max = 99; });
+  const ev = hold(s, ants, 1.2);
+  const spin = ev.find((e) => e.type === 'spin');
+  assert.ok(spin && spin.n >= 3);
+  for (const a of ants) assert.ok(a.hp < 99);
+});
+
+test('licorice root: reaches ants underground, where a lollipop cannot', () => {
+  for (const kind of ['licorice', 'lollipop']) {
+    const { s } = withTower(kind);
+    s.path.routes[0].under = [120, 320];
+    const a = place(s, 'worker', 200);
+    a.hp = a.max = 99;
+    assert.ok(R.isUnder(s, a));
+    const ev = hold(s, [a], 2);
+    if (kind === 'licorice') { assert.ok(a.hp < 99); assert.ok(ev.some((e) => e.type === 'root' && e.under)); } else assert.equal(a.hp, 99);
+  }
+});
+
+test('lantern lolly: towers by it see further, even at night, and sneaky ants in its light are spotted', () => {
+  const { s, t } = withTower('lollipop');
+  const r0 = R.reach(s, t);
+  const near = bestSpots(s).find((p) => R.canBuildHere(s, p.c, p.r) && Math.hypot((p.c + 0.5) * R.TILE - t.x, (p.r + 0.5) * R.TILE - t.y) < 90);
+  assert.ok(R.build(s, 'lantern', near.c, near.r));
+  assert.ok(R.reach(s, t) > r0 * 1.2);
+  assert.ok(R.lit(s, t.x, t.y) > 0);
+  // A sneaky ant far from a lone lollipop goes unseen; light it up and it's shot.
+  const { s: d, t: lt } = withTower('lollipop');
+  const range = R.towerStats('lollipop').range;
+  let dd = 0;
+  for (let x = 0; x < 2000; x += 4) {
+    const p = R.pointAt(d, x);
+    const dist = Math.hypot(p.x - lt.x, p.y - lt.y);
+    if (dist > Math.max(range * R.SNEAKY_SEEN, R.TILE * 1.5) + 8 && dist < range - 8) { dd = x; break; }
+  }
+  assert.ok(dd > 0);
+  const sn = place(d, 'sneaky', dd);
+  let ev = hold(d, [sn], 1);
+  assert.ok(!ev.some((e) => e.type === 'shoot'), 'unseen');
+  const p = R.antAt(d, sn);
+  const [c, r] = R.cellAt(p.x, p.y);
+  const spot = [[c, r - 1], [c, r + 1], [c - 1, r], [c + 1, r], [c - 1, r - 1], [c + 1, r + 1], [c - 1, r + 1], [c + 1, r - 1]].find(([x, y]) => R.canBuildHere(d, x, y));
+  assert.ok(R.build(d, 'lantern', ...spot));
+  ev = hold(d, [sn], 1);
+  assert.ok(ev.some((e) => e.type === 'shoot'), 'seen in the light');
+});
+
+test('jawbreaker: goes on the path (not the grass, not by the ends), bonks each ant once, then it is used up', () => {
+  const s = anyTower(R.newRound(byName('The Queen')));
+  s.level.only = R.TOWER_KINDS;
+  s.sugar = 1000;
+  const g = bestSpots(s)[0];
+  assert.equal(R.build(s, 'jawbreaker', g.c, g.r), false, 'not on the grass');
+  const cells = s.path.routes[0].cells;
+  assert.equal(R.canBuildHere(s, ...cells[0], 'jawbreaker'), false, 'not by the anthill');
+  assert.equal(R.canBuildHere(s, ...cells[5], 'lollipop'), false);
+  const jb = R.build(s, 'jawbreaker', ...cells[5]);
+  assert.ok(jb);
+  assert.equal(jb.uses, R.TOWERS.jawbreaker.uses);
+  const d = 5 * R.TILE + R.TILE / 2;
+  const ants = [0, 1, 2, 3, 4, 5].map((k) => { const a = place(s, 'worker', d - 30 - k * 40); a.hp = a.max = 999; return a; });
+  const ev = [];
+  for (let k = 0; k < 60 * 8; k++) { R.step(s, 1 / 60); ev.push(...R.takeEvents(s)); }
+  const crunch = ev.filter((e) => e.type === 'crunch');
+  assert.equal(crunch.length, R.TOWERS.jawbreaker.uses);
+  assert.ok(ev.some((e) => e.type === 'usedUp'));
+  assert.ok(!s.towers.includes(jb));
+  assert.equal(ants.filter((a) => a.hp < 999).length, R.TOWERS.jawbreaker.uses, 'one bonk each');
+  // Hoppers jump right over it.
+  const h = anyTower(R.newRound(byName('The Queen')));
+  h.level.only = R.TOWER_KINDS; h.sugar = 1000;
+  R.build(h, 'jawbreaker', ...cells[5]);
+  const hp = place(h, 'hopper', d - 30); hp.hp = hp.max = 999;
+  for (let k = 0; k < 60 * 3; k++) R.step(h, 1 / 60);
+  assert.equal(hp.hp, 999);
+});
+
+test('honey pot: ants popped near it give more sugar', () => {
+  for (const honey of [false, true]) {
+    const { s, t } = withTower('lollipop');
+    if (honey) {
+      const near = bestSpots(s).find((p) => R.canBuildHere(s, p.c, p.r) && Math.hypot((p.c + 0.5) * R.TILE - t.x, (p.r + 0.5) * R.TILE - t.y) < 70);
+      assert.ok(R.build(s, 'honey', near.c, near.r));
+    }
+    const a = place(s, 'worker', 200);
+    a.hp = 1;
+    const before = s.sugar;
+    const ev = hold(s, [a], 1.5);
+    const pop = ev.find((e) => e.type === 'pop');
+    assert.ok(pop);
+    assert.equal(s.sugar - before, R.ANTS.worker.sugar * (honey ? 2 : 1));
+    assert.equal(ev.some((e) => e.type === 'honey'), honey);
+  }
 });

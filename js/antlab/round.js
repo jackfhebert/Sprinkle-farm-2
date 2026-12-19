@@ -101,8 +101,18 @@ export const TOWERS = Object.freeze({
   fizzer: { name: 'Soda Fizzer', say: 'Splashes a group', cost: 16, range: 92, every: 1.5, dmg: 3, splash: 52 },
   caramel: { name: 'Caramel Pot', say: 'Sticky! Slows ants', cost: 9, range: 76, slow: 0.5 },
   fan: { name: 'Mint Fan', say: 'Blows ants back', cost: 14, range: 80, every: 2.4, dmg: 1, push: 46 },
+  // The newer towers (from 0.91), each an answer to one of the newer ants.
+  cannon: { name: 'Gumball Cannon', say: 'Slow, far, cracks shells', cost: 22, range: 150, every: 2.6, dmg: 14 },
+  spinner: { name: 'Peppermint Spinner', say: 'Hits every ant close by', cost: 13, range: 72, every: 0.9, dmg: 2 },
+  licorice: { name: 'Licorice Root', say: 'Reaches under the ground', cost: 12, range: 88, every: 1.1, dmg: 4 },
+  lantern: { name: 'Lantern Lolly', say: 'Lights up: towers see further', cost: 12, range: 100, glow: 0.3 },
+  jawbreaker: { name: 'Jawbreaker', say: 'Goes on the path! Bonks ants', cost: 10, range: 20, dmg: 16, uses: 4 },
+  honey: { name: 'Honey Pot', say: 'Pops nearby give double sugar', cost: 15, range: 96, honey: 2 },
 });
 export const TOWER_KINDS = Object.freeze(Object.keys(TOWERS));
+/** The first four towers: what a level offers unless it says otherwise. */
+export const CLASSIC = Object.freeze(['lollipop', 'fizzer', 'caramel', 'fan']);
+export const SHELL_CRACK = 1.5;      // a gumball does this much more to an armoured beetle
 
 /** A tower's numbers at its level (1..3). */
 export function towerStats(kind, level = 1) {
@@ -115,6 +125,9 @@ export function towerStats(kind, level = 1) {
     splash: b.splash ? b.splash * (1 + 0.1 * up) : 0,
     slow: b.slow ? b.slow - 0.1 * up : 1,          // speed kept: 0.5, 0.4, 0.3
     push: b.push ? b.push * (1 + 0.3 * up) : 0,
+    glow: b.glow ? b.glow + 0.1 * up : 0,          // lantern: 0.3, 0.4, 0.5 more reach
+    honey: b.honey ? b.honey + 0.5 * up : 1,       // honey: x2, x2.5, x3 sugar
+    uses: b.uses ? b.uses + 2 * up : 0,            // jawbreaker: 4, 6, 8 bonks
   };
 }
 /** The highest level a tower can reach on this level (some levels cap upgrades). */
@@ -350,7 +363,7 @@ export const LEVELS = Object.freeze([
   },
   // ---- New places. ----
   {
-    name: 'Picnic Blanket', only: ['lollipop', 'caramel'], theme: 'blanket', sugar: 40, tough: 4.5,
+    name: 'Picnic Blanket', only: ['lollipop', 'caramel', 'honey'], theme: 'blanket', sugar: 40, tough: 4.5,
     path: [[0, 2], [7, 2], [7, 7], [2, 7], [2, 5], [12, 5], [12, 1], [15, 1]],
     waves: [
       w(['worker', 10, 0.9]),
@@ -362,7 +375,7 @@ export const LEVELS = Object.freeze([
     ],
   },
   {
-    name: 'Kitchen Floor', only: ['fizzer', 'fan'], theme: 'kitchen', sugar: 44, tough: 2.1,
+    name: 'Kitchen Floor', only: ['fizzer', 'fan', 'jawbreaker'], theme: 'kitchen', sugar: 44, tough: 2.1,
     path: [[0, 8], [14, 8], [14, 5], [1, 5], [1, 2], [14, 2], [14, 0]],
     waves: [
       w(['worker', 12, 0.8]),
@@ -388,7 +401,7 @@ export const LEVELS = Object.freeze([
     ],
   },
   {
-    name: 'Snowy Farm', only: ['lollipop', 'caramel', 'fan'], theme: 'snow', sugar: 50, tough: 2.5, speed: 1.2,
+    name: 'Snowy Farm', only: ['lollipop', 'caramel', 'fan', 'jawbreaker'], theme: 'snow', sugar: 50, tough: 2.5, speed: 1.2,
     path: [[0, 1], [10, 1], [10, 4], [3, 4], [3, 8], [15, 8]],
     waves: [
       w(['worker', 12, 0.8]),
@@ -401,7 +414,7 @@ export const LEVELS = Object.freeze([
     ],
   },
   {
-    name: 'Rainy Day', only: ['lollipop', 'fizzer'], theme: 'rain', sugar: 48, tough: 2.1, rain: 6,
+    name: 'Rainy Day', only: ['lollipop', 'fizzer', 'honey'], theme: 'rain', sugar: 48, tough: 2.1, rain: 6,
     paths: [
       [[0, 2], [5, 2], [5, 5], [15, 5]],
       [[0, 8], [9, 8], [9, 5], [15, 5]],
@@ -417,7 +430,7 @@ export const LEVELS = Object.freeze([
     ],
   },
   {
-    name: 'Conveyor Belt', most: 6, theme: 'belt', sugar: 50, tough: 4.5, out: 1.5, home: 0.7,
+    name: 'Conveyor Belt', only: ['lollipop', 'fizzer', 'jawbreaker'], most: 6, theme: 'belt', sugar: 50, tough: 2.3, out: 1.5, home: 0.7,
     path: [[0, 4], [15, 4]],
     waves: [
       w(['worker', 12, 0.8]),
@@ -431,7 +444,7 @@ export const LEVELS = Object.freeze([
   },
   // ---- New ants. ----
   {
-    name: 'Tiny Swarm', only: ['fizzer', 'caramel'], sugar: 46, tough: 1.9,
+    name: 'Tiny Swarm', only: ['fizzer', 'caramel', 'spinner'], sugar: 46, tough: 3.5,
     path: [[0, 7], [5, 7], [5, 2], [10, 2], [10, 7], [15, 7]],
     waves: [
       w(['worker', 10, 0.8]),
@@ -444,7 +457,7 @@ export const LEVELS = Object.freeze([
     ],
   },
   {
-    name: 'Leaf Cutters', only: ['lollipop', 'fizzer'], sugar: 50, tough: 4.4,
+    name: 'Leaf Cutters', only: ['lollipop', 'fizzer', 'spinner'], sugar: 50, tough: 4.4,
     path: [[0, 1], [4, 1], [4, 8], [8, 8], [8, 1], [12, 1], [12, 8], [15, 8]],
     waves: [
       w(['worker', 12, 0.8]),
@@ -457,7 +470,7 @@ export const LEVELS = Object.freeze([
     ],
   },
   {
-    name: 'Digger Ants', only: ['lollipop', 'caramel', 'fan'], sugar: 50, tough: 4.5,
+    name: 'Digger Ants', only: ['lollipop', 'caramel', 'fan', 'licorice'], sugar: 50, tough: 4.5,
     path: [[0, 5], [3, 5], [3, 1], [13, 1], [13, 8], [6, 8], [6, 5], [15, 5]],
     waves: [
       w(['worker', 12, 0.8]),
@@ -470,7 +483,7 @@ export const LEVELS = Object.freeze([
     ],
   },
   {
-    name: 'Sneaky Ants', most: 7, sugar: 52, tough: 4.5,
+    name: 'Sneaky Ants', only: ['lollipop', 'fizzer', 'caramel', 'lantern'], most: 7, sugar: 52, tough: 4.5,
     path: [[0, 2], [12, 2], [12, 7], [4, 7], [4, 4], [15, 4]],
     waves: [
       w(['worker', 12, 0.8]),
@@ -483,7 +496,7 @@ export const LEVELS = Object.freeze([
     ],
   },
   {
-    name: 'Hopper Ants', sugar: 54, tough: 2.0,
+    name: 'Hopper Ants', only: ['lollipop', 'fizzer', 'caramel', 'fan', 'spinner'], sugar: 54, tough: 2.0,
     paths: [
       [[0, 4], [4, 4], [4, 1], [11, 1], [11, 4], [15, 4]],
       [[0, 4], [4, 4], [4, 8], [11, 8], [11, 4], [15, 4]],
@@ -499,7 +512,7 @@ export const LEVELS = Object.freeze([
     ],
   },
   {
-    name: 'Candy Beetles', only: ['fizzer', 'caramel', 'fan'], sugar: 54, tough: 1.7,
+    name: 'Candy Beetles', only: ['fizzer', 'caramel', 'fan', 'cannon'], sugar: 54, tough: 1.7,
     path: [[0, 8], [6, 8], [6, 1], [9, 1], [9, 8], [15, 8], [15, 2]],
     waves: [
       w(['worker', 12, 0.8]),
@@ -512,7 +525,7 @@ export const LEVELS = Object.freeze([
     ],
   },
   {
-    name: 'Ant Parade', top: 1, sugar: 56, tough: 1.7,
+    name: 'Ant Parade', only: ['lollipop', 'fizzer', 'caramel', 'fan', 'cannon'], top: 1, sugar: 56, tough: 1.7,
     paths: [
       [[0, 1], [7, 1], [7, 4], [15, 4]],
       [[0, 8], [7, 8], [7, 4], [15, 4]],
@@ -529,7 +542,7 @@ export const LEVELS = Object.freeze([
     ],
   },
   {
-    name: 'Fire and Leaves', only: ['lollipop', 'fan', 'fizzer'], sugar: 58, tough: 2.3,
+    name: 'Fire and Leaves', only: ['lollipop', 'fan', 'fizzer', 'spinner'], sugar: 58, tough: 2.3,
     path: [[0, 3], [5, 3], [5, 8], [10, 8], [10, 3], [15, 3]],
     waves: [
       w(['worker', 12, 0.8]),
@@ -543,7 +556,7 @@ export const LEVELS = Object.freeze([
   },
   // ---- Odd rules. ----
   {
-    name: 'Two Baskets', only: ['lollipop', 'caramel', 'fizzer'], sugar: 54, tough: 2.1,
+    name: 'Two Baskets', only: ['lollipop', 'caramel', 'fizzer', 'honey'], sugar: 54, tough: 2.1,
     paths: [
       [[0, 5], [5, 5], [5, 1], [15, 1]],
       [[0, 5], [5, 5], [5, 8], [15, 8]],
@@ -559,7 +572,7 @@ export const LEVELS = Object.freeze([
     ],
   },
   {
-    name: 'One Side Only', sugar: 56, tough: 4.4, zone: 'left',
+    name: 'One Side Only', only: ['lollipop', 'fizzer', 'caramel', 'fan', 'cannon'], sugar: 56, tough: 4.4, zone: 'left',
     path: [[0, 1], [14, 1], [14, 4], [1, 4], [1, 7], [15, 7]],
     waves: [
       w(['worker', 12, 0.8]),
@@ -572,7 +585,7 @@ export const LEVELS = Object.freeze([
     ],
   },
   {
-    name: 'Night and Day', only: ['lollipop', 'fizzer'], theme: 'night', sugar: 56, tough: 3.7, night: true,
+    name: 'Night and Day', only: ['lollipop', 'fizzer', 'lantern'], theme: 'night', sugar: 56, tough: 3.7, night: true,
     path: [[0, 8], [3, 8], [3, 2], [7, 2], [7, 6], [11, 6], [11, 2], [15, 2]],
     waves: [
       w(['worker', 12, 0.8]),
@@ -586,7 +599,7 @@ export const LEVELS = Object.freeze([
     ],
   },
   {
-    name: 'Sugar Rush', only: ['lollipop', 'caramel', 'fan'], sugar: 56, tough: 4.5, carry: 1.5,
+    name: 'Sugar Rush', only: ['lollipop', 'caramel', 'fan', 'jawbreaker'], sugar: 56, tough: 4.5, carry: 1.5,
     path: [[0, 4], [3, 4], [3, 1], [12, 1], [12, 8], [3, 8], [3, 6], [15, 6]],
     waves: [
       w(['worker', 12, 0.8]),
@@ -599,7 +612,7 @@ export const LEVELS = Object.freeze([
     ],
   },
   {
-    name: 'Switcheroo', only: ['fizzer', 'fan', 'caramel'], sugar: 56, tough: 1.8, swap: 4,
+    name: 'Switcheroo', only: ['fizzer', 'fan', 'caramel', 'spinner'], sugar: 56, tough: 2.8, swap: 4,
     path: [[0, 2], [6, 2], [6, 7], [10, 7], [10, 2], [15, 2]],
     waves: [
       w(['worker', 12, 0.8]),
@@ -612,7 +625,7 @@ export const LEVELS = Object.freeze([
     ],
   },
   {
-    name: 'Rainy Night', only: ['lollipop', 'caramel'], theme: 'night', sugar: 58, tough: 2.6, night: true, rain: 7,
+    name: 'Rainy Night', only: ['lollipop', 'caramel', 'lantern'], theme: 'night', sugar: 58, tough: 1.7, night: true, rain: 7,
     paths: [
       [[0, 1], [6, 1], [6, 5], [15, 5]],
       [[0, 8], [11, 8], [11, 5], [15, 5]],
@@ -628,7 +641,7 @@ export const LEVELS = Object.freeze([
     ],
   },
   {
-    name: 'Crumb Trail', most: 7, sugar: 88, tough: 1.2, dig: 2,
+    name: 'Crumb Trail', only: ['lollipop', 'fizzer', 'caramel', 'fan', 'licorice'], most: 7, sugar: 88, tough: 1.2, dig: 2,
     paths: [
       [[0, 2], [13, 2], [13, 5], [15, 5]],
       [[0, 8], [13, 8], [13, 5], [15, 5]],
@@ -644,7 +657,7 @@ export const LEVELS = Object.freeze([
     ],
   },
   {
-    name: 'Tunnel Town', sugar: 90, tough: 0.8, dig: 2, smart: true,
+    name: 'Tunnel Town', only: ['lollipop', 'fizzer', 'caramel', 'fan', 'licorice'], sugar: 90, tough: 0.5, dig: 2, smart: true,
     paths: [
       [[0, 1], [9, 1], [9, 4], [15, 4]],
       [[0, 4], [15, 4]],
@@ -664,7 +677,7 @@ export const LEVELS = Object.freeze([
   // ---- Puzzles. ----
   {
     name: 'Upgrade Only', sugar: 60, tough: 2.4, noBuild: true,
-    prebuilt: [['lollipop', 4, 3], ['lollipop', 9, 6], ['fizzer', 7, 3], ['caramel', 11, 3], ['fan', 2, 6], ['lollipop', 13, 6]],
+    prebuilt: [['lollipop', 4, 3], ['cannon', 9, 6], ['fizzer', 7, 3], ['caramel', 11, 3], ['fan', 2, 6], ['lollipop', 13, 6]],
     path: [[0, 4], [5, 4], [5, 7], [10, 7], [10, 4], [12, 4], [12, 7], [15, 7]],
     waves: [
       w(['worker', 12, 0.8]),
@@ -676,7 +689,7 @@ export const LEVELS = Object.freeze([
     ],
   },
   {
-    name: 'Tiny Budget', only: ['lollipop', 'caramel'], sugar: 22, tough: 3.9, rich: 2,
+    name: 'Tiny Budget', only: ['lollipop', 'caramel', 'honey'], sugar: 22, tough: 3.9, rich: 2,
     path: [[0, 6], [4, 6], [4, 2], [9, 2], [9, 7], [13, 7], [13, 3], [15, 3]],
     waves: [
       w(['worker', 10, 0.9]),
@@ -700,7 +713,7 @@ export const LEVELS = Object.freeze([
     ],
   },
   {
-    name: 'No Lollipops', sugar: 60, tough: 3.0, only: ['fizzer', 'caramel', 'fan'],
+    name: 'No Lollipops', sugar: 60, tough: 4.5, only: ['fizzer', 'caramel', 'fan', 'spinner'],
     path: [[0, 5], [6, 5], [6, 2], [12, 2], [12, 8], [8, 8], [8, 5], [15, 5]],
     waves: [
       w(['worker', 14, 0.6]),
@@ -727,7 +740,7 @@ export const LEVELS = Object.freeze([
     ],
   },
   {
-    name: 'Two Hills, Two Baskets', only: ['lollipop', 'fizzer', 'fan'], sugar: 100, tough: 1.4,
+    name: 'Two Hills, Two Baskets', only: ['lollipop', 'fizzer', 'fan', 'honey'], sugar: 100, tough: 1.4,
     paths: [
       [[0, 1], [10, 1], [10, 4], [15, 4]],
       [[15, 8], [5, 8], [5, 5], [0, 5]],
@@ -743,7 +756,7 @@ export const LEVELS = Object.freeze([
     ],
   },
   {
-    name: 'Surprise Hills', only: ['lollipop', 'fizzer'], sugar: 92, tough: 1.3, dig: 1,
+    name: 'Surprise Hills', only: ['lollipop', 'fizzer', 'jawbreaker'], sugar: 92, tough: 0.8, dig: 1,
     path: [[0, 4], [6, 4], [6, 1], [15, 1]],
     surprise: [
       { wave: 3, early: true, path: [[0, 9], [10, 9], [10, 6], [13, 6], [13, 1], [15, 1]] },
@@ -760,7 +773,7 @@ export const LEVELS = Object.freeze([
     ],
   },
   {
-    name: 'Four Ways', most: 10, sugar: 94, tough: 1.3, smart: true,
+    name: 'Four Ways', only: ['lollipop', 'fizzer', 'caramel', 'fan', 'cannon', 'spinner'], most: 10, sugar: 94, tough: 1.3, smart: true,
     paths: [
       [[0, 0], [7, 0], [7, 4], [15, 4]],
       [[0, 3], [5, 3], [5, 4], [15, 4]],
@@ -779,7 +792,7 @@ export const LEVELS = Object.freeze([
   },
   // ---- The finale. ----
   {
-    name: 'The Queens\' March', only: ['lollipop', 'caramel'], top: 2, sugar: 66, tough: 1.6,
+    name: 'The Queens\' March', only: ['lollipop', 'caramel', 'cannon'], top: 2, sugar: 66, tough: 1.6,
     path: [[0, 1], [13, 1], [13, 4], [2, 4], [2, 7], [15, 7]],
     waves: [
       w(['worker', 14, 0.6]),
@@ -791,7 +804,7 @@ export const LEVELS = Object.freeze([
     ],
   },
   {
-    name: 'Night of the Fire Ants', only: ['lollipop', 'fan', 'fizzer'], theme: 'night', sugar: 84, tough: 1.3, night: true,
+    name: 'Night of the Fire Ants', only: ['lollipop', 'fan', 'fizzer', 'lantern'], theme: 'night', sugar: 84, tough: 1.3, night: true,
     path: [[0, 7], [4, 7], [4, 2], [9, 2], [9, 7], [13, 7], [13, 1], [15, 1]],
     waves: [
       w(['fire', 6, 1.4], ['worker', 10, 0.6]),
@@ -804,7 +817,7 @@ export const LEVELS = Object.freeze([
     ],
   },
   {
-    name: 'Backwards Rush', only: ['lollipop', 'caramel'], sugar: 62, tough: 2.2, swap: 3, carry: 1.4,
+    name: 'Backwards Rush', only: ['lollipop', 'caramel', 'jawbreaker'], sugar: 62, tough: 2.2, swap: 3, carry: 1.4,
     paths: [
       [[0, 1], [5, 1], [5, 4], [10, 4], [10, 8], [15, 8]],
     ],
@@ -819,7 +832,7 @@ export const LEVELS = Object.freeze([
     ],
   },
   {
-    name: 'Everything Ants', sugar: 66, tough: 1.9,
+    name: 'Everything Ants', only: ['lollipop', 'fizzer', 'cannon', 'spinner', 'licorice', 'lantern'], sugar: 66, tough: 1.9,
     paths: [
       [[0, 2], [6, 2], [6, 5], [15, 5]],
       [[0, 8], [10, 8], [10, 5], [15, 5]],
@@ -836,7 +849,7 @@ export const LEVELS = Object.freeze([
     ],
   },
   {
-    name: 'The Giant Ant', only: ['lollipop', 'caramel', 'fan'], sugar: 70, tough: 1.6,
+    name: 'The Giant Ant', only: ['lollipop', 'caramel', 'fan', 'cannon'], sugar: 70, tough: 1.6,
     path: [[0, 5], [3, 5], [3, 1], [8, 1], [8, 8], [12, 8], [12, 3], [15, 3]],
     waves: [
       w(['worker', 14, 0.6]),
@@ -848,7 +861,7 @@ export const LEVELS = Object.freeze([
     ],
   },
   {
-    name: 'The Big Picnic', theme: 'blanket', sugar: 102, tough: 1.2, rain: 8, dig: 1,
+    name: 'The Big Picnic', only: ['lollipop', 'fizzer', 'caramel', 'fan', 'cannon', 'jawbreaker', 'licorice'], theme: 'blanket', sugar: 102, tough: 1.0, rain: 8, dig: 1,
     paths: [
       [[0, 1], [6, 1], [6, 4], [15, 4]],
       [[0, 8], [9, 8], [9, 4], [15, 4]],
@@ -1045,7 +1058,7 @@ export function inZone(s, c, r) {
   return s.level.zone === 'left' ? oc < COLS / 2 : oc >= COLS / 2;
 }
 /** Which towers this level lets you build. */
-export const towerKinds = (s) => (s.level.noBuild ? [] : s.level.only ?? TOWER_KINDS);
+export const towerKinds = (s) => (s.level.noBuild ? [] : s.level.only ?? CLASSIC);
 /** How many more towers may be built (Infinity when the level has no cap). */
 export const towersLeft = (s) => (s.level.most ? Math.max(0, s.level.most - s.towers.length) : Infinity);
 
@@ -1077,20 +1090,30 @@ export const towerOn = (s, c, r) => s.towers.find((t) => t.c === c && t.r === r)
 
 export const isRock = (s, c, r) => Boolean(s.rocks?.has(`${c},${r}`));
 
-/** Can a tower go on this tile? (grass, on the board, no rock, free.) */
-export function canBuildHere(s, c, r) {
+/** Can a tower go on this tile? (grass, on the board, no rock, free; a jawbreaker goes on the path instead.) */
+export function canBuildHere(s, c, r, kind) {
   if (c < 0 || r < 0 || c >= s.cols || r >= s.rows) return false;
+  if (kind === 'jawbreaker') return onPathSpot(s, c, r) && !s.level.noBuild && !towerOn(s, c, r);
   if (s.path.keys.has(`${c},${r}`)) return false;
   if (isRock(s, c, r)) return false;
   if (s.level.noBuild || !inZone(s, c, r)) return false;
   return !towerOn(s, c, r);
 }
 
+/** A path tile a jawbreaker may sit on: not by an anthill or a basket, and on the ground. */
+export function onPathSpot(s, c, r) {
+  if (!s.path.keys.has(`${c},${r}`)) return false;
+  const x = (c + 0.5) * TILE, y = (r + 0.5) * TILE;
+  const ends = [...s.hills, ...(s.baskets ?? [s.basket])];
+  return !ends.some((e) => Math.hypot(e.x - x, e.y - y) < TILE * 1.5);
+}
+
 export function build(s, kind, c, r) {
   if (!TOWERS[kind] || !towerKinds(s).includes(kind) || s.phase === 'won' || s.phase === 'lost') return false;
-  if (!canBuildHere(s, c, r) || s.sugar < TOWERS[kind].cost || towersLeft(s) < 1) return false;
+  if (!canBuildHere(s, c, r, kind) || s.sugar < TOWERS[kind].cost || towersLeft(s) < 1) return false;
   s.sugar -= TOWERS[kind].cost;
   const t = { id: nextId++, kind, c, r, x: (c + 0.5) * TILE, y: (r + 0.5) * TILE, level: 1, spent: TOWERS[kind].cost, cool: 0.2, aim: 0 };
+  if (kind === 'jawbreaker') t.uses = towerStats(kind, 1).uses;
   s.towers.push(t);
   s.stats.built += 1;
   s.events.push({ type: 'build', kind, x: t.x, y: t.y });
@@ -1103,6 +1126,7 @@ export function upgrade(s, t) {
   s.sugar -= cost;
   t.level += 1;
   t.spent += cost;
+  if (t.kind === 'jawbreaker') t.uses += 2;
   s.events.push({ type: 'upgrade', kind: t.kind, level: t.level, x: t.x, y: t.y });
   return true;
 }
@@ -1185,7 +1209,8 @@ function tick(s, h) {
     if (s.rainT >= s.level.rain) { s.rainT = 0; rain(s); }
   }
   moveAnts(s, h);
-  for (const t of s.towers) fireTower(s, t, h);
+  for (const t of [...s.towers]) fireTower(s, t, h);
+  if (s.phase !== 'wave') return;
   moveShots(s, h);
   for (const a of s.ants) { a.hit = Math.max(0, a.hit - h); a.blown = Math.max(0, a.blown - h); }
   // Wave over?
@@ -1262,32 +1287,88 @@ function rain(s) {
 /** How close an ant is to getting home with a candy (carriers first). */
 const progress = (s, a) => (a.dir > 0 ? a.d : 2 * routeLength(s, a) - a.d);
 
-function inRange(s, t, range) {
-  if (isNight(s)) range *= NIGHT_RANGE;
+/** How much a Lantern Lolly lights this spot (0 if none does). */
+export function lit(s, x, y) {
+  let g = 0;
+  for (const t of s.towers) {
+    if (t.kind !== 'lantern') continue;
+    const st = towerStats('lantern', t.level);
+    if (Math.hypot(t.x - x, t.y - y) <= st.range) g = Math.max(g, st.glow);
+  }
+  return g;
+}
+
+/** A tower's reach right now: less at night, more by a lantern. */
+export function reach(s, t, range = towerStats(t.kind, t.level).range) {
+  const g = t.kind === 'lantern' ? 0 : lit(s, t.x, t.y);
+  if (g) return range * (1 + g); // a lantern beats the dark
+  return isNight(s) ? range * NIGHT_RANGE : range;
+}
+
+function inRange(s, t, range, deep = false) {
+  range = reach(s, t, range);
   return s.ants.filter((a) => {
-    if (isUnder(s, a)) return false;
+    if (!deep && isUnder(s, a)) return false;
     const p = antAt(s, a);
-    // (sneaky ants: only up close, but a tower always spots one right beside it)
-    return Math.hypot(p.x - t.x, p.y - t.y) <= (ANTS[a.kind].sneaky ? Math.max(range * SNEAKY_SEEN, TILE * 1.5) : range);
+    // (sneaky ants: only up close, unless a lantern lights them up; a tower
+    // always spots one right beside it)
+    const hidden = ANTS[a.kind].sneaky && !lit(s, p.x, p.y);
+    return Math.hypot(p.x - t.x, p.y - t.y) <= (hidden ? Math.max(range * SNEAKY_SEEN, TILE * 1.5) : range);
   });
 }
 
+/** A jawbreaker on the path bonks each ant that walks over it, once; then it's used up. */
+function jawbreak(s, t) {
+  t.bonked ??= [];
+  const st = towerStats('jawbreaker', t.level);
+  for (const a of [...s.ants]) {
+    if (t.uses <= 0) break;
+    if (t.bonked.includes(a.id) || isUnder(s, a) || isAir(s, a) || ANTS[a.kind].fly || ANTS[a.kind].hop) continue;
+    const p = antAt(s, a);
+    if (Math.hypot(p.x - t.x, p.y - t.y) > st.range) continue;
+    t.bonked.push(a.id);
+    if (t.bonked.length > 40) t.bonked.shift();
+    t.uses -= 1;
+    s.events.push({ type: 'crunch', x: t.x, y: t.y, left: t.uses });
+    hurt(s, a, st.dmg);
+  }
+  if (t.uses <= 0) {
+    s.towers = s.towers.filter((o) => o !== t);
+    s.events.push({ type: 'usedUp', kind: 'jawbreaker', x: t.x, y: t.y });
+  }
+}
+
 function fireTower(s, t, h) {
-  if (t.kind === 'caramel') return;
+  if (t.kind === 'jawbreaker') return jawbreak(s, t);
+  if (!TOWERS[t.kind].every) return; // caramel, lanterns and honey just sit there
   t.cool -= h;
   if (t.cool > 0) return;
   const st = towerStats(t.kind, t.level);
-  const near = inRange(s, t, st.range);
+  const deep = t.kind === 'licorice';
+  const near = inRange(s, t, st.range, deep);
   if (!near.length) return;
   t.cool = st.every;
-  // A fire ant chewing a tower comes first; then whoever is closest to getting home.
+  if (t.kind === 'spinner') {
+    // A spin: every ant close by gets a bonk.
+    for (const a of near) hurt(s, a, st.dmg);
+    s.events.push({ type: 'spin', x: t.x, y: t.y, range: reach(s, t, st.range), n: near.length });
+    return;
+  }
+  // A fire ant chewing a tower comes first (a licorice root goes for ants
+  // underground first); then whoever is closest to getting home.
   const chewing = near.filter((a) => a.chew);
-  const target = (chewing.length ? chewing : near).reduce((a, b) => (progress(s, b) > progress(s, a) ? b : a));
+  const under = deep ? near.filter((a) => isUnder(s, a)) : [];
+  const pool = under.length ? under : chewing.length ? chewing : near;
+  const target = pool.reduce((a, b) => (progress(s, b) > progress(s, a) ? b : a));
   const p = antAt(s, target);
   t.aim = Math.atan2(p.y - t.y, p.x - t.x);
-  if (t.kind === 'lollipop') {
-    s.shots.push({ id: nextId++, kind: 'lollipop', x: t.x, y: t.y - 10, target: target.id, dmg: st.dmg, speed: 430 });
-    s.events.push({ type: 'shoot', kind: 'lollipop', x: t.x, y: t.y });
+  if (t.kind === 'lollipop' || t.kind === 'cannon') {
+    s.shots.push({ id: nextId++, kind: t.kind, x: t.x, y: t.y - 10, target: target.id, dmg: st.dmg, speed: t.kind === 'cannon' ? 300 : 430 });
+    s.events.push({ type: 'shoot', kind: t.kind, x: t.x, y: t.y });
+  } else if (t.kind === 'licorice') {
+    // A root pops up right under the ant (even in a tunnel).
+    hurt(s, target, st.dmg);
+    s.events.push({ type: 'root', x: p.x, y: p.y, under: isUnder(s, target) });
   } else if (t.kind === 'fizzer') {
     // A bottle lobbed at where it is now: it bursts when it lands.
     s.shots.push({ id: nextId++, kind: 'fizzer', x: t.x, y: t.y - 10, fx: t.x, fy: t.y - 10, tx: p.x, ty: p.y, t: 0, flight: 0.45, dmg: st.dmg, splash: st.splash });
@@ -1310,7 +1391,7 @@ function fireTower(s, t, h) {
 
 function moveShots(s, h) {
   for (const sh of [...s.shots]) {
-    if (sh.kind === 'lollipop') {
+    if (sh.kind === 'lollipop' || sh.kind === 'cannon') {
       const a = s.ants.find((o) => o.id === sh.target);
       if (!a || isUnder(s, a)) { s.shots = s.shots.filter((o) => o !== sh); continue; }
       const p = antAt(s, a);
@@ -1318,8 +1399,9 @@ function moveShots(s, h) {
       const stepLen = sh.speed * h;
       if (dist <= stepLen + ANTS[a.kind].r * 0.5) {
         s.shots = s.shots.filter((o) => o !== sh);
-        hurt(s, a, sh.dmg * (ANTS[a.kind].armour ? ARMOUR : 1));
-        s.events.push({ type: 'bonk', x: p.x, y: p.y });
+        const armour = ANTS[a.kind].armour ? (sh.kind === 'cannon' ? SHELL_CRACK : ARMOUR) : 1;
+        hurt(s, a, sh.dmg * armour);
+        s.events.push({ type: 'bonk', x: p.x, y: p.y, big: sh.kind === 'cannon' });
       } else {
         sh.x += (dx / dist) * stepLen;
         sh.y += (dy / dist) * stepLen;
@@ -1357,7 +1439,9 @@ function hurt(s, a, dmg) {
   s.ants = s.ants.filter((o) => o !== a);
   stopChew(s, a);
   remember(s, a);
-  const sugar = ANTS[a.kind].sugar * (s.level.rich ?? 1);
+  const sweet = honeyAt(s, p.x, p.y);
+  const sugar = Math.round(ANTS[a.kind].sugar * (s.level.rich ?? 1) * sweet);
+  if (sweet > 1) s.events.push({ type: 'honey', x: p.x, y: p.y });
   s.sugar += sugar;
   s.stats.popped += 1;
   s.events.push({ type: 'pop', kind: a.kind, x: p.x, y: p.y, sugar });
@@ -1396,13 +1480,24 @@ function chew(s, a, p, under, h) {
   }
   a.rest = Math.max(0, a.rest - h);
   if (a.rest > 0 || a.carry || under) return false;
-  const t = s.towers.find((o) => !o.chewer && Math.hypot(o.x - p.x, o.y - p.y) <= CHEW_REACH);
+  const t = s.towers.find((o) => !o.chewer && o.kind !== 'jawbreaker' && Math.hypot(o.x - p.x, o.y - p.y) <= CHEW_REACH);
   if (!t) return false;
   a.chew = { tower: t.id, t: CHEW_SECS };
   t.chewer = a.id;
   t.chewed = 0;
   s.events.push({ type: 'chew', x: t.x, y: t.y });
   return true;
+}
+
+/** The best Honey Pot sugar boost at this spot (1 if none). */
+export function honeyAt(s, x, y) {
+  let k = 1;
+  for (const t of s.towers) {
+    if (t.kind !== 'honey') continue;
+    const st = towerStats('honey', t.level);
+    if (Math.hypot(t.x - x, t.y - y) <= st.range) k = Math.max(k, st.honey);
+  }
+  return k;
 }
 
 /** Stop chewing (popped, blown away, or done). rest: walk on a while first. */
@@ -1593,12 +1688,30 @@ export function bestSpots(s, range = 100) {
  */
 export function autoBuild(s) {
   const kinds = towerKinds(s);
-  const mix = ['lollipop', 'lollipop', 'caramel', 'fizzer', 'lollipop', 'fan'].filter((k) => kinds.includes(k));
+  const mix = ['lollipop', 'cannon', 'lollipop', 'caramel', 'spinner', 'fizzer', 'lantern', 'lollipop', 'licorice', 'fan', 'honey']
+    .filter((k) => kinds.includes(k));
   s.botN ??= 0;
+  // Jawbreakers: keep two on the path, where the most routes cross.
+  if (kinds.includes('jawbreaker') && s.towers.length >= 3) {
+    const on = s.path.cells.filter(([c, r]) => canBuildHere(s, c, r, 'jawbreaker'))
+      .map(([c, r]) => ({ c, r, n: s.path.routes.filter((rt) => !rt.air && rt.cells.some(([x, y]) => x === c && y === r)).length }))
+      .sort((p, q) => q.n - p.n);
+    for (const p of on) {
+      if (s.towers.filter((o) => o.kind === 'jawbreaker').length >= 2 || s.sugar < TOWERS.jawbreaker.cost + 10) break;
+      build(s, 'jawbreaker', p.c, p.r);
+    }
+  }
   if (mix.length) {
-    for (const spot of bestSpots(s)) {
+    const spots = bestSpots(s).filter((p) => p.n >= 3);
+    const near = (p, range) => s.path.cells.filter(([pc, pr]) => Math.hypot((pc - p.c) * TILE, (pr - p.r) * TILE) <= range).length;
+    for (;;) {
       const kind = mix[s.botN % mix.length];
-      if (spot.n < 3 || s.sugar < TOWERS[kind].cost || towersLeft(s) < 1) break;
+      if (s.sugar < TOWERS[kind].cost || towersLeft(s) < 1) break;
+      // A good free spot; a short-reach tower takes the one of the next few that's closest to the path.
+      const free = spots.filter((p) => canBuildHere(s, p.c, p.r)).slice(0, 12);
+      if (!free.length) break;
+      const range = TOWERS[kind].range;
+      const spot = range < 90 ? free.reduce((a, b) => (near(b, range) > near(a, range) ? b : a)) : free[0];
       build(s, kind, spot.c, spot.r);
       s.botN++;
       if (s.towers.length > 6 && s.sugar < 40) break;
