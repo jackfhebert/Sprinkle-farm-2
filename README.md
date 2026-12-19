@@ -303,6 +303,15 @@ Live at **https://jackfhebert.github.io/Sprinkle-farm-2/**, published from
   ground to put each thing back, shrinking as you go) and Runaway Gumdrop
   (a giant gumdrop rolls round a big loop: grow big enough, then catch
   it).
+  Levels 16-55 (0.89) go further: under the sea (shells up to whales),
+  inside the house (crumbs up to the whole house), odd rules (a magnet,
+  a slippy floor, nap time, one colour at a time, wind), weather (a
+  snowball, a rainbow in order, fog, night, a storm), puzzles (gumdrops
+  only, a treasure hunt, big ones only, shadows, bouncy gum), past the
+  galaxy and back down, a tiny world as small as a cell (shrink down by
+  dropping your candy, cells that split when bumped, a wiggly pond, a
+  water bear to catch, then grow back to crumb size), and a finale on
+  the beach and the farm (a runaway tractor, then the whole farm).
   On the farm, the Bubblegum Blob disaster asks "Roll it up?". Yes rolls
   the blob (and all its gum) off the farm and opens Gum Roll over the
   farm, which waits, at that farm's next level; "Not now" leaves the
@@ -788,7 +797,9 @@ js/dinolab/          Dino Dash: round.js (pure rules: the course, jumps,
                      parallax drawing), main.js
 js/gumlab/           Gum Roll: round.js (pure rules: the endless world,
                      rolling, sticking, growing, a robot player),
-                     scene.js (top-down drawing on a planet), main.js
+                     scene.js (top-down drawing on a planet),
+                     worlds.js (the sea, house, tiny world, farm and
+                     cosmos art), main.js
 js/lightson/         Lights On!: round.js (pure rules), world.js (the 3D
                      farmyard, built from code with three.js), main.js
 js/vendor/           three.js (MIT), bundled and minified into one file

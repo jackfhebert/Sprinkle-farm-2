@@ -1580,7 +1580,7 @@ export function finishDash(s, result) {
 // level; leaving early costs nothing.
 
 /** How many levels Gum Roll has (js/gumlab/round.js LEVELS). */
-export const GUM_LEVELS = 15;
+export const GUM_LEVELS = 55;
 /** Reward: this many harvests of your current crop per star (1 to 3 for a win). */
 export const GUM_PER_STAR = 15;
 

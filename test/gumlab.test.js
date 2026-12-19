@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as G from '../js/gumlab/round.js';
 import { createScene, drawThing, drawGumBall, drawSpaceThing } from '../js/gumlab/scene.js';
+import { isWorldKind, isCosmosKind } from '../js/gumlab/worlds.js';
 import { fakeCtx } from './fake-ctx.js';
 
 /** Roll with the robot player; returns the events. */
@@ -32,9 +33,9 @@ test('every level can be finished by the robot player, in a good time for a kid'
 });
 
 test('the first ten levels follow on: each starts the size the one before ends, up to the planet, then a galaxy', () => {
-  assert.equal(G.LEVELS.length, 15);
+  assert.equal(G.LEVELS.length, 55);
   assert.equal(G.LEVELS.findIndex((L) => L.goal === G.PLANET_GOAL), 5);
-  assert.ok(G.LEVELS.slice(6, 10).every((L) => L.space) && !G.LEVELS.slice(0, 6).some((L) => L.space) && !G.LEVELS.slice(10).some((L) => L.space));
+  assert.ok(G.LEVELS.slice(6, 10).every((L) => L.space) && !G.LEVELS.slice(0, 6).some((L) => L.space) && !G.LEVELS.slice(10, 15).some((L) => L.space));
   assert.equal(G.LEVELS[0].start, G.FREE.start);
   for (let i = 1; i < 10; i++) assert.equal(G.LEVELS[i].start, G.LEVELS[i - 1].goal);
   assert.equal(G.LEVELS[9].goal, G.GALAXY_GOAL);
@@ -105,6 +106,9 @@ test('sizes read nicely', () => {
   assert.equal(G.sizeText(1500), '3.0 m');
   assert.equal(G.sizeText(G.PLANET_GOAL), '300 m');
   assert.equal(G.sizeText(G.GALAXY_GOAL), '300 km');
+  assert.equal(G.sizeText(0.03), '60 µm');
+  assert.equal(G.sizeText(0.3), '0.60 mm');
+  assert.equal(G.sizeText(3), '6.0 mm');
 });
 
 test('rolling turns the ball, and what is stuck on turns with it', () => {
@@ -177,7 +181,7 @@ test('drawing every thing, the ball and the scene stays clean at every size', ()
 });
 
 test('five strange levels to finish: melt, shy, flip, unroll and chase', () => {
-  const odd = G.LEVELS.slice(10);
+  const odd = G.LEVELS.slice(10, 15);
   assert.ok(odd[0].melt && odd[1].shy && odd[2].flip && odd[3].unroll && odd[4].chase);
   assert.ok(G.LEVELS.slice(0, 10).every((L) => !L.melt && !L.shy && !L.flip && !L.unroll && !L.chase));
 });
@@ -256,6 +260,164 @@ test('drawing the strange levels (drips, hopping candy, spots, the gumdrop, arro
       for (const e of G.takeEvents(s)) scene.onEvent(e, s);
       scene.update(1 / 60);
       if (n % 30 === 0) scene.draw(ctx, s, n % 60 ? 390 : 1100, 700, 1000 + n * 16);
+    }
+  }
+  assert.deepEqual(ctx.__bad, []);
+});
+
+// ---- Levels 16-55 ----------------------------------------------------------------------------------
+
+const byName = (name) => G.LEVELS.findIndex((L) => L.name === name);
+
+test('new worlds: the sea, the house, the tiny world and the farm each grow up in steps, and the cosmos is past the galaxy', () => {
+  for (const realm of ['sea', 'house', 'tiny', 'farm', 'cosmos']) {
+    const ls = G.LEVELS.filter((L) => L.realm === realm);
+    assert.ok(ls.length >= 3, realm);
+    const kinds = G.REALMS[realm].kinds;
+    assert.ok(kinds.every((K) => K.name.length < 20));
+  }
+  const sea = G.LEVELS.slice(15, 20);
+  for (let i = 1; i < 5; i++) assert.equal(sea[i].start, sea[i - 1].goal);
+  const tiny = G.LEVELS.filter((L) => L.realm === 'tiny');
+  assert.equal(tiny.length, 5);
+  assert.ok(tiny.every((L) => L.goal < 4), 'the tiny world stays smaller than a crumb');
+  assert.ok(G.LEVELS.filter((L) => L.realm === 'cosmos').every((L) => L.space && L.start >= G.GALAXY_GOAL));
+});
+
+test('every new thing has its own picture', () => {
+  for (const realm of ['sea', 'house', 'tiny', 'farm']) for (const K of G.REALMS[realm].kinds) assert.ok(isWorldKind(K.kind), K.kind);
+  for (const K of G.COSMOS_KINDS) assert.ok(isCosmosKind(K.kind) || K.kind === 'galaxy', K.kind);
+});
+
+test('Magnet Gum: candy near the ball slides in towards it', () => {
+  const s = G.newRound(byName('Magnet Gum'));
+  const box = s.r * 2.5;
+  const near = [];
+  for (let i = G.tinyTier(s.r); i <= s.top; i++) near.push(...G.itemsIn(s.world, i, -box, -box, box, box).filter((o) => G.canTake(s.r, o)));
+  const d0 = near.map((o) => Math.hypot(o.x - s.x, o.y - s.y));
+  for (let i = 0; i < 10; i++) G.step(s, 1 / 60);
+  assert.ok(near.some((o, k) => !s.world.picked.has(o.id) && Math.hypot(o.x - s.x, o.y - s.y) < d0[k]));
+});
+
+test('Slippy Floor and wind: the ball keeps sliding, and the wind pushes it', () => {
+  const a = G.newRound(byName('Slippy Floor')), b = G.newRound(byName('Slippy Floor'));
+  a.level = { ...a.level, slip: false };
+  for (const s of [a, b]) { G.setAim(s, 1, 0); for (let i = 0; i < 10; i++) G.step(s, 1 / 60); }
+  assert.ok(Math.abs(b.vx) < Math.abs(a.vx), 'slow to get going');
+  const w = G.newRound(byName('Windy Day'));
+  const pushed = G.windAt(w);
+  assert.ok(Math.hypot(pushed.x, pushed.y) > 0.3);
+  for (let i = 0; i < 60; i++) G.step(w, 1 / 60);
+  assert.ok(Math.hypot(w.x, w.y) > 0, 'blown along with no steering');
+  const st = G.newRound(byName('Stormy Day'));
+  const w0 = G.windAt(st);
+  st.t = 5;
+  const w1 = G.windAt(st);
+  assert.ok(Math.abs(Math.atan2(w1.y, w1.x) - Math.atan2(w0.y, w0.x)) > 0.5, 'the storm wind turns');
+});
+
+test('Nap Time, One Colour, Rainbow and Bouncy Gum: only some things stick, the others roll under', () => {
+  const nap = G.newRound(byName('Nap Time'));
+  const o = { s: 1, v: 0.1, kind: 'sprinkle' };
+  const awake = [];
+  for (let t = 0; t < G.NAP; t += 0.25) { nap.t = t; awake.push(G.takeable(nap, o)); }
+  assert.ok(awake.includes(true) && awake.includes(false));
+  const one = G.newRound(byName('One Colour'));
+  const groups = new Set();
+  for (let t = 0; t < G.COLOUR_SECS * G.COLOURS; t += 1) { one.t = t; G.step(one, 0); groups.add(one.colour); }
+  assert.equal(groups.size, G.COLOURS);
+  const things = Array.from({ length: 40 }, (_, i) => ({ s: 1, v: i / 40, kind: 'sprinkle' }));
+  assert.ok(things.some((t) => G.takeable(one, t)) && things.some((t) => !G.takeable(one, t)));
+  const rb = G.newRound(byName('Rainbow Roll'));
+  const next = things.find((t) => G.groupOf(t, G.RAINBOW) === 0);
+  assert.ok(G.takeable(rb, next));
+  rb.need = 1;
+  assert.ok(!G.takeable(rb, next));
+  const hop = G.newRound(byName('Bouncy Gum'));
+  hop.hop = 1;
+  assert.ok(!G.takeable(hop, { s: 1, v: 0, kind: 'sprinkle' }));
+  hop.hop = 0;
+  assert.ok(G.takeable(hop, { s: 1, v: 0, kind: 'sprinkle' }));
+});
+
+test('Gumdrops Only counts gumdrops; Treasure Hunt digs up every chest', () => {
+  const g = G.newRound(byName('Gumdrops Only'));
+  assert.ok(!G.takeable(g, { s: 1, v: 0, kind: 'sprinkle' }) && G.takeable(g, { s: 1, v: 0, kind: 'gumdrop' }));
+  play(g);
+  assert.equal(g.phase, 'won');
+  assert.equal(g.count, g.level.count);
+  const t = G.newRound(byName('Treasure Hunt'));
+  const ev = play(t);
+  assert.equal(ev.filter((e) => e.type === 'treasure').length, t.level.treasure);
+  assert.ok(t.chests.every((c) => c.done));
+});
+
+test('Snowball grows faster than a gumball', () => {
+  const a = G.newRound(0), b = G.newRound(byName('Snowball'));
+  assert.equal(a.level.start, b.level.start);
+  play(a, 20); play(b, 20);
+  assert.ok(b.r / b.level.start > a.r / a.level.start);
+});
+
+test('Shrink Ray: the bridge to the tiny world, dropping candy and shrinking right down', () => {
+  const s = G.newRound(byName('Shrink Ray'));
+  assert.equal(s.world.realm, 'tiny');
+  assert.ok(s.level.unroll && s.level.goal < s.level.start / 50);
+  const ev = play(s);
+  assert.ok(ev.filter((e) => e.type === 'putBack').length === s.level.unroll);
+  assert.equal(s.r, s.level.goal);
+  assert.equal(G.LEVELS[byName('Cell City')].start, s.level.goal);
+});
+
+test('Cell City: bumping a cell too big to roll up splits it in two smaller ones', () => {
+  const s = G.newRound(byName('Cell City'));
+  const i = s.top + 1;
+  const big = { id: 'big', tier: i, kind: G.TINY_KINDS[i].kind, x: s.r * 2, y: 0, s: G.tierSize(i, 'tiny'), v: 0.5 };
+  const C = G.tierSize(i, 'tiny') * 7;
+  G.itemsIn(s.world, i, -C, -C, C, C);
+  for (const [k, list] of s.world.cells) if (k.startsWith(`${i},0,0`)) list.push(big);
+  if (![...s.world.cells.keys()].some((k) => k === `${i},0,0`)) G.cellItems(s.world, i, 0, 0).push(big);
+  G.setAim(s, 1, 0);
+  const ev = [];
+  for (let n = 0; n < 120 && !ev.some((e) => e.type === 'split'); n++) { G.step(s, 1 / 60); ev.push(...G.takeEvents(s)); }
+  assert.ok(ev.some((e) => e.type === 'split'));
+  assert.ok(s.world.picked.has('big'));
+  const kids = G.itemsIn(s.world, i - 1, -C, -C, C, C).filter((o) => String(o.id).startsWith('split'));
+  assert.ok(kids.length >= 1 && kids.every((o) => o.s < big.s));
+});
+
+test('Wiggle Pond: things wiggle about their spots', () => {
+  const s = G.newRound(byName('Wiggle Pond'));
+  const box = s.r * 4;
+  const things = G.itemsIn(s.world, s.top, -box, -box, box, box);
+  const at = things.map((o) => [o.x, o.y]);
+  for (let i = 0; i < 30; i++) G.step(s, 1 / 60);
+  assert.ok(things.some((o, k) => o.x !== at[k][0] || o.y !== at[k][1]));
+  assert.ok(things.every((o) => Math.hypot(o.x - o.hx, o.y - o.hy) <= o.s * G.WIGGLE * 1.3));
+});
+
+test('the runaway tractor and water bear are chased like the gumdrop', () => {
+  for (const name of ['Runaway Tractor', 'Water Bears']) {
+    const s = G.newRound(byName(name));
+    assert.ok(s.runner && s.runner.kind !== 'gumdrop');
+    const ev = play(s);
+    assert.ok(ev.some((e) => e.type === 'goal' && e.caught), name);
+  }
+});
+
+test('drawing levels 16-55 (worlds, weather, colours, naps, chests, cells) stays clean', () => {
+  const ctx = fakeCtx();
+  for (const realm of ['sea', 'house', 'tiny', 'farm']) for (const K of G.REALMS[realm].kinds) for (const u of [2, 8, 40, 300]) drawThing(ctx, K.kind, 100, 100, u, 0.3, 0.4, 2);
+  for (const K of G.COSMOS_KINDS) for (const v of [0, 0.5, 0.99]) drawSpaceThing(ctx, K.kind, 100, 100, 60, v, 3);
+  for (let i = 15; i < G.LEVELS.length; i++) {
+    const s = G.newRound(i);
+    const scene = createScene();
+    for (let n = 0; n < 60 * 4 && s.phase === 'run'; n++) {
+      G.autoplay(s);
+      G.step(s, 1 / 60);
+      for (const e of G.takeEvents(s)) scene.onEvent(e, s);
+      scene.update(1 / 60);
+      if (n % 60 === 0) scene.draw(ctx, s, n % 120 ? 390 : 1100, 700, 1000 + n * 16);
     }
   }
   assert.deepEqual(ctx.__bad, []);

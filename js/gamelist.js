@@ -10,7 +10,7 @@ export const GAME_LIST = Object.freeze([
   { name: 'Sugar Ants', file: 'ants-lab.html', icon: '🐜', from: 'Sugar Ants', what: 'Build towers to keep the ants off the candy.', save: 'sprinkle-ants-lab', levels: 14 },
   { name: 'Robot Rescue', file: 'robot-lab.html', icon: '🤖', from: 'Gingerbread Robot', what: 'Lay picture cards to program the robot.', save: 'sprinkle-robot-lab', levels: 10 },
   { name: 'Dino Dash', file: 'dino-lab.html', icon: '🦖', from: 'Dino Egg', what: 'Run and jump with the baby dino.', save: 'sprinkle-dino-lab', levels: 50 },
-  { name: 'Gum Roll', file: 'gum-lab.html', icon: '🫧', from: 'Bubblegum Blob', what: 'Roll up candy into a giant gumball.', save: 'sprinkle-gum-lab', levels: 15 },
+  { name: 'Gum Roll', file: 'gum-lab.html', icon: '🫧', from: 'Bubblegum Blob', what: 'Roll up candy into a giant gumball.', save: 'sprinkle-gum-lab', levels: 55 },
   { name: 'Choc Drop', file: 'choc-lab.html', icon: '🍫', from: 'Chocolate Flood', what: 'Put out planks to steer the chocolate.', save: 'sprinkle-choc-lab', levels: 15 },
   { name: 'Caterpillar Crawl', file: 'crawl-lab.html', icon: '🐛', from: 'Hungry Caterpillars', what: 'Steer a caterpillar to the leaves.', save: 'sprinkle-crawl-lab', levels: 15 },
   { name: 'Jawbreaker Bounce', file: 'bounce-lab.html', icon: '🍬', from: 'Jawbreaker Hail', what: 'Bounce the jawbreaker and break the blocks.', save: 'sprinkle-bounce-lab', levels: 15 },

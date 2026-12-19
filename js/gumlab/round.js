@@ -98,6 +98,8 @@ export const HOUSE_KINDS = Object.freeze(['crumb', 'button', 'marble', 'block', 
   .map((kind, i) => ({ kind, name: ['crumbs', 'buttons', 'marbles', 'toy blocks', 'rubber ducks', 'socks', 'teddies', 'books', 'cats', 'chairs', 'tables', 'sofas', 'beds', 'cars', 'houses'][i] })));
 export const FARM_KINDS = Object.freeze(['sprinkletree', 'donutbush', 'cakevine', 'sunflower', 'chick', 'hen', 'piglet', 'sheep', 'haybale', 'cow', 'tractor', 'barn', 'silo', 'farmhouse']
   .map((kind, i) => ({ kind, name: ['sprinkle trees', 'donut bushes', 'cake vines', 'lollipop sunflowers', 'chicks', 'hens', 'piglets', 'sheep', 'hay bales', 'cows', 'tractors', 'barns', 'silos', 'farmhouses'][i] })));
+export const TINY_KINDS = Object.freeze(['speck', 'cell', 'blob', 'wiggle', 'microbe', 'diatom', 'pollen', 'waterbear', 'dustbunny']
+  .map((kind, i) => ({ kind, name: ['sugar specks', 'cells', 'wobbly blobs', 'wigglers', 'microbes', 'glass shells', 'pollen balls', 'water bears', 'dust bunnies'][i] })));
 export const COSMOS_KINDS = Object.freeze(['galaxy', 'cluster', 'nebula', 'bubble', 'web']
   .map((kind, i) => ({ kind, name: ['galaxies', 'galaxy clusters', 'nebulas', 'cosmic bubbles', 'the cosmic web'][i] })));
 export const TIERS = KINDS.length;
@@ -111,6 +113,7 @@ export const REALMS = Object.freeze({
   house: { kinds: HOUSE_KINDS, base: 4 },
   farm: { kinds: FARM_KINDS, base: 5 },
   cosmos: { kinds: COSMOS_KINDS, base: 60e6 },
+  tiny: { kinds: TINY_KINDS, base: 0.012 },
 });
 /** The size of a thing of this tier (each one varies a little around it). */
 export const tierSize = (i, realm = 'ground') => REALMS[realm].base * TIER_STEP ** i;
@@ -163,6 +166,10 @@ export const NAP = 4;
 export const COLOURS = 4, RAINBOW = 6, COLOUR_SECS = 7;
 /** Bouncy Gum: one bounce takes this long; it only sticks when it's this low. */
 export const HOP = 0.9, HOP_LOW = 0.35;
+/** Cell City: a cell too big to roll up splits in two when you bump it (each this share of its size). */
+export const SPLIT = 0.62;
+/** Wiggle Pond: everything wiggles about this far (its own sizes), this fast. */
+export const WIGGLE = 1.2, WIGGLE_SPEED = 1.3;
 
 /** World layout: a tier's things sit in a grid of cells this many sizes wide. */
 const CELL = 7;
@@ -226,10 +233,16 @@ export const LEVELS = Object.freeze([
   { name: 'Everything!', say: 'Roll up everything there is!', realm: 'cosmos', space: true, start: 1.5e9, goal: 5e9, par: 140 },
   { name: 'Zoom Down', say: 'Put it back and shrink right down!', start: 30000, goal: 30, par: 150, unroll: 24 },
   { name: 'Tidy the House', say: 'Put everything back in the house!', realm: 'house', start: 9000, goal: 40, par: 140, unroll: 18 },
+  // ---- Tiny World: shrunk right down, as small as a cell. ----
+  { name: 'Shrink Ray', say: 'Zap! Drop your candy and shrink!', realm: 'tiny', start: 3, goal: 0.03, par: 95, unroll: 20 },
+  { name: 'Cell City', say: 'Bump big ones: they split in two!', realm: 'tiny', start: 0.03, goal: 0.3, par: 140, split: true },
+  { name: 'Wiggle Pond', say: 'Everything wiggles! Hold on!', realm: 'tiny', start: 0.6, goal: 3, par: 160, wiggle: true },
+  { name: 'Water Bears', say: 'Grow big, then catch the water bear!', realm: 'tiny', start: 0.25, goal: 0.25 * 3 / ABSORB, par: 150, chase: 3, runner: 'waterbear' },
+  { name: 'Back to Big', say: 'Grow back up to crumb size!', realm: 'tiny', start: 0.5, goal: 3, par: 170 },
   // ---- The finale. ----
   { name: 'Hot Beach', say: 'The sun melts gum! Keep rolling!', realm: 'sea', start: 250, goal: 1500, par: 150, melt: 0.05 },
   { name: 'Shy Fish', say: 'The fish swim away! Catch them!', realm: 'sea', start: 40, goal: 250, par: 170, shy: true },
-  { name: 'Farm Fields', say: 'The farm! Roll up the crops.', realm: 'farm', start: 16, goal: 150, par: 190 },
+  { name: 'Farm Fields', say: 'The farm! Roll up the crops.', realm: 'farm', start: 16, goal: 150, par: 240 },
   { name: 'Runaway Tractor', say: 'Grow big, then catch the tractor!', realm: 'farm', start: 400, goal: 400 * 3 / ABSORB, par: 150, chase: 3, runner: 'tractor' },
   { name: 'Roll Up the Farm', say: 'Roll up the whole farm!', realm: 'farm', start: 2000, goal: 30000, par: 200 },
 ]);
@@ -450,7 +463,8 @@ export function takeEvents(s) {
 }
 
 /** Steer: a direction (x, y), any length; it's capped at 1. */
-export function setAim(s, x, y) {
+export function setAim(s, x, y) { aimAt(s, x, y); }
+function aimAt(s, x, y) {
   const m = Math.hypot(x, y);
   s.aim = m > 1 ? { x: x / m, y: y / m } : { x, y };
 }
@@ -482,6 +496,7 @@ export function step(s, dt) {
   }
   if (L.shy) shyStep(s, dt);
   if (L.magnet) magnetStep(s, dt);
+  if (L.wiggle) wiggleStep(s);
   if (L.chase && s.runner) runnerStep(s, dt);
   if (L.colour) {
     const c = Math.floor(s.t / COLOUR_SECS) % COLOURS;
@@ -553,6 +568,22 @@ function magnetStep(s, dt) {
   }
 }
 
+/** Wiggle Pond: everything near the ball wiggles round its own spot. */
+function wiggleStep(s) {
+  const w = s.world;
+  w.flee = WIGGLE * tierSize(tierCount(w.realm) - 1, w.realm);
+  const box = s.r * 8;
+  for (let i = tinyTier(s.r, w.realm); i < tierCount(w.realm); i++) {
+    for (const o of itemsIn(w, i, s.x - box, s.y - box, s.x + box, s.y + box)) {
+      o.hx ??= o.x;
+      o.hy ??= o.y;
+      const k = s.t * WIGGLE_SPEED + o.v * 40;
+      o.x = o.hx + Math.sin(k) * o.s * WIGGLE;
+      o.y = o.hy + Math.sin(k * 0.7 + 1.3) * o.s * WIGGLE * 0.8;
+    }
+  }
+}
+
 function runnerStep(s, dt) {
   const g = s.runner, L = s.level;
   g.a += (RUNNER_SPEED * L.start * dt) / (RUNNER_LOOP * L.start * 0.5);
@@ -593,6 +624,7 @@ function touch(s) {
         s.x = o.x + nx * want;
         s.y = o.y + ny * want;
         const into = s.vx * nx + s.vy * ny;
+        if (s.level.split && into < 0 && o.s * SPLIT <= s.r * ABSORB * 1.6 && splitUp(s, o)) continue;
         if (into < 0) {
           s.vx -= into * nx * 1.3;
           s.vy -= into * ny * 1.3;
@@ -605,6 +637,23 @@ function touch(s) {
       }
     }
   }
+}
+
+/** Cell City: a bumped cell splits into two smaller ones (the same kind), on either side. */
+function splitUp(s, o) {
+  const w = s.world;
+  if (o.tier < 1) return false;
+  w.picked.add(o.id);
+  w.splits = (w.splits ?? 0) + 1;
+  const i = o.tier - 1, C = cellSize(i, w.realm);
+  const a = Math.atan2(o.y - s.y, o.x - s.x) + Math.PI / 2;
+  for (const k of [-1, 1]) {
+    const x = o.x + Math.cos(a) * o.s * 0.55 * k, y = o.y + Math.sin(a) * o.s * 0.55 * k;
+    const kid = { id: `split${w.splits}${k}`, tier: i, kind: o.kind, x, y, s: o.s * SPLIT, v: o.v, split: s.t };
+    cellItems(w, i, Math.floor(x / C), Math.floor(y / C)).push(kid);
+  }
+  s.events.push({ type: 'split', x: o.x, y: o.y, s: o.s, kind: o.kind });
+  return true;
 }
 
 /** Give It Back: rolling over an empty spot puts its thing back, and the ball shrinks. */
@@ -755,6 +804,8 @@ export function summary(s) {
 /** The ball's size for people: its width, in cm, m or km. */
 export function sizeText(r) {
   const mm = r * 2;
+  if (mm < 0.1) return `${Math.round(mm * 1000)} µm`;
+  if (mm < 10) return `${mm.toFixed(mm < 1 ? 2 : 1)} mm`;
   if (mm < 1000) return `${mm < 100 ? (mm / 10).toFixed(1) : Math.round(mm / 10)} cm`;
   if (mm < 1e6) return `${mm < 10000 ? (mm / 1000).toFixed(1) : Math.round(mm / 1000)} m`;
   return `${mm < 1e7 ? (mm / 1e6).toFixed(1) : Math.round(mm / 1e6)} km`;
@@ -781,6 +832,8 @@ function wantable(s, o) {
  */
 export function autoplay(s) {
   const w = s.world;
+  // (in the tiny world, aim in µm, not mm, or it creeps along)
+  const setAim = (s, x, y) => { const k = w.realm === 'tiny' ? 1000 : 1; aimAt(s, x * k, y * k); };
   if (s.spots) {
     // Give It Back: along the trail, to the next empty spot (or a nearer one right by it).
     let best = s.spots.find((p) => !p.done), bd = best ? Math.hypot(best.x - s.x, best.y - s.y) : Infinity;

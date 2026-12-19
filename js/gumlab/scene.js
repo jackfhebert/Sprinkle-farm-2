@@ -11,6 +11,7 @@ import * as G from './round.js';
 import { CANDY, EARTH, SPRINKLES } from '../art/palette.js';
 import { ball, oval, outline, shade, mix, gloss, shadow, sprinkle, stem, paint, poly, tube, sparkle } from '../art/kit.js';
 import { eyes, smile } from '../art/disasters.js';
+import { WORLD_MAIN, GROUNDS, WASH, isWorldKind, isCosmosKind, drawWorldThing, drawCosmosThing } from './worlds.js';
 
 const TAU = Math.PI * 2;
 const HALF_PI = Math.PI / 2;
@@ -52,7 +53,9 @@ const MAIN = {
 };
 /** How tall each thing is, in footprint radii (for knowing what might poke onto the screen). */
 const TALL = 4;
-export const colorOf = (kind, v) => pickOf(MAIN[kind] ?? [CANDY.bubblegum], v);
+export const colorOf = (kind, v) => pickOf(MAIN[kind] ?? WORLD_MAIN[kind] ?? [CANDY.bubblegum], v);
+/** One Colour / Rainbow: the colour of each group (so you can see which ones stick). */
+export const GROUP_COLOURS = { [G.COLOURS]: [CANDY.cherry, CANDY.lemon, CANDY.sky, CANDY.lime], [G.RAINBOW]: [CANDY.cherry, CANDY.tangerine, CANDY.lemon, CANDY.lime, CANDY.sky, CANDY.grape] };
 
 function gumdropShape(ctx, w, h, color) {
   ctx.beginPath();
@@ -308,9 +311,9 @@ const DRAW = {
  * A thing from the world, standing on (x, y), u = footprint radius in px.
  * rot turns it (on the planet's curve); tiny ones are just a dot.
  */
-export function drawThing(ctx, kind, x, y, u, v = 0, rot = 0) {
-  if (isSpaceKind(kind)) return drawSpaceThing(ctx, kind, x + Math.sin(rot) * u * 0.7, y - Math.cos(rot) * u * 0.7, u, v);
-  const c = colorOf(kind, v);
+export function drawThing(ctx, kind, x, y, u, v = 0, rot = 0, t = 0, col = null) {
+  if (isSpaceKind(kind) || isCosmosKind(kind)) return drawSpaceThing(ctx, kind, x + Math.sin(rot) * u * 0.7, y - Math.cos(rot) * u * 0.7, u, v, t);
+  const c = col ?? colorOf(kind, v);
   if (u < 5) {
     // Far off or tiny: just a dot.
     ctx.fillStyle = c;
@@ -325,7 +328,8 @@ export function drawThing(ctx, kind, x, y, u, v = 0, rot = 0) {
   if (u < 14) simple(ctx, kind, u, c);
   else {
     if (u > 24 && kind !== 'sprinkle') shadow(ctx, u * 0.15, 0, u * 1.1, u * 0.38, 0.2);
-    (DRAW[kind] ?? DRAW.gumdrop)(ctx, u, c, v);
+    if (isWorldKind(kind)) drawWorldThing(ctx, kind, u, c, v, t);
+    else (DRAW[kind] ?? DRAW.gumdrop)(ctx, u, c, v);
   }
   ctx.restore();
 }
@@ -589,7 +593,7 @@ function sparkleDot(ctx, x, y, r) {
 
 /** A thing from space, floating at (x, y) with radius u px; t: time (s), for the ones that move. */
 export function drawSpaceThing(ctx, kind, x, y, u, v = 0, t = 0) {
-  const c = pickOf(SPACE_MAIN[kind] ?? [CANDY.grape], v);
+  const c = pickOf(SPACE_MAIN[kind] ?? WORLD_MAIN[kind] ?? [CANDY.grape], v);
   if (u < 5) {
     ctx.fillStyle = c;
     ctx.beginPath(); ctx.arc(x, y, Math.max(0.8, u * 0.8), 0, TAU); ctx.fill();
@@ -601,7 +605,8 @@ export function drawSpaceThing(ctx, kind, x, y, u, v = 0, t = 0) {
     ctx.beginPath(); ctx.arc(0, 0, u * 0.85, 0, TAU);
     ctx.fillStyle = c; ctx.fill();
     ctx.lineWidth = 1; ctx.strokeStyle = shade(c, 0.4); ctx.stroke();
-  } else (SPACE_DRAW[kind] ?? SPACE_DRAW.rock)(ctx, u, c, v, t);
+  } else if (isCosmosKind(kind)) drawCosmosThing(ctx, kind, u, c, v, t);
+  else (SPACE_DRAW[kind] ?? SPACE_DRAW.rock)(ctx, u, c, v, t);
   ctx.restore();
 }
 
@@ -674,13 +679,15 @@ function drawDrips(ctx, x, y, rp, t, melting) {
   }
 }
 
-/** Runaway Gumdrop: a giant gumdrop with a face (worried once you're big enough to catch it). */
-function drawRunner(ctx, x, y, u, t, catchable) {
+/** Runaway Gumdrop (or tractor, or water bear): a giant one, with a face (smiling once you can catch it). */
+function drawRunner(ctx, x, y, u, t, catchable, kind = 'gumdrop', v = 0.35) {
   const bob = Math.abs(Math.sin(t * 6)) * u * 0.12;
-  drawThing(ctx, 'gumdrop', x, y - bob, u, 0.35, 0);
+  drawThing(ctx, kind, x, y - bob, u, v, 0, t);
   const fy = y - bob - u * 0.75;
-  eyes(ctx, x, fy, u * 0.22, u * 0.12, t);
-  smile(ctx, x, fy + u * 0.3, u * 0.16, catchable);
+  if (kind === 'gumdrop') {
+    eyes(ctx, x, fy, u * 0.22, u * 0.12, t);
+    smile(ctx, x, fy + u * 0.3, u * 0.16, catchable);
+  }
   // a twinkle of sparkles round it, so it stands out
   for (let i = 0; i < 3; i++) {
     const k = t * 1.3 + i * 2.1;
@@ -698,6 +705,117 @@ function drawArrow(ctx, x, y, rp, a, t, hot = false) {
   ctx.rotate(Math.atan2(Math.sin(a) * TILT_C, Math.cos(a)));
   poly(ctx, [[s, 0], [-s * 0.6, s * 0.6], [-s * 0.3, 0], [-s * 0.6, -s * 0.6]], hot ? CANDY.cherry : CANDY.lemon, 1.6);
   ctx.restore();
+}
+
+/** Treasure Hunt: a chest, half dug in (an X on the sand), or open and full of gold once found. */
+function drawChest(ctx, x, y, u, t, open) {
+  if (u < 3) return;
+  ctx.save();
+  ctx.translate(x, y);
+  shadow(ctx, u * 0.1, 0, u * 1.1, u * 0.35, 0.25);
+  if (!open) {
+    for (const k of [-1, 1]) {
+      ctx.beginPath(); ctx.moveTo(-u * 0.9, -u * 0.3 * k); ctx.lineTo(u * 0.9, u * 0.3 * k);
+      ctx.strokeStyle = rgba(CANDY.cherry, 0.85); ctx.lineWidth = Math.max(2, u * 0.16); ctx.lineCap = 'round'; ctx.stroke();
+    }
+  }
+  const w = u * 1.4, h = u * 0.85;
+  ctx.beginPath(); ctx.roundRect(-w / 2, -h, w, h, u * 0.1);
+  paint(ctx, CANDY.chocolate, 0, -h / 2, w * 0.6, 1.6);
+  ctx.fillStyle = CANDY.gold; ctx.fillRect(-w / 2, -h * 0.62, w, h * 0.16); ctx.fillRect(-u * 0.1, -h * 0.75, u * 0.2, h * 0.4);
+  if (open) {
+    for (let i = 0; i < 5; i++) ball(ctx, -w * 0.3 + i * w * 0.15, -h - u * 0.08 - (i % 2) * u * 0.12, u * 0.16, CANDY.gold, { line: 1 });
+    ctx.beginPath(); ctx.roundRect(-w / 2, -h - u * 0.95, w, u * 0.4, u * 0.12);
+    paint(ctx, CANDY.caramel, 0, -h - u * 0.75, w * 0.6, 1.4);
+    for (let i = 0; i < 3; i++) sparkle(ctx, Math.cos(t * 2 + i * 2.1) * w * 0.5, -h - u * 0.5 + Math.sin(t * 2 + i * 2.1) * u * 0.4, Math.max(3, u * 0.2), t * 4 + i, CANDY.lemon);
+  } else {
+    ctx.beginPath(); ctx.ellipse(0, -h, w / 2, u * 0.22, 0, Math.PI, 0);
+    paint(ctx, CANDY.caramel, 0, -h, w * 0.5, 1.4);
+  }
+  ctx.restore();
+}
+
+/** Nap Time: a few sleepy zzz floating up. */
+function drawZzz(ctx, x, y, u, t) {
+  const size = Math.max(11, Math.min(30, u * 0.9));
+  ctx.save();
+  ctx.font = `bold ${Math.round(size)}px sans-serif`;
+  ctx.textAlign = 'center';
+  for (let i = 0; i < 2; i++) {
+    const k = (t * 0.5 + i * 0.5) % 1;
+    ctx.globalAlpha *= 1 - k * 0.8;
+    ctx.fillStyle = '#ffffff';
+    ctx.strokeStyle = CANDY.blueberry; ctx.lineWidth = 3;
+    ctx.strokeText('z', x + Math.sin(k * 6) * size * 0.3 + i * size * 0.4, y - k * size * 1.4);
+    ctx.fillText('z', x + Math.sin(k * 6) * size * 0.3 + i * size * 0.4, y - k * size * 1.4);
+  }
+  ctx.restore();
+}
+
+/** Snow, wind, fog, night, the sea and the microscope: drawn over the world (bx, by: the ball). */
+function weather(ctx, round, W, H, t, bx, by, rp, glows) {
+  const L = round.level, realm = round.world.realm;
+  const m = Math.max(W, H);
+  if (WASH[realm]) {
+    const [c, a] = WASH[realm];
+    ctx.fillStyle = rgba(c, a); ctx.fillRect(0, 0, W, H);
+    if (realm === 'sea') {
+      // bubbles rising
+      for (let i = 0; i < 14; i++) {
+        const h = G.hash(i, 3, 5, 7), y = H - ((t * (30 + h * 40) + h * H * 3) % (H + 40));
+        const x = G.hash(i, 1, 2, 9) * W + Math.sin(t * 2 + i) * 6;
+        ctx.beginPath(); ctx.arc(x, y, 3 + h * 6, 0, TAU);
+        ctx.strokeStyle = 'rgba(255,255,255,0.55)'; ctx.lineWidth = 1.5; ctx.stroke();
+      }
+    } else {
+      // round the edge of a microscope's view
+      const g = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.42, W / 2, H / 2, m * 0.75);
+      g.addColorStop(0, rgba(CANDY.licorice, 0)); g.addColorStop(1, rgba(CANDY.licorice, 0.55));
+      ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    }
+  }
+  if (L.wind) {
+    const w = G.windAt(round), a = Math.atan2(w.y, w.x);
+    ctx.save();
+    ctx.strokeStyle = 'rgba(255,255,255,0.55)'; ctx.lineWidth = 2; ctx.lineCap = 'round';
+    for (let i = 0; i < 18; i++) {
+      const h = G.hash(i, 8, 8, 1), k = (t * (0.5 + h * 0.4) + h) % 1;
+      const along = (k * 1.4 - 0.2) * m, side = (G.hash(i, 2, 8, 3) - 0.5) * m * 1.2;
+      const x = W / 2 + Math.cos(a) * (along - m / 2) - Math.sin(a) * side;
+      const y = H / 2 + Math.sin(a) * (along - m / 2) + Math.cos(a) * side;
+      const len = 30 + h * 50;
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.quadraticCurveTo(x + Math.cos(a) * len * 0.5, y + Math.sin(a) * len * 0.5 - 6, x + Math.cos(a) * len, y + Math.sin(a) * len);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+  if (L.snow) {
+    for (let i = 0; i < 70; i++) {
+      const h = G.hash(i, 4, 4, 4), y = (t * (30 + h * 30) + h * H * 5) % (H + 10);
+      const x = (G.hash(i, 6, 1, 2) * W + Math.sin(t + i) * 12) % W;
+      ctx.fillStyle = 'rgba(255,255,255,0.9)';
+      ctx.beginPath(); ctx.arc(x, y, 1.5 + h * 2.5, 0, TAU); ctx.fill();
+    }
+  }
+  if (L.fog) {
+    const g = ctx.createRadialGradient(bx, by, rp * 2.2, bx, by, rp * 6.5);
+    g.addColorStop(0, rgba(CANDY.cream, 0)); g.addColorStop(1, rgba(CANDY.cream, 0.92));
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  }
+  if (L.night) {
+    const g = ctx.createRadialGradient(bx, by, rp * 1.6, bx, by, Math.max(rp * 5, m * 0.6));
+    g.addColorStop(0, rgba(CANDY.blackberry, 0.05)); g.addColorStop(1, rgba(CANDY.blackberry, 0.78));
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    // the candy glows in the dark
+    for (const p of glows) {
+      const r = Math.max(4, p.u * 1.3);
+      const gg = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, r);
+      gg.addColorStop(0, rgba(p.c, 0.55)); gg.addColorStop(1, rgba(p.c, 0));
+      ctx.fillStyle = gg; ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, TAU); ctx.fill();
+      ctx.fillStyle = rgba(mix(p.c, '#ffffff', 0.5), 0.9);
+      ctx.beginPath(); ctx.arc(p.x, p.y, Math.max(1.2, p.u * 0.22), 0, TAU); ctx.fill();
+    }
+  }
 }
 
 // ---- The scene ---------------------------------------------------------------------------------
@@ -719,6 +837,9 @@ export function createScene() {
   function onEvent(e, round) {
     if (e.type === 'pick') {
       for (let i = 0; i < 3; i++) parts.push({ x: e.x, y: e.y, c: SPRINKLES[(i + e.tier) % 5], a: Math.random() * TAU, t: 0, life: 0.5, size: round.r });
+    } else if (e.type === 'split' || e.type === 'treasure') {
+      for (let i = 0; i < 6; i++) parts.push({ x: e.x, y: e.y, c: e.type === 'treasure' ? CANDY.gold : SPRINKLES[i % 5], a: Math.random() * TAU, t: 0, life: 0.6, size: round.r });
+      if (e.type === 'treasure') rings.push({ t: 0 });
     } else if (e.type === 'bump') squash = 1;
     else if (e.type === 'grow') rings.push({ t: 0 });
     else if (e.type === 'planet' && !e.on) finale = 0;
@@ -745,6 +866,8 @@ export function createScene() {
     if (G.inSpace(round)) return drawSpace(ctx, round, W, H, now, pad);
     const t = now / 1000;
     const R = G.PLANET_R;
+    const L = round.level, realm = round.world.realm;
+    const look = GROUNDS[L.snow ? 'snow' : realm] ?? GROUNDS.ground;
     let want = zoomFor(round.r, W, H);
     if (finale >= 0) want *= Math.max(0.35, 1 - finale * 0.4);
     zoom = zoom ? Math.exp(Math.log(zoom) + (Math.log(want) - Math.log(zoom)) * 0.08) : want;
@@ -795,14 +918,15 @@ export function createScene() {
       const lit = Rp < far * 1.6;
       if (lit) {
         const gg = ctx.createRadialGradient(cx - Rp * 0.35, cy - Rp * 0.4, Rp * 0.05, cx, cy, Rp);
-        gg.addColorStop(0, EARTH.grassLight); gg.addColorStop(0.7, EARTH.grass); gg.addColorStop(1, EARTH.grassDark);
+        gg.addColorStop(0, look.lit[0]); gg.addColorStop(0.7, look.lit[1]); gg.addColorStop(1, look.lit[2]);
         ctx.fillStyle = gg;
-      } else ctx.fillStyle = EARTH.grass;
+      } else ctx.fillStyle = look.lit[1];
       ctx.fill();
       ctx.clip();
-      specks(ctx, round, z, project, W, H, cx, cy);
+      if (realm === 'house') floorboards(ctx, round, z, project, W, H, look);
+      specks(ctx, round, z, project, W, H, cx, cy, look);
       ctx.restore();
-      if (lit) { ctx.beginPath(); ctx.arc(cx, cy, Rp, 0, TAU); outline(ctx, EARTH.grassDark, 2.4); }
+      if (lit) { ctx.beginPath(); ctx.arc(cx, cy, Rp, 0, TAU); outline(ctx, look.lit[2], 2.4); }
     }
 
     // How far out on the flat world the screen reaches (the planet's edge at most).
@@ -810,10 +934,10 @@ export function createScene() {
     const hx = back(Math.max(cx, W - cx)), hyTop = back(cy), hyBot = back(H - cy);
     const things = [];
     const minU = 3;
-    const from = Math.max(G.tinyTier(round.r), Math.ceil(Math.log(minU / (z * G.TIER_BASE * 0.82)) / Math.log(G.TIER_STEP)));
+    const from = Math.max(G.tinyTier(round.r, realm), Math.ceil(Math.log(minU / (z * G.REALMS[realm].base * 0.82)) / Math.log(G.TIER_STEP)));
     // (the ground's own tiers)
-    for (let i = Math.max(0, from); i < G.TIERS; i++) {
-      const s = G.tierSize(i) * 1.2;
+    for (let i = Math.max(0, from); i < G.tierCount(realm); i++) {
+      const s = G.tierSize(i, realm) * 1.2;
       const m = s * TALL;
       G.itemsIn(round.world, i, bx - hx - m, by - hyTop - s, bx + hx + m, by + hyBot + m, things);
     }
@@ -841,10 +965,20 @@ export function createScene() {
       const p = project(g.x, g.y);
       if (p) list.push({ runner: g, p, u: g.s * z * shrink });
     }
+    // Treasure Hunt: the chests.
+    for (const ch of round.chests ?? []) {
+      const p = project(ch.x, ch.y);
+      if (p) list.push({ chest: ch, p, u: ch.s * z * shrink });
+    }
     list.push({ ball: true, p: { x: cx, y: cy } });
     list.sort((a, b) => a.p.y - b.p.y);
     const rp = round.r * z * (finale >= 0 ? 1 + Math.min(1, finale / 2.2) * 0.6 : 1);
-    ballAt = { x: cx, y: cy - rp * 0.92, r: rp };
+    const lift = L.hop ? round.hop * rp * 1.1 : 0;   // Bouncy Gum: how high it is
+    ballAt = { x: cx, y: cy - rp * 0.92 - lift, r: rp };
+    const groups = L.colour ? G.COLOURS : L.rainbow ? G.RAINBOW : 0;
+    const wantC = L.colour ? round.colour : round.need;
+    const nearPx = rp * 4.5;                          // Shadow Land: closer than this, you can see what it is
+    const glows = [];                                 // Night Roll: where the candy glows
     for (const it of list) {
       if (it.ball) {
         for (const g of rings) {
@@ -852,7 +986,15 @@ export function createScene() {
           ctx.beginPath(); ctx.arc(cx, cy - rp * 0.92, rp * (1.1 + g.t * 0.9), 0, TAU);
           ctx.strokeStyle = rgba(CANDY.lemon, 1 - g.t / 0.8); ctx.lineWidth = 4; ctx.stroke();
         }
-        drawGumBall(ctx, cx, cy, rp, t, round, Math.max(squash, round.squish * 0.7));
+        if (lift) {
+          shadow(ctx, cx + rp * 0.15, cy, rp * 1.15 * (1 - round.hop * 0.3), rp * 0.42 * (1 - round.hop * 0.3), 0.28);
+          drawGumBall(ctx, cx, cy - rp * 0.92 - lift, rp, t, round, Math.max(squash, round.squish * 0.7), true);
+        } else drawGumBall(ctx, cx, cy, rp, t, round, Math.max(squash, round.squish * 0.7));
+        if (groups) {
+          // a ring of the colour that sticks now
+          ctx.beginPath(); ctx.arc(cx, cy - rp * 0.92 - lift, rp * 1.12, 0, TAU);
+          ctx.strokeStyle = rgba(GROUP_COLOURS[groups][wantC], 0.9); ctx.lineWidth = Math.max(4, rp * 0.1); ctx.stroke();
+        }
         if (round.level.melt) drawDrips(ctx, cx, cy, rp, t, round.melting);
         continue;
       }
@@ -873,14 +1015,41 @@ export function createScene() {
         continue;
       }
       if (it.runner) {
-        drawRunner(ctx, it.p.x, it.p.y, it.u, t, G.canTake(round.r, it.runner));
+        drawRunner(ctx, it.p.x, it.p.y, it.u, t, G.canTake(round.r, it.runner), it.runner.kind, it.runner.v);
         continue;
       }
+      if (it.chest) {
+        drawChest(ctx, it.p.x, it.p.y, it.u, t, it.chest.done);
+        continue;
+      }
+      const o = it.o;
       const fade = Math.min(1, (HALF_PI - it.p.th) / 0.06);
-      if (fade < 1) ctx.globalAlpha = Math.max(0, fade);
-      // Shy Sweets: running candy hops as it goes.
-      const hop = it.o.runT != null && round.t - it.o.runT < 0.25 ? Math.abs(Math.sin(t * 14 + it.o.v * 9)) * it.u * 0.6 : 0;
-      drawThing(ctx, it.o.kind, it.p.x, it.p.y - hop, it.u, it.o.v, it.p.rot);
+      let alpha = Math.max(0, fade);
+      // Shadow Land: far off, just a shadow on the ground.
+      if (L.peek && Math.hypot(it.p.x - cx, it.p.y - cy) > nearPx && it.u > 2) {
+        ctx.fillStyle = rgba(CANDY.licorice, 0.3 * alpha);
+        ctx.beginPath(); ctx.ellipse(it.p.x, it.p.y - it.u * 0.3, it.u * 1.05, it.u * 0.5, it.p.rot, 0, TAU); ctx.fill();
+        continue;
+      }
+      // In front of the ball and tall enough to hide it: see-through (and a giant one far off, not drawn at all).
+      if (it.p.y > cy && it.u > Math.max(W, H) * 1.5) continue;
+      if (it.p.y > cy && it.p.y - it.u * TALL < cy - rp * 0.5 && Math.abs(it.p.x - cx) < it.u * 1.3 + rp) alpha *= 0.4;
+      // One Colour / Rainbow: each thing is its group's colour; the others fade back a little.
+      let col = null;
+      if (groups && G.canTake(round.r, o)) {
+        const gi = G.groupOf(o, groups);
+        col = GROUP_COLOURS[groups][gi];
+        if (gi !== wantC) alpha *= 0.55;
+      }
+      // Cell City: a just-split cell pops out.
+      const pop = o.split != null ? Math.min(1, (round.t - o.split) / 0.3) : 1;
+      if (alpha < 1) ctx.globalAlpha = alpha;
+      // Shy Sweets (and Magnet Gum): moving candy hops as it goes.
+      const hop = o.runT != null && round.t - o.runT < 0.25 ? Math.abs(Math.sin(t * 14 + o.v * 9)) * it.u * 0.6 : 0;
+      drawThing(ctx, o.kind, it.p.x, it.p.y - hop, it.u * (0.6 + 0.4 * pop), o.v, it.p.rot, t, col);
+      if (L.night && it.u > 2 && glows.length < 400) glows.push({ x: it.p.x, y: it.p.y - it.u * 0.8, u: it.u, c: colorOf(o.kind, o.v) });
+      // Nap Time: zzz over the sleepy ones.
+      if (L.nap && it.u > 4 && G.canTake(round.r, o) && G.asleep(round, o)) drawZzz(ctx, it.p.x + it.u * 0.6, it.p.y - it.u * 2, it.u, t + o.v * 9);
       ctx.globalAlpha = 1;
     }
     // An arrow at the ball's edge to the next empty spot, or to the gumdrop.
@@ -892,11 +1061,13 @@ export function createScene() {
         if (!sp.done && d < bd) { bd = d; aim = sp; }
       }
     } else if (round.runner) aim = round.runner;
+    else if (round.chests) aim = round.chests.find((c) => !c.done);
     if (aim) {
       const q = project(aim.x, aim.y);
       const off = !q || q.x < 0 || q.x > W || q.y < pad.top || q.y > H;
-      if (off || round.spots) drawArrow(ctx, cx, cy - rp * 0.92, rp, Math.atan2(aim.y - by, aim.x - bx), t, round.runner && G.canTake(round.r, round.runner));
+      if (off || round.spots || round.chests) drawArrow(ctx, cx, cy - rp * 0.92, rp, Math.atan2(aim.y - by, aim.x - bx), t, round.runner && G.canTake(round.r, round.runner));
     }
+    weather(ctx, round, W, H, t, cx, cy - rp * 0.92 - lift, rp, glows);
     // Pops of sprinkles flying onto the ball.
     for (const p of parts) {
       const k = p.t / p.life;
@@ -948,10 +1119,11 @@ export function createScene() {
     ctx.globalAlpha = 1;
     // The things, biggest at the back.
     const things = [];
-    const n = G.tierCount('space');
-    const from = Math.max(G.tinyTier(round.r, 'space'), Math.ceil(Math.log(3 / (z * G.tierSize(0, 'space') * 0.82)) / Math.log(G.TIER_STEP)));
+    const realm = round.world.realm;
+    const n = G.tierCount(realm);
+    const from = Math.max(G.tinyTier(round.r, realm), Math.ceil(Math.log(3 / (z * G.tierSize(0, realm) * 0.82)) / Math.log(G.TIER_STEP)));
     for (let i = Math.max(0, from); i < n; i++) {
-      const m = G.tierSize(i, 'space') * 3.5;
+      const m = G.tierSize(i, realm) * 3.5;
       G.itemsIn(round.world, i, bx - cx / z - m, by - cy / z - m, bx + (W - cx) / z + m, by + (H - cy) / z + m, things);
     }
     things.sort((a, b) => b.s - a.s);
@@ -987,8 +1159,22 @@ export function createScene() {
     }
   }
 
+  /** Inside the House: long floorboards, lined up across the world. */
+  function floorboards(ctx, round, z, project, W, H, look) {
+    const gap = G.REALMS.house.base * 60 * 10 ** Math.round(Math.log10(Math.max(1, 90 / (z * G.REALMS.house.base * 60))));
+    const span = Math.max(W, H) / z;
+    if (span / gap > 80) return;
+    ctx.strokeStyle = rgba(look.lit[2], 0.5); ctx.lineWidth = 1.5;
+    const y0 = Math.floor((round.y - span) / gap), y1 = Math.ceil((round.y + span) / gap);
+    for (let j = y0; j <= y1; j++) {
+      const a = project(round.x - span, j * gap), b = project(round.x + span, j * gap);
+      if (!a || !b) continue;
+      ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+    }
+  }
+
   /** Sugar specks on the ground at two sizes, so you can see it moving at any zoom. */
-  function specks(ctx, round, z, project, W, H, cx, cy) {
+  function specks(ctx, round, z, project, W, H, cx, cy, look = GROUNDS.ground) {
     const target = 46 / z; // mm between specks, for about 46 px apart
     const p10 = Math.log10(target);
     const lo = Math.floor(p10);
@@ -1008,7 +1194,7 @@ export function createScene() {
           const q = project((gx + h) * gs, (gy + G.hash(gy, gx, e, 78)) * gs);
           if (!q || q.x < -5 || q.x > W + 5 || q.y < -5 || q.y > H + 5) continue;
           ctx.globalAlpha = alpha;
-          ctx.fillStyle = h < 0.5 ? EARTH.grassDark : h < 0.8 ? EARTH.grassLight : SPRINKLES[Math.floor(h * 50) % 5];
+          ctx.fillStyle = h < 0.5 ? look.specks[0] : h < 0.8 ? look.specks[1] : SPRINKLES[Math.floor(h * 50) % 5];
           ctx.fillRect(q.x, q.y, size * (h < 0.8 ? 1 : 2), size);
         }
       }

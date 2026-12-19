@@ -91,7 +91,18 @@ function start(i = level) {
   hud();
 }
 
-const BLURBS = ['Little sweets.', 'Cupcakes!', 'A candy town.', 'Candy trees.', 'Mountains!', 'The whole planet!', 'Star candy in space.', 'Rockets and comets!', 'Moons!', 'Suns and galaxies!', 'Melting in the sun!', 'Candy that runs away.', 'Only big things stick.', 'Put it all back.', 'Catch the gumdrop!'];
+const BLURBS = ['Little sweets.', 'Cupcakes!', 'A candy town.', 'Candy trees.', 'Mountains!', 'The whole planet!', 'Star candy in space.', 'Rockets and comets!', 'Moons!', 'Suns and galaxies!', 'Melting in the sun!', 'Candy that runs away.', 'Only big things stick.', 'Put it all back.', 'Catch the gumdrop!',
+  'Shells on the sand.', 'Crabs and starfish.', 'Fish and turtles.', 'Dolphins and boats!', 'Whales!',
+  'Crumbs and buttons.', 'Toys!', 'Teddies and the cat.', 'Chairs and sofas.', 'The whole house!',
+  'Candy comes to you.', 'So slippy!', 'Shh, sleepy candy.', 'One colour at a time.', 'Windy!',
+  'A snowball!', 'Rainbow order.', 'Foggy!', 'Glowing candy at night.', 'A swirly storm.',
+  'Only gumdrops.', 'Find the treasure!', 'Only big ones.', 'Only shadows.', 'Boing boing!',
+  'Galaxies!', 'Star clouds.', 'Everything there is!', 'Shrink right down.', 'Tidy up the house.',
+  'Drop candy, shrink down!', 'Cells that split.', 'Wiggly pond.', 'Catch the water bear!', 'Back to big!',
+  'Melting at the beach!', 'Fish that swim away.', 'The farm!', 'Catch the tractor!', 'The whole farm!'];
+const RUNNER = { gumdrop: 'gumdrop', tractor: 'tractor', waterbear: 'water bear' };
+const COLOUR_NAMES = { [G.COLOURS]: ['red', 'yellow', 'blue', 'green'], [G.RAINBOW]: ['red', 'orange', 'yellow', 'green', 'blue', 'purple'] };
+const runnerName = () => RUNNER[round.runner?.kind] ?? 'gumdrop';
 function showLevels() {
   paused = true;
   if (embedded) {
@@ -156,7 +167,7 @@ const clock = (secs) => `${Math.floor(secs / 60)}:${String(Math.floor(secs % 60)
 function hud() {
   const s = round;
   $('sizeNum').textContent = G.sizeText(s.r);
-  $('gotNum').textContent = s.got;
+  $('gotNum').textContent = s.level.count ? `${s.count}/${s.level.count}` : s.got;
   $('clockStat').hidden = s.free;
   $('clockNum').textContent = clock(s.t);
   $('lvlName').textContent = s.free ? 'Free Roll' : `${s.index + 1}. ${s.level.name}`;
@@ -166,7 +177,9 @@ function hud() {
   $('barGoal').textContent = s.level.goal >= G.GALAXY_GOAL ? '🌌' : s.level.goal === G.PLANET_GOAL ? '🌍' : '🏁';
   $('barGoal').title = `Grow to ${G.sizeText(s.level.goal)}`;
   if (s.level.unroll) { $('barGoal').textContent = '🧺'; $('barGoal').title = 'Put everything back'; }
-  if (s.level.chase) { $('barGoal').textContent = '🍬'; $('barGoal').title = `Grow to ${G.sizeText(s.level.goal)}, then catch the gumdrop`; }
+  if (s.level.chase) { $('barGoal').textContent = '🍬'; $('barGoal').title = `Grow to ${G.sizeText(s.level.goal)}, then catch the ${runnerName()}`; }
+  if (s.level.count) { $('barGoal').textContent = '🍬'; $('barGoal').title = `Roll up ${s.level.count}`; }
+  if (s.level.treasure) { $('barGoal').textContent = '💰'; $('barGoal').title = 'Find all the treasure'; }
 }
 
 // ---- Events ----------------------------------------------------------------------------------------------------
@@ -185,13 +198,22 @@ function handle(e) {
   }
   if (e.type === 'grow') {
     sound.play('unlock');
-    if (round.level.chase && round.runner && G.canTake(round.r, round.runner)) status('Big enough! Catch the gumdrop!', 2600);
+    if (round.level.chase && round.runner && G.canTake(round.r, round.runner)) status(`Big enough! Catch the ${runnerName()}!`, 2600);
     else if (!round.level.flip) status(`You can roll up ${e.name} now!`, 2200);
   }
   if (e.type === 'putBack') {
     sound.play('pop');
     status(e.left ? `Put back! ${e.left} more to go` : 'All put back!', 1400);
   }
+  if (e.type === 'colour') {
+    const name = COLOUR_NAMES[round.level.colour ? G.COLOURS : G.RAINBOW][e.colour];
+    if (round.level.colour) { sound.play('unlock'); status(`Now only ${name} sticks!`, 2400); } else status(`Next: ${name}!`, 1200);
+  }
+  if (e.type === 'treasure') {
+    sound.play('unlock');
+    if (e.left) status(`Treasure! ${e.left} more to find`, 1800);
+  }
+  if (e.type === 'split') sound.play('pop');
   if (e.type === 'planet' && e.on) {
     sound.play('fanfare');
     status('You rolled up the planet! Off into space!', 3500);
@@ -217,7 +239,7 @@ function finish(e) {
       progress.best[level] = Math.max(progress.best[level] ?? 0, sum.stars);
       saveProgress();
     }
-    $('endTitle').textContent = galaxy ? 'You rolled up a galaxy!' : planet ? 'You rolled up the planet!' : e.caught ? 'Caught the gumdrop!' : e.unrolled ? 'All put back!' : sum.stars === 3 ? 'Super sticky!' : 'So big!';
+    $('endTitle').textContent = galaxy ? 'You rolled up a galaxy!' : planet ? 'You rolled up the planet!' : e.caught ? `Caught the ${runnerName()}!` : e.unrolled ? 'All put back!' : e.treasure ? 'Found all the treasure!' : e.counted ? 'So many gumdrops!' : sum.stars === 3 ? 'Super sticky!' : 'So big!';
     $('endStars').innerHTML = `${'★'.repeat(sum.stars)}<i>${'★'.repeat(3 - sum.stars)}</i>`;
     $('endLine').textContent = e.unrolled
       ? `Every candy back in its spot, in ${clock(sum.secs)}!${sum.stars < 3 ? ' Roll faster for more stars.' : ''}`
