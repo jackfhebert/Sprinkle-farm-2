@@ -238,7 +238,13 @@ export function startDisaster(s, kind, now, rng = Math.random) {
     toast = { ...(s.toast ?? { played: 0, level: 0 }), offer: { island } };
     events.push({ type: 'toastOffer', island });
   }
-  return { ...s, tiles, events, disasters, disaster, cannons, invaders, ants, rescue, dash, gum, choc, crawl, bounce, blocks, cross, soda, maze, pipes, dragon, tower, whack, song, lull, toast };
+  // The Gummy Monster: fill its tummy instead (Snack Toss, snack-lab.html).
+  let snack = s.snack;
+  if (kind === 'monster') {
+    snack = { ...(s.snack ?? { played: 0, level: 0 }), offer: { island } };
+    events.push({ type: 'snack', island });
+  }
+  return { ...s, tiles, events, disasters, disaster, cannons, invaders, ants, rescue, dash, gum, choc, crawl, bounce, blocks, cross, soda, maze, pipes, dragon, tower, whack, song, lull, toast, snack };
 }
 
 /**
@@ -393,6 +399,16 @@ export function shooMeteor(s) {
   return { ...s, disaster: null };
 }
 
+/**
+ * Yes, feed it a picnic: the Gummy Monster stops stomping and wanders off
+ * for a nap (no banner, no bonus here: Snack Toss pays its own). It held
+ * nothing, so nothing comes back.
+ */
+export function shooMonster(s) {
+  if (s.disaster?.kind !== 'monster') return s;
+  return { ...s, disaster: null };
+}
+
 function shooGiant(s, now, kind) {
   const d = s.disaster;
   if (d?.kind !== kind) return s;
@@ -506,6 +522,7 @@ function endDisaster(s, beaten, extra = {}) {
     pipes: d.kind === 'blizzard' && s.pipes?.offer ? { ...s.pipes, offer: null } : s.pipes,
     dragon: d.kind === 'sneezer' && s.dragon?.offer ? { ...s.dragon, offer: null } : s.dragon,
     tower: d.kind === 'gumball' && s.tower?.offer ? { ...s.tower, offer: null } : s.tower,
+    snack: d.kind === 'monster' && s.snack?.offer ? { ...s.snack, offer: null } : s.snack,
     toast: d.kind === 'meteor' && s.toast?.offer ? { ...s.toast, offer: null } : s.toast,
     lull: d.kind === 'bunny' && s.lull?.offer ? { ...s.lull, offer: null } : s.lull,
     song: d.kind === 'storm' && s.song?.offer ? { ...s.song, offer: null } : s.song,

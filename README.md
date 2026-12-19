@@ -511,6 +511,23 @@ Live at **https://jackfhebert.github.io/Sprinkle-farm-2/**, published from
   farm, the Marshmallow Meteors ask "Fly up and toast them?". Yes stops
   them falling and opens it over the farm at that farm's next level; a win
   pays 15 harvests per star.
+- **Snack Toss** (`snack-lab.html`): a prototype throwing game. Press
+  anywhere, pull back and let go to lob a snack into the Gummy Monster's
+  open mouth (dots show where it'll go). Its tummy is see-through, so the
+  snacks pile up inside as it gets rounder, until it's full and falls
+  asleep. Pick from three snacks on a picnic cloth: a chilli gives it
+  hiccups, fizzy candy makes it burp, and a lemon or pickle gets spat
+  back out. A thought bubble shows a craving, which fills it twice as
+  fast. The stars count misses. Levels add a hopping monster, a far-off
+  one with a little mouth, a jelly wall to lob over, a picky eater, wind,
+  two monsters and a walking one. Five rule-bending levels: Upside Down
+  (things fall up), Snack Rain (no throwing: move the monster to catch
+  what falls), Bubble Burps (its burps are bubbles that carry snacks off
+  until you pop them), You're the Snack (fling yourself in; click in the
+  air to wiggle) and Bounce House (everything bounces). On the farm, the
+  Gummy Monster asks "Throw it snacks till it's full?". Yes sends it off
+  for a nap and opens it over the farm at that farm's next level; a win
+  pays 15 harvests per star.
 - **The Big Table** (`strike-lab.html`): helper strikes, as a haggle,
   Monkey Island style. Pick what to say from a short list of lines (never
   more than 4; some open a smaller list, and you can tap a helper to talk to
@@ -680,6 +697,7 @@ whack-lab.html       Piñata Bop (whack-a-mole; the farm opens it too)
 song-lab.html        Storm Song (copy the tune; the farm opens it too)
 lull-lab.html        Lullaby Hop (a timing game; the farm opens it too)
 toast-lab.html       Toasty Space (a space game; the farm opens it too)
+snack-lab.html       Snack Toss (a throwing game; the farm opens it too)
 js/version.js        APP_VERSION, shown on screen
 js/analytics.js      counting plays with GoatCounter (no cookies, no names or
                      saves: page views, devices, bonus games started/won)

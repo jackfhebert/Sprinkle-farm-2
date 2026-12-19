@@ -19,7 +19,7 @@
 // in so tests can control time and chance. Things the UI should react to
 // (sounds, effects) are queued in `state.events`.
 import { ISLANDS, newFarm, grow, currentIsland, progressOf, setLayout, CLASSIC_ISLANDS } from '../farmgrowth.js';
-import { disasterTick, newDisasters, shooPirates, shooUfo, shooAnts, shooRobot, friendlyRobot, shooDino, shooBlob, shooFlood, shooCaterpillars, shooHail, shooQuake, shooSnail, shooVolcano, shooMice, shooBlizzard, shooSneezer, shooGumball, shooPinata, shooStorm, shooBunny, shooMeteor } from './disasters.js';
+import { disasterTick, newDisasters, shooPirates, shooUfo, shooAnts, shooRobot, friendlyRobot, shooDino, shooBlob, shooFlood, shooCaterpillars, shooHail, shooQuake, shooSnail, shooVolcano, shooMice, shooBlizzard, shooSneezer, shooGumball, shooPinata, shooStorm, shooBunny, shooMeteor, shooMonster } from './disasters.js';
 import { moflinNear, moveMoflins, MOFLIN_MULT } from './moflins.js';
 export * from './moflins.js';
 import { newFactory, offerHarvest, factoryTick } from './factory.js';
@@ -193,6 +193,7 @@ export function newGame() {
     pipes: newPipes(), // Cocoa Pipes (pipe connecting), offered by the Sprinkle Blizzard (see "Cocoa Pipes" below)
     dragon: newDragon(), // Achoo Flight (a side-scrolling flyer), offered by the Sneezy Sugar Dragon (see "Achoo Flight" below)
     tower: newTower(), // Gumball Tower (a ladder climber), offered by the Giant Gumball (see "Gumball Tower" below)
+    snack: newSnack(), // Snack Toss (a throwing game), offered by the Gummy Monster (see "Snack Toss" below)
     toast: newToast(), // Toasty Space (a space game), offered by the Marshmallow Meteors (see "Toasty Space" below)
     lull: newLull(), // Lullaby Hop (a timing game), offered by the Giant Jelly Bunny (see "Lullaby Hop" below)
     song: newSong(), // Storm Song (copy the tune), offered by the Lollipop Lightning Storm (see "Storm Song" below)
@@ -2422,5 +2423,61 @@ export function finishToast(s, result) {
     toast: { ...d, offer: null, playing: null, played: (d.played ?? 0) + 1, level: next },
     disasters: { ...s.disasters, beaten },
     events: [...s.events, { type: 'toastReward', gold, won, stars: won ? Math.max(1, Math.min(3, result?.stars || 1)) : 0 }],
+  };
+}
+
+// ---- Snack Toss -----------------------------------------------------------------------------------
+// When the Gummy Monster stomps in, a card offers Snack Toss
+// (snack-lab.html: throw snacks into its mouth until its tummy is full,
+// in a frame over the farm, which waits). Yes sends it off for a nap;
+// Not now leaves it to feed by tapping as usual. A win pays gold by
+// stars (misses), counts as beating the monster, and opens the next
+// level; leaving costs nothing.
+
+/** How many levels Snack Toss has. */
+export const SNACK_LEVELS = 15;
+/** Reward: this many harvests of your current crop per star (1 to 3 for a win). */
+export const SNACK_PER_STAR = 15;
+
+export function newSnack() {
+  return { played: 0, level: 0, offer: null };
+}
+
+/** The level this farm plays next: the first it hasn't finished yet (the last, once all are). */
+export const snackLevel = (s) => Math.max(0, Math.min(SNACK_LEVELS - 1, s.snack?.level ?? 0));
+
+export function acceptSnack(s, now) {
+  const offer = s.snack?.offer;
+  if (!offer) return s;
+  const s2 = shooMonster(s, now);
+  return { ...s2, snack: { ...(s2.snack ?? newSnack()), offer: null, playing: { island: offer.island, at: now } } };
+}
+
+export function declineSnack(s) {
+  if (!s.snack?.offer) return s;
+  return { ...s, snack: { ...s.snack, offer: null } };
+}
+
+/** Gold for a Snack Toss win: scales with the farm (your current crop and Plow). */
+export function snackReward(s, { won = false, stars = 0 } = {}) {
+  if (!won) return 0;
+  const n = Math.max(1, Math.min(3, Math.floor(stars) || 1));
+  return Math.round(harvestValue(activeCrop(s), s.plowLevel) * SNACK_PER_STAR * n);
+}
+
+/** Back from Snack Toss. result: { won, stars, misses, level }. */
+export function finishSnack(s, result) {
+  const d = s.snack ?? newSnack();
+  const won = result?.won === true;
+  const gold = snackReward(s, result ?? {});
+  const level = snackLevel(s);
+  const next = won && (result?.level ?? level) >= level ? Math.min(SNACK_LEVELS - 1, level + 1) : level;
+  const beaten = won ? { ...s.disasters.beaten, monster: (s.disasters.beaten.monster || 0) + 1 } : s.disasters.beaten;
+  return {
+    ...s,
+    gold: s.gold + gold,
+    snack: { ...d, offer: null, playing: null, played: (d.played ?? 0) + 1, level: next },
+    disasters: { ...s.disasters, beaten },
+    events: [...s.events, { type: 'snackReward', gold, won, stars: won ? Math.max(1, Math.min(3, result?.stars || 1)) : 0 }],
   };
 }
