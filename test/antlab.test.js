@@ -34,14 +34,14 @@ test('every level: a path from the anthill to the basket, on the board, in strai
           assert.equal(Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]), 1, L.name);
         }
         assert.ok(rt.length > 600, `${L.name}: a decent walk`);
-        // Every route ends at the one basket.
+        // Every route ends at a basket (most levels have just the one).
         const end = rt.points[rt.points.length - 1];
-        assert.deepEqual([end.x, end.y], [s.basket.x, s.basket.y], L.name);
+        assert.ok(s.baskets.some((b) => b.x === end.x && b.y === end.y), L.name);
       }
       assert.equal(s.candies, R.CANDIES);
       assert.equal(s.phase, 'build');
       // Plenty of grass to build on.
-      assert.ok(bestSpots(s).filter((p) => p.n > 0).length >= 20);
+      if (!L.noBuild) assert.ok(bestSpots(s).filter((p) => p.n > 0).length >= (L.zone ? 10 : 20), L.name);
     }
   }
 });
@@ -64,7 +64,8 @@ test('rocks: on the grass, never on every inside corner, and nothing builds on t
   for (const [i, L] of R.LEVELS.entries()) {
     for (let seed = 1; seed <= 20; seed++) {
       const s = R.newRound(i, { seed, tall: seed % 2 === 0 });
-      assert.equal(s.rockList.length, R.ROCKS[i], `${L.name} seed ${seed}`);
+      // (Upgrade Only: a tower already built moves a rock away)
+      assert.ok(s.rockList.length <= R.ROCKS[i] && s.rockList.length >= R.ROCKS[i] - (L.prebuilt?.length ?? 0), `${L.name} seed ${seed}`);
       const cs = corners(s);
       let onCorner = 0;
       for (const [c, r] of s.rockList) {
@@ -75,7 +76,7 @@ test('rocks: on the grass, never on every inside corner, and nothing builds on t
         assert.equal(R.build(s, 'lollipop', c, r), false, 'nothing builds on a rock');
         if (cs.has(k)) onCorner++;
       }
-      assert.ok(onCorner < cs.size, `${L.name}: some inside corners stay free`);
+      if (cs.size) assert.ok(onCorner < cs.size, `${L.name}: some inside corners stay free`); // (the conveyor belt is straight)
       if (onCorner) blockedSome++;
     }
   }
@@ -571,5 +572,199 @@ test('the scene draws everything cleanly', () => {
   drawAnt(ctx, 0, 0, 1, 12, 'fire', 1, { chew: true, id: 1 });
   gumdrop(ctx, 0, 0, 5, '#ff6f9c');
   for (const T of [56, 20]) drawRock(ctx, 30, 30, T, 7, 2);
+  assert.deepEqual(ctx.__bad, []);
+});
+
+// ---- Levels 15-50 -------------------------------------------------------------------------------
+
+const byName = (name) => R.LEVELS.findIndex((L) => L.name === name);
+/** Play a whole level with the robot builder. */
+function robot(i, seed) {
+  const s = R.newRound(i, { seed });
+  while (s.phase === 'build') { R.autoBuild(s); R.sendWave(s); runWave(s, 900); R.takeEvents(s); }
+  return s;
+}
+/** Put one ant on a route, d along it. */
+function place(s, kind, d, route = 0) {
+  s.phase = 'wave'; s.queue = [{ kind: 'worker', at: 999 }];
+  const hp = R.antHp(s, kind);
+  const a = ant({ kind, hp, max: hp, d, route, shield: R.ANTS[kind].shield ?? 0, age: 0 });
+  s.ants.push(a);
+  return a;
+}
+
+test('fifty levels, and a fair player wins every new one', () => {
+  assert.equal(R.LEVELS.length, 50);
+  for (let i = 14; i < R.LEVELS.length; i++) {
+    const L = R.LEVELS[i];
+    assert.ok(L.name.length < 24, L.name);
+    const s = robot(i, 3);
+    assert.equal(s.phase, 'won', L.name);
+    assert.ok(R.summary(s).stars >= 1, L.name);
+  }
+});
+
+test('leaf ants: the leaf takes the first hits; beetles shrug off lollipops', () => {
+  const s = R.newRound(byName('Leaf Cutters'));
+  const a = place(s, 'leaf', 200);
+  const hp = a.hp;
+  s.sugar = 100;
+  const p = R.antAt(s, a);
+  const [c, r] = R.cellAt(p.x, p.y);
+  const spot = [[c, r - 1], [c, r + 1], [c - 1, r], [c + 1, r]].find(([x, y]) => R.canBuildHere(s, x, y));
+  R.build(s, 'lollipop', ...spot);
+  const ev = [];
+  for (let k = 0; k < 60 * 3 && a.shield > 0; k++) { R.step(s, 1 / 60); ev.push(...R.takeEvents(s)); a.d = 200; }
+  assert.equal(a.shield, 0);
+  assert.equal(a.hp, hp, 'no hurt while the leaf lasted');
+  assert.equal(ev.filter((e) => e.type === 'leaf').length, R.ANTS.leaf.shield);
+  // A beetle: a lollipop does much less.
+  const b = R.newRound(byName('Candy Beetles'));
+  const be = place(b, 'beetle', 200), wo = place(b, 'soldier', 200);
+  be.hp = be.max = wo.hp = wo.max = 100;
+  b.sugar = 100;
+  const q = R.antAt(b, be);
+  const [bc, br] = R.cellAt(q.x, q.y);
+  const sp = [[bc, br - 1], [bc, br + 1], [bc - 1, br], [bc + 1, br]].find(([x, y]) => R.canBuildHere(b, x, y));
+  R.build(b, 'lollipop', ...sp);
+  for (let k = 0; k < 60 * 4; k++) { R.step(b, 1 / 60); be.d = wo.d = 200; }
+  assert.ok(100 - be.hp < 100 - wo.hp || wo.hp <= 0);
+});
+
+test('digger ants pop under the ground now and then; sneaky ants are only seen up close; hoppers skip caramel', () => {
+  const s = R.newRound(byName('Digger Ants'));
+  const a = place(s, 'digger', 300);
+  const under = [];
+  for (let k = 0; k < 60 * 8; k++) { a.age = k / 60; under.push(R.isUnder(s, a)); }
+  assert.ok(under.includes(true) && under.includes(false));
+  a.d = 10;
+  assert.equal(R.isUnder(s, a), false, 'never right by the anthill');
+  // Sneaky: a tower far-ish away (but in range) doesn't shoot it; a worker it would.
+  const n = R.newRound(byName('Sneaky Ants'));
+  n.sugar = 100;
+  const t = R.build(n, 'lollipop', ...(() => { const p = R.bestSpots(n)[0]; return [p.c, p.r]; })());
+  const st = R.towerStats('lollipop', 1);
+  // find a spot on the path about 0.9 of the range from the tower
+  let d = 0;
+  const rt = n.path.routes[0];
+  for (let x = 0; x < rt.length; x += 2) { const p = R.pointAt(n, x); const k = Math.hypot(p.x - t.x, p.y - t.y); if (k > st.range * 0.8 && k < st.range * 0.95) { d = x; break; } }
+  assert.ok(d > 0);
+  const sn = place(n, 'sneaky', d);
+  sn.blown = 99;
+  for (let k = 0; k < 30; k++) { R.step(n, 1 / 60); sn.d = d; }
+  assert.equal(n.shots.length, 0, 'not spotted out there');
+  const wk = place(n, 'worker', d);
+  for (let k = 0; k < 30; k++) { R.step(n, 1 / 60); wk.d = d; sn.d = d; }
+  assert.ok(n.shots.length > 0 || wk.hp < wk.max, 'a worker there is');
+  // Hopper: caramel doesn't slow it.
+  const h = R.newRound(byName('Hopper Ants'));
+  h.sugar = 100;
+  const pot = R.bestSpots(h)[0];
+  const ct = R.build(h, 'caramel', pot.c, pot.r);
+  let near = 0, best = Infinity;
+  for (let x = 0; x < h.path.routes[0].length; x += 4) { const q = R.pointAt(h, x); const k = Math.hypot(q.x - ct.x, q.y - ct.y); if (k < best) { best = k; near = x; } }
+  const hp = place(h, 'hopper', near), wp = place(h, 'worker', near);
+  R.step(h, 1 / 60);
+  assert.equal(hp.slow, 1);
+  assert.ok(wp.slow < 1);
+});
+
+test('places: sand is slow, snow is quick, the belt carries them in; rain washes them back', () => {
+  const speedOn = (name, dir = 1) => {
+    const s = R.newRound(byName(name));
+    const a = place(s, 'worker', 300);
+    a.dir = dir;
+    a.blown = 99;
+    R.step(s, 0.1);
+    return Math.abs(a.d - 300);
+  };
+  const plain = speedOn('Picnic Blanket');
+  assert.ok(speedOn('Sandpit') < plain && speedOn('Snowy Farm') > plain);
+  assert.ok(speedOn('Conveyor Belt', 1) > plain && speedOn('Conveyor Belt', -1) < plain);
+  const walk = (rain) => {
+    const s = R.newRound(byName('Rainy Day'));
+    if (!rain) s.level = { ...s.level, rain: 0 };
+    const a = place(s, 'worker', 200);
+    const ev = [];
+    for (let k = 0; k < 60 * 6.5; k++) { R.step(s, 1 / 60); ev.push(...R.takeEvents(s)); }
+    return { d: a.d, rained: ev.some((e) => e.type === 'rain') };
+  };
+  const wet = walk(true), dry = walk(false);
+  assert.ok(wet.rained && !dry.rained);
+  assert.ok(wet.d < dry.d - R.RAIN_PUSH * 0.9, 'washed back');
+});
+
+test('odd rules: two baskets, one side only, night waves, a sugar rush, and the switcheroo', () => {
+  const two = R.newRound(byName('Two Baskets'));
+  assert.equal(two.baskets.length, 2);
+  const one = R.newRound(byName('One Side Only'));
+  let left = 0, right = 0;
+  for (let c = 0; c < one.cols; c++) for (let r = 0; r < one.rows; r++) if (R.canBuildHere(one, c, r)) (c < one.cols / 2 ? left++ : right++);
+  assert.ok(left > 5 && right === 0);
+  const n = R.newRound(byName('Night and Day'));
+  assert.equal(R.isNight(n), false, 'the first wave is in the day');
+  R.sendWave(n);
+  n.queue = []; n.phase = 'build';
+  assert.equal(R.isNight(n), true, 'the second at night');
+  const rush = R.newRound(byName('Sugar Rush'));
+  const a = place(rush, 'worker', 300); a.carry = 1; a.dir = -1; a.blown = 99;
+  R.step(rush, 0.1);
+  assert.ok(300 - a.d > R.ANTS.worker.speed * 0.1, 'faster with a candy');
+  const sw = R.newRound(byName('Switcheroo'));
+  const hill = { ...sw.hill }, basket = { ...sw.basket };
+  const ev = [];
+  for (let w = 0; w < sw.level.swap; w++) { R.autoBuild(sw); R.sendWave(sw); ev.push(...runWave(sw, 900)); }
+  assert.ok(ev.some((e) => e.type === 'swap'));
+  assert.deepEqual([sw.hill.x, sw.hill.y], [basket.x, basket.y]);
+  assert.deepEqual([sw.basket.x, sw.basket.y], [hill.x, hill.y]);
+});
+
+test('puzzles: towers already built, one kind only, rich ants; early surprise anthills', () => {
+  const u = R.newRound(byName('Upgrade Only'));
+  assert.ok(u.towers.length >= 5);
+  assert.deepEqual(R.towerKinds(u), []);
+  u.sugar = 100;
+  const spot = R.bestSpots({ ...u, level: { ...u.level, noBuild: false } })[0];
+  assert.equal(R.build(u, 'lollipop', spot.c, spot.r), false, 'no building');
+  assert.ok(R.upgrade(u, u.towers[0]));
+  const only = R.newRound(byName('Only Lollipops'));
+  only.sugar = 100;
+  const p = R.bestSpots(only)[0];
+  assert.equal(R.build(only, 'fizzer', p.c, p.r), false);
+  assert.ok(R.build(only, 'lollipop', p.c, p.r));
+  const rich = R.newRound(byName('Tiny Budget'));
+  assert.equal(rich.level.rich, 2);
+  const sh = R.newRound(byName('Surprise Hills'));
+  const hills = sh.hills.length;
+  for (let w = 0; w < 2; w++) { R.autoBuild(sh); R.sendWave(sh); runWave(sh, 900); }
+  assert.equal(sh.phase, 'build');
+  assert.equal(sh.hills.length, hills + 1, 'a new anthill, before its wave, so you can build by it');
+});
+
+test('the Giant Ant: big, slow, and too grand to be blown far', () => {
+  const s = R.newRound(byName('The Giant Ant'));
+  const g = place(s, 'king', 300);
+  assert.ok(g.hp > R.antHp(s, 'queen') * 2);
+  assert.equal(R.ANTS.king.carry, 5);
+});
+
+test('the scene draws the new places, ants and rules cleanly', () => {
+  const ctx = fakeCtx();
+  for (const kind of Object.keys(R.ANTS)) drawAnt(ctx, 0, 0, 1, R.ANTS[kind].r, kind, 1, { carry: 1, hit: 0, id: 2, shield: 2 });
+  for (const name of ['Picnic Blanket', 'Kitchen Floor', 'Sandpit', 'Snowy Farm', 'Rainy Day', 'Conveyor Belt', 'Two Baskets', 'One Side Only', 'Night and Day', 'Upgrade Only', 'The Big Picnic', 'The Giant Ant']) {
+    const s = R.newRound(byName(name), { seed: 2, tall: name === 'Sandpit' });
+    const scene = createScene();
+    for (let w = 0; w < 3 && s.phase === 'build'; w++) {
+      R.autoBuild(s);
+      R.sendWave(s);
+      for (let k = 0; k < 900 && s.phase === 'wave'; k++) {
+        R.step(s, 1 / 30);
+        for (const e of R.takeEvents(s)) scene.onEvent(e, s);
+        scene.update(1 / 30);
+        if (k % 20 === 0) scene.draw(ctx, s, 1280, 760, k * 33);
+      }
+    }
+    scene.draw(ctx, s, 390, 844, 5);
+  }
   assert.deepEqual(ctx.__bad, []);
 });

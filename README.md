@@ -191,7 +191,7 @@ Live at **https://jackfhebert.github.io/Sprinkle-farm-2/**, published from
   1–4) and tap the grass to build; tap a tower to upgrade or sell it.
   Send each wave when you're ready (Space), ×2 to speed up (F). Win by
   getting through every wave; lose if they carry off all 10 candies.
-  Fourteen levels (`?all`, `?level=2&play`): from level 5 the path forks, a
+  Fifty levels (`?all`, `?level=2&play`): from level 5 the path forks, a
   second anthill turns up, or the basket sits in the middle, and each ant
   takes its own route. Levels 10 to 14 bend the rules, one new trick
   each: fire ants stop beside a tower and chew it (down a level, or a
@@ -201,7 +201,16 @@ Live at **https://jackfhebert.github.io/Sprinkle-farm-2/**, published from
   hit); flying ants skip the path and fly straight to the basket (caramel
   can't catch them); jelly ants split into two jelly beans when popped; and
   on Off the Rails a new anthill pops up partway through (towers in its way
-  are sold back in full). Every game the layout changes: the level may be mirrored,
+  are sold back in full). Levels 15 to 50 (0.90) keep going: new places
+  (a picnic blanket, the kitchen floor, sand that slows ants, snow that
+  speeds them up, rain that washes them back, a conveyor belt), new ants
+  (tiny swarms, leaf cutters whose leaf soaks a few hits, diggers that
+  burrow under the path, sneaky ants towers only see up close, hoppers
+  that jump over caramel, armoured candy beetles), and odd rules (two
+  baskets, build on one side only, night waves where towers see less, a
+  sugar rush, Switcheroo where anthill and basket swap ends, upgrade
+  only, one tower kind only, surprise anthills), ending with The Giant
+  Ant and The Big Picnic. Every game the layout changes: the level may be mirrored,
   and candy rocks land on some of the grass (often on the best inside
   corners, never all of them), where nothing can be built. On a phone
   held upright the board is turned on its side.

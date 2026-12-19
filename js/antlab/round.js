@@ -28,6 +28,17 @@
 // can't catch them). Jelly ants split into two speedy jelly beans when
 // popped. And on the last level a new anthill pops up partway through.
 //
+// Levels 15 to 50 go further. New places (a picnic blanket, the kitchen
+// floor, a sandpit, a snowy farm, a rainy day, a conveyor belt), new ants
+// (tiny speedy ones, leaf ants whose leaf soaks up the first few hits,
+// digger ants that pop under the ground now and then, sneaky ants towers
+// only spot up close, hopper ants that jump the caramel, and big armoured
+// candy beetles), odd rules (two baskets, building on one side only, night
+// waves when towers can't see as far, a sugar rush, the anthill and basket
+// swapping places), puzzles (towers already built: upgrade them; one kind
+// of tower only; a tiny budget but rich ants) and a finale with the Giant
+// Ant. Rain helps you: every few seconds it washes the ants back a bit.
+//
 // Every game the layout changes a little: the level may be mirrored (left
 // to right, top to bottom), and candy rocks land on some of the grass, where
 // nothing can be built. Rocks like the inside corners of the path (the best
@@ -46,7 +57,8 @@ export const WAVE_BONUS = 4;        // sugar for finishing a wave (+ the wave nu
 export const MAX_LEVEL = 3;
 export const BLOWN_SECS = 4;        // after a gust, an ant can't be blown back again for this long
 export const WAVE_TOUGHER = 0.15;   // each wave's ants have this much more hp than the last
-export const ROCKS = Object.freeze([2, 2, 3, 3, 4, 4, 5, 5, 6, 3, 3, 3, 4, 4]); // rocks per level
+export const ROCKS = Object.freeze([2, 2, 3, 3, 4, 4, 5, 5, 6, 3, 3, 3, 4, 4, // rocks per level
+  3, 3, 4, 4, 4, 3, 3, 4, 4, 4, 4, 4, 5, 4, 4, 3, 4, 4, 4, 4, 4, 5, 2, 4, 4, 4, 4, 5, 4, 5, 4, 4, 4, 5, 4, 5]);
 export const CORNER_SHARE = 0.35;   // at most this share of the inside corners get a rock
 export const CHEW_SECS = 3.5;       // a fire ant's bite takes this long
 export const CHEW_REST = 1.5;       // and then it walks on for a bit
@@ -55,6 +67,11 @@ export const DIG_AFTER = 10;        // pops this close together on one route and
 export const DIG_SPOT = TILE * 2;   // "close together": within this far along the route
 export const DIG_HALF = 3;          // the tunnel starts and ends this many tiles either side of the spot
 export const PICKY = 2;             // ants leave their turn's route if another has this many fewer pops
+export const NIGHT_RANGE = 0.72;    // at night towers see this far (of their reach)
+export const SNEAKY_SEEN = 0.55;    // sneaky ants are only spotted this close (of a tower's reach)
+export const RAIN_PUSH = 40;        // a shower washes the ants this far back (px)
+export const BURROW = 4, BURROW_UNDER = 1.5; // digger ants: under for this long in every few seconds
+export const ARMOUR = 0.4;          // lollipops do this much to a candy beetle
 
 /** The ants. hp, speed (px/s), sugar for popping it, candies it can carry, size. */
 export const ANTS = Object.freeze({
@@ -66,6 +83,13 @@ export const ANTS = Object.freeze({
   flyer: { name: 'Flying ant', hp: 6, speed: 56, sugar: 3, carry: 1, r: 10, fly: true },
   jelly: { name: 'Jelly ant', hp: 16, speed: 36, sugar: 2, carry: 1, r: 14, split: 2 },
   bean: { name: 'Jelly bean', hp: 4, speed: 66, sugar: 1, carry: 1, r: 8 },
+  tiny: { name: 'Tiny ant', hp: 2, speed: 96, sugar: 1, carry: 1, r: 7 },
+  leaf: { name: 'Leaf ant', hp: 12, speed: 34, sugar: 4, carry: 1, r: 13, shield: 3 },
+  digger: { name: 'Digger ant', hp: 9, speed: 44, sugar: 3, carry: 1, r: 12, burrow: true },
+  sneaky: { name: 'Sneaky ant', hp: 8, speed: 50, sugar: 3, carry: 1, r: 11, sneaky: true },
+  hopper: { name: 'Hopper ant', hp: 8, speed: 54, sugar: 3, carry: 1, r: 11, hop: true },
+  beetle: { name: 'Candy beetle', hp: 34, speed: 26, sugar: 7, carry: 1, r: 16, armour: true },
+  king: { name: 'Giant Ant', hp: 900, speed: 19, sugar: 120, carry: 5, r: 32, boss: true },
 });
 
 /**
@@ -322,6 +346,522 @@ export const LEVELS = Object.freeze([
       w(['queen', 1, 2, 0], ['flyer', 16, 0.35], ['queen', 1, 2, 1], ['jelly', 12, 0.5], ['queen', 1, 2, 2]),
     ],
   },
+  // ---- New places. ----
+  {
+    name: 'Picnic Blanket', theme: 'blanket', sugar: 40, tough: 4.5,
+    path: [[0, 2], [7, 2], [7, 7], [2, 7], [2, 5], [12, 5], [12, 1], [15, 1]],
+    waves: [
+      w(['worker', 10, 0.9]),
+      w(['runner', 12, 0.55]),
+      w(['soldier', 5, 1.4], ['worker', 10, 0.6]),
+      w(['worker', 18, 0.45], ['runner', 8, 0.4]),
+      w(['soldier', 8, 1], ['runner', 12, 0.4]),
+      w(['soldier', 12, 0.8], ['worker', 14, 0.4]),
+    ],
+  },
+  {
+    name: 'Kitchen Floor', theme: 'kitchen', sugar: 44, tough: 3.5,
+    path: [[0, 8], [14, 8], [14, 5], [1, 5], [1, 2], [14, 2], [14, 0]],
+    waves: [
+      w(['worker', 12, 0.8]),
+      w(['runner', 14, 0.5]),
+      w(['soldier', 6, 1.2], ['worker', 12, 0.5]),
+      w(['worker', 22, 0.35]),
+      w(['soldier', 10, 0.8], ['runner', 14, 0.35]),
+      w(['runner', 24, 0.28], ['soldier', 6, 1]),
+      w(['worker', 10, 0.5], ['queen', 1, 2], ['soldier', 8, 0.8]),
+    ],
+  },
+  {
+    name: 'Sandpit', theme: 'sand', sugar: 46, tough: 4.5, speed: 0.8,
+    path: [[0, 5], [4, 5], [4, 1], [8, 1], [8, 8], [12, 8], [12, 4], [15, 4]],
+    waves: [
+      w(['worker', 12, 0.8]),
+      w(['soldier', 5, 1.4], ['runner', 10, 0.5]),
+      w(['worker', 20, 0.4]),
+      w(['soldier', 10, 0.9], ['worker', 10, 0.5]),
+      w(['runner', 24, 0.3]),
+      w(['soldier', 14, 0.7], ['runner', 12, 0.35]),
+      w(['queen', 1, 2], ['soldier', 10, 0.7], ['worker', 14, 0.4]),
+    ],
+  },
+  {
+    name: 'Snowy Farm', theme: 'snow', sugar: 50, tough: 2.5, speed: 1.2,
+    path: [[0, 1], [10, 1], [10, 4], [3, 4], [3, 8], [15, 8]],
+    waves: [
+      w(['worker', 12, 0.8]),
+      w(['runner', 14, 0.5]),
+      w(['soldier', 6, 1.2], ['worker', 12, 0.5]),
+      w(['worker', 22, 0.35], ['runner', 8, 0.4]),
+      w(['soldier', 10, 0.8], ['runner', 14, 0.35]),
+      w(['runner', 26, 0.25]),
+      w(['soldier', 14, 0.6], ['queen', 1, 2], ['worker', 12, 0.4]),
+    ],
+  },
+  {
+    name: 'Rainy Day', theme: 'rain', sugar: 48, tough: 2.1, rain: 6,
+    paths: [
+      [[0, 2], [5, 2], [5, 5], [15, 5]],
+      [[0, 8], [9, 8], [9, 5], [15, 5]],
+    ],
+    waves: [
+      w(['worker', 12, 0.8]),
+      w(['runner', 16, 0.45]),
+      w(['soldier', 8, 1], ['worker', 12, 0.5]),
+      w(['worker', 24, 0.32]),
+      w(['soldier', 12, 0.7], ['runner', 14, 0.35]),
+      w(['runner', 28, 0.24], ['soldier', 6, 1]),
+      w(['queen', 1, 2, 0], ['soldier', 12, 0.6], ['queen', 1, 2, 1]),
+    ],
+  },
+  {
+    name: 'Conveyor Belt', theme: 'belt', sugar: 50, tough: 4.5, out: 1.5, home: 0.7,
+    path: [[0, 4], [15, 4]],
+    waves: [
+      w(['worker', 12, 0.8]),
+      w(['runner', 14, 0.5]),
+      w(['soldier', 6, 1.2], ['worker', 12, 0.5]),
+      w(['worker', 22, 0.35]),
+      w(['soldier', 10, 0.8], ['runner', 14, 0.35]),
+      w(['runner', 26, 0.25], ['soldier', 6, 1]),
+      w(['queen', 1, 2], ['soldier', 12, 0.6], ['worker', 14, 0.35]),
+    ],
+  },
+  // ---- New ants. ----
+  {
+    name: 'Tiny Swarm', sugar: 46, tough: 3.8,
+    path: [[0, 7], [5, 7], [5, 2], [10, 2], [10, 7], [15, 7]],
+    waves: [
+      w(['worker', 10, 0.8]),
+      w(['tiny', 20, 0.25]),
+      w(['tiny', 30, 0.18], ['worker', 8, 0.6]),
+      w(['soldier', 8, 1], ['tiny', 24, 0.2]),
+      w(['tiny', 50, 0.12]),
+      w(['runner', 16, 0.3], ['tiny', 40, 0.12]),
+      w(['soldier', 10, 0.7], ['tiny', 60, 0.1]),
+    ],
+  },
+  {
+    name: 'Leaf Cutters', sugar: 50, tough: 4.4,
+    path: [[0, 1], [4, 1], [4, 8], [8, 8], [8, 1], [12, 1], [12, 8], [15, 8]],
+    waves: [
+      w(['worker', 12, 0.8]),
+      w(['leaf', 6, 1.4], ['worker', 8, 0.6]),
+      w(['runner', 14, 0.45], ['leaf', 8, 1]),
+      w(['leaf', 12, 0.8]),
+      w(['soldier', 8, 0.9], ['leaf', 10, 0.7]),
+      w(['leaf', 18, 0.6], ['runner', 14, 0.3]),
+      w(['queen', 1, 2], ['leaf', 16, 0.5]),
+    ],
+  },
+  {
+    name: 'Digger Ants', sugar: 50, tough: 4.5,
+    path: [[0, 5], [3, 5], [3, 1], [13, 1], [13, 8], [6, 8], [6, 5], [15, 5]],
+    waves: [
+      w(['worker', 12, 0.8]),
+      w(['digger', 8, 1.1], ['worker', 8, 0.6]),
+      w(['runner', 14, 0.45], ['digger', 8, 0.9]),
+      w(['digger', 14, 0.7]),
+      w(['soldier', 8, 0.9], ['digger', 12, 0.6]),
+      w(['digger', 20, 0.5], ['runner', 12, 0.35]),
+      w(['queen', 1, 2], ['digger', 18, 0.5], ['soldier', 6, 0.9]),
+    ],
+  },
+  {
+    name: 'Sneaky Ants', sugar: 52, tough: 4.5,
+    path: [[0, 2], [12, 2], [12, 7], [4, 7], [4, 4], [15, 4]],
+    waves: [
+      w(['worker', 12, 0.8]),
+      w(['sneaky', 8, 1.1], ['worker', 8, 0.6]),
+      w(['runner', 14, 0.45], ['sneaky', 8, 0.9]),
+      w(['sneaky', 16, 0.6]),
+      w(['soldier', 8, 0.9], ['sneaky', 12, 0.6]),
+      w(['sneaky', 22, 0.45], ['runner', 10, 0.35]),
+      w(['queen', 1, 2], ['sneaky', 20, 0.45]),
+    ],
+  },
+  {
+    name: 'Hopper Ants', sugar: 54, tough: 2.0,
+    paths: [
+      [[0, 4], [4, 4], [4, 1], [11, 1], [11, 4], [15, 4]],
+      [[0, 4], [4, 4], [4, 8], [11, 8], [11, 4], [15, 4]],
+    ],
+    waves: [
+      w(['worker', 12, 0.8]),
+      w(['hopper', 8, 1.1], ['worker', 8, 0.6]),
+      w(['runner', 14, 0.45], ['hopper', 8, 0.9]),
+      w(['hopper', 16, 0.6]),
+      w(['soldier', 8, 0.9], ['hopper', 14, 0.55]),
+      w(['hopper', 24, 0.4]),
+      w(['queen', 1, 2, 0], ['hopper', 20, 0.4], ['queen', 1, 2, 1]),
+    ],
+  },
+  {
+    name: 'Candy Beetles', sugar: 54, tough: 3.1,
+    path: [[0, 8], [6, 8], [6, 1], [9, 1], [9, 8], [15, 8], [15, 2]],
+    waves: [
+      w(['worker', 12, 0.8]),
+      w(['beetle', 3, 2.2], ['worker', 10, 0.6]),
+      w(['runner', 14, 0.45], ['beetle', 4, 1.8]),
+      w(['beetle', 8, 1.2]),
+      w(['soldier', 8, 0.9], ['beetle', 8, 1.1]),
+      w(['beetle', 12, 0.9], ['runner', 14, 0.35]),
+      w(['queen', 1, 2], ['beetle', 14, 0.8]),
+    ],
+  },
+  {
+    name: 'Ant Parade', sugar: 56, tough: 1.7,
+    paths: [
+      [[0, 1], [7, 1], [7, 4], [15, 4]],
+      [[0, 8], [7, 8], [7, 4], [15, 4]],
+    ],
+    waves: [
+      w(['tiny', 20, 0.2]),
+      w(['leaf', 8, 0.9], ['digger', 8, 0.8]),
+      w(['sneaky', 12, 0.6], ['hopper', 10, 0.6]),
+      w(['beetle', 6, 1.3], ['tiny', 30, 0.15]),
+      w(['leaf', 12, 0.6], ['sneaky', 12, 0.5]),
+      w(['digger', 16, 0.5], ['hopper', 14, 0.45]),
+      w(['beetle', 10, 0.9], ['leaf', 10, 0.6], ['tiny', 30, 0.12]),
+      w(['queen', 1, 2, 0], ['sneaky', 16, 0.4], ['queen', 1, 2, 1], ['digger', 14, 0.45]),
+    ],
+  },
+  {
+    name: 'Fire and Leaves', sugar: 58, tough: 2.3,
+    path: [[0, 3], [5, 3], [5, 8], [10, 8], [10, 3], [15, 3]],
+    waves: [
+      w(['worker', 12, 0.8]),
+      w(['fire', 4, 1.8], ['leaf', 6, 1]),
+      w(['digger', 10, 0.8], ['fire', 4, 1.4]),
+      w(['leaf', 12, 0.7], ['fire', 6, 1.1]),
+      w(['beetle', 6, 1.2], ['fire', 8, 0.9]),
+      w(['digger', 16, 0.5], ['leaf', 12, 0.6]),
+      w(['queen', 1, 2], ['fire', 12, 0.7], ['beetle', 8, 0.9]),
+    ],
+  },
+  // ---- Odd rules. ----
+  {
+    name: 'Two Baskets', sugar: 54, tough: 2.1,
+    paths: [
+      [[0, 5], [5, 5], [5, 1], [15, 1]],
+      [[0, 5], [5, 5], [5, 8], [15, 8]],
+    ],
+    waves: [
+      w(['worker', 12, 0.8, 0]),
+      w(['runner', 14, 0.5, 1]),
+      w(['soldier', 6, 1.2], ['worker', 12, 0.5]),
+      w(['worker', 22, 0.35, 0], ['runner', 12, 0.4, 1]),
+      w(['soldier', 10, 0.8, 1], ['leaf', 10, 0.6, 0]),
+      w(['runner', 26, 0.25], ['beetle', 6, 1.1]),
+      w(['queen', 1, 2, 0], ['soldier', 12, 0.6], ['queen', 1, 2, 1]),
+    ],
+  },
+  {
+    name: 'One Side Only', sugar: 56, tough: 4.4, zone: 'left',
+    path: [[0, 1], [14, 1], [14, 4], [1, 4], [1, 7], [15, 7]],
+    waves: [
+      w(['worker', 12, 0.8]),
+      w(['runner', 14, 0.5]),
+      w(['soldier', 6, 1.2], ['worker', 12, 0.5]),
+      w(['worker', 22, 0.35], ['leaf', 6, 0.8]),
+      w(['soldier', 10, 0.8], ['runner', 14, 0.35]),
+      w(['runner', 26, 0.25], ['hopper', 10, 0.5]),
+      w(['queen', 1, 2], ['soldier', 12, 0.6]),
+    ],
+  },
+  {
+    name: 'Night and Day', theme: 'night', sugar: 56, tough: 3.7, night: true,
+    path: [[0, 8], [3, 8], [3, 2], [7, 2], [7, 6], [11, 6], [11, 2], [15, 2]],
+    waves: [
+      w(['worker', 12, 0.8]),
+      w(['runner', 14, 0.5]),
+      w(['soldier', 6, 1.2], ['sneaky', 10, 0.6]),
+      w(['worker', 22, 0.35]),
+      w(['soldier', 10, 0.8], ['runner', 14, 0.35]),
+      w(['sneaky', 20, 0.4]),
+      w(['queen', 1, 2], ['soldier', 12, 0.6], ['runner', 12, 0.35]),
+      w(['beetle', 8, 1], ['sneaky', 16, 0.4]),
+    ],
+  },
+  {
+    name: 'Sugar Rush', sugar: 56, tough: 4.5, carry: 1.5,
+    path: [[0, 4], [3, 4], [3, 1], [12, 1], [12, 8], [3, 8], [3, 6], [15, 6]],
+    waves: [
+      w(['worker', 12, 0.8]),
+      w(['runner', 14, 0.5]),
+      w(['soldier', 6, 1.2], ['worker', 12, 0.5]),
+      w(['worker', 22, 0.35], ['tiny', 16, 0.2]),
+      w(['soldier', 10, 0.8], ['runner', 14, 0.35]),
+      w(['runner', 26, 0.25], ['leaf', 8, 0.7]),
+      w(['queen', 1, 2], ['soldier', 12, 0.6], ['hopper', 10, 0.5]),
+    ],
+  },
+  {
+    name: 'Switcheroo', sugar: 56, tough: 4.1, swap: 4,
+    path: [[0, 2], [6, 2], [6, 7], [10, 7], [10, 2], [15, 2]],
+    waves: [
+      w(['worker', 12, 0.8]),
+      w(['runner', 14, 0.5]),
+      w(['soldier', 6, 1.2], ['worker', 12, 0.5]),
+      w(['worker', 22, 0.35]),
+      w(['soldier', 10, 0.8], ['runner', 14, 0.35]),
+      w(['runner', 26, 0.25], ['leaf', 8, 0.7]),
+      w(['queen', 1, 2], ['soldier', 12, 0.6]),
+    ],
+  },
+  {
+    name: 'Rainy Night', theme: 'night', sugar: 58, tough: 2.6, night: true, rain: 7,
+    paths: [
+      [[0, 1], [6, 1], [6, 5], [15, 5]],
+      [[0, 8], [11, 8], [11, 5], [15, 5]],
+    ],
+    waves: [
+      w(['worker', 12, 0.8]),
+      w(['sneaky', 12, 0.6]),
+      w(['soldier', 8, 1], ['digger', 10, 0.6]),
+      w(['worker', 24, 0.32], ['sneaky', 10, 0.5]),
+      w(['beetle', 8, 1], ['runner', 14, 0.35]),
+      w(['sneaky', 22, 0.4], ['leaf', 10, 0.6]),
+      w(['queen', 1, 2, 0], ['beetle', 10, 0.8], ['queen', 1, 2, 1]),
+    ],
+  },
+  {
+    name: 'Crumb Trail', sugar: 88, tough: 1.4, dig: 2,
+    paths: [
+      [[0, 2], [13, 2], [13, 5], [15, 5]],
+      [[0, 8], [13, 8], [13, 5], [15, 5]],
+    ],
+    waves: [
+      w(['worker', 14, 0.6]),
+      w(['runner', 16, 0.4]),
+      w(['soldier', 8, 1], ['worker', 12, 0.45]),
+      w(['worker', 24, 0.3], ['leaf', 8, 0.7]),
+      w(['soldier', 10, 0.8], ['runner', 14, 0.35]),
+      w(['digger', 16, 0.5], ['runner', 16, 0.3]),
+      w(['queen', 1, 2, 0], ['soldier', 10, 0.6], ['queen', 1, 2, 1]),
+    ],
+  },
+  {
+    name: 'Tunnel Town', sugar: 90, tough: 0.8, dig: 2, smart: true,
+    paths: [
+      [[0, 1], [9, 1], [9, 4], [15, 4]],
+      [[0, 4], [15, 4]],
+      [[0, 8], [9, 8], [9, 4], [15, 4]],
+    ],
+    waves: [
+      w(['worker', 14, 0.6]),
+      w(['runner', 18, 0.38]),
+      w(['soldier', 10, 0.8], ['worker', 14, 0.4]),
+      w(['worker', 28, 0.28]),
+      w(['soldier', 14, 0.6], ['digger', 12, 0.45]),
+      w(['runner', 30, 0.22]),
+      w(['soldier', 18, 0.45], ['leaf', 12, 0.5]),
+      w(['queen', 1, 2, 0], ['soldier', 10, 0.6], ['queen', 1, 2, 2]),
+    ],
+  },
+  // ---- Puzzles. ----
+  {
+    name: 'Upgrade Only', sugar: 60, tough: 2.4, noBuild: true,
+    prebuilt: [['lollipop', 4, 3], ['lollipop', 9, 6], ['fizzer', 7, 3], ['caramel', 11, 3], ['fan', 2, 6], ['lollipop', 13, 6]],
+    path: [[0, 4], [5, 4], [5, 7], [10, 7], [10, 4], [12, 4], [12, 7], [15, 7]],
+    waves: [
+      w(['worker', 12, 0.8]),
+      w(['runner', 14, 0.5]),
+      w(['soldier', 6, 1.2], ['worker', 12, 0.5]),
+      w(['worker', 22, 0.35]),
+      w(['soldier', 10, 0.8], ['runner', 14, 0.35]),
+      w(['queen', 1, 2], ['soldier', 8, 0.8]),
+    ],
+  },
+  {
+    name: 'Tiny Budget', sugar: 22, tough: 3.9, rich: 2,
+    path: [[0, 6], [4, 6], [4, 2], [9, 2], [9, 7], [13, 7], [13, 3], [15, 3]],
+    waves: [
+      w(['worker', 10, 0.9]),
+      w(['worker', 14, 0.6]),
+      w(['runner', 14, 0.5], ['worker', 8, 0.6]),
+      w(['soldier', 8, 1], ['worker', 14, 0.45]),
+      w(['runner', 22, 0.3], ['soldier', 6, 1]),
+      w(['queen', 1, 2], ['soldier', 12, 0.6]),
+    ],
+  },
+  {
+    name: 'Only Lollipops', sugar: 56, tough: 4.5, only: ['lollipop'],
+    path: [[0, 1], [5, 1], [5, 8], [10, 8], [10, 1], [15, 1]],
+    waves: [
+      w(['worker', 12, 0.8]),
+      w(['runner', 14, 0.5]),
+      w(['soldier', 6, 1.2], ['worker', 12, 0.5]),
+      w(['worker', 22, 0.35], ['leaf', 6, 0.8]),
+      w(['soldier', 10, 0.8], ['runner', 14, 0.35]),
+      w(['queen', 1, 2], ['soldier', 10, 0.7]),
+    ],
+  },
+  {
+    name: 'No Lollipops', sugar: 60, tough: 3.0, only: ['fizzer', 'caramel', 'fan'],
+    path: [[0, 5], [6, 5], [6, 2], [12, 2], [12, 8], [8, 8], [8, 5], [15, 5]],
+    waves: [
+      w(['worker', 14, 0.6]),
+      w(['runner', 16, 0.4]),
+      w(['soldier', 6, 1.2], ['worker', 14, 0.4]),
+      w(['tiny', 30, 0.15]),
+      w(['soldier', 10, 0.8], ['runner', 16, 0.3]),
+      w(['beetle', 8, 1], ['worker', 16, 0.35]),
+    ],
+  },
+  {
+    name: 'Lollipops and Fans', sugar: 90, tough: 2.5, only: ['lollipop', 'fan'],
+    paths: [
+      [[0, 2], [7, 2], [7, 5], [15, 5]],
+      [[0, 8], [7, 8], [7, 5], [15, 5]],
+    ],
+    waves: [
+      w(['worker', 14, 0.6]),
+      w(['runner', 16, 0.4]),
+      w(['tiny', 30, 0.15]),
+      w(['soldier', 8, 1], ['worker', 14, 0.4]),
+      w(['leaf', 12, 0.6], ['runner', 14, 0.35]),
+      w(['queen', 1, 2, 0], ['tiny', 30, 0.12], ['queen', 1, 2, 1]),
+    ],
+  },
+  {
+    name: 'Two Hills, Two Baskets', sugar: 100, tough: 1.4,
+    paths: [
+      [[0, 1], [10, 1], [10, 4], [15, 4]],
+      [[15, 8], [5, 8], [5, 5], [0, 5]],
+    ],
+    waves: [
+      w(['worker', 14, 0.6]),
+      w(['runner', 16, 0.4]),
+      w(['soldier', 8, 1], ['leaf', 10, 0.6]),
+      w(['worker', 26, 0.3], ['digger', 10, 0.6]),
+      w(['beetle', 6, 1.1], ['runner', 14, 0.35]),
+      w(['sneaky', 18, 0.45], ['soldier', 10, 0.7]),
+      w(['queen', 1, 2, 0], ['hopper', 16, 0.45], ['queen', 1, 2, 1]),
+    ],
+  },
+  {
+    name: 'Surprise Hills', sugar: 92, tough: 1.3, dig: 1,
+    path: [[0, 4], [6, 4], [6, 1], [15, 1]],
+    surprise: [
+      { wave: 3, early: true, path: [[0, 9], [10, 9], [10, 6], [13, 6], [13, 1], [15, 1]] },
+      { wave: 6, early: true, path: [[15, 9], [15, 7], [11, 7], [11, 3], [15, 3], [15, 1]] },
+    ],
+    waves: [
+      w(['worker', 14, 0.6]),
+      w(['runner', 16, 0.4]),
+      w(['soldier', 8, 1], ['worker', 14, 0.45]),
+      w(['leaf', 10, 0.6], ['runner', 16, 0.35]),
+      w(['beetle', 6, 1.1], ['worker', 20, 0.3]),
+      w(['digger', 16, 0.45], ['soldier', 10, 0.6]),
+      w(['queen', 1, 2, 0], ['runner', 24, 0.25], ['queen', 1, 2, 1], ['queen', 1, 2, 2]),
+    ],
+  },
+  {
+    name: 'Four Ways', sugar: 94, tough: 1.3, smart: true,
+    paths: [
+      [[0, 0], [7, 0], [7, 4], [15, 4]],
+      [[0, 3], [5, 3], [5, 4], [15, 4]],
+      [[0, 6], [5, 6], [5, 4], [15, 4]],
+      [[0, 9], [7, 9], [7, 4], [15, 4]],
+    ],
+    waves: [
+      w(['worker', 16, 0.5]),
+      w(['runner', 20, 0.35]),
+      w(['soldier', 10, 0.8], ['leaf', 10, 0.6]),
+      w(['worker', 30, 0.25], ['hopper', 10, 0.5]),
+      w(['beetle', 8, 1], ['runner', 16, 0.3]),
+      w(['sneaky', 20, 0.4], ['digger', 14, 0.45]),
+      w(['queen', 1, 2, 0], ['queen', 1, 2, 1], ['queen', 1, 2, 2], ['queen', 1, 2, 3], ['soldier', 12, 0.5]),
+    ],
+  },
+  // ---- The finale. ----
+  {
+    name: 'The Queens\' March', sugar: 66, tough: 1.6,
+    path: [[0, 1], [13, 1], [13, 4], [2, 4], [2, 7], [15, 7]],
+    waves: [
+      w(['worker', 14, 0.6]),
+      w(['queen', 1, 2], ['runner', 14, 0.4]),
+      w(['soldier', 8, 1], ['queen', 2, 3]),
+      w(['leaf', 12, 0.6], ['queen', 2, 2.5]),
+      w(['beetle', 6, 1.1], ['queen', 3, 2.5]),
+      w(['queen', 6, 2]),
+    ],
+  },
+  {
+    name: 'Night of the Fire Ants', theme: 'night', sugar: 84, tough: 1.3, night: true,
+    path: [[0, 7], [4, 7], [4, 2], [9, 2], [9, 7], [13, 7], [13, 1], [15, 1]],
+    waves: [
+      w(['fire', 6, 1.4], ['worker', 10, 0.6]),
+      w(['fire', 8, 1.1]),
+      w(['soldier', 8, 1], ['fire', 8, 0.9]),
+      w(['fire', 12, 0.8], ['sneaky', 10, 0.5]),
+      w(['beetle', 6, 1.1], ['fire', 10, 0.8]),
+      w(['fire', 18, 0.6]),
+      w(['queen', 1, 2], ['fire', 16, 0.6], ['soldier', 8, 0.8]),
+    ],
+  },
+  {
+    name: 'Backwards Rush', sugar: 62, tough: 2.2, swap: 3, carry: 1.4,
+    paths: [
+      [[0, 1], [5, 1], [5, 4], [10, 4], [10, 8], [15, 8]],
+    ],
+    waves: [
+      w(['worker', 14, 0.6]),
+      w(['runner', 16, 0.4]),
+      w(['soldier', 8, 1], ['leaf', 8, 0.7]),
+      w(['tiny', 30, 0.15], ['worker', 12, 0.4]),
+      w(['beetle', 6, 1.1], ['runner', 14, 0.35]),
+      w(['hopper', 16, 0.45], ['digger', 12, 0.5]),
+      w(['queen', 1, 2], ['soldier', 12, 0.6], ['queen', 1, 2]),
+    ],
+  },
+  {
+    name: 'Everything Ants', sugar: 66, tough: 1.9,
+    paths: [
+      [[0, 2], [6, 2], [6, 5], [15, 5]],
+      [[0, 8], [10, 8], [10, 5], [15, 5]],
+    ],
+    waves: [
+      w(['tiny', 24, 0.15], ['worker', 10, 0.5]),
+      w(['flyer', 10, 0.7], ['leaf', 8, 0.7]),
+      w(['fire', 6, 1.1], ['digger', 10, 0.6]),
+      w(['jelly', 10, 0.8], ['sneaky', 10, 0.5]),
+      w(['beetle', 8, 1], ['hopper', 12, 0.45]),
+      w(['flyer', 14, 0.4], ['tiny', 30, 0.12], ['fire', 8, 0.8]),
+      w(['jelly', 12, 0.6], ['beetle', 8, 0.9], ['sneaky', 14, 0.4]),
+      w(['queen', 1, 2, 0], ['flyer', 16, 0.35], ['queen', 1, 2, 1], ['leaf', 14, 0.45]),
+    ],
+  },
+  {
+    name: 'The Giant Ant', sugar: 70, tough: 1.6,
+    path: [[0, 5], [3, 5], [3, 1], [8, 1], [8, 8], [12, 8], [12, 3], [15, 3]],
+    waves: [
+      w(['worker', 14, 0.6]),
+      w(['soldier', 8, 1], ['runner', 14, 0.4]),
+      w(['leaf', 12, 0.6], ['beetle', 4, 1.4]),
+      w(['queen', 1, 2], ['soldier', 10, 0.7]),
+      w(['beetle', 8, 1], ['sneaky', 14, 0.45]),
+      w(['king', 1, 2], ['worker', 20, 0.4]),
+    ],
+  },
+  {
+    name: 'The Big Picnic', theme: 'blanket', sugar: 102, tough: 1.2, rain: 8, dig: 1,
+    paths: [
+      [[0, 1], [6, 1], [6, 4], [15, 4]],
+      [[0, 8], [9, 8], [9, 4], [15, 4]],
+    ],
+    surprise: { wave: 5, early: true, path: [[15, 9], [12, 9], [12, 6], [14, 6], [14, 4], [15, 4]] },
+    waves: [
+      w(['worker', 16, 0.5], ['tiny', 20, 0.15]),
+      w(['leaf', 10, 0.6], ['flyer', 10, 0.6]),
+      w(['fire', 8, 1], ['digger', 12, 0.5]),
+      w(['beetle', 8, 1], ['jelly', 10, 0.6]),
+      w(['sneaky', 18, 0.4], ['hopper', 14, 0.4]),
+      w(['queen', 1, 2, 0], ['flyer', 16, 0.35], ['queen', 1, 2, 1], ['beetle', 8, 0.8]),
+      w(['king', 1, 2, 0], ['tiny', 40, 0.1], ['queen', 1, 2, 2], ['leaf', 14, 0.4]),
+    ],
+  },
 ]);
 
 // ---- A new round -------------------------------------------------------------------------------
@@ -435,7 +975,7 @@ export function newRound(levelIndex = 0, opts = {}) {
   // Flying ants: a straight line through the air from each anthill to the basket.
   const basketAt = first.points[first.points.length - 1];
   if (base.waves.some((g) => g.some(([kind]) => ANTS[kind]?.fly))) for (const h of hills) routes.push(lineRoute([h, basketAt], { air: true }));
-  return {
+  const s = {
     levelIndex, level: base, tall, cols, rows,
     W: cols * TILE, H: rows * TILE,
     seed: seeded ? opts.seed : null, flipX, flipY, xf,
@@ -469,7 +1009,41 @@ export function newRound(levelIndex = 0, opts = {}) {
     why: null,
     events: [],
   };
+  s.baskets = basketsOf(s);
+  // Upgrade Only: the towers are there already.
+  for (const [kind, c0, r0] of base.prebuilt ?? []) {
+    let c = flipX ? COLS - 1 - c0 : c0, r = flipY ? ROWS - 1 - r0 : r0;
+    if (tall) [c, r] = [r, c];
+    if (s.path.keys.has(`${c},${r}`)) continue;
+    s.rocks.delete(`${c},${r}`);
+    s.rockList = s.rockList.filter(([rc, rr]) => rc !== c || rr !== r);
+    s.towers.push({ id: nextId++, kind, c, r, x: (c + 0.5) * TILE, y: (r + 0.5) * TILE, level: 1, spent: TOWERS[kind].cost, cool: 0.2, aim: 0 });
+  }
+  return s;
 }
+
+/** Where the baskets are: the end of every route on the ground (Two Baskets has two). */
+function basketsOf(s) {
+  const out = [];
+  for (const rt of s.path.routes) {
+    if (rt.air || rt.under) continue;
+    const p = rt.points[rt.points.length - 1];
+    if (!out.some((q) => q.x === p.x && q.y === p.y)) out.push(p);
+  }
+  return out;
+}
+
+/** Night and Day: is it night (for this wave, or the next one while building)? */
+export const isNight = (s) => Boolean(s.level.night) && (s.phase === 'wave' ? s.wave : s.wave + 1) % 2 === 0;
+/** One Side Only: can towers go on this tile's side? (the left half, as the level is drawn) */
+export function inZone(s, c, r) {
+  if (!s.level.zone) return true;
+  let oc = s.tall ? r : c;
+  if (s.flipX) oc = COLS - 1 - oc;
+  return s.level.zone === 'left' ? oc < COLS / 2 : oc >= COLS / 2;
+}
+/** Which towers this level lets you build. */
+export const towerKinds = (s) => (s.level.noBuild ? [] : s.level.only ?? TOWER_KINDS);
 
 export function takeEvents(s) {
   const e = s.events;
@@ -504,11 +1078,12 @@ export function canBuildHere(s, c, r) {
   if (c < 0 || r < 0 || c >= s.cols || r >= s.rows) return false;
   if (s.path.keys.has(`${c},${r}`)) return false;
   if (isRock(s, c, r)) return false;
+  if (s.level.noBuild || !inZone(s, c, r)) return false;
   return !towerOn(s, c, r);
 }
 
 export function build(s, kind, c, r) {
-  if (!TOWERS[kind] || s.phase === 'won' || s.phase === 'lost') return false;
+  if (!TOWERS[kind] || !towerKinds(s).includes(kind) || s.phase === 'won' || s.phase === 'lost') return false;
   if (!canBuildHere(s, c, r) || s.sugar < TOWERS[kind].cost) return false;
   s.sugar -= TOWERS[kind].cost;
   const t = { id: nextId++, kind, c, r, x: (c + 0.5) * TILE, y: (r + 0.5) * TILE, level: 1, spent: TOWERS[kind].cost, cool: 0.2, aim: 0 };
@@ -544,7 +1119,8 @@ export const canSendWave = (s) => s.phase === 'build' && s.wave < s.waves;
 /** Send the next wave of ants. */
 export function sendWave(s) {
   if (!canSendWave(s)) return false;
-  if (s.level.surprise?.wave === s.wave + 1) surpriseHill(s);
+  for (const sp of [s.level.surprise ?? []].flat()) if (sp.wave === s.wave + 1 && !sp.early) surpriseHill(s, sp);
+  if (s.level.swap === s.wave + 1) swapEnds(s);
   const groups = s.level.waves[s.wave];
   let at = 0;
   s.queue = [];
@@ -582,7 +1158,7 @@ export function step(s, dt) {
 
 function newAnt(s, kind, route, d = 0) {
   const hp = antHp(s, kind);
-  return { id: nextId++, kind, hp, max: hp, d, dir: 1, route, carry: 0, slow: 1, hit: 0, blown: 0, wob: (nextId * 0.37) % 1, bites: ANTS[kind].bites ?? 0, chew: null, rest: 0 };
+  return { id: nextId++, kind, hp, max: hp, d, dir: 1, route, carry: 0, slow: 1, hit: 0, blown: 0, wob: (nextId * 0.37) % 1, bites: ANTS[kind].bites ?? 0, chew: null, rest: 0, shield: ANTS[kind].shield ?? 0, age: 0 };
 }
 
 /** An ant's hp on this level and wave: later waves and levels are tougher. */
@@ -600,6 +1176,10 @@ function tick(s, h) {
     s.ants.push(newAnt(s, kind, route));
     s.events.push({ type: 'spawn', kind, route });
   }
+  if (s.level.rain) {
+    s.rainT = (s.rainT ?? 0) + h;
+    if (s.rainT >= s.level.rain) { s.rainT = 0; rain(s); }
+  }
   moveAnts(s, h);
   for (const t of s.towers) fireTower(s, t, h);
   moveShots(s, h);
@@ -615,6 +1195,8 @@ function tick(s, h) {
       s.danger = s.danger.map((d) => d / 2); // the ants forget, a bit
       s.phase = 'build';
       s.events.push({ type: 'waveDone', wave: s.wave, sugar: bonus });
+      // (an early surprise: the new anthill shows up now, so there's time to build by it)
+      for (const sp of [s.level.surprise ?? []].flat()) if (sp.early && sp.wave === s.wave + 1) surpriseHill(s, sp);
     }
   }
 }
@@ -624,17 +1206,19 @@ function moveAnts(s, h) {
     const L = routeLength(s, a);
     // Sticky caramel nearby slows it (the stickiest pot wins).
     const p = antAt(s, a);
+    a.age = (a.age ?? 0) + h;
     const under = isUnder(s, a);
     let slow = 1;
-    for (const t of under || ANTS[a.kind].fly ? [] : s.towers) {
+    for (const t of under || ANTS[a.kind].fly || ANTS[a.kind].hop ? [] : s.towers) {
       if (t.kind !== 'caramel') continue;
       const st = towerStats('caramel', t.level);
       if (Math.hypot(t.x - p.x, t.y - p.y) <= st.range) slow = Math.min(slow, st.slow);
     }
     // The Queen is too grand to get very stuck.
-    a.slow = a.kind === 'queen' ? Math.max(slow, 0.75) : slow;
+    a.slow = grand(a) ? Math.max(slow, 0.75) : slow;
     if (a.bites && chew(s, a, p, under, h)) continue;
-    const v = ANTS[a.kind].speed * a.slow * (a.carry ? CARRY_SLOW : 1);
+    const L0 = s.level;
+    const v = ANTS[a.kind].speed * a.slow * (a.carry ? L0.carry ?? CARRY_SLOW : 1) * (L0.speed ?? 1) * ((a.dir > 0 ? L0.out : L0.home) ?? 1);
     a.d += a.dir * v * h;
     if (a.dir > 0 && a.d >= L) {
       // At the basket: grab what it can carry (if any are left), and head home.
@@ -658,11 +1242,30 @@ function moveAnts(s, h) {
   }
 }
 
+/** The Queen and the Giant Ant: too grand to get very stuck or blown far. */
+const grand = (a) => a.kind === 'queen' || ANTS[a.kind].boss;
+
+/** Rain: a shower washes every ant on the ground back a bit. */
+function rain(s) {
+  for (const a of s.ants) {
+    if (isUnder(s, a) || isAir(s, a) || a.blown) continue;
+    stopChew(s, a, true);
+    a.d = Math.max(0, Math.min(routeLength(s, a), a.d - a.dir * RAIN_PUSH * (grand(a) ? 0.3 : 1)));
+  }
+  s.events.push({ type: 'rain' });
+}
+
 /** How close an ant is to getting home with a candy (carriers first). */
 const progress = (s, a) => (a.dir > 0 ? a.d : 2 * routeLength(s, a) - a.d);
 
 function inRange(s, t, range) {
-  return s.ants.filter((a) => { if (isUnder(s, a)) return false; const p = antAt(s, a); return Math.hypot(p.x - t.x, p.y - t.y) <= range; });
+  if (isNight(s)) range *= NIGHT_RANGE;
+  return s.ants.filter((a) => {
+    if (isUnder(s, a)) return false;
+    const p = antAt(s, a);
+    // (sneaky ants: only up close, but a tower always spots one right beside it)
+    return Math.hypot(p.x - t.x, p.y - t.y) <= (ANTS[a.kind].sneaky ? Math.max(range * SNEAKY_SEEN, TILE * 1.5) : range);
+  });
 }
 
 function fireTower(s, t, h) {
@@ -692,7 +1295,7 @@ function fireTower(s, t, h) {
     for (const a of near) {
       if (!a.blown) {
         stopChew(s, a, true);
-        a.d = Math.max(0, Math.min(routeLength(s, a), a.d - a.dir * st.push * a.slow * (a.kind === 'queen' ? 0.3 : 1)));
+        a.d = Math.max(0, Math.min(routeLength(s, a), a.d - a.dir * st.push * a.slow * (grand(a) ? 0.3 : 1)));
         a.blown = BLOWN_SECS;
       }
       hurt(s, a, st.dmg);
@@ -711,7 +1314,7 @@ function moveShots(s, h) {
       const stepLen = sh.speed * h;
       if (dist <= stepLen + ANTS[a.kind].r * 0.5) {
         s.shots = s.shots.filter((o) => o !== sh);
-        hurt(s, a, sh.dmg);
+        hurt(s, a, sh.dmg * (ANTS[a.kind].armour ? ARMOUR : 1));
         s.events.push({ type: 'bonk', x: p.x, y: p.y });
       } else {
         sh.x += (dx / dist) * stepLen;
@@ -735,6 +1338,14 @@ function moveShots(s, h) {
 
 function hurt(s, a, dmg) {
   if (!s.ants.includes(a) || dmg <= 0) return;
+  if (a.shield > 0) {
+    // A leaf ant's leaf takes the hit (and gets smaller).
+    a.shield -= 1;
+    a.hit = 0.15;
+    const p = antAt(s, a);
+    s.events.push({ type: 'leaf', x: p.x, y: p.y, left: a.shield });
+    return;
+  }
   a.hp -= dmg;
   a.hit = 0.15;
   if (a.hp > 0) return;
@@ -742,7 +1353,7 @@ function hurt(s, a, dmg) {
   s.ants = s.ants.filter((o) => o !== a);
   stopChew(s, a);
   remember(s, a);
-  const sugar = ANTS[a.kind].sugar;
+  const sugar = ANTS[a.kind].sugar * (s.level.rich ?? 1);
   s.sugar += sugar;
   s.stats.popped += 1;
   s.events.push({ type: 'pop', kind: a.kind, x: p.x, y: p.y, sugar });
@@ -817,8 +1428,14 @@ const clever = (s) => Boolean(s.level.smart || s.level.dig);
 
 /** Is this ant in a tunnel (can't be hit)? */
 export function isUnder(s, a) {
+  if (ANTS[a.kind]?.burrow && burrowed(s, a)) return true;
   const u = s.path.routes[a.route ?? 0]?.under;
   return Boolean(u) && a.d > u[0] + 2 && a.d < u[1] - 2;
+}
+/** Digger ants pop under the ground for a bit every few seconds (never right by the anthill or basket). */
+function burrowed(s, a) {
+  if (a.d < TILE * 2 || a.d > routeLength(s, a) - TILE * 2) return false;
+  return ((a.age ?? 0) + a.wob * BURROW) % BURROW > BURROW - BURROW_UNDER;
 }
 
 /** Which way a new ant goes: any route at random, unless another has had clearly fewer pops. */
@@ -846,8 +1463,8 @@ export const isAir = (s, a) => Boolean(s.path.routes[a.route ?? 0]?.air);
  * A new anthill pops up, with its own path to the basket. Towers in the
  * way are sold back in full, and rocks in the way roll off.
  */
-function surpriseHill(s) {
-  const rt = makeRoute(s.level.surprise.path, s.xf);
+function surpriseHill(s, sp) {
+  const rt = makeRoute(sp.path, s.xf);
   for (const [c, r] of rt.cells) {
     const k = `${c},${r}`;
     const t = towerOn(s, c, r);
@@ -863,7 +1480,27 @@ function surpriseHill(s) {
   s.danger.push(0);
   const h = rt.points[0];
   if (!s.hills.some((o) => o.x === h.x && o.y === h.y)) s.hills.push(h);
+  s.baskets = basketsOf(s);
   s.events.push({ type: 'newHill', x: h.x, y: h.y, route: s.path.routes.length - 1 });
+}
+
+/** Switcheroo: the anthill and the basket swap places (every route turns round). */
+function swapEnds(s) {
+  const ground = s.path.routes.filter((rt) => !rt.air && !rt.under);
+  const turned = ground.map((rt) => ({ ...lineRoute([...rt.points].reverse()), cells: [...rt.cells].reverse() }));
+  const hills = [];
+  for (const rt of turned) if (!hills.some((h) => h.x === rt.points[0].x && h.y === rt.points[0].y)) hills.push(rt.points[0]);
+  const basketAt = turned[0].points[turned[0].points.length - 1];
+  const air = s.path.routes.some((rt) => rt.air) ? hills.map((h) => lineRoute([h, basketAt], { air: true })) : [];
+  s.path.routes = [...turned, ...air];
+  Object.assign(s.path, { points: turned[0].points, seg: turned[0].seg, length: turned[0].length });
+  s.hills = hills;
+  s.hill = hills[0];
+  s.basket = basketAt;
+  s.baskets = basketsOf(s);
+  s.danger = s.path.routes.map(() => 0);
+  s.tunnels = [];
+  s.events.push({ type: 'swap', x: basketAt.x, y: basketAt.y });
 }
 
 /** An ant got popped: the colony remembers where (and may dig round it). */
@@ -931,4 +1568,40 @@ export function summary(s) {
     // Stars: 3 for keeping every candy, 2 for losing 3 or fewer, else 1.
     stars: won ? (s.stolen === 0 ? 3 : s.stolen <= 3 ? 2 : 1) : 0,
   };
+}
+
+// ---- A robot player (for the tests) ---------------------------------------------------------------
+
+/** Grass tiles where towers can go, best first (the most path within a tower's reach). */
+export function bestSpots(s, range = 100) {
+  const spots = [];
+  for (let c = 0; c < s.cols; c++) for (let r = 0; r < s.rows; r++) {
+    if (!canBuildHere(s, c, r)) continue;
+    const n = s.path.cells.filter(([pc, pr]) => Math.hypot((pc - c) * TILE, (pr - r) * TILE) <= range).length;
+    spots.push({ c, r, n });
+  }
+  return spots.sort((a, b) => b.n - a.n);
+}
+
+/**
+ * Between waves: build a mix of towers on the best spots, then upgrade the
+ * lowest ones while there's sugar to spare. (A fair, not clever, player.)
+ */
+export function autoBuild(s) {
+  const kinds = towerKinds(s);
+  const mix = ['lollipop', 'lollipop', 'caramel', 'fizzer', 'lollipop', 'fan'].filter((k) => kinds.includes(k));
+  s.botN ??= 0;
+  if (mix.length) {
+    for (const spot of bestSpots(s)) {
+      const kind = mix[s.botN % mix.length];
+      if (spot.n < 3 || s.sugar < TOWERS[kind].cost) break;
+      build(s, kind, spot.c, spot.r);
+      s.botN++;
+      if (s.towers.length > 6 && s.sugar < 40) break;
+    }
+  }
+  for (const t of [...s.towers].sort((a, b) => a.level - b.level)) {
+    const cost = upgradeCost(t);
+    if (cost != null && s.sugar >= cost + (mix.length ? 5 : 0)) upgrade(s, t);
+  }
 }

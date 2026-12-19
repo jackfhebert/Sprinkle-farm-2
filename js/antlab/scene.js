@@ -14,7 +14,21 @@ const rgba = (hex, a) => {
   return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
 };
 
-export const ANT_COLOR = { worker: CANDY.chocolate, runner: CANDY.cherry, soldier: CANDY.grape, queen: CANDY.strawberry, fire: CANDY.tangerine, flyer: CANDY.sky, jelly: CANDY.lime, bean: CANDY.bubblegum };
+export const ANT_COLOR = {
+  worker: CANDY.chocolate, runner: CANDY.cherry, soldier: CANDY.grape, queen: CANDY.strawberry, fire: CANDY.tangerine, flyer: CANDY.sky, jelly: CANDY.lime, bean: CANDY.bubblegum,
+  tiny: CANDY.caramel, leaf: CANDY.chocolate, digger: EARTH.soil, sneaky: CANDY.blueberry, hopper: CANDY.lime, beetle: CANDY.blueberry, king: CANDY.berryRed,
+};
+/** How each place looks: two tile colours (a checker), and the edge. */
+const THEMES = {
+  grass: [EARTH.grass, mix(EARTH.grass, EARTH.grassLight, 0.45), shade(EARTH.grass, 0.25)],
+  blanket: [mix(CANDY.cherry, '#ffffff', 0.25), CANDY.cream, CANDY.berryRed],
+  kitchen: [CANDY.cream, mix(CANDY.sky, '#ffffff', 0.45), shade(CANDY.sky, 0.3)],
+  belt: [CANDY.cream, mix(CANDY.mint, '#ffffff', 0.5), shade(CANDY.mint, 0.3)],
+  sand: [CANDY.peanut, mix(CANDY.peanut, CANDY.vanilla, 0.5), CANDY.caramel],
+  snow: ['#ffffff', mix(CANDY.sky, '#ffffff', 0.75), mix(CANDY.sky, '#ffffff', 0.3)],
+  rain: [shade(EARTH.grass, 0.12), mix(EARTH.grass, CANDY.sky, 0.2), shade(EARTH.grass, 0.35)],
+  night: [shade(EARTH.grass, 0.1), mix(EARTH.grass, EARTH.grassLight, 0.3), shade(EARTH.grass, 0.35)],
+};
 const CANDY_COLORS = [CANDY.cherry, CANDY.lime, CANDY.lemon, CANDY.grape, CANDY.tangerine, CANDY.sky];
 
 /**
@@ -27,7 +41,9 @@ export function drawAnt(ctx, x, y, a, r, kind, t, opts = {}) {
   const fly = R.ANTS[kind]?.fly;
   shadow(ctx, x + 2 * k, y + (fly ? 14 : 4) * k, (fly ? 11 : 16) * k, (fly ? 5 : 8) * k, fly ? 0.15 : 0.22);
   if (fly) y -= 16 * k + Math.sin(t * 7) * 2 * k;
+  if (kind === 'hopper') y -= Math.abs(Math.sin(t * 7)) * 9 * k;
   ctx.save();
+  if (kind === 'sneaky') ctx.globalAlpha *= 0.55;
   ctx.translate(x, y);
   ctx.rotate(a);
   ctx.scale(k, k);
@@ -100,7 +116,35 @@ export function drawAnt(ctx, x, y, a, r, kind, t, opts = {}) {
     ctx.strokeStyle = CANDY.berryRed; ctx.lineWidth = 1.6;
     for (const side of [-1, 1]) { ctx.beginPath(); ctx.moveTo(13.5, side * 2); ctx.quadraticCurveTo(17.5, side * (3 + open), 16, side * (0.5 + open * 0.3)); ctx.stroke(); }
   }
-  if (kind === 'queen') {
+  if (kind === 'beetle') {
+    // A round shiny candy shell over its back.
+    oval(ctx, -5, 0, 13, 10, CANDY.blueberry, { line: 1.4 });
+    ctx.strokeStyle = shade(CANDY.blueberry, 0.4); ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.moveTo(-17, 0); ctx.lineTo(7, 0); ctx.stroke();
+    for (const [sx, sy] of [[-9, -5], [-2, 4], [-12, 4]]) ball(ctx, sx, sy, 1.6, CANDY.lemon, { glossy: false, line: 0.5 });
+  }
+  if (kind === 'digger') {
+    // A little candy-cane spade on its back, and muddy feet.
+    ctx.strokeStyle = CANDY.cherry; ctx.lineWidth = 2; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(-16, -6); ctx.lineTo(-4, 4); ctx.stroke();
+    ctx.fillStyle = EARTH.stone;
+    ctx.beginPath(); ctx.ellipse(-17, -7, 3.2, 2.2, 0.7, 0, TAU); ctx.fill(); outline(ctx, EARTH.stone, 0.8);
+  }
+  if (kind === 'sneaky') {
+    // A little mask over its eyes.
+    ctx.fillStyle = rgba(CANDY.licorice, 0.85);
+    ctx.beginPath(); ctx.ellipse(9.5, 0, 3, 6.8, 0, 0, TAU); ctx.fill();
+  }
+  if (kind === 'leaf' && (opts.shield ?? 3) > 0) {
+    // A big green leaf held up like an umbrella (smaller as it gets hit).
+    const L = 8 + (opts.shield ?? 3) * 3;
+    ctx.save(); ctx.rotate(-0.4);
+    ctx.beginPath(); ctx.moveTo(-L * 0.9, 0); ctx.quadraticCurveTo(0, -L * 0.75, L * 0.6, 0); ctx.quadraticCurveTo(0, L * 0.75, -L * 0.9, 0);
+    ctx.fillStyle = EARTH.leaf; ctx.fill(); outline(ctx, EARTH.leaf, 1.1);
+    ctx.strokeStyle = shade(EARTH.leaf, 0.3); ctx.lineWidth = 0.9; ctx.beginPath(); ctx.moveTo(-L * 0.8, 0); ctx.lineTo(L * 0.5, 0); ctx.stroke();
+    ctx.restore();
+  }
+  if (kind === 'queen' || kind === 'king') {
     // A little gold crown on her head.
     ctx.save();
     ctx.translate(8.5, 0);
@@ -238,10 +282,11 @@ export function createScene() {
         case 'shoot': recoil[`${e.x},${e.y}`] = 0.3; break;
         case 'pop': {
           const c = ANT_COLOR[e.kind];
-          confetti(e.x, e.y, e.kind === 'queen' ? 40 : 12, [c, shade(c, -0.3), ...SPRINKLES.slice(0, 4)], e.kind === 'queen' ? 220 : 120);
+          const big = e.kind === 'queen' || e.kind === 'king';
+          confetti(e.x, e.y, big ? 40 : 12, [c, shade(c, -0.3), ...SPRINKLES.slice(0, 4)], big ? 220 : 120);
           fx.push({ kind: 'ring', x: e.x, y: e.y, life: 0, max: 0.3, color: '#ffffff', r: 18 });
           text(e.x, e.y - 14, `+${e.sugar}`, CANDY.cream, 16);
-          if (e.kind === 'queen') shake = 0.4;
+          if (big) shake = 0.4;
           break;
         }
         case 'saved': text(e.x, e.y - 30, 'Saved!', CANDY.lime, 18); break;
@@ -269,6 +314,13 @@ export function createScene() {
           for (const h of [e.a, e.b]) { confetti(h.x, h.y, 16, [EARTH.soil, EARTH.soilLight, EARTH.soilDark], 140); fx.push({ kind: 'ring', x: h.x, y: h.y, life: 0, max: 0.5, color: EARTH.soilLight, r: 30 }); }
           text((e.a.x + e.b.x) / 2, (e.a.y + e.b.y) / 2 - 20, 'A tunnel!', CANDY.cream, 22);
           shake = 0.3;
+          break;
+        case 'leaf': confetti(e.x, e.y, 6, [EARTH.leaf, EARTH.leafDark, CANDY.lime], 90); if (!e.left) text(e.x, e.y - 30, 'No more leaf!', CANDY.lime, 16); break;
+        case 'rain': text(e.x ?? 448, e.y ?? 40, 'Whoosh! Rain!', CANDY.sky, 22); break;
+        case 'swap':
+          confetti(e.x, e.y, 30, SPRINKLES, 200);
+          text(e.x, e.y - 50, 'Switcheroo!', CANDY.cream, 24);
+          shake = 0.4;
           break;
         case 'win': for (let i = 0; i < 8; i++) confetti(80 + i * 100, 120 + (i % 3) * 120, 16, SPRINKLES, 200); break;
         default: break;
@@ -323,7 +375,8 @@ export function createScene() {
       }
       // Anthill and basket.
       (s.hills ?? [s.hill]).forEach((h, i) => anthill(ctx, h.x, h.y, t, s, i === 0));
-      basket(ctx, s.basket.x, s.basket.y, s.candies, t);
+      const bs = s.baskets ?? [s.basket];
+      bs.forEach((b, i) => basket(ctx, b.x, b.y, Math.floor(s.candies / bs.length) + (i < s.candies % bs.length ? 1 : 0), t));
       // Towers and ants, back to front.
       const things = [
         ...s.towers.map((tw) => ({ y: tw.y, draw: () => drawTower(ctx, tw.kind, tw.x, tw.y, R.TILE, t, { level: tw.level, aim: tw.aim, recoil: recoil[`${tw.x},${tw.y}`] ?? 0, chewed: tw.chewer ? Math.max(0.05, tw.chewed ?? 0) : 0 }) })),
@@ -334,7 +387,7 @@ export function createScene() {
           return { y: p.y, draw: () => {
             const r = R.ANTS[a.kind].r;
             const wob = Math.sin(t * 9 + a.wob * 6) * 1.2;
-            drawAnt(ctx, p.x + (a.dir > 0 ? -1 : 1) * p.dy * wob, p.y + (a.dir > 0 ? 1 : -1) * p.dx * wob, ang, r, a.kind, a.chew ? t : t + a.wob * 3, { carry: a.carry, hit: a.hit / 0.15, id: a.id, chew: !!a.chew });
+            drawAnt(ctx, p.x + (a.dir > 0 ? -1 : 1) * p.dy * wob, p.y + (a.dir > 0 ? 1 : -1) * p.dx * wob, ang, r, a.kind, a.chew ? t : t + a.wob * 3, { carry: a.carry, hit: a.hit / 0.15, id: a.id, chew: !!a.chew, shield: a.shield });
             if (a.slow < 1) { ctx.fillStyle = rgba(CANDY.caramel, 0.6); ctx.beginPath(); ctx.ellipse(p.x, p.y + r * 0.6, r * 1.1, r * 0.4, 0, 0, TAU); ctx.fill(); }
             if (a.hp < a.max) hpBar(ctx, p.x, p.y - r - 12 - (R.ANTS[a.kind].fly ? 16 * r / 11 : 0), r * 2.2, a.hp / a.max);
           } };
@@ -357,6 +410,7 @@ export function createScene() {
           ctx.restore();
         }
       }
+      weather(ctx, s, t);
       // Where a new tower would go.
       if (this.picked && this.hover && s.phase !== 'won' && s.phase !== 'lost') ghost(ctx, s, this.picked, this.hover.c, this.hover.r, t);
       for (const p of fx) drawFx(ctx, p);
@@ -367,11 +421,15 @@ export function createScene() {
 
 function board(ctx, s, t) {
   const T = R.TILE;
-  // Soft checker of grass tiles.
+  const theme = s.level.theme ?? 'grass';
+  const [ca, cb, edge] = THEMES[theme] ?? THEMES.grass;
+  const grassy = theme === 'grass' || theme === 'rain' || theme === 'night';
+  // Soft checker of tiles (grass, a picnic blanket, kitchen tiles, sand, snow).
   for (let c = 0; c < s.cols; c++) {
     for (let r = 0; r < s.rows; r++) {
-      ctx.fillStyle = (c + r) % 2 ? EARTH.grass : mix(EARTH.grass, EARTH.grassLight, 0.45);
+      ctx.fillStyle = (c + r) % 2 ? ca : cb;
       ctx.fillRect(c * T, r * T, T, T);
+      if (!grassy) { if (!s.path.keys.has(`${c},${r}`)) themeBit(ctx, theme, c, r, T); continue; }
       // A few tufts and flowers for life.
       if (hash(c, r, 1) < 0.35 && !s.path.keys.has(`${c},${r}`)) {
         const x = c * T + 10 + hash(c, r, 2) * (T - 20), y = r * T + 10 + hash(c, r, 3) * (T - 20);
@@ -385,8 +443,17 @@ function board(ctx, s, t) {
       }
     }
   }
+  // One Side Only: the other side is fenced off.
+  if (s.level.zone) {
+    for (let c = 0; c < s.cols; c++) for (let r = 0; r < s.rows; r++) {
+      if (R.inZone(s, c, r) || s.path.keys.has(`${c},${r}`)) continue;
+      ctx.fillStyle = rgba(CANDY.licorice, 0.18); ctx.fillRect(c * T, r * T, T, T);
+      ctx.strokeStyle = rgba(CANDY.cream, 0.5); ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(c * T + 14, r * T + 14); ctx.lineTo(c * T + T - 14, r * T + T - 14); ctx.moveTo(c * T + T - 14, r * T + 14); ctx.lineTo(c * T + 14, r * T + T - 14); ctx.stroke();
+    }
+  }
   // A soft frame.
-  ctx.strokeStyle = shade(EARTH.grass, 0.25); ctx.lineWidth = 3;
+  ctx.strokeStyle = edge; ctx.lineWidth = 3;
   ctx.strokeRect(1.5, 1.5, s.W - 3, s.H - 3);
   // The cookie-crumb path.
   // (Every route: all the edges first, then all the fills, so forks join up.)
@@ -406,6 +473,14 @@ function board(ctx, s, t) {
       ctx.fillStyle = j ? rgba(CANDY.chocolate, 0.55) : rgba(CANDY.cream, 0.7);
       ctx.beginPath(); ctx.arc(x, y, j ? 2 : 1.5, 0, TAU); ctx.fill();
     }
+  }
+  // Conveyor Belt: grey stripes rolling along towards the basket.
+  if (theme === 'belt') {
+    ctx.save();
+    line(); ctx.strokeStyle = rgba(EARTH.stone, 0.85); ctx.lineWidth = T * 0.62; ctx.stroke();
+    ctx.setLineDash([6, 14]); ctx.lineDashOffset = -t * 40;
+    line(); ctx.strokeStyle = rgba(CANDY.licorice, 0.35); ctx.lineWidth = T * 0.5; ctx.stroke();
+    ctx.restore();
   }
   // Little arrows showing the way (out to the basket).
   ctx.fillStyle = rgba(CANDY.chocolate, 0.25);
@@ -438,6 +513,54 @@ function board(ctx, s, t) {
   }
   // Candy rocks: nothing can be built on them.
   for (const [c, r] of s.rockList ?? []) drawRock(ctx, (c + 0.5) * T, (r + 0.5) * T, T, c * 31 + r * 17, t);
+}
+
+/** A little something on a tile, for each place. */
+function themeBit(ctx, theme, c, r, T) {
+  const h = hash(c, r, 11);
+  const x = c * T + 12 + hash(c, r, 12) * (T - 24), y = r * T + 12 + hash(c, r, 13) * (T - 24);
+  if (theme === 'blanket') {
+    // checks on the cloth
+    ctx.fillStyle = rgba(CANDY.berryRed, 0.12); ctx.fillRect(c * T + T * 0.45, r * T, T * 0.1, T); ctx.fillRect(c * T, r * T + T * 0.45, T, T * 0.1);
+    if (h < 0.12) for (let i = 0; i < 3; i++) ball(ctx, x + i * 4, y + (i % 2) * 3, 2.2, CANDY.cookie, { glossy: false, line: 0.5 });
+  } else if (theme === 'kitchen' || theme === 'belt') {
+    ctx.strokeStyle = rgba(CANDY.sky, 0.35); ctx.lineWidth = 1; ctx.strokeRect(c * T + 1, r * T + 1, T - 2, T - 2);
+    if (h < 0.08) sprinkle(ctx, x, y, 7, h * 40, SPRINKLES[Math.floor(h * 60) % 5]);
+  } else if (theme === 'sand') {
+    if (h < 0.3) { ctx.fillStyle = rgba(CANDY.caramel, 0.35); ctx.beginPath(); ctx.arc(x, y, 1.6, 0, TAU); ctx.arc(x + 5, y + 3, 1.2, 0, TAU); ctx.fill(); }
+    else if (h < 0.36) { ctx.beginPath(); ctx.ellipse(x, y, 5, 3.5, 0, Math.PI, 0); ctx.fillStyle = CANDY.bubblegum; ctx.fill(); outline(ctx, CANDY.bubblegum, 0.8); }
+  } else if (theme === 'snow') {
+    if (h < 0.25) { ctx.fillStyle = rgba(CANDY.sky, 0.35); ctx.beginPath(); ctx.ellipse(x, y, 7, 3, 0, 0, TAU); ctx.fill(); }
+  }
+}
+
+/** Night (dark, with each tower's light) and rain, over the board. */
+function weather(ctx, s, t) {
+  if (R.isNight(s)) {
+    ctx.save();
+    ctx.fillStyle = rgba(CANDY.blackberry, 0.42);
+    ctx.fillRect(0, 0, s.W, s.H);
+    ctx.globalCompositeOperation = 'lighter';
+    for (const tw of s.towers) {
+      const r = R.towerStats(tw.kind, tw.level).range * R.NIGHT_RANGE;
+      const g = ctx.createRadialGradient(tw.x, tw.y, 0, tw.x, tw.y, r);
+      g.addColorStop(0, rgba(CANDY.lemon, 0.22)); g.addColorStop(1, rgba(CANDY.lemon, 0));
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(tw.x, tw.y, r, 0, TAU); ctx.fill();
+    }
+    ctx.restore();
+    // stars and a moon in the corner
+    ball(ctx, s.W - 40, 36, 16, CANDY.vanilla, { line: 1 });
+    for (let i = 0; i < 12; i++) sparkle(ctx, hash(i, 1, 5) * s.W, hash(i, 2, 5) * s.H * 0.4, 3, t * 2 + i, '#ffffff');
+  }
+  if (s.level.rain || s.level.theme === 'rain') {
+    ctx.save();
+    ctx.strokeStyle = rgba(CANDY.sky, 0.5); ctx.lineWidth = 1.5; ctx.lineCap = 'round';
+    for (let i = 0; i < 60; i++) {
+      const x = (hash(i, 3, 3) * s.W + t * 60) % s.W, y = (hash(i, 4, 4) * s.H + t * 380) % s.H;
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - 3, y + 12); ctx.stroke();
+    }
+    ctx.restore();
+  }
 }
 
 const ROCK_CANDY = [CANDY.bubblegum, CANDY.sky, CANDY.mint, CANDY.grape, CANDY.lemon];

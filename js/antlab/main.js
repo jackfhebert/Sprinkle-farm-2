@@ -103,7 +103,7 @@ function start(i = level) {
   $('end').hidden = true;
   closePop();
   hud();
-  status('Pick a tower and tap the grass to build', 4000);
+  status(round.level.noBuild ? 'Tap a tower to upgrade it' : 'Pick a tower and tap the grass to build', 4000);
 }
 
 const BLURBS = [
@@ -121,7 +121,52 @@ const BLURBS = [
   'Flying ants skip the path!',
   'Jelly ants split in two!',
   'Everything goes wrong at once!',
+  'A picnic on a big blanket.',
+  'Across the kitchen floor.',
+  'Slow in the sand. Tough ants!',
+  'Slippy snow: speedy ants!',
+  'Rain washes the ants back!',
+  'A conveyor belt carries them in!',
+  'Lots and lots of tiny ants.',
+  'Leaf ants hide behind leaves!',
+  'Digger ants pop under the ground!',
+  'Sneaky ants! Towers see them up close.',
+  'Hopper ants jump over caramel!',
+  'Big candy beetles. Lollipops bounce off!',
+  'A parade of all the new ants.',
+  'Fire ants and leaf ants!',
+  'Two baskets to guard!',
+  'Build on one side only!',
+  'Night waves: towers can\'t see far!',
+  'Ants with candy run fast!',
+  'The anthill and basket swap!',
+  'Rain and night together.',
+  'Two tunnels this time!',
+  'Three ways and tunnels!',
+  'No building! Upgrade the towers.',
+  'Not much sugar, but rich ants.',
+  'Only lollipops!',
+  'No lollipops at all!',
+  'Only lollipops and fans!',
+  'Two anthills, two baskets.',
+  'New anthills keep popping up!',
+  'Four ways to the basket!',
+  'So many Queens!',
+  'Fire ants at night!',
+  'Swap, and a sugar rush!',
+  'Every kind of ant!',
+  'The Giant Ant!',
+  'The biggest picnic of all!',
 ];
+const NEW_ANT_TIPS = {
+  tiny: 'Tiny ants! So many, so fast. Fizzers splash lots at once!',
+  leaf: 'Leaf ants! 🍃 Their leaf takes the first few hits.',
+  digger: 'Digger ants pop under the ground now and then. Catch them when they pop up!',
+  sneaky: 'Sneaky ants! 🥷 Towers only see them up close.',
+  hopper: 'Hopper ants jump right over caramel!',
+  beetle: 'Candy beetles! Lollipops bounce off their shells. Try fizzers!',
+  king: 'The Giant Ant! 👑 Pop it before it gets the candy!',
+};
 function showLevels() {
   paused = playing && !endAt && $('end').hidden;
   if (embedded) {
@@ -214,6 +259,7 @@ function hud() {
   for (const b of $('towers').children) {
     b.classList.toggle('on', scene.picked === b.dataset.kind);
     b.classList.toggle('poor', s.sugar < R.TOWERS[b.dataset.kind].cost);
+    b.hidden = !R.towerKinds(s).includes(b.dataset.kind);
   }
   if (scene.selected) placePop();
 }
@@ -269,6 +315,10 @@ function handle(e) {
   if (e.type === 'newHill') status('Uh oh! A new anthill popped up! Towers in the way were sold back', 4200);
   if (e.type === 'eaten') status(`A fire ant ate your ${R.TOWERS[e.kind].name}!`, 2000);
   if (e.type === 'chomp') status(`A fire ant nibbled your ${R.TOWERS[e.kind].name} down a level!`, 2000);
+  if (e.type === 'spawn' && NEW_ANT_TIPS[e.kind] && !seen[e.kind]) { seen[e.kind] = true; status(NEW_ANT_TIPS[e.kind], 3600); }
+  if (e.type === 'rain' && !seen.rain) { seen.rain = true; status('Whoosh! Rain washes the ants back! 🌧️', 2600); }
+  if (e.type === 'swap') status('Switcheroo! The anthill and the basket swapped places!', 4000);
+  if (e.type === 'wave' && R.isNight(round)) status('Night time! 🌙 Towers can\'t see as far', 2400);
   if (e.type === 'dig') status('The ants dug a tunnel! They can\'t be hit underground. Guard the far hole!', 4000);
   if (e.type === 'win' || e.type === 'lose') finish(e);
 }
@@ -326,6 +376,10 @@ canvas.addEventListener('pointerdown', (e) => {
     if (round.sugar < R.TOWERS[kind].cost) scene.picked = null;
   } else if (round.path.keys.has(`${c},${r}`)) {
     status('Not on the path! Build on the grass beside it', 1800);
+  } else if (round.level.noBuild) {
+    status('No building here! Tap a tower to upgrade it', 2000);
+  } else if (!R.inZone(round, c, r)) {
+    status('Build on the bright side only!', 1800);
   } else if (R.isRock(round, c, r)) {
     status('A rock is in the way! Build somewhere else', 1800);
   } else if (round.sugar < R.TOWERS[kind].cost) {
@@ -339,7 +393,7 @@ $('fastBtn').onclick = () => { fast = !fast; $('fastBtn').classList.toggle('on',
 
 window.addEventListener('keydown', (e) => {
   if (!playing || !$('intro').hidden) return;
-  if (e.key >= '1' && e.key <= '4') pick(R.TOWER_KINDS[Number(e.key) - 1]);
+  if (e.key >= '1' && e.key <= '4' && R.towerKinds(round).includes(R.TOWER_KINDS[Number(e.key) - 1])) pick(R.TOWER_KINDS[Number(e.key) - 1]);
   else if (e.key === ' ' || e.key === 'Enter') $('waveBtn').click();
   else if (e.key === 'f') $('fastBtn').click();
   else if (e.key === 'u' && scene.selected) $('upBtn').click();
