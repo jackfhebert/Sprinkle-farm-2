@@ -245,13 +245,15 @@ Live at **https://jackfhebert.github.io/Sprinkle-farm-2/**, published from
   rocks, over bowler hats and green apples), Boogie Grid (black lines and
   red, yellow and blue blocks; the floor's blocks come and go on the beat)
   and The Gallery (all four in a row, through golden frames). Then five
-  more, back outside, that bend the runner itself: Snack Attack (the
-  gumdrops are snacks: run into them for +3), Flip Side (no jumping: a tap
-  flips gravity and the dino runs upside down on a candy ceiling), Rewind
-  Run (a bump sends time back two seconds instead of costing a heart; the
-  same thing twice lets you through), Hands Full (carrying its egg, the
-  dino can't jump: a tap pops the nearest thing coming up) and Mixed-Up
-  Day (all four, one after another).
+  more, back outside, where the track stops going politely left to right:
+  Down the Hole (holes too big to jump drop the dino into glowing candy
+  caves; duck the candy drips; a spring mushroom pops it back out), Flip
+  Side (no jumping: a tap flips gravity and the dino runs upside down on a
+  candy ceiling), Round the Bend (the track turns corners: up the screen,
+  upside down along the top, down, and round: one giant loop), Rewind Run
+  (a bump sends time back two seconds instead of costing a heart; the same
+  thing twice lets you through) and The Long Way Home (caves, bends, and a
+  wall where it turns right round and runs home the other way).
   On the farm, the Dino Egg disaster asks "Race it?". Yes hatches the
   egg and opens Dino Dash over the farm, which waits, at that farm's next
   level; "Not now" leaves the disaster as usual. Reaching the flag pays

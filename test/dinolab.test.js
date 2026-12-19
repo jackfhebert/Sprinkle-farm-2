@@ -377,7 +377,7 @@ test('the gallery: four rooms in a row, each its own painting', () => {
   for (const f of s.land) if (f.beat) assert.equal(D.artAt(L, f.x0), 'beat');
 });
 
-// ---- The last five: the runner's own rules go wobbly ------------------------------------------
+// ---- The last five: the track goes all over the place ------------------------------------------
 
 /** Step with nobody playing until `until(s)` (or a while). */
 const idle = (s, until, secs = 30) => {
@@ -385,44 +385,6 @@ const idle = (s, until, secs = 30) => {
   for (let n = 0; n < secs * 60 && s.phase === 'run' && !until(s, ev); n++) { D.step(s, 1 / 60); ev.push(...D.takeEvents(s)); }
   return ev;
 };
-
-test('the last five levels each bend one rule (and the mix has all four)', () => {
-  assert.deepEqual(D.LEVELS.slice(15, 19).map((L) => L.mode), ['eat', 'flip', 'rewind', 'pop']);
-  const mix = D.LEVELS[P('Mixed-Up Day')];
-  assert.deepEqual(mix.rooms.map((r) => r.mode), ['eat', 'flip', 'rewind', 'pop']);
-  assert.equal(D.modeAt(mix, 100), 'eat');
-  assert.equal(D.modeAt(mix, mix.length - 10), 'pop');
-  for (const L of D.LEVELS.slice(0, 15)) assert.equal(D.modeAt(L, 1000), null);
-  // a clear run-in at the start of each new room
-  const s = laidOut(P('Mixed-Up Day'));
-  for (const start of D.roomStarts(mix)) assert.ok(!s.obstacles.some((o) => o.x > start && o.x < start + 700), `clear after ${start}`);
-  for (const o of s.obstacles) {
-    if (o.ceil) assert.equal(D.modeAt(mix, o.x), 'flip');
-    if (o.snack) assert.equal(D.modeAt(mix, o.x), 'eat');
-    if (o.pop) assert.equal(D.modeAt(mix, o.x), 'pop');
-  }
-});
-
-test('Snack Attack: run into a gumdrop and it is eaten (+3), no heart lost; lollipops still bump', () => {
-  const s = laidOut(P('Snack Attack'));
-  const snack = s.obstacles.find((o) => o.snack && o.kind === 'gumdrop');
-  assert.ok(snack);
-  assert.ok(!s.obstacles.some((o) => o.kind === 'lolly' && o.snack) && !s.obstacles.some((o) => o.kind === 'puddle' && o.snack));
-  s.obstacles = [snack];
-  s.x = snack.x - 200;
-  const got = s.got;
-  const ev = idle(s, () => snack.eaten);
-  assert.ok(ev.some((e) => e.type === 'chomp'));
-  assert.equal(s.got, got + D.EAT_VALUE);
-  assert.equal(s.hearts, D.HEARTS);
-  // a lollipop: still in the way
-  const t = laidOut(P('Snack Attack'));
-  const lolly = t.obstacles.find((o) => o.kind === 'lolly');
-  t.obstacles = [lolly];
-  t.x = lolly.x - 200;
-  idle(t, () => t.bumps > 0);
-  assert.equal(t.hearts, D.HEARTS - 1);
-});
 
 test('Flip Side: a tap flips gravity up to the ceiling and back; things on the ceiling bump you there', () => {
   const s = D.newRound(P('Flip Side'));
@@ -484,28 +446,74 @@ test('Rewind Run: a bump sends time back a couple of seconds instead of costing 
   assert.equal(n.phase, 'won');
 });
 
-test('Hands Full: no jumping; a tap pops the nearest thing coming up (+2), the next tap the one after', () => {
-  const s = laidOut(P('Hands Full'));
-  assert.ok(s.obstacles.every((o) => o.pop));
-  assert.ok(!s.candies.some((c) => c.gold), 'no golden eggs up high: it cannot jump');
-  const [a, b] = s.obstacles;
-  s.x = a.x - 500;
-  D.step(s, 1 / 60);
-  D.takeEvents(s);
-  assert.equal(D.popTarget(s), a);
-  const got = s.got;
-  D.jump(s);
-  assert.ok(D.takeEvents(s).some((e) => e.type === 'pop'));
-  assert.ok(a.popped && !b.popped);
-  assert.equal(s.air, false, 'no jump');
-  assert.equal(s.got, got + D.POP_VALUE);
-  // too far off: nothing to pop yet
-  s.x = b.x - D.POP_RANGE - 200;
-  D.jump(s);
-  assert.ok(D.takeEvents(s).some((e) => e.type === 'nopop'));
-  assert.ok(!b.popped);
-  // run into an unpopped one: a bump
-  s.obstacles = [b];
-  idle(s, () => s.bumps > 0);
-  assert.equal(s.hearts, D.HEARTS - 1);
+test('the last five: caves, Flip Side, the turning track, Rewind Run, and the long way home', () => {
+  assert.deepEqual(D.LEVELS.slice(15).map((L) => L.name), ['Down the Hole', 'Flip Side', 'Round the Bend', 'Rewind Run', 'The Long Way Home']);
+  assert.equal(D.modeAt(D.LEVELS[P('Flip Side')], 100), 'flip');
+  assert.equal(D.modeAt(D.LEVELS[P('Rewind Run')], 100), 'rewind');
+  for (const L of D.LEVELS.slice(0, 15)) { assert.equal(D.modeAt(L, 1000), null); assert.deepEqual(D.turnAt(L, 5000), { a: 0, m: 1 }); }
+  const home = laidOut(P('The Long Way Home'));
+  assert.ok(home.land.some((f) => f.cave), 'caves on the way home too');
+});
+
+test('Down the Hole: a hole too big to jump drops the dino into a cave; duck the drips; a spring pops it out', () => {
+  const s = laidOut(P('Down the Hole'));
+  const f = s.land.find((q) => q.cave);
+  assert.ok(f.roof0 - f.x0 > 1.5 * D.speedAt(s.level, f.x0), 'too wide to jump over');
+  assert.equal(D.groundAt(s, f.x0 + 10), f.h0 - D.CAVE_DEPTH);
+  assert.equal(D.ceilAt(s, f.roof0 + 10), f.h0 - D.ROOF);
+  assert.equal(D.ceilAt(s, f.x0 + 10), null, 'open sky over the hole');
+  assert.equal(D.ceilAt(s, f.roof1 + 10), null, 'and over the shaft');
+  const inside = s.obstacles.filter((o) => o.x > f.x0 && o.x < f.x1);
+  assert.ok(inside.some((o) => o.kind === 'drip') && inside.every((o) => o.base === f.floor));
+  // nobody playing: in it falls, and out the spring sends it, onto the ground past the cave
+  s.obstacles = [];
+  s.x = f.x0 - 300;
+  const ev = idle(s, () => s.x > f.x1 + 200 && !s.air);
+  assert.ok(ev.some((e) => e.type === 'hole'));
+  assert.ok(ev.some((e) => e.type === 'spring'));
+  assert.equal(s.h, D.groundAt(s, s.x));
+  assert.equal(s.hearts, D.HEARTS);
+  // a double jump inside bonks softly on the roof
+  const t = laidOut(P('Down the Hole'));
+  const g = t.land.find((q) => q.cave);
+  t.obstacles = [];
+  t.x = g.roof0 + 100; t.h = g.floor; t.air = false;
+  D.step(t, 1 / 60);
+  D.jump(t);
+  let top = -Infinity;
+  for (let n = 0; n < 30; n++) { if (n === 15) D.jump(t); D.step(t, 1 / 60); top = Math.max(top, t.h + D.DINO.tall); }
+  assert.ok(top <= g.h0 - D.ROOF + 1e-6, 'never through the roof');
+  // a drip: ducking gets under it
+  const u = laidOut(P('Down the Hole'));
+  const c = u.land.find((q) => q.cave);
+  const drip = u.obstacles.find((o) => o.kind === 'drip');
+  u.obstacles = [drip];
+  u.x = drip.x - 300; u.h = c.floor; u.air = false;
+  D.setDuck(u, true);
+  idle(u, () => u.x > drip.x + drip.w + 30);
+  assert.equal(u.bumps, 0);
+});
+
+test('Round the Bend: the track turns a corner, up the screen, along the top, down and round again', () => {
+  const L = D.LEVELS[P('Round the Bend')];
+  assert.deepEqual(D.turnAt(L, 100), { a: 0, m: 1 });
+  assert.equal(D.turnAt(L, L.turns[0].at + D.TURN_LEN).a, -90);
+  assert.equal(D.turnAt(L, L.turns[1].at + D.TURN_LEN).a, -180);
+  assert.equal(D.turnAt(L, L.length - 10).a, -360, 'one whole loop');
+  const mid = D.turnAt(L, L.turns[0].at + D.TURN_LEN / 2).a;
+  assert.ok(mid < -30 && mid > -60, 'smoothly');
+  // a clear run round each corner
+  const s = laidOut(P('Round the Bend'));
+  for (const q of L.turns) assert.ok(!s.obstacles.some((o) => o.x > q.at - 250 && o.x < q.at + D.TURN_LEN + 150), `clear at ${q.at}`);
+  const ev = play(D.newRound(P('Round the Bend')));
+  assert.equal(ev.filter((e) => e.type === 'turn').length, L.turns.length);
+});
+
+test('The Long Way Home: a wall where it turns right round, and runs home the other way', () => {
+  const L = D.LEVELS[P('The Long Way Home')];
+  const back = L.turns.find((q) => q.back);
+  assert.equal(D.turnAt(L, back.at - 10).m, 1);
+  assert.equal(D.turnAt(L, back.at + D.TURN_LEN).m, -1);
+  assert.ok(Math.abs(D.turnAt(L, back.at + D.TURN_LEN / 2).m) < 0.05);
+  assert.equal(D.turnAt(L, L.length).m, -1, 'it gets home running the other way');
 });
