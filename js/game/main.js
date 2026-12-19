@@ -22,7 +22,7 @@ import { drawMouse, drawKitten, drawCheese } from '../mazelab/scene.js';
 import { drawKettle, drawPipe, drawFrozen } from '../pipelab/scene.js';
 import { drawDragon } from '../dragonlab/scene.js';
 import { drawMachine, drawGumball, drawMallet, GUM } from '../towerlab/scene.js';
-import { drawGlider, drawTwister, drawCrop } from '../glidelab/scene.js';
+import { drawGlider, drawTwister, drawCrop as drawGlideCrop } from '../glidelab/scene.js';
 import { drawGummyMonster, drawFood } from '../snacklab/scene.js';
 import { drawRocket, drawMallow } from '../toastlab/scene.js';
 import { drawJellyBunny } from '../lulllab/scene.js';
@@ -1677,7 +1677,7 @@ function showGlideOffer(island) {
   if (art) {
     art.clearRect(0, 0, 168, 120);
     drawTwister(art, (x) => 104 + (x - 8) * 14, (y) => 118 + (y - 9) * 12, 8, 14, 0, { top: 1 });
-    drawCrop(art, 46, 30, 11, 'berry', 0);
+    drawGlideCrop(art, 46, 30, 11, 'berry', 0);
     drawGlider(art, 50, 66, -0.35, 30, { t: 0 });
   }
   let nudges = 0;
