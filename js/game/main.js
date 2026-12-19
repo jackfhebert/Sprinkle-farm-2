@@ -40,7 +40,7 @@ import { APP_VERSION } from '../version.js';
 import { saveKeyFor } from './players.js';
 import { track, countDevice } from '../analytics.js';
 import { choosePlayer, candyIcon } from './picker.js';
-import { hasStrikes, hasFactory, layoutFor } from './strikefarm.js';
+import { hasFactory, layoutFor } from './strikefarm.js';
 import { createFactoryPanel } from './factoryui.js';
 
 const $ = (id) => document.getElementById(id);
@@ -74,14 +74,9 @@ const loaded = Save.load(localStorage, saveKey);
 /** A brand-new farm: helper strikes (the Big Table) are part of it from the start. */
 const freshGame = () => ({ ...G.newGame(), strikes: G.newStrikes(true, true) });
 let game = loaded ?? freshGame();
-// Helper strikes: on for farms begun from 0.13.0 on, and for one farmer's
-// older farm (see strikefarm.js). Other farms already in progress stay as they were.
-{
-  const on = game.strikes?.byDefault === true || hasStrikes(player.name);
-  const st = { ...(game.strikes ?? G.newStrikes()), on };
-  game = on ? { ...game, strikes: st }
-    : { ...game, strikes: { ...st, crew: null }, helpers: game.helpers.map((h) => (h.striking ? { ...h, striking: false } : h)) };
-}
+// Helper strikes (the Big Table): on for every farm, old saves too. When
+// helpers stop work the farm invites you to talk; "Not now" sends them back.
+game = { ...game, strikes: { ...(game.strikes ?? G.newStrikes()), on: true, byDefault: true } };
 // The Candy Factory: one farmer's (see strikefarm.js).
 game = { ...game, factory: { ...game.factory, on: hasFactory(player.name) } };
 let W = 800, H = 600;
@@ -2182,14 +2177,15 @@ $('crawlNo').onclick = () => answerCrawl(false);
 
 // ---- Helper strikes (the Big Table) ---------------------------------------------------
 // On a strike farm, a crew of helpers sometimes stops work. A card offers the
-// Big Table (strike-lab) over the farm; "Later" leaves a badge to come back.
+// Big Table (strike-lab) over the farm: an invitation. "Not now" sends the
+// helpers back to work with a fair raise; if another card is up, a badge waits.
 
 let strikeOpen = false;
 
 function showStrike() {
   const n = G.striking(game).length;
   if (!$('roundupOffer').hidden || !$('lightsOffer').hidden || !$('cannonsOffer').hidden || !$('invadersOffer').hidden || !$('antsOffer').hidden || !$('rescueOffer').hidden || !$('dashOffer').hidden || !$('gumOffer').hidden || !$('chocOffer').hidden || !$('crawlOffer').hidden || !$('bounceOffer').hidden || !$('blocksOffer').hidden || !$('crossOffer').hidden || !$('sodaOffer').hidden || !$('mazeOffer').hidden || !$('pipesOffer').hidden || !$('dragonOffer').hidden || !$('towerOffer').hidden || !$('whackOffer').hidden || !$('songOffer').hidden || !$('lullOffer').hidden || !$('toastOffer').hidden || !$('snackOffer').hidden || !$('glideOffer').hidden || !$('cloudOffer').hidden || !$('pinballOffer').hidden || strikeOpen || roundupOpen || lightsOpen || cannonsOpen || invadersOpen || antsOpen || rescueOpen || dashOpen || gumOpen || chocOpen || crawlOpen || bounceOpen || blocksOpen || crossOpen || sodaOpen || mazeOpen || pipesOpen || dragonOpen || towerOpen || whackOpen || songOpen || lullOpen || toastOpen || snackOpen || glideOpen || cloudOpen || pinballOpen) return; // the badge will do
-  $('strikeSub').textContent = `${n} helpers put down their tools. They want to talk!`;
+  $('strikeSub').textContent = `${n} helpers stopped work. Come and make a deal at the Big Table?`;
   $('strikeOffer').hidden = false;
   const art = $('strikeArt').getContext('2d');
   if (art) {
@@ -2219,11 +2215,10 @@ function closeFrame() {
   rFrame.src = 'about:blank';
 }
 $('strikeYes').onclick = openTable;
-$('strikeNo').onclick = () => { $('strikeOffer').hidden = true; renderHud(); };
-// The badge brings the card back: talk now, skip, or later again.
+// The badge brings the invitation back.
 $('strikeAlert').onclick = () => { showStrike(); renderHud(); };
-// Skip the talking: a fair raise, and everyone back to work at normal speed.
-$('strikeSkip').onclick = () => {
+// Not now: a fair raise, and everyone back to work at normal speed.
+$('strikeNo').onclick = () => {
   $('strikeOffer').hidden = true;
   if (G.striking(game).length) set(G.skipStrike(game));
   renderHud();

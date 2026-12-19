@@ -204,7 +204,7 @@ export function newGame() {
     crawl: newCrawl(), // Caterpillar Crawl (a snake game), offered by the Hungry Caterpillars (see "Caterpillar Crawl" below)
     choc: newChoc(), // Choc Drop (catch the chocolate), offered by the Chocolate Flood (see "Choc Drop" below)
     rescue: newRescue(), // Robot Rescue (card programming), offered by the Gingerbread Robot (see "Robot Rescue" below)
-    strikes: newStrikes(), // helper strikes, for some farmers (see "Helper strikes" below)
+    strikes: newStrikes(), // helper strikes (see "Helper strikes" below)
     disasters: newDisasters(), // the Disasters menu (see disasters.js)
     pets: 0,           // baby dinos caught after a Dino Egg (they follow the farmer)
     moflins: [],       // fluffy moflins wandering the farm (see moflins.js)
@@ -916,7 +916,7 @@ export function tick(s, now, rng = Math.random) {
 }
 
 // ---- Helper strikes (the Big Table) ----------------------------------------------
-// Only on farms where strikes are switched on (the page decides, by name).
+// Only on farms where strikes are switched on (the page turns them on for every farm).
 // With STRIKE_CREW or more helpers, every so often a crew of them goes on
 // strike: they stop working until the player sits down at the Big Table
 // (strike-lab) with them. The deal sets each one's pace (how hard they work),
