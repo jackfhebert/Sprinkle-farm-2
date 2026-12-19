@@ -16,13 +16,13 @@ function play(s, { greedy = true, secs = 120, stopAt = Infinity } = {}) {
   return ev;
 }
 
-test('every level can be run clean, with 3 stars, by a careful player (2 on the last, at top speed)', () => {
+test('every level can be run clean, with 3 stars, by a careful player (2 on the Gallery, at top speed)', () => {
   for (const [i, L] of D.LEVELS.entries()) {
     const s = D.newRound(i);
     const ev = play(s);
     assert.equal(s.phase, 'won', L.name);
     assert.equal(s.bumps, 0, `${L.name}: no bumps`);
-    assert.ok(D.stars(s) >= (i === D.LEVELS.length - 1 ? 2 : 3), L.name);
+    assert.ok(D.stars(s) >= (L.name === 'The Gallery' ? 2 : 3), L.name);
     assert.ok(ev.some((e) => e.type === 'finish'));
     // A good length for a kid: 20 to 45 seconds.
     assert.ok(s.t > 20 && s.t < 45, `${L.name} takes ${s.t.toFixed(1)}s`);
@@ -39,7 +39,7 @@ test('levels bring in each thing in turn', () => {
 
 test('later levels bring rolling gumballs, pairs, bouncing marshmallows and big ponds', () => {
   const kinds = (i) => { const s = D.newRound(i); D.fill(s, D.LEVELS[i].length); return s.obstacles; };
-  assert.equal(D.LEVELS.length, 15);
+  assert.equal(D.LEVELS.length, 20);
   assert.ok(kinds(5).some((o) => o.kind === 'gumball'));
   assert.ok(kinds(6).some((o) => o.pair), 'pairs');
   assert.ok(kinds(7).some((o) => o.kind === 'marsh'));
@@ -238,7 +238,7 @@ test('stars by candy; endless keeps going and scores', () => {
 test('the scene draws cleanly', () => {
   const ctx = fakeCtx();
   const scene = createScene();
-  for (const i of [0, 2, 3, 4, 5, 7, 9, 10, 11, 12, 13, 14, 'endless']) {
+  for (const i of [0, 2, 3, 4, 5, 7, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 'endless']) {
     const s = D.newRound(i);
     for (let n = 0; n < 2800 && s.phase === 'run'; n++) {
       D.autoplay(s); D.step(s, 1 / 60);
@@ -375,4 +375,137 @@ test('the gallery: four rooms in a row, each its own painting', () => {
   const s = laidOut(P('The Gallery'));
   for (const o of s.obstacles) if (o.sky) assert.equal(D.artAt(L, o.x), 'mirror', 'ceiling things only in the mirror room');
   for (const f of s.land) if (f.beat) assert.equal(D.artAt(L, f.x0), 'beat');
+});
+
+// ---- The last five: the runner's own rules go wobbly ------------------------------------------
+
+/** Step with nobody playing until `until(s)` (or a while). */
+const idle = (s, until, secs = 30) => {
+  const ev = [];
+  for (let n = 0; n < secs * 60 && s.phase === 'run' && !until(s, ev); n++) { D.step(s, 1 / 60); ev.push(...D.takeEvents(s)); }
+  return ev;
+};
+
+test('the last five levels each bend one rule (and the mix has all four)', () => {
+  assert.deepEqual(D.LEVELS.slice(15, 19).map((L) => L.mode), ['eat', 'flip', 'rewind', 'pop']);
+  const mix = D.LEVELS[P('Mixed-Up Day')];
+  assert.deepEqual(mix.rooms.map((r) => r.mode), ['eat', 'flip', 'rewind', 'pop']);
+  assert.equal(D.modeAt(mix, 100), 'eat');
+  assert.equal(D.modeAt(mix, mix.length - 10), 'pop');
+  for (const L of D.LEVELS.slice(0, 15)) assert.equal(D.modeAt(L, 1000), null);
+  // a clear run-in at the start of each new room
+  const s = laidOut(P('Mixed-Up Day'));
+  for (const start of D.roomStarts(mix)) assert.ok(!s.obstacles.some((o) => o.x > start && o.x < start + 700), `clear after ${start}`);
+  for (const o of s.obstacles) {
+    if (o.ceil) assert.equal(D.modeAt(mix, o.x), 'flip');
+    if (o.snack) assert.equal(D.modeAt(mix, o.x), 'eat');
+    if (o.pop) assert.equal(D.modeAt(mix, o.x), 'pop');
+  }
+});
+
+test('Snack Attack: run into a gumdrop and it is eaten (+3), no heart lost; lollipops still bump', () => {
+  const s = laidOut(P('Snack Attack'));
+  const snack = s.obstacles.find((o) => o.snack && o.kind === 'gumdrop');
+  assert.ok(snack);
+  assert.ok(!s.obstacles.some((o) => o.kind === 'lolly' && o.snack) && !s.obstacles.some((o) => o.kind === 'puddle' && o.snack));
+  s.obstacles = [snack];
+  s.x = snack.x - 200;
+  const got = s.got;
+  const ev = idle(s, () => snack.eaten);
+  assert.ok(ev.some((e) => e.type === 'chomp'));
+  assert.equal(s.got, got + D.EAT_VALUE);
+  assert.equal(s.hearts, D.HEARTS);
+  // a lollipop: still in the way
+  const t = laidOut(P('Snack Attack'));
+  const lolly = t.obstacles.find((o) => o.kind === 'lolly');
+  t.obstacles = [lolly];
+  t.x = lolly.x - 200;
+  idle(t, () => t.bumps > 0);
+  assert.equal(t.hearts, D.HEARTS - 1);
+});
+
+test('Flip Side: a tap flips gravity up to the ceiling and back; things on the ceiling bump you there', () => {
+  const s = D.newRound(P('Flip Side'));
+  s.obstacles = [];
+  s.x = 600;
+  D.step(s, 1 / 60);
+  assert.ok(D.jump(s));
+  assert.ok(D.takeEvents(s).some((e) => e.type === 'flip'));
+  idle(s, () => !s.air, 2);
+  assert.ok(s.flip && !s.air);
+  assert.equal(s.h, D.CEIL - D.DINO.tall);
+  // no jumping up there, no ducking: a tap flips back down
+  D.setDuck(s, true);
+  assert.equal(D.box(s).y1, D.CEIL);
+  D.setDuck(s, false);
+  D.jump(s);
+  idle(s, () => !s.air, 2);
+  assert.ok(!s.flip && s.h === 0);
+  // a thing hanging from the ceiling: fine on the floor, a bump up there
+  const t = laidOut(P('Flip Side'));
+  const up = t.obstacles.find((o) => o.ceil);
+  assert.ok(up && t.obstacles.some((o) => !o.ceil));
+  t.obstacles = [up];
+  t.x = up.x - 300;
+  idle(t, () => t.x > up.x + up.w + 30);
+  assert.equal(t.bumps, 0);
+  const u = laidOut(P('Flip Side'));
+  const up2 = u.obstacles.find((o) => o.ceil);
+  u.obstacles = [up2];
+  u.x = up2.x - 600;
+  D.jump(u);
+  idle(u, () => u.bumps > 0 || u.x > up2.x + up2.w + 30);
+  assert.equal(u.bumps, 1);
+});
+
+test('Rewind Run: a bump sends time back a couple of seconds instead of costing a heart; the same thing again lets you through', () => {
+  const s = laidOut(P('Rewind Run'));
+  s.land = []; s.bridges = [];
+  s.gh = 0;
+  const o = { kind: 'gumdrop', x: 3000, ...D.KINDS.gumdrop, base: 0, hit: false };
+  s.obstacles = [o];
+  s.candies = s.candies.filter((c) => c.x > o.x - 1600 && c.x < o.x - 200 && c.h < 60);
+  const ev = idle(s, () => s.rewinding);
+  const x = s.x;
+  assert.ok(ev.some((e) => e.type === 'rewind'));
+  assert.equal(s.hearts, D.HEARTS);
+  const ev2 = idle(s, () => !s.rewinding, 3);
+  assert.ok(ev2.some((e) => e.type === 'rewound'));
+  assert.ok(s.x < x - 600, 'back where it was a couple of seconds ago');
+  assert.ok(!s.obstacles[0].hit && s.obstacles[0].x === o.x, 'the gumdrop is back as it was');
+  // run into it again: through you go, still no heart lost
+  const ev3 = idle(s, () => s.x > o.x + o.w + 40);
+  assert.ok(ev3.some((e) => e.type === 'through'));
+  assert.equal(s.hearts, D.HEARTS);
+  assert.equal(s.rewinds, 1);
+  // nobody playing at all still gets to the flag
+  const n = D.newRound(P('Rewind Run'));
+  idle(n, () => false, 200);
+  assert.equal(n.phase, 'won');
+});
+
+test('Hands Full: no jumping; a tap pops the nearest thing coming up (+2), the next tap the one after', () => {
+  const s = laidOut(P('Hands Full'));
+  assert.ok(s.obstacles.every((o) => o.pop));
+  assert.ok(!s.candies.some((c) => c.gold), 'no golden eggs up high: it cannot jump');
+  const [a, b] = s.obstacles;
+  s.x = a.x - 500;
+  D.step(s, 1 / 60);
+  D.takeEvents(s);
+  assert.equal(D.popTarget(s), a);
+  const got = s.got;
+  D.jump(s);
+  assert.ok(D.takeEvents(s).some((e) => e.type === 'pop'));
+  assert.ok(a.popped && !b.popped);
+  assert.equal(s.air, false, 'no jump');
+  assert.equal(s.got, got + D.POP_VALUE);
+  // too far off: nothing to pop yet
+  s.x = b.x - D.POP_RANGE - 200;
+  D.jump(s);
+  assert.ok(D.takeEvents(s).some((e) => e.type === 'nopop'));
+  assert.ok(!b.popped);
+  // run into an unpopped one: a bump
+  s.obstacles = [b];
+  idle(s, () => s.bumps > 0);
+  assert.equal(s.hearts, D.HEARTS - 1);
 });

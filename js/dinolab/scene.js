@@ -3,7 +3,10 @@
 // chocolate puddles and ponds, flying lollipops, rolling gumballs and
 // bouncing marshmallows are in the way; wrapped sweets and
 // golden eggs to grab; a candy-stripe flag at the end. Levels 11-15 are
-// paintings: see paintings.js for their worlds and things.
+// paintings: see paintings.js for their worlds and things. Levels 16-20:
+// snacks get gobbled, Flip Side has a candy ceiling (the dino runs on it
+// upside down), Rewind Run tints the world lilac while time goes back, and
+// Hands Full puts a soft ring round the next thing to pop.
 // Style (PRD §8.0): palette colours only, light from the top-left, darker
 // outlines, soft shadows.
 import * as D from './round.js';
@@ -274,6 +277,11 @@ export function createScene() {
       }
       if (e.type === 'finish') { burst(e.x, e.h + 120, 50, SPRINKLES, 280); text(e.x, e.h + 180, 'Made it!', CANDY.lemon, 30); }
       if (e.type === 'tired') text(e.x, e.h + 120, 'Zzz…', CANDY.cream, 28);
+      if (e.type === 'chomp') { burst(e.cx, e.ch, 12, SPRINKLES, 170); text(e.cx, e.ch + 50, '+3 Yum!', CANDY.lemon, 24); }
+      if (e.type === 'pop') { burst(e.cx, e.ch, 16, SPRINKLES, 220); text(e.cx, e.ch + 50, '+2 Pop!', CANDY.lemon, 24); }
+      if (e.type === 'flip') fx.push({ kind: 'ring', x: e.x, h: e.h + 32, life: 0, max: 0.4 });
+      if (e.type === 'rewind') text(e.x, e.h + 120, 'Whoosh! Back in time', CANDY.cream, 24);
+      if (e.type === 'through') text(e.x, e.h + 110, 'Phew!', CANDY.cream, 22);
     },
     update(dt) {
       blinkT += dt;
@@ -290,7 +298,8 @@ export function createScene() {
       const t = now / 1000;
       // In a painting, its world (in the gallery, the room the dino is in).
       const art = D.artAt(s.level, s.x);
-      const th = art ? { ...THEMES.meadow, ...PAINT_THEMES[art] } : THEMES[s.level.theme] ?? THEMES.meadow;
+      const theme = D.roomAt(s.level, s.x).theme ?? s.level.theme;
+      const th = art ? { ...THEMES.meadow, ...PAINT_THEMES[art] } : THEMES[theme] ?? THEMES.meadow;
       // Big enough to see the dino well, small enough to see what's coming
       // (and room above for a double jump).
       const k = Math.max(0.6, Math.min(1.7, (H - pad.top - pad.bottom - 30) / 300, W / 600));
@@ -344,7 +353,7 @@ export function createScene() {
         }
       };
       ctx.globalAlpha = 0.55; hills(0.1, 10 * k, 140 * k, [th.far, mix(th.far, '#ffffff', 0.3)], 260 * k); ctx.globalAlpha = 1;
-      if (s.level.theme === 'castle') castle(ctx, W * 0.78 - (s.x * 0.04 * k) % (W * 1.6), ground - 40 * k, k, t);
+      if (theme === 'castle') castle(ctx, W * 0.78 - (s.x * 0.04 * k) % (W * 1.6), ground - 40 * k, k, t);
       hills(0.3, 0, 90 * k, th.hills, 200 * k);
       // Cotton candy trees in the middle distance (soft, so the things in
       // the way stand out).
@@ -362,7 +371,7 @@ export function createScene() {
         ctx.beginPath(); ctx.arc(tx - 6 * k, ground - th2 - 12 * k, 8 * k, 0, TAU); ctx.fillStyle = 'rgba(255,255,255,0.55)'; ctx.fill();
       }
       ctx.globalAlpha = 1;
-      if (s.level.theme === 'river') {
+      if (theme === 'river') {
         // A chocolate river runs behind the track.
         ctx.fillStyle = CANDY.chocolate; ctx.fillRect(0, ground - 22 * k, W, 22 * k);
         ctx.strokeStyle = rgba(CANDY.caramel, 0.6); ctx.lineWidth = 2;
@@ -470,12 +479,39 @@ export function createScene() {
         const fxp = X(s.level.length);
         if (fxp < W + 100) { ctx.save(); ctx.translate(fxp, Y(D.groundAt(s, s.level.length) ?? 0)); ctx.scale(k, k); flag(ctx, 0, 0, t); ctx.restore(); }
       }
+      // Flip Side: a candy ceiling to run along, upside down.
+      for (const [a, b] of D.ceilingRuns(s.level)) {
+        const x0 = Math.max(-10, X(a)), x1 = Math.min(W + 10, X(b));
+        if (x1 <= x0) continue;
+        const cy = Y(D.CEIL);
+        const cg = ctx.createLinearGradient(0, 0, 0, cy);
+        cg.addColorStop(0, shade(th.soil, 0.2)); cg.addColorStop(1, th.soil);
+        ctx.fillStyle = cg; ctx.fillRect(x0, 0, x1 - x0, cy);
+        for (const [d, c] of [[40, CANDY.strawberry], [90, CANDY.vanilla]]) {
+          ctx.fillStyle = mix(c, th.soil, 0.45);
+          ctx.fillRect(x0, Math.max(0, cy - d * k - 10 * k), x1 - x0, 10 * k);
+        }
+        ctx.fillStyle = shade(th.grass, 0.15); ctx.fillRect(x0, cy - 4, x1 - x0, 12);
+        ctx.fillStyle = th.grass; ctx.fillRect(x0, cy - 2, x1 - x0, 8);
+        ctx.fillStyle = mix(th.grass, '#ffffff', 0.3);
+        for (let gx = x0 - ((s.x * k) % 18); gx < x1; gx += 18) { ctx.beginPath(); ctx.moveTo(gx, cy + 6); ctx.lineTo(gx + 4, cy + 12); ctx.lineTo(gx + 8, cy + 6); ctx.fill(); }
+      }
+      // Hands Full: a soft ring round the next thing a tap will pop.
+      const target = D.popTarget(s);
+      if (target) {
+        const cx = X(target.x + target.w / 2), cy = Y((target.base ?? 0) + (target.bottom + target.top) / 2);
+        ctx.save();
+        ctx.strokeStyle = rgba(CANDY.cream, 0.85); ctx.lineWidth = 3; ctx.setLineDash([8, 6]); ctx.lineDashOffset = -t * 20;
+        ctx.beginPath(); ctx.arc(cx, cy, (Math.max(target.w, target.top - target.bottom) * 0.5 + 16) * k, 0, TAU); ctx.stroke();
+        ctx.restore();
+      }
       // Things in the way, candy.
       for (const o of s.obstacles) {
         const ox = X(o.x);
+        if (o.eaten || o.popped) continue;
         if (ox > W + 120 || ox + o.w * k < -120) continue;
-        // Things on the mirror ceiling hang upside down from it.
-        if (o.sky) { ctx.save(); ctx.translate(ox, Y((o.base ?? 0) + D.MIRROR_UP)); ctx.scale(k, -k); } else { ctx.save(); ctx.translate(ox, Y(o.base ?? 0)); ctx.scale(k, k); }
+        // Things on the mirror ceiling (or Flip Side's) hang upside down from it.
+        if (o.sky || o.ceil) { ctx.save(); ctx.translate(ox, Y((o.base ?? 0) + D.MIRROR_UP)); ctx.scale(k, -k); } else { ctx.save(); ctx.translate(ox, Y(o.base ?? 0)); ctx.scale(k, k); }
         if (!drawArtThing(ctx, o, D.artAt(s.level, o.x), 0, 0, t)) drawObstacle(ctx, o, 0, 0, t);
         ctx.restore();
       }
@@ -492,13 +528,20 @@ export function createScene() {
       // Its shadow stays on the ground (or the bridge) under it; it rises above.
       const under = s.on?.h ?? (s.bridges.find((p) => s.x >= p.x0 && s.x <= p.x1 && s.h >= p.h - 1)?.h) ?? D.standAt(s, s.x);
       const up = under == null ? 0 : Math.max(0, s.h - under);
-      ctx.save(); ctx.translate(X(s.x), Y(under ?? s.h)); ctx.scale(k, k);
-      if (under != null) shadow(ctx, 0, 2, 24 * Math.max(0.4, 1 - up / 300), 6 * Math.max(0.4, 1 - up / 300), 0.22);
-      drawRunner(ctx, 0, -up, 1.1, t, {
-        run: s.x / 22, duck: s.duck && !s.air, air: s.air, blink, shadow: 0,
-        dizzy: s.phase === 'tired' || (s.slowT > 0.5), happy: s.phase === 'won',
-      });
-      ctx.restore();
+      // Snack Attack: a little bigger with every snack.
+      const big = 1.1 + Math.min(0.3, s.chomps * 0.012);
+      const look = { run: s.x / 22, duck: s.duck && !s.air && !s.flip, air: s.air, blink, dizzy: s.phase === 'tired' || (s.slowT > 0.5), happy: s.phase === 'won' };
+      if (s.flip) {
+        // Upside down, feet on the ceiling.
+        ctx.save(); ctx.translate(X(s.x), Y(D.CEIL)); ctx.scale(k, -k);
+        drawRunner(ctx, 0, s.h + D.DINO.tall - D.CEIL, big, t, { ...look, shadow: 0.6 });
+        ctx.restore();
+      } else {
+        ctx.save(); ctx.translate(X(s.x), Y(under ?? s.h)); ctx.scale(k, k);
+        if (under != null) shadow(ctx, 0, 2, 24 * Math.max(0.4, 1 - up / 300), 6 * Math.max(0.4, 1 - up / 300), 0.22);
+        drawRunner(ctx, 0, -up, big, t, { ...look, shadow: 0 });
+        ctx.restore();
+      }
       if (art === 'mirror') {
         // The mirror dino: upside down on the ceiling, doing just what you do.
         ctx.save(); ctx.translate(X(s.x), Y(D.MIRROR_UP)); ctx.scale(k, -k);
@@ -510,6 +553,13 @@ export function createScene() {
         ctx.restore();
       }
       for (const p of fx) drawFx(ctx, p, X, Y, k);
+      if (s.rewinding) {
+        // Going back in time: a soft lilac wash and a rewind sign (steady, no flashing).
+        ctx.fillStyle = rgba(CANDY.grape, 0.22); ctx.fillRect(0, 0, W, H);
+        const cx = W / 2, cy = pad.top + 70 * k, r = 26 * k;
+        ctx.fillStyle = rgba(CANDY.cream, 0.9);
+        for (const dx of [-r * 0.9, r * 0.1]) { ctx.beginPath(); ctx.moveTo(cx + dx + r * 0.8, cy - r * 0.7); ctx.lineTo(cx + dx - r * 0.2, cy); ctx.lineTo(cx + dx + r * 0.8, cy + r * 0.7); ctx.closePath(); ctx.fill(); }
+      }
       // Speed lines when it's going fast.
       if (s.speed > 520 && s.phase === 'run') {
         ctx.strokeStyle = 'rgba(255,255,255,0.5)'; ctx.lineWidth = 2;

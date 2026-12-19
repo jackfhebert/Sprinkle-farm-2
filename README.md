@@ -244,7 +244,14 @@ Live at **https://jackfhebert.github.io/Sprinkle-farm-2/**, published from
   a night street; weak gravity and long floaty jumps between floating
   rocks, over bowler hats and green apples), Boogie Grid (black lines and
   red, yellow and blue blocks; the floor's blocks come and go on the beat)
-  and The Gallery (all four in a row, through golden frames).
+  and The Gallery (all four in a row, through golden frames). Then five
+  more, back outside, that bend the runner itself: Snack Attack (the
+  gumdrops are snacks: run into them for +3), Flip Side (no jumping: a tap
+  flips gravity and the dino runs upside down on a candy ceiling), Rewind
+  Run (a bump sends time back two seconds instead of costing a heart; the
+  same thing twice lets you through), Hands Full (carrying its egg, the
+  dino can't jump: a tap pops the nearest thing coming up) and Mixed-Up
+  Day (all four, one after another).
   On the farm, the Dino Egg disaster asks "Race it?". Yes hatches the
   egg and opens Dino Dash over the farm, which waits, at that farm's next
   level; "Not now" leaves the disaster as usual. Reaching the flag pays

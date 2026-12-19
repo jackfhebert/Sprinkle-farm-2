@@ -50,7 +50,8 @@ $('soundBtn').onclick = () => {
   $('soundBtn').blur();
 };
 showSound();
-const SOUND_FOR = { jump: 'tick', jump2: 'whistle', candy: 'pop', golden: 'golden', finish: 'fanfare', tired: 'sneak', roll: 'rustle' };
+const SOUND_FOR = { jump: 'tick', jump2: 'whistle', candy: 'pop', golden: 'golden', finish: 'fanfare', tired: 'sneak', roll: 'rustle',
+  chomp: 'crunch', pop: 'pop', flip: 'whistle', rewind: 'wind', through: 'yip' };
 
 // ---- Size -------------------------------------------------------------------------------------------
 
@@ -98,7 +99,8 @@ function go() {
 
 const BLURBS = ['Jump the gumdrops.', 'Puddles too.', 'Duck the lollipops!', 'Jump high!', 'Everything, fast!',
   'Rolling gumballs!', 'Two at once!', 'Bouncy marshmallows!', 'Big ponds!', 'Super fast, at night!',
-  'Soft clocks. Slow, then fast.', 'A mirror dino upstairs.', 'Floaty jumps, rock to rock.', 'The floor keeps the beat.', 'All four paintings!'];
+  'Soft clocks. Slow, then fast.', 'A mirror dino upstairs.', 'Floaty jumps, rock to rock.', 'The floor keeps the beat.', 'All four paintings!',
+  'Eat the gumdrops!', 'Run on the ceiling!', 'Bumps go back in time.', 'No jumping: pop things!', 'All mixed up!'];
 function showLevels() {
   paused = true;
   if (embedded) {
@@ -163,6 +165,10 @@ function hud() {
   const s = round;
   $('hearts').innerHTML = '❤️'.repeat(Math.max(0, s.hearts)) + `<i>${'❤️'.repeat(D.HEARTS - Math.max(0, s.hearts))}</i>`;
   $('candyNum').textContent = s.got;
+  // The big button does what a tap does here: jump, flip or pop.
+  const mode = D.modeAt(s.level, s.x);
+  const [icon, word] = mode === 'flip' ? ['⇅', 'Flip'] : mode === 'pop' ? ['✦', 'Pop'] : ['⬆', 'Jump'];
+  if ($('jumpBtn').textContent !== icon + word) { $('jumpBtn').innerHTML = `<span>${icon}</span>${word}`; $('jumpBtn').setAttribute('aria-label', word); }
   $('lvlName').textContent = s.endless ? 'Endless Run' : `${s.index + 1}. ${s.level.name}`;
   $('bar').hidden = s.endless;
   $('distLine').hidden = !s.endless;
@@ -191,9 +197,15 @@ function handle(e) {
     let tip = ART_TIPS[e.art]?.[e.kind] ?? { gumdrop: 'Jump the gumdrops!', tall: 'Tall one! Jump early, or jump twice', puddle: 'Jump the puddles!', lolly: 'Hold Duck for the lollipops!',
       gumball: 'Gumballs roll at you: jump early!', marsh: 'Jump it low, duck it high!', pond: 'Big pond! Jump at the edge, or twice', gap: 'Boing! Jump at the edge of a gap' }[e.kind];
     if (e.sky) tip = `The mirror dino bumped! ${tip}`;
+    if (e.mode === 'flip') tip = 'Tap to flip away from it!';
+    if (e.mode === 'pop') tip = 'Tap to pop it before you get there!';
     status(e.hearts === 1 ? `${tip} Last heart!` : tip, 1800);
   }
   if (e.type === 'golden') status('A golden egg! +5', 1400);
+  if (e.type === 'rewind') status('Whoosh! Back in time. Try that again!', 1800);
+  if (e.type === 'through') status('Phew! Through you go.', 1200);
+  if (e.type === 'chomp' && e.chomps === 1) status('Yum! Eat them all!', 1400);
+  if (e.type === 'flip' && round.flip && round.t < 6) status('Upside down!', 900);
   if (e.type === 'finish' || e.type === 'tired') finish(e);
 }
 

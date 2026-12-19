@@ -22,6 +22,13 @@
 // (Mondrian: the floor's blocks come and go on the beat), and a gallery
 // that runs through all four, one room each.
 //
+// And five more after those, back outside, that bend the runner itself:
+// Snack Attack (the gumdrops are snacks now: run INTO them), Flip Side (no
+// jumping: tap flips gravity, and the dino runs on the ceiling), Rewind
+// Run (a bump sends time back a couple of seconds instead of costing a
+// heart), Hands Full (carrying its egg, the dino can't jump: tap to pop
+// what's in the way) and Mixed-Up Day (all four, one after another).
+//
 // Units: x along the track in px (the dino's front-ish middle), h is height
 // above the ground in px (up is +).
 
@@ -67,6 +74,12 @@ export const MIRROR_UP = 340;
 export const FLOAT_G = 0.45, FLOAT_JUMP = 0.75;
 export const BEAT = 1.2;               // seconds: a block is there for half, gone for half
 export const WARP = 0.5, WARP_LEN = 3000; // time runs 1 +/- WARP, a wave every WARP_LEN px
+/** The last five: Flip Side's ceiling; what a snack and a pop are worth; how far a tap pops; rewinding. */
+export const CEIL = MIRROR_UP;
+export const EAT_VALUE = 3, POP_VALUE = 2;
+export const POP_RANGE = 700;
+export const SNAP_EVERY = 0.1, REWIND_SECS = 2, REWIND_FRAME = 1 / 40;
+const EDIBLE = new Set(['gumdrop', 'tall', 'gumball', 'marsh']);
 
 /**
  * The levels. gap: seconds of running between one thing and the next
@@ -95,6 +108,20 @@ export const LEVELS = Object.freeze([
       { art: 'mirror', to: 11000, kinds: ['gumdrop', 'tall', 'lolly'] },
       { art: 'float', to: 16500, kinds: ['gumdrop', 'lolly', 'marsh'], land: { chance: 0.7, kinds: ['gap', 'bridge'] } },
       { art: 'beat', to: Infinity, kinds: ['gumdrop', 'marsh', 'lolly'], land: { chance: 0.6, kinds: ['gap'] } },
+    ],
+  },
+  // ---- Back outside, where the runner's own rules go wobbly. ----
+  { name: 'Snack Attack', say: 'Gumdrops are snacks now! Run into them!', mode: 'eat', theme: 'sunset', length: 17000, speed: [400, 520], gap: [1.0, 1.5], kinds: ['gumdrop', 'gumdrop', 'tall', 'gumball', 'lolly', 'puddle'] },
+  { name: 'Flip Side', say: 'Tap to flip! Run on the ceiling!', mode: 'flip', theme: 'lolly', length: 17000, speed: [400, 500], gap: [1.1, 1.6], kinds: ['gumdrop', 'tall', 'gumdrop'] },
+  { name: 'Rewind Run', say: 'Bump something? Time goes back!', mode: 'rewind', theme: 'castle', length: 19000, speed: [450, 600], gap: [0.95, 1.45], kinds: ['gumdrop', 'tall', 'lolly', 'gumball', 'marsh', 'puddle'], pairs: 0.3, pairGap: 0.36, second: ['gumdrop', 'lolly'], land: { chance: 0.35, kinds: ['hill', 'gap'] } },
+  { name: 'Hands Full', say: 'Holding the egg! Tap to pop things.', mode: 'pop', theme: 'meadow', length: 18000, speed: [420, 540], gap: [0.7, 1.2], kinds: ['gumdrop', 'tall', 'lolly', 'gumball', 'marsh'] },
+  {
+    name: 'Mixed-Up Day', say: 'Snack, flip, rewind, pop!', length: 21000, speed: [430, 530], gap: [1.0, 1.5], kinds: ['gumdrop'], mix: true,
+    rooms: [
+      { mode: 'eat', theme: 'sunset', to: 5000, kinds: ['gumdrop', 'tall', 'lolly', 'gumball'] },
+      { mode: 'flip', theme: 'lolly', to: 10500, kinds: ['gumdrop', 'tall'] },
+      { mode: 'rewind', theme: 'castle', to: 16000, kinds: ['gumdrop', 'tall', 'lolly'], land: { chance: 0.3, kinds: ['gap'] } },
+      { mode: 'pop', theme: 'meadow', to: Infinity, kinds: ['gumdrop', 'tall', 'lolly', 'marsh'] },
     ],
   },
 ]);
@@ -131,6 +158,13 @@ export function roomAt(L, x) {
 }
 /** Which painting x is in: 'melt', 'mirror', 'float', 'beat', or null (an ordinary level). */
 export const artAt = (L, x) => roomAt(L, x).art ?? null;
+/** Which rule-bend x is in: 'eat', 'flip', 'rewind', 'pop', or null. */
+export const modeAt = (L, x) => roomAt(L, x).mode ?? null;
+/** Where Flip Side's ceiling is: [x0, x1] runs of the track. */
+export function ceilingRuns(L) {
+  if (!L.rooms) return L.mode === 'flip' ? [[-Infinity, Infinity]] : [];
+  return L.rooms.map((r, i) => [i ? L.rooms[i - 1].to : -Infinity, r.to, r.mode]).filter((r) => r[2] === 'flip').map(([a, b]) => [a, b]);
+}
 /** Where the gallery's rooms start (the frames between them). */
 export const roomStarts = (L) => (L.rooms ?? []).slice(0, -1).map((r) => r.to);
 
@@ -161,6 +195,7 @@ export function newRound(index, opts = {}) {
     got: 0, total: 0, golden: 0,
     obstacles: [], candies: [],
     nextX: START_CLEAR, made: 0,
+    flip: false, chomps: 0, pops: 0, rewinds: 0, rewoundAt: [], snaps: [], snapT: 0, rewinding: null, fillRoom: -1,
     rand: rng(opts.seed ?? (endless ? (Date.now() & 0xffff) + 7 : 1000 + index * 97)),
     phase: 'run', t: 0, events: [],
   };
@@ -183,7 +218,15 @@ export function fill(s, ahead = 2600) {
   const until = Math.min(s.x + ahead, L.length - 300);
   while (s.nextX < until) {
     const r = s.rand;
-    const R = roomAt(L, s.nextX);
+    let R = roomAt(L, s.nextX);
+    if (L.mix) {
+      // A new room: a clear run-in first, to see what it's like.
+      const ri = L.rooms.indexOf(R);
+      if (s.fillRoom >= 0 && ri !== s.fillRoom) s.nextX = Math.max(s.nextX, L.rooms[ri - 1].to + 800);
+      s.fillRoom = ri;
+      if (s.nextX >= until) break;
+      R = roomAt(L, s.nextX);
+    }
     const kind = (R.kinds ?? L.kinds)[Math.floor(r() * (R.kinds ?? L.kinds).length)];
     const K = KINDS[kind];
     let x = s.nextX;
@@ -200,7 +243,8 @@ export function fill(s, ahead = 2600) {
     }
     s.made++;
     // Sometimes a golden egg, up high: it takes a double jump.
-    if (s.made % 7 === 4 && kind !== 'lolly' && !K.roll && !paired) addCandy(s, x + K.w / 2 + v * 0.05, s.gh + 270, true);
+    const mode = modeAt(L, x);
+    if (s.made % 7 === 4 && kind !== 'lolly' && !K.roll && !paired && (!mode || mode === 'rewind')) addCandy(s, x + K.w / 2 + v * 0.05, s.gh + 270, true);
     const gap = (L.gap[0] + r() * (L.gap[1] - L.gap[0])) * v;
     s.lastGap = gap;
     // Sometimes the ground changes between things: a hill, a gap, a bridge.
@@ -213,7 +257,7 @@ export function fill(s, ahead = 2600) {
       continue;
     }
     // Sometimes a row of candy on the ground between things.
-    if (r() < 0.5 && gap > 360) {
+    if (r() < 0.5 && gap > 360 && mode !== 'flip') {
       const at = end + gap * 0.45;
       for (let i = 0; i < 3; i++) addCandy(s, at + i * 44, s.gh + 16);
     }
@@ -291,6 +335,13 @@ function place(s, kind, x, v, pair = false, under = false) {
   if (artAt(s.level, x) === 'mirror' && !under && s.rand() < 0.5) o.sky = true;
   if (pair) o.pair = true;
   if (under) o.under = true;
+  const mode = modeAt(s.level, x);
+  // Flip Side: half of them hang from the ceiling.
+  if (mode === 'flip' && s.rand() < 0.5) o.ceil = true;
+  // Snack Attack: the gumdrops (and gumballs, marshmallows) are snacks.
+  if (mode === 'eat' && EDIBLE.has(kind) && !under) { o.snack = true; s.total += EAT_VALUE; }
+  // Hands Full: everything is to pop.
+  if (mode === 'pop') { o.pop = true; s.total += POP_VALUE; }
   if (K.roll) {
     o.roll = K.roll; o.spin = 0;
     // It starts rolling ROLL_FROM ahead of the dino and meets it about here.
@@ -299,7 +350,12 @@ function place(s, kind, x, v, pair = false, under = false) {
   if (K.bob) o.phase = (x * 0.0137) % 1;
   s.obstacles.push(o);
   // Candy: an arc over jumps, a low row under a lollipop.
-  if (kind === 'lolly') {
+  if (mode === 'flip') {
+    // On the other side from it: flip away and you grab it.
+    for (let i = 0; i < 3; i++) addCandy(s, x + K.w / 2 + (i - 1) * 40, o.ceil ? base + 16 : CEIL - 16);
+  } else if (o.snack || mode === 'pop') {
+    // (the snack is the candy; and with your hands full, no jumping for it)
+  } else if (kind === 'lolly') {
     for (let i = -1; i <= 1; i++) addCandy(s, x + K.w / 2 + i * 34, base + 14);
   } else if (kind === 'marsh') {
     // Over it or under it, you land on a row of candy just after.
@@ -321,7 +377,10 @@ export const takeEvents = (s) => s.events.splice(0);
 
 /** Tap: jump, or a double jump in the air. */
 export function jump(s) {
-  if (s.phase !== 'run') return false;
+  if (s.phase !== 'run' || s.rewinding) return false;
+  const mode = modeAt(s.level, s.x);
+  if (mode === 'flip') return flip(s);
+  if (mode === 'pop') return pop(s);
   if (!s.air) {
     s.vy = JUMP_V * jumpScale(s); s.jumps = 1; s.duck = false; s.air = true; s.on = null;
     ev(s, 'jump');
@@ -335,6 +394,74 @@ export function jump(s) {
   return false;
 }
 
+/** Flip Side: gravity turns over (up to the ceiling, or back down). Any time, even mid-flip. */
+function flip(s) {
+  s.flip = !s.flip;
+  s.air = true; s.on = null; s.duck = false; s.jumps = 1;
+  s.vy = s.flip ? 120 : -120;
+  ev(s, 'flip', { up: s.flip });
+  return true;
+}
+
+/** Hands Full: pop the nearest thing coming up (it bursts into candy). */
+function pop(s) {
+  let best = null;
+  for (const o of s.obstacles) {
+    if (o.hit || o.popped || o.x + o.w < s.x - DINO.back || o.x - s.x > POP_RANGE) continue;
+    if (!best || o.x < best.x) best = o;
+  }
+  if (!best) { ev(s, 'nopop'); return true; }
+  best.popped = true; best.hit = true; best.stopped = true;
+  if (best.pop) { s.got += POP_VALUE; s.pops++; }
+  ev(s, 'pop', { kind: best.kind, cx: best.x + best.w / 2, ch: (best.base ?? 0) + (best.bottom + best.top) / 2 });
+  return true;
+}
+
+/** The thing Hands Full would pop next (for a hint ring). */
+export function popTarget(s) {
+  if (modeAt(s.level, s.x) !== 'pop') return null;
+  let best = null;
+  for (const o of s.obstacles) {
+    if (o.hit || o.popped || o.x + o.w < s.x - DINO.back || o.x - s.x > POP_RANGE) continue;
+    if (!best || o.x < best.x) best = o;
+  }
+  return best;
+}
+
+// ---- Rewind Run: a little history to go back through ----
+const SNAP_KEYS = ['x', 'h', 'vy', 'jumps', 'duck', 'air', 'on', 'pit', 'speed', 'got', 'total', 'golden', 'obstacles', 'candies', 'nextX', 'made', 'lastGap', 'gh', 'land', 'bridges', 't', 'slowT', 'flip', 'chomps', 'pops', 'fillRoom'];
+function snapshot(s) {
+  const o = {};
+  for (const k of SNAP_KEYS) o[k] = s[k];
+  return structuredClone(o);
+}
+// (Each thing sends you back once: the same one again lets you through.)
+const canRewind = (s) => s.snaps.length > 0 && !s.rewoundAt.some((x) => Math.abs(s.x - x) < 300);
+function startRewind(s) {
+  s.rewoundAt.push(s.x);
+  const n = Math.round(REWIND_SECS / SNAP_EVERY);
+  s.rewinding = { frames: s.snaps.slice(-n).reverse(), acc: 0 };
+  s.snaps = [];
+  s.rewinds++;
+  ev(s, 'rewind', { rewinds: s.rewinds });
+}
+
+/** A bump: a heart down (Rewind Run: back in time instead). Returns true if the dino's too tired to go on. */
+function hurt(s, kind, extra = {}) {
+  if (modeAt(s.level, s.x) === 'rewind') {
+    // Back in time for another go; bump the same thing again and it lets you through.
+    if (canRewind(s)) { startRewind(s); return false; }
+    s.bumpT = BUMP_SECS;
+    ev(s, 'through', { kind });
+    return false;
+  }
+  s.hearts--; s.bumps++;
+  s.bumpT = BUMP_SECS; s.slowT = SLOW_SECS;
+  ev(s, 'bump', { kind, hearts: s.hearts, mode: modeAt(s.level, s.x), ...extra });
+  if (s.hearts <= 0) { s.phase = 'tired'; ev(s, 'tired'); return true; }
+  return false;
+}
+
 /** Hold down to duck (in the air: drop faster). */
 export function setDuck(s, on) {
   if (s.duck === on) return;
@@ -344,11 +471,13 @@ export function setDuck(s, on) {
 
 /** The dino's box now. */
 export function box(s) {
-  const tall = s.duck && !s.air ? DINO.low : DINO.tall;
+  const tall = s.duck && !s.air && !s.flip ? DINO.low : DINO.tall;
   return { x0: s.x - DINO.back, x1: s.x + DINO.front, y0: s.h, y1: s.h + tall };
 }
 
-const overlaps = (b, o) => b.x1 > o.x && b.x0 < o.x + o.w && b.y1 > (o.base ?? 0) + o.bottom && b.y0 < (o.base ?? 0) + o.top;
+const overlaps = (b, o) => b.x1 > o.x && b.x0 < o.x + o.w && (o.ceil
+  ? b.y1 > CEIL - o.top && b.y0 < CEIL - o.bottom
+  : b.y1 > (o.base ?? 0) + o.bottom && b.y0 < (o.base ?? 0) + o.top);
 
 function landOn(s, h, bridge = null) {
   s.h = h; s.vy = 0; s.jumps = 0; s.air = false; s.on = bridge;
@@ -357,7 +486,26 @@ function landOn(s, h, bridge = null) {
 
 export function step(s, dt) {
   if (s.phase !== 'run') return;
-  dt *= timeAt(s);      // melting time: the whole world slows and rushes together
+  if (s.rewinding) {
+    // Going back in time: the frames play backwards, quickly.
+    const R = s.rewinding;
+    R.acc += dt;
+    while (R.acc >= REWIND_FRAME && R.frames.length) { R.acc -= REWIND_FRAME; Object.assign(s, R.frames.shift()); }
+    if (!R.frames.length) {
+      s.rewinding = null;
+      s.bumpT = BUMP_SECS; s.slowT = SLOW_SECS;
+      ev(s, 'rewound');
+    }
+    return;
+  }
+  dt *= timeAt(s);
+  const mode = modeAt(s.level, s.x);
+  if (mode === 'rewind') {
+    s.snapT += dt;
+    if (s.snapT >= SNAP_EVERY) { s.snapT = 0; s.snaps.push(snapshot(s)); if (s.snaps.length > 30) s.snaps.shift(); }
+  } else if (s.snaps.length) s.snaps = [];
+  // Out of Flip Side's room: gravity's back to normal.
+  if (s.flip && mode !== 'flip') { s.flip = false; s.air = true; s.vy = 0; }      // melting time: the whole world slows and rushes together
   s.t += dt;
   const base = speedAt(s.level, s.x);
   const slow = s.slowT > 0 ? SLOW_TO + (1 - SLOW_TO) * (1 - s.slowT / SLOW_SECS) : 1;
@@ -367,7 +515,8 @@ export function step(s, dt) {
   // In a gap: the far wall stops you.
   if (s.pit && s.x + FOOT_FRONT > s.pit.x1) s.x = s.pit.x1 - FOOT_FRONT;
   // Running along: follow the ground (or the bridge), or step off into the air.
-  if (!s.air) {
+  if (!s.air && s.flip) s.h = CEIL - DINO.tall;
+  else if (!s.air) {
     if (s.on) {
       if (s.x - FOOT_BACK > s.on.x1 || s.x + FOOT_FRONT < s.on.x0) { s.on = null; s.air = true; s.vy = 0; s.jumps = 1; } else s.h = s.on.h;
     } else {
@@ -376,7 +525,12 @@ export function step(s, dt) {
     }
   }
   // Up and down.
-  if (s.air) {
+  if (s.air && s.flip) {
+    // Falling up, to the ceiling.
+    s.vy += gravityAt(s) * dt;
+    s.h += s.vy * dt;
+    if (s.h + DINO.tall >= CEIL) { s.h = CEIL - DINO.tall; s.vy = 0; s.jumps = 0; s.air = false; ev(s, 'land', { ceil: true }); }
+  } else if (s.air) {
     s.vy -= gravityAt(s) * (s.duck && s.vy < 200 ? FAST_FALL : 1) * dt;
     s.h += s.vy * dt;
     // Land on a bridge (from above: you can jump up through one).
@@ -400,16 +554,13 @@ export function step(s, dt) {
     }
     if (s.pit && s.h < s.pit.h0 - PIT_DEPTH) {
       // Fell in! Boing: back out on the far side, a heart down.
+      if (mode === 'rewind' && canRewind(s)) { startRewind(s); return; }
       const pit = s.pit;
       s.pit = null;
       s.x = pit.x1 + 30;
       landOn(s, groundAt(s, s.x) ?? pit.h1);
-      if (s.bumpT <= 0) {
-        s.hearts--; s.bumps++;
-        s.bumpT = BUMP_SECS; s.slowT = SLOW_SECS;
-        ev(s, 'bump', { kind: 'gap', hearts: s.hearts, art: artAt(s.level, pit.x0) });
-        if (s.hearts <= 0) { s.phase = 'tired'; ev(s, 'tired'); return; }
-      }
+      if (mode === 'rewind') ev(s, 'through', { kind: 'gap' });
+      if (mode !== 'rewind' && s.bumpT <= 0 && hurt(s, 'gap', { art: artAt(s.level, pit.x0) })) return;
     }
   }
   s.bumpT = Math.max(0, s.bumpT - dt);
@@ -420,16 +571,17 @@ export function step(s, dt) {
   for (const o of s.obstacles) {
     if (o.hit || o.x > b.x1 || o.x + o.w < b.x0) continue;
     if (!overlaps(b, o)) continue;
-    o.hit = true;
-    if (s.bumpT > 0) continue;
-    s.hearts--; s.bumps++;
-    s.bumpT = BUMP_SECS; s.slowT = SLOW_SECS;
-    ev(s, 'bump', { kind: o.kind, hearts: s.hearts, sky: !!o.sky, art: artAt(s.level, o.x) });
-    if (s.hearts <= 0) {
-      s.phase = 'tired';
-      ev(s, 'tired');
-      return;
+    if (o.snack) {
+      // Snack Attack: chomp!
+      o.hit = true; o.eaten = true; o.stopped = true;
+      s.got += EAT_VALUE; s.chomps++;
+      ev(s, 'chomp', { kind: o.kind, cx: o.x + o.w / 2, ch: (o.base ?? 0) + o.top / 2, chomps: s.chomps });
+      continue;
     }
+    if (s.bumpT > 0) { o.hit = true; continue; }
+    o.hit = true;
+    if (hurt(s, o.kind, { sky: !!o.sky, art: artAt(s.level, o.x) })) return;
+    if (s.rewinding) return;
   }
   // Candy.
   for (const c of s.candies) {
@@ -507,10 +659,24 @@ export function summary(s) {
  * in time, duck the lollipops, and double-jump for golden eggs when `greedy`.
  */
 export function autoplay(s, greedy = true) {
-  if (s.phase !== 'run') return;
+  if (s.phase !== 'run' || s.rewinding) return;
   const b = box(s);
-  // Things it could bump (not the ones down under a bridge it's on).
-  const ahead = s.obstacles.filter((o) => o.x + o.w > b.x0 && !o.hit && !(s.on && o.base + o.top < s.on.h));
+  const mode = modeAt(s.level, s.x);
+  if (mode === 'flip') {
+    // Flip away from whatever is coming on this side.
+    const next = s.obstacles.find((o) => !o.hit && o.x + o.w > b.x0);
+    if (next && !!next.ceil === s.flip && (next.x - b.x1) / s.speed < 0.45) jump(s);
+    setDuck(s, false);
+    return;
+  }
+  if (mode === 'pop') {
+    const next = s.obstacles.find((o) => !o.hit && !o.popped && o.x + o.w > b.x0);
+    if (next && next.x - s.x < POP_RANGE * 0.7) jump(s);
+    setDuck(s, false);
+    return;
+  }
+  // Things it could bump (not the ones down under a bridge it's on; not snacks).
+  const ahead = s.obstacles.filter((o) => o.x + o.w > b.x0 && !o.hit && !o.snack && !(s.on && o.base + o.top < s.on.h));
   const next = ahead[0];
   // When will it reach us? (A rolling gumball closes in faster.)
   const when = (o) => (o.x - b.x1) / Math.max(1, s.speed + (o.roll && !o.stopped && (o.rolling || o.x - s.x < ROLL_FROM + 40) ? o.roll : 0));
