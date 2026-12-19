@@ -26,6 +26,7 @@ export const GAME_LIST = Object.freeze([
   { name: 'Lullaby Hop', file: 'lull-lab.html', icon: '🐰', from: 'Giant Jelly Bunny', what: 'Pat the bouncing bunny to sleep.', save: 'sprinkle-lull-lab', levels: 15 },
   { name: 'Toasty Space', file: 'toast-lab.html', icon: '🚀', from: 'Marshmallow Meteors', what: 'Fly a rocket and toast floating marshmallows.', save: 'sprinkle-toast-lab', levels: 15 },
   { name: 'Snack Toss', file: 'snack-lab.html', icon: '🍭', from: 'Gummy Monster', what: 'Throw snacks into the hungry monster\'s mouth.', save: 'sprinkle-snack-lab', levels: 15 },
+  { name: 'Gust Glider', file: 'glide-lab.html', icon: '🪁', from: 'Cotton Candy Tornado', what: 'Ride the gusts and catch the tossed-up crops.', save: 'sprinkle-glide-lab', levels: 15 },
   { name: 'Fox Round-Up', file: 'fox-lab.html', icon: '🦊', from: 'Fox swarm', what: 'Spot the hiding foxes and catch them.' },
   { name: 'Lights On!', file: 'lights-on.html', icon: '🔦', from: 'A burglar', what: 'Find the burglars hiding in the dark.' },
   { name: 'The Big Table', file: 'strike-lab.html', icon: '🤝', from: 'Helper strike', what: 'Talk the helpers round, with silly offers.' },

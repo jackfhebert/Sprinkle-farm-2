@@ -244,7 +244,13 @@ export function startDisaster(s, kind, now, rng = Math.random) {
     snack = { ...(s.snack ?? { played: 0, level: 0 }), offer: { island } };
     events.push({ type: 'snack', island });
   }
-  return { ...s, tiles, events, disasters, disaster, cannons, invaders, ants, rescue, dash, gum, choc, crawl, bounce, blocks, cross, soda, maze, pipes, dragon, tower, whack, song, lull, toast, snack };
+  // The Cotton Candy Tornado: catch the crops in a glider instead (Gust Glider, glide-lab.html).
+  let glide = s.glide;
+  if (kind === 'tornado') {
+    glide = { ...(s.glide ?? { played: 0, level: 0 }), offer: { island } };
+    events.push({ type: 'glide', island });
+  }
+  return { ...s, tiles, events, disasters, disaster, cannons, invaders, ants, rescue, dash, gum, choc, crawl, bounce, blocks, cross, soda, maze, pipes, dragon, tower, whack, song, lull, toast, snack, glide };
 }
 
 /**
@@ -409,6 +415,15 @@ export function shooMonster(s) {
   return { ...s, disaster: null };
 }
 
+/**
+ * Yes, fly up and catch them: the Cotton Candy Tornado whirls off (no
+ * banner, no bonus here: Gust Glider pays its own), and the crops it took
+ * come back.
+ */
+export function shooTornado(s, now) {
+  return shooGiant(s, now, 'tornado');
+}
+
 function shooGiant(s, now, kind) {
   const d = s.disaster;
   if (d?.kind !== kind) return s;
@@ -522,6 +537,7 @@ function endDisaster(s, beaten, extra = {}) {
     pipes: d.kind === 'blizzard' && s.pipes?.offer ? { ...s.pipes, offer: null } : s.pipes,
     dragon: d.kind === 'sneezer' && s.dragon?.offer ? { ...s.dragon, offer: null } : s.dragon,
     tower: d.kind === 'gumball' && s.tower?.offer ? { ...s.tower, offer: null } : s.tower,
+    glide: d.kind === 'tornado' && s.glide?.offer ? { ...s.glide, offer: null } : s.glide,
     snack: d.kind === 'monster' && s.snack?.offer ? { ...s.snack, offer: null } : s.snack,
     toast: d.kind === 'meteor' && s.toast?.offer ? { ...s.toast, offer: null } : s.toast,
     lull: d.kind === 'bunny' && s.lull?.offer ? { ...s.lull, offer: null } : s.lull,

@@ -528,6 +528,21 @@ Live at **https://jackfhebert.github.io/Sprinkle-farm-2/**, published from
   Gummy Monster asks "Throw it snacks till it's full?". Yes sends it off
   for a nap and opens it over the farm at that farm's next level; a win
   pays 15 harvests per star.
+- **Gust Glider** (`glide-lab.html`): a prototype flying game. The Cotton
+  Candy Tornado is tossing the crops about the sky. Hold the mouse button
+  (or Space) to lift the glider's nose and let go to glide down; keep
+  holding to loop the loop and turn round. The tornado's swirl lifts you,
+  the sky wraps round at the sides, and the grass just bounces you back
+  up. Fly into the crops before they float down; the stars count drops
+  and drippy-cloud soakings. Levels add loops, more crops at once, a
+  wandering tornado, gust clouds, drippy clouds, a stronger spin, two
+  tornadoes and a big storm. Five rule-bending levels: Topsy-Turvy (the
+  sky flips over), Kite Day (you're a kite: move along the grass and hold
+  to reel in), Twister Tag (it chases you), Balloon Crops (the crops float
+  up) and You're the Twister (suck up spilled crops and plant them back).
+  On the farm, the tornado asks "Fly up and catch them?". Yes sends it
+  off with the crops it took given back, and opens it over the farm at
+  that farm's next level; a win pays 15 harvests per star.
 - **The Big Table** (`strike-lab.html`): helper strikes, as a haggle,
   Monkey Island style. Pick what to say from a short list of lines (never
   more than 4; some open a smaller list, and you can tap a helper to talk to
@@ -698,6 +713,7 @@ song-lab.html        Storm Song (copy the tune; the farm opens it too)
 lull-lab.html        Lullaby Hop (a timing game; the farm opens it too)
 toast-lab.html       Toasty Space (a space game; the farm opens it too)
 snack-lab.html       Snack Toss (a throwing game; the farm opens it too)
+glide-lab.html       Gust Glider (a flying game; the farm opens it too)
 js/version.js        APP_VERSION, shown on screen
 js/analytics.js      counting plays with GoatCounter (no cookies, no names or
                      saves: page views, devices, bonus games started/won)

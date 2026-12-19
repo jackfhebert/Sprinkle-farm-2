@@ -10,6 +10,7 @@ import { LEVELS as MAZE } from '../js/mazelab/round.js';
 import { LEVELS as PIPES } from '../js/pipelab/round.js';
 import { LEVELS as DRAGON } from '../js/dragonlab/round.js';
 import { LEVELS as TOWER } from '../js/towerlab/round.js';
+import { LEVELS as GLIDE } from '../js/glidelab/round.js';
 import { LEVELS as SNACK } from '../js/snacklab/round.js';
 import { LEVELS as TOAST } from '../js/toastlab/round.js';
 import { LEVELS as LULL } from '../js/lulllab/round.js';
@@ -36,6 +37,7 @@ const GAMES = [
   { name: 'Cocoa Pipes', key: 'pipes', kind: 'blizzard', N: G.PIPES_LEVELS, levels: PIPES, PER: G.PIPES_PER_STAR, accept: G.acceptPipes, decline: G.declinePipes, finish: G.finishPipes, level: G.pipesLevel },
   { name: 'Achoo Flight', key: 'dragon', kind: 'sneezer', N: G.DRAGON_LEVELS, levels: DRAGON, PER: G.DRAGON_PER_STAR, accept: G.acceptDragon, decline: G.declineDragon, finish: G.finishDragon, level: G.dragonLevel },
   { name: 'Gumball Tower', key: 'tower', kind: 'gumball', N: G.TOWER_LEVELS, levels: TOWER, PER: G.TOWER_PER_STAR, accept: G.acceptTower, decline: G.declineTower, finish: G.finishTower, level: G.towerLevel },
+  { name: 'Gust Glider', key: 'glide', kind: 'tornado', N: G.GLIDE_LEVELS, levels: GLIDE, PER: G.GLIDE_PER_STAR, accept: G.acceptGlide, decline: G.declineGlide, finish: G.finishGlide, level: G.glideLevel },
   { name: 'Snack Toss', key: 'snack', kind: 'monster', N: G.SNACK_LEVELS, levels: SNACK, PER: G.SNACK_PER_STAR, accept: G.acceptSnack, decline: G.declineSnack, finish: G.finishSnack, level: G.snackLevel },
   { name: 'Toasty Space', key: 'toast', event: 'toastOffer', kind: 'meteor', N: G.TOAST_LEVELS, levels: TOAST, PER: G.TOAST_PER_STAR, accept: G.acceptToast, decline: G.declineToast, finish: G.finishToast, level: G.toastLevel },
   { name: 'Lullaby Hop', key: 'lull', kind: 'bunny', N: G.LULL_LEVELS, levels: LULL, PER: G.LULL_PER_STAR, accept: G.acceptLull, decline: G.declineLull, finish: G.finishLull, level: G.lullLevel },
@@ -167,4 +169,15 @@ test('yes to the gummy monster sends it off: no more stomping', () => {
   const a = G.acceptSnack(s, T0 + 100);
   assert.equal(a.disaster, null);
   assert.equal(a.snack.playing.island, s.snack.offer.island);
+});
+test('yes to the cotton candy tornado gives back the crops it took', () => {
+  let s = G.startDisaster(cropFarm(), 'tornado', T0, () => 0.5);
+  let n = 0;
+  for (; n < 20000 && s.disaster && s.disaster.held.length < 2; n++) s = G.tick(s, T0 + n * 100, () => 0.5);
+  const held = s.disaster.held.length;
+  assert.ok(held >= 2);
+  const crops = (t) => Object.values(t.tiles).filter((x) => x.cropType).length;
+  const a = G.acceptGlide(s, T0 + n * 100);
+  assert.equal(a.disaster, null);
+  assert.equal(crops(a), crops(s) + held);
 });

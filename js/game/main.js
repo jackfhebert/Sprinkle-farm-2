@@ -22,6 +22,7 @@ import { drawMouse, drawKitten, drawCheese } from '../mazelab/scene.js';
 import { drawKettle, drawPipe, drawFrozen } from '../pipelab/scene.js';
 import { drawDragon } from '../dragonlab/scene.js';
 import { drawMachine, drawGumball, drawMallet, GUM } from '../towerlab/scene.js';
+import { drawGlider, drawTwister, drawCrop } from '../glidelab/scene.js';
 import { drawGummyMonster, drawFood } from '../snacklab/scene.js';
 import { drawRocket, drawMallow } from '../toastlab/scene.js';
 import { drawJellyBunny } from '../lulllab/scene.js';
@@ -188,7 +189,7 @@ factoryPanel.refresh();
 let readyCount = 0;
 let tickN = 0;
 setInterval(() => {
-  if (document.hidden || roundupOpen || strikeOpen || lightsOpen || cannonsOpen || invadersOpen || antsOpen || rescueOpen || dashOpen || gumOpen || chocOpen || crawlOpen || bounceOpen || blocksOpen || crossOpen || sodaOpen || mazeOpen || pipesOpen || dragonOpen || towerOpen || whackOpen || songOpen || lullOpen || toastOpen || snackOpen) return; // the farm waits while a bonus game is open over it
+  if (document.hidden || roundupOpen || strikeOpen || lightsOpen || cannonsOpen || invadersOpen || antsOpen || rescueOpen || dashOpen || gumOpen || chocOpen || crawlOpen || bounceOpen || blocksOpen || crossOpen || sodaOpen || mazeOpen || pipesOpen || dragonOpen || towerOpen || whackOpen || songOpen || lullOpen || toastOpen || snackOpen || glideOpen) return; // the farm waits while a bonus game is open over it
   set(G.tick(game, Date.now()));
   factoryPanel.ticked();
   // A tiny twinkle when crops become ready (rate-limited in the sound module).
@@ -359,6 +360,18 @@ function handleEvent(e) {
       break;
     case 'tower':
       showTowerOffer(e.island);
+      break;
+    case 'glide':
+      showGlideOffer(e.island);
+      break;
+    case 'glideReward':
+      if (e.won) {
+        showBanner(e.stars === 3 ? 'Not one oops!' : 'All the crops are safe!', `${'★'.repeat(e.stars)} · +${fmt(e.gold)} gold`);
+        burstConfetti(ui.confetti, W, H, now, reduced ? 40 : 120);
+        sound.play('fanfare');
+      } else {
+        showBanner('The tornado whirled off on its own', 'Nothing lost. Try again next time!');
+      }
       break;
     case 'snack':
       showSnackOffer(e.island);
@@ -623,6 +636,7 @@ function handleEvent(e) {
       if (e.kind === 'blizzard') hidePipesOffer();
       if (e.kind === 'sneezer') hideDragonOffer();
       if (e.kind === 'gumball') hideTowerOffer();
+      if (e.kind === 'tornado') hideGlideOffer();
       if (e.kind === 'monster') hideSnackOffer();
       if (e.kind === 'meteor') hideToastOffer();
       if (e.kind === 'bunny') hideLullOffer();
@@ -1646,6 +1660,61 @@ function answerTower(yes) {
 $('towerYes').onclick = () => answerTower(true);
 $('towerNo').onclick = () => answerTower(false);
 
+// ---- Gust Glider --------------------------------------------------------------------------------
+// When the Cotton Candy Tornado whirls in, a card offers to fly up and
+// catch the crops (Gust Glider, in a frame over the farm, which waits).
+// "Not now" leaves it to tap; the card goes when it does.
+
+let glideOpen = false;
+let glideTimer = 0;
+
+function showGlideOffer(island) {
+  const name = ISLANDS[island]?.shape.name ?? 'your';
+  $('glideSub').textContent = `A Cotton Candy Tornado on ${name} island! It's tossing the crops about. Fly up and catch them?`;
+  $('glideOffer').hidden = false;
+  $('glideOffer').dataset.island = name;
+  const art = $('glideArt').getContext('2d');
+  if (art) {
+    art.clearRect(0, 0, 168, 120);
+    drawTwister(art, (x) => 104 + (x - 8) * 14, (y) => 118 + (y - 9) * 12, 8, 14, 0, { top: 1 });
+    drawCrop(art, 46, 30, 11, 'berry', 0);
+    drawGlider(art, 50, 66, -0.35, 30, { t: 0 });
+  }
+  let nudges = 0;
+  clearInterval(glideTimer);
+  glideTimer = setInterval(() => {
+    const card = $('glideOffer');
+    if (card.hidden) return clearInterval(glideTimer);
+    card.classList.remove('nudge');
+    void card.offsetWidth;
+    card.classList.add('nudge');
+    if (nudges++ < NUDGE_YIPS) sound.play('tick');
+  }, NUDGE_MS);
+}
+
+function hideGlideOffer() {
+  clearInterval(glideTimer);
+  $('glideOffer').hidden = true;
+}
+
+function answerGlide(yes) {
+  const card = $('glideOffer');
+  if (card.hidden) return;
+  hideGlideOffer();
+  if (!yes || !game.glide?.offer) return set(G.declineGlide(game));
+  set(G.acceptGlide(game, Date.now()));
+  persist();
+  glideOpen = true;
+  rFrame.title = 'Gust Glider';
+  rFrame.style.background = '#b48cff';
+  rFrame.src = `glide-lab.html?embed=1&level=${G.glideLevel(game)}&island=${encodeURIComponent(card.dataset.island)}`;
+  gameOpened('glide');
+  rFrame.hidden = false;
+  rFrame.focus();
+}
+$('glideYes').onclick = () => answerGlide(true);
+$('glideNo').onclick = () => answerGlide(false);
+
 // ---- Snack Toss ---------------------------------------------------------------------------------
 // When the Gummy Monster stomps in, a card offers to feed it snacks
 // (Snack Toss, in a frame over the farm, which waits).
@@ -1981,7 +2050,7 @@ let strikeOpen = false;
 
 function showStrike() {
   const n = G.striking(game).length;
-  if (!$('roundupOffer').hidden || !$('lightsOffer').hidden || !$('cannonsOffer').hidden || !$('invadersOffer').hidden || !$('antsOffer').hidden || !$('rescueOffer').hidden || !$('dashOffer').hidden || !$('gumOffer').hidden || !$('chocOffer').hidden || !$('crawlOffer').hidden || !$('bounceOffer').hidden || !$('blocksOffer').hidden || !$('crossOffer').hidden || !$('sodaOffer').hidden || !$('mazeOffer').hidden || !$('pipesOffer').hidden || !$('dragonOffer').hidden || !$('towerOffer').hidden || !$('whackOffer').hidden || !$('songOffer').hidden || !$('lullOffer').hidden || !$('toastOffer').hidden || !$('snackOffer').hidden || strikeOpen || roundupOpen || lightsOpen || cannonsOpen || invadersOpen || antsOpen || rescueOpen || dashOpen || gumOpen || chocOpen || crawlOpen || bounceOpen || blocksOpen || crossOpen || sodaOpen || mazeOpen || pipesOpen || dragonOpen || towerOpen || whackOpen || songOpen || lullOpen || toastOpen || snackOpen) return; // the badge will do
+  if (!$('roundupOffer').hidden || !$('lightsOffer').hidden || !$('cannonsOffer').hidden || !$('invadersOffer').hidden || !$('antsOffer').hidden || !$('rescueOffer').hidden || !$('dashOffer').hidden || !$('gumOffer').hidden || !$('chocOffer').hidden || !$('crawlOffer').hidden || !$('bounceOffer').hidden || !$('blocksOffer').hidden || !$('crossOffer').hidden || !$('sodaOffer').hidden || !$('mazeOffer').hidden || !$('pipesOffer').hidden || !$('dragonOffer').hidden || !$('towerOffer').hidden || !$('whackOffer').hidden || !$('songOffer').hidden || !$('lullOffer').hidden || !$('toastOffer').hidden || !$('snackOffer').hidden || !$('glideOffer').hidden || strikeOpen || roundupOpen || lightsOpen || cannonsOpen || invadersOpen || antsOpen || rescueOpen || dashOpen || gumOpen || chocOpen || crawlOpen || bounceOpen || blocksOpen || crossOpen || sodaOpen || mazeOpen || pipesOpen || dragonOpen || towerOpen || whackOpen || songOpen || lullOpen || toastOpen || snackOpen || glideOpen) return; // the badge will do
   $('strikeSub').textContent = `${n} helpers put down their tools. They want to talk!`;
   $('strikeOffer').hidden = false;
   const art = $('strikeArt').getContext('2d');
@@ -1995,7 +2064,7 @@ function showStrike() {
 function openTable() {
   $('strikeOffer').hidden = true;
   renderHud();
-  if (!G.striking(game).length || roundupOpen || strikeOpen || lightsOpen || cannonsOpen || invadersOpen || antsOpen || rescueOpen || dashOpen || gumOpen || chocOpen || crawlOpen || bounceOpen || blocksOpen || crossOpen || sodaOpen || mazeOpen || pipesOpen || dragonOpen || towerOpen || whackOpen || songOpen || lullOpen || toastOpen || snackOpen) return;
+  if (!G.striking(game).length || roundupOpen || strikeOpen || lightsOpen || cannonsOpen || invadersOpen || antsOpen || rescueOpen || dashOpen || gumOpen || chocOpen || crawlOpen || bounceOpen || blocksOpen || crossOpen || sodaOpen || mazeOpen || pipesOpen || dragonOpen || towerOpen || whackOpen || songOpen || lullOpen || toastOpen || snackOpen || glideOpen) return;
   persist();
   strikeOpen = true;
   rFrame.title = 'The Big Table';
@@ -2069,6 +2138,12 @@ window.addEventListener('message', (e) => {
     snackOpen = false;
     closeFrame();
     set(G.finishSnack(game, e.data));
+    return;
+  }
+  if (glideOpen && e.data?.type === 'glide-done') {
+    glideOpen = false;
+    closeFrame();
+    set(G.finishGlide(game, e.data));
     return;
   }
   if (towerOpen && e.data?.type === 'tower-done') {
