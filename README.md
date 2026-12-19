@@ -495,6 +495,22 @@ Live at **https://jackfhebert.github.io/Sprinkle-farm-2/**, published from
   "Pat it to sleep?". Yes sends it off to bed with the crops it took given
   back, and opens it over the farm at that farm's next level; a win pays
   15 harvests per star.
+- **Toasty Space** (`toast-lab.html`): a prototype space game. Fly a little
+  rocket after the mouse (or steer with the arrow keys) and click or hold
+  Space to puff warm air. A toasted marshmallow meteor splits in two, then
+  in two again, and the tiny ones pop into s'mores. Everything floats off
+  one edge and back in at the other. A bump only makes the rocket sticky
+  for a moment; the stars count bumps. Levels add speed, waves, tiny
+  swarms, big ones that take two puffs, comets that whizz across (a lane
+  shows where first) and a space breeze. Five rule-bending levels: Cocoa
+  Mug (a giant mug pulls everything in, so dunk the meteors), Sticky Space
+  (two of a size that touch clump into a bigger one), Twin Rockets (a
+  mirror rocket copies you, the other way round), Puff Power (no engines:
+  each puff whooshes you backwards) and You're the Meteor (you're a
+  marshmallow: grab the s'more bits and dodge the campfire flames). On the
+  farm, the Marshmallow Meteors ask "Fly up and toast them?". Yes stops
+  them falling and opens it over the farm at that farm's next level; a win
+  pays 15 harvests per star.
 - **The Big Table** (`strike-lab.html`): helper strikes, as a haggle,
   Monkey Island style. Pick what to say from a short list of lines (never
   more than 4; some open a smaller list, and you can tap a helper to talk to
@@ -663,6 +679,7 @@ tower-lab.html       Gumball Tower (a ladder climber; the farm opens it too)
 whack-lab.html       Piñata Bop (whack-a-mole; the farm opens it too)
 song-lab.html        Storm Song (copy the tune; the farm opens it too)
 lull-lab.html        Lullaby Hop (a timing game; the farm opens it too)
+toast-lab.html       Toasty Space (a space game; the farm opens it too)
 js/version.js        APP_VERSION, shown on screen
 js/analytics.js      counting plays with GoatCounter (no cookies, no names or
                      saves: page views, devices, bonus games started/won)

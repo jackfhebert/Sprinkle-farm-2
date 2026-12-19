@@ -10,6 +10,7 @@ import { LEVELS as MAZE } from '../js/mazelab/round.js';
 import { LEVELS as PIPES } from '../js/pipelab/round.js';
 import { LEVELS as DRAGON } from '../js/dragonlab/round.js';
 import { LEVELS as TOWER } from '../js/towerlab/round.js';
+import { LEVELS as TOAST } from '../js/toastlab/round.js';
 import { LEVELS as LULL } from '../js/lulllab/round.js';
 import { LEVELS as SONG } from '../js/songlab/round.js';
 import { LEVELS as WHACK } from '../js/whacklab/round.js';
@@ -34,6 +35,7 @@ const GAMES = [
   { name: 'Cocoa Pipes', key: 'pipes', kind: 'blizzard', N: G.PIPES_LEVELS, levels: PIPES, PER: G.PIPES_PER_STAR, accept: G.acceptPipes, decline: G.declinePipes, finish: G.finishPipes, level: G.pipesLevel },
   { name: 'Achoo Flight', key: 'dragon', kind: 'sneezer', N: G.DRAGON_LEVELS, levels: DRAGON, PER: G.DRAGON_PER_STAR, accept: G.acceptDragon, decline: G.declineDragon, finish: G.finishDragon, level: G.dragonLevel },
   { name: 'Gumball Tower', key: 'tower', kind: 'gumball', N: G.TOWER_LEVELS, levels: TOWER, PER: G.TOWER_PER_STAR, accept: G.acceptTower, decline: G.declineTower, finish: G.finishTower, level: G.towerLevel },
+  { name: 'Toasty Space', key: 'toast', event: 'toastOffer', kind: 'meteor', N: G.TOAST_LEVELS, levels: TOAST, PER: G.TOAST_PER_STAR, accept: G.acceptToast, decline: G.declineToast, finish: G.finishToast, level: G.toastLevel },
   { name: 'Lullaby Hop', key: 'lull', kind: 'bunny', N: G.LULL_LEVELS, levels: LULL, PER: G.LULL_PER_STAR, accept: G.acceptLull, decline: G.declineLull, finish: G.finishLull, level: G.lullLevel },
   { name: 'Storm Song', key: 'song', kind: 'storm', N: G.SONG_LEVELS, levels: SONG, PER: G.SONG_PER_STAR, accept: G.acceptSong, decline: G.declineSong, finish: G.finishSong, level: G.songLevel },
   { name: 'Piñata Bop', key: 'whack', kind: 'pinata', N: G.WHACK_LEVELS, levels: WHACK, PER: G.WHACK_PER_STAR, accept: G.acceptWhack, decline: G.declineWhack, finish: G.finishWhack, level: G.whackLevel },
@@ -46,10 +48,10 @@ for (const g of GAMES) {
 
   test(`${g.name}: its disaster comes with the offer; others don't`, () => {
     const s = G.startDisaster(cropFarm(), g.kind, T0, () => 0.5);
-    assert.ok(s.events.some((e) => e.type === g.key));
+    assert.ok(s.events.some((e) => e.type === (g.event ?? g.key)));
     assert.ok(s[g.key].offer);
     const u = G.startDisaster(cropFarm(), 'dino', T0, () => 0.5);
-    assert.ok(!u.events.some((e) => e.type === g.key));
+    assert.ok(!u.events.some((e) => e.type === (g.event ?? g.key)));
     assert.equal(u[g.key].offer, null);
   });
 
@@ -151,4 +153,10 @@ test('yes to the giant jelly bunny gives back the crops it took', () => {
   const a = G.acceptLull(s, T0 + n * 100);
   assert.equal(a.disaster, null);
   assert.equal(crops(a), crops(s) + held);
+});
+test('yes to the marshmallow meteors stops them falling', () => {
+  const s = G.startDisaster(cropFarm(), 'meteor', T0, () => 0.5);
+  const a = G.acceptToast(s, T0 + 100);
+  assert.equal(a.disaster, null);
+  assert.equal(a.toast.playing.island, s.toast.offer.island);
 });

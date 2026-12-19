@@ -22,6 +22,7 @@ import { drawMouse, drawKitten, drawCheese } from '../mazelab/scene.js';
 import { drawKettle, drawPipe, drawFrozen } from '../pipelab/scene.js';
 import { drawDragon } from '../dragonlab/scene.js';
 import { drawMachine, drawGumball, drawMallet, GUM } from '../towerlab/scene.js';
+import { drawRocket, drawMallow } from '../toastlab/scene.js';
 import { drawJellyBunny } from '../lulllab/scene.js';
 import { drawSingCloud, NOTE_COLORS } from '../songlab/scene.js';
 import { drawPinata } from '../whacklab/scene.js';
@@ -186,7 +187,7 @@ factoryPanel.refresh();
 let readyCount = 0;
 let tickN = 0;
 setInterval(() => {
-  if (document.hidden || roundupOpen || strikeOpen || lightsOpen || cannonsOpen || invadersOpen || antsOpen || rescueOpen || dashOpen || gumOpen || chocOpen || crawlOpen || bounceOpen || blocksOpen || crossOpen || sodaOpen || mazeOpen || pipesOpen || dragonOpen || towerOpen || whackOpen || songOpen || lullOpen) return; // the farm waits while a bonus game is open over it
+  if (document.hidden || roundupOpen || strikeOpen || lightsOpen || cannonsOpen || invadersOpen || antsOpen || rescueOpen || dashOpen || gumOpen || chocOpen || crawlOpen || bounceOpen || blocksOpen || crossOpen || sodaOpen || mazeOpen || pipesOpen || dragonOpen || towerOpen || whackOpen || songOpen || lullOpen || toastOpen) return; // the farm waits while a bonus game is open over it
   set(G.tick(game, Date.now()));
   factoryPanel.ticked();
   // A tiny twinkle when crops become ready (rate-limited in the sound module).
@@ -357,6 +358,18 @@ function handleEvent(e) {
       break;
     case 'tower':
       showTowerOffer(e.island);
+      break;
+    case 'toastOffer':
+      showToastOffer(e.island);
+      break;
+    case 'toastReward':
+      if (e.won) {
+        showBanner(e.stars === 3 ? 'Not one bump!' : 'Space is full of s\'mores!', `${'★'.repeat(e.stars)} · +${fmt(e.gold)} gold`);
+        burstConfetti(ui.confetti, W, H, now, reduced ? 40 : 120);
+        sound.play('fanfare');
+      } else {
+        showBanner('The meteors floated off on their own', 'Nothing lost. Try again next time!');
+      }
       break;
     case 'lull':
       showLullOffer(e.island);
@@ -597,6 +610,7 @@ function handleEvent(e) {
       if (e.kind === 'blizzard') hidePipesOffer();
       if (e.kind === 'sneezer') hideDragonOffer();
       if (e.kind === 'gumball') hideTowerOffer();
+      if (e.kind === 'meteor') hideToastOffer();
       if (e.kind === 'bunny') hideLullOffer();
       if (e.kind === 'storm') hideSongOffer();
       if (e.kind === 'pinata') hideWhackOffer();
@@ -1618,6 +1632,61 @@ function answerTower(yes) {
 $('towerYes').onclick = () => answerTower(true);
 $('towerNo').onclick = () => answerTower(false);
 
+// ---- Toasty Space -------------------------------------------------------------------------------
+// When the Marshmallow Meteors start falling, a card offers to fly up and
+// toast them (Toasty Space, in a frame over the farm, which waits).
+// "Not now" leaves them to tap; the card goes when they do.
+
+let toastOpen = false;
+let toastTimer = 0;
+
+function showToastOffer(island) {
+  const name = ISLANDS[island]?.shape.name ?? 'your';
+  $('toastSub').textContent = `Marshmallow Meteors over ${name} island! Fly up and toast them?`;
+  $('toastOffer').hidden = false;
+  $('toastOffer').dataset.island = name;
+  const art = $('toastArt').getContext('2d');
+  if (art) {
+    art.clearRect(0, 0, 168, 120);
+    drawMallow(art, 128, 50, 26, 0.4, 0, { toast: 0.4 });
+    drawMallow(art, 40, 60, 18, 1.2, 0, { toast: 0.1 });
+    drawRocket(art, 78, 104, 34, -0.9, { thrust: 1, t: 0 });
+  }
+  let nudges = 0;
+  clearInterval(toastTimer);
+  toastTimer = setInterval(() => {
+    const card = $('toastOffer');
+    if (card.hidden) return clearInterval(toastTimer);
+    card.classList.remove('nudge');
+    void card.offsetWidth;
+    card.classList.add('nudge');
+    if (nudges++ < NUDGE_YIPS) sound.play('tick');
+  }, NUDGE_MS);
+}
+
+function hideToastOffer() {
+  clearInterval(toastTimer);
+  $('toastOffer').hidden = true;
+}
+
+function answerToast(yes) {
+  const card = $('toastOffer');
+  if (card.hidden) return;
+  hideToastOffer();
+  if (!yes || !game.toast?.offer) return set(G.declineToast(game));
+  set(G.acceptToast(game, Date.now()));
+  persist();
+  toastOpen = true;
+  rFrame.title = 'Toasty Space';
+  rFrame.style.background = '#3a1d4f';
+  rFrame.src = `toast-lab.html?embed=1&level=${G.toastLevel(game)}&island=${encodeURIComponent(card.dataset.island)}`;
+  gameOpened('toast');
+  rFrame.hidden = false;
+  rFrame.focus();
+}
+$('toastYes').onclick = () => answerToast(true);
+$('toastNo').onclick = () => answerToast(false);
+
 // ---- Lullaby Hop --------------------------------------------------------------------------------
 // When the Giant Jelly Bunny bounces in, a card offers to pat it to
 // sleep (Lullaby Hop, in a frame over the farm, which waits).
@@ -1844,7 +1913,7 @@ let strikeOpen = false;
 
 function showStrike() {
   const n = G.striking(game).length;
-  if (!$('roundupOffer').hidden || !$('lightsOffer').hidden || !$('cannonsOffer').hidden || !$('invadersOffer').hidden || !$('antsOffer').hidden || !$('rescueOffer').hidden || !$('dashOffer').hidden || !$('gumOffer').hidden || !$('chocOffer').hidden || !$('crawlOffer').hidden || !$('bounceOffer').hidden || !$('blocksOffer').hidden || !$('crossOffer').hidden || !$('sodaOffer').hidden || !$('mazeOffer').hidden || !$('pipesOffer').hidden || !$('dragonOffer').hidden || !$('towerOffer').hidden || !$('whackOffer').hidden || !$('songOffer').hidden || !$('lullOffer').hidden || strikeOpen || roundupOpen || lightsOpen || cannonsOpen || invadersOpen || antsOpen || rescueOpen || dashOpen || gumOpen || chocOpen || crawlOpen || bounceOpen || blocksOpen || crossOpen || sodaOpen || mazeOpen || pipesOpen || dragonOpen || towerOpen || whackOpen || songOpen || lullOpen) return; // the badge will do
+  if (!$('roundupOffer').hidden || !$('lightsOffer').hidden || !$('cannonsOffer').hidden || !$('invadersOffer').hidden || !$('antsOffer').hidden || !$('rescueOffer').hidden || !$('dashOffer').hidden || !$('gumOffer').hidden || !$('chocOffer').hidden || !$('crawlOffer').hidden || !$('bounceOffer').hidden || !$('blocksOffer').hidden || !$('crossOffer').hidden || !$('sodaOffer').hidden || !$('mazeOffer').hidden || !$('pipesOffer').hidden || !$('dragonOffer').hidden || !$('towerOffer').hidden || !$('whackOffer').hidden || !$('songOffer').hidden || !$('lullOffer').hidden || !$('toastOffer').hidden || strikeOpen || roundupOpen || lightsOpen || cannonsOpen || invadersOpen || antsOpen || rescueOpen || dashOpen || gumOpen || chocOpen || crawlOpen || bounceOpen || blocksOpen || crossOpen || sodaOpen || mazeOpen || pipesOpen || dragonOpen || towerOpen || whackOpen || songOpen || lullOpen || toastOpen) return; // the badge will do
   $('strikeSub').textContent = `${n} helpers put down their tools. They want to talk!`;
   $('strikeOffer').hidden = false;
   const art = $('strikeArt').getContext('2d');
@@ -1858,7 +1927,7 @@ function showStrike() {
 function openTable() {
   $('strikeOffer').hidden = true;
   renderHud();
-  if (!G.striking(game).length || roundupOpen || strikeOpen || lightsOpen || cannonsOpen || invadersOpen || antsOpen || rescueOpen || dashOpen || gumOpen || chocOpen || crawlOpen || bounceOpen || blocksOpen || crossOpen || sodaOpen || mazeOpen || pipesOpen || dragonOpen || towerOpen || whackOpen || songOpen || lullOpen) return;
+  if (!G.striking(game).length || roundupOpen || strikeOpen || lightsOpen || cannonsOpen || invadersOpen || antsOpen || rescueOpen || dashOpen || gumOpen || chocOpen || crawlOpen || bounceOpen || blocksOpen || crossOpen || sodaOpen || mazeOpen || pipesOpen || dragonOpen || towerOpen || whackOpen || songOpen || lullOpen || toastOpen) return;
   persist();
   strikeOpen = true;
   rFrame.title = 'The Big Table';
@@ -1920,6 +1989,12 @@ window.addEventListener('message', (e) => {
     lullOpen = false;
     closeFrame();
     set(G.finishLull(game, e.data));
+    return;
+  }
+  if (toastOpen && e.data?.type === 'toast-done') {
+    toastOpen = false;
+    closeFrame();
+    set(G.finishToast(game, e.data));
     return;
   }
   if (towerOpen && e.data?.type === 'tower-done') {

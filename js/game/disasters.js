@@ -232,7 +232,13 @@ export function startDisaster(s, kind, now, rng = Math.random) {
     lull = { ...(s.lull ?? { played: 0, level: 0 }), offer: { island } };
     events.push({ type: 'lull', island });
   }
-  return { ...s, tiles, events, disasters, disaster, cannons, invaders, ants, rescue, dash, gum, choc, crawl, bounce, blocks, cross, soda, maze, pipes, dragon, tower, whack, song, lull };
+  // The Marshmallow Meteors: toast them in space instead (Toasty Space, toast-lab.html).
+  let toast = s.toast;
+  if (kind === 'meteor') {
+    toast = { ...(s.toast ?? { played: 0, level: 0 }), offer: { island } };
+    events.push({ type: 'toastOffer', island });
+  }
+  return { ...s, tiles, events, disasters, disaster, cannons, invaders, ants, rescue, dash, gum, choc, crawl, bounce, blocks, cross, soda, maze, pipes, dragon, tower, whack, song, lull, toast };
 }
 
 /**
@@ -377,6 +383,16 @@ export function shooBunny(s, now) {
   return shooGiant(s, now, 'bunny');
 }
 
+/**
+ * Yes, fly up and toast them: the Marshmallow Meteors stop falling (no
+ * banner, no bonus here: Toasty Space pays its own). They held nothing, so
+ * nothing comes back.
+ */
+export function shooMeteor(s) {
+  if (s.disaster?.kind !== 'meteor') return s;
+  return { ...s, disaster: null };
+}
+
 function shooGiant(s, now, kind) {
   const d = s.disaster;
   if (d?.kind !== kind) return s;
@@ -490,6 +506,7 @@ function endDisaster(s, beaten, extra = {}) {
     pipes: d.kind === 'blizzard' && s.pipes?.offer ? { ...s.pipes, offer: null } : s.pipes,
     dragon: d.kind === 'sneezer' && s.dragon?.offer ? { ...s.dragon, offer: null } : s.dragon,
     tower: d.kind === 'gumball' && s.tower?.offer ? { ...s.tower, offer: null } : s.tower,
+    toast: d.kind === 'meteor' && s.toast?.offer ? { ...s.toast, offer: null } : s.toast,
     lull: d.kind === 'bunny' && s.lull?.offer ? { ...s.lull, offer: null } : s.lull,
     song: d.kind === 'storm' && s.song?.offer ? { ...s.song, offer: null } : s.song,
     whack: d.kind === 'pinata' && s.whack?.offer ? { ...s.whack, offer: null } : s.whack,

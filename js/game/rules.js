@@ -19,7 +19,7 @@
 // in so tests can control time and chance. Things the UI should react to
 // (sounds, effects) are queued in `state.events`.
 import { ISLANDS, newFarm, grow, currentIsland, progressOf, setLayout, CLASSIC_ISLANDS } from '../farmgrowth.js';
-import { disasterTick, newDisasters, shooPirates, shooUfo, shooAnts, shooRobot, friendlyRobot, shooDino, shooBlob, shooFlood, shooCaterpillars, shooHail, shooQuake, shooSnail, shooVolcano, shooMice, shooBlizzard, shooSneezer, shooGumball, shooPinata, shooStorm, shooBunny } from './disasters.js';
+import { disasterTick, newDisasters, shooPirates, shooUfo, shooAnts, shooRobot, friendlyRobot, shooDino, shooBlob, shooFlood, shooCaterpillars, shooHail, shooQuake, shooSnail, shooVolcano, shooMice, shooBlizzard, shooSneezer, shooGumball, shooPinata, shooStorm, shooBunny, shooMeteor } from './disasters.js';
 import { moflinNear, moveMoflins, MOFLIN_MULT } from './moflins.js';
 export * from './moflins.js';
 import { newFactory, offerHarvest, factoryTick } from './factory.js';
@@ -193,6 +193,7 @@ export function newGame() {
     pipes: newPipes(), // Cocoa Pipes (pipe connecting), offered by the Sprinkle Blizzard (see "Cocoa Pipes" below)
     dragon: newDragon(), // Achoo Flight (a side-scrolling flyer), offered by the Sneezy Sugar Dragon (see "Achoo Flight" below)
     tower: newTower(), // Gumball Tower (a ladder climber), offered by the Giant Gumball (see "Gumball Tower" below)
+    toast: newToast(), // Toasty Space (a space game), offered by the Marshmallow Meteors (see "Toasty Space" below)
     lull: newLull(), // Lullaby Hop (a timing game), offered by the Giant Jelly Bunny (see "Lullaby Hop" below)
     song: newSong(), // Storm Song (copy the tune), offered by the Lollipop Lightning Storm (see "Storm Song" below)
     whack: newWhack(), // Piñata Bop (whack-a-mole), offered by the Runaway Piñata (see "Piñata Bop" below)
@@ -2365,5 +2366,61 @@ export function finishLull(s, result) {
     lull: { ...d, offer: null, playing: null, played: (d.played ?? 0) + 1, level: next },
     disasters: { ...s.disasters, beaten },
     events: [...s.events, { type: 'lullReward', gold, won, stars: won ? Math.max(1, Math.min(3, result?.stars || 1)) : 0 }],
+  };
+}
+
+// ---- Toasty Space ---------------------------------------------------------------------------------
+// When the Marshmallow Meteors start falling, a card offers Toasty Space
+// (toast-lab.html: fly a little rocket and puff warm air at floating
+// marshmallows until they pop into s'mores, in a frame over the farm,
+// which waits). Yes sends the meteors off to space; Not now leaves them
+// to tap as usual. A win pays gold by stars (bumps), counts as beating
+// the meteors, and opens the next level; leaving costs nothing.
+
+/** How many levels Toasty Space has. */
+export const TOAST_LEVELS = 15;
+/** Reward: this many harvests of your current crop per star (1 to 3 for a win). */
+export const TOAST_PER_STAR = 15;
+
+export function newToast() {
+  return { played: 0, level: 0, offer: null };
+}
+
+/** The level this farm plays next: the first it hasn't finished yet (the last, once all are). */
+export const toastLevel = (s) => Math.max(0, Math.min(TOAST_LEVELS - 1, s.toast?.level ?? 0));
+
+export function acceptToast(s, now) {
+  const offer = s.toast?.offer;
+  if (!offer) return s;
+  const s2 = shooMeteor(s, now);
+  return { ...s2, toast: { ...(s2.toast ?? newToast()), offer: null, playing: { island: offer.island, at: now } } };
+}
+
+export function declineToast(s) {
+  if (!s.toast?.offer) return s;
+  return { ...s, toast: { ...s.toast, offer: null } };
+}
+
+/** Gold for a Toasty Space win: scales with the farm (your current crop and Plow). */
+export function toastReward(s, { won = false, stars = 0 } = {}) {
+  if (!won) return 0;
+  const n = Math.max(1, Math.min(3, Math.floor(stars) || 1));
+  return Math.round(harvestValue(activeCrop(s), s.plowLevel) * TOAST_PER_STAR * n);
+}
+
+/** Back from Toasty Space. result: { won, stars, bumps, level }. */
+export function finishToast(s, result) {
+  const d = s.toast ?? newToast();
+  const won = result?.won === true;
+  const gold = toastReward(s, result ?? {});
+  const level = toastLevel(s);
+  const next = won && (result?.level ?? level) >= level ? Math.min(TOAST_LEVELS - 1, level + 1) : level;
+  const beaten = won ? { ...s.disasters.beaten, meteor: (s.disasters.beaten.meteor || 0) + 1 } : s.disasters.beaten;
+  return {
+    ...s,
+    gold: s.gold + gold,
+    toast: { ...d, offer: null, playing: null, played: (d.played ?? 0) + 1, level: next },
+    disasters: { ...s.disasters, beaten },
+    events: [...s.events, { type: 'toastReward', gold, won, stars: won ? Math.max(1, Math.min(3, result?.stars || 1)) : 0 }],
   };
 }
