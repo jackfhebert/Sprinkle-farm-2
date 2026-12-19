@@ -23,6 +23,18 @@
 //   chase   Runaway Gumdrop: a giant gumdrop rolls round and round. Grow
 //           big enough, then catch it!
 //
+// Levels 16-50 go further. Under the Sea (shells up to whales) and Inside
+// the House (crumbs up to the whole house): new worlds, rolled up from
+// small. Then odd rules on the candy ground: a magnet (candy comes to
+// you), a slippy floor, nap time (only sleeping candy sticks), one colour
+// at a time, and wind. Weather: a snowball (grows fast, slides about),
+// a rainbow (pick up the colours in order), fog, night, a storm. Puzzles:
+// gumdrops only (count them), a treasure hunt, big ones only, shadows,
+// bouncy gum (it only sticks when it lands). Past the galaxy into the
+// cosmos, then shrinking back down to a crumb. And the finale: a hot sea,
+// shy fish, and the farm itself (fields, a runaway tractor, and rolling
+// up the whole farm).
+//
 // Units: mm on the ground. x, y: the ball's middle (where it touches the
 // ground); r: its radius. Everything in the world has a size s (about its
 // footprint's radius) and stands on a spot.
@@ -79,6 +91,15 @@ export const SPACE_KINDS = Object.freeze([
   { kind: 'bigsun', name: 'big suns' },
   { kind: 'galaxy', name: 'galaxies' },
 ]);
+/** Levels 16-50's worlds: under the sea, inside the house, the farm, and past the galaxy. */
+export const SEA_KINDS = Object.freeze(['shell', 'pebble', 'starfish', 'crab', 'seahorse', 'fish', 'jellyfish', 'turtle', 'octopus', 'dolphin', 'boat', 'ship', 'island', 'whale']
+  .map((kind, i) => ({ kind, name: ['shells', 'pebbles', 'starfish', 'crabs', 'seahorses', 'fish', 'jellyfish', 'turtles', 'octopuses', 'dolphins', 'boats', 'ships', 'islands', 'whales'][i] })));
+export const HOUSE_KINDS = Object.freeze(['crumb', 'button', 'marble', 'block', 'duck', 'sock', 'teddy', 'book', 'cat', 'chair', 'table', 'sofa', 'bed', 'car', 'home']
+  .map((kind, i) => ({ kind, name: ['crumbs', 'buttons', 'marbles', 'toy blocks', 'rubber ducks', 'socks', 'teddies', 'books', 'cats', 'chairs', 'tables', 'sofas', 'beds', 'cars', 'houses'][i] })));
+export const FARM_KINDS = Object.freeze(['sprinkletree', 'donutbush', 'cakevine', 'sunflower', 'chick', 'hen', 'piglet', 'sheep', 'haybale', 'cow', 'tractor', 'barn', 'silo', 'farmhouse']
+  .map((kind, i) => ({ kind, name: ['sprinkle trees', 'donut bushes', 'cake vines', 'lollipop sunflowers', 'chicks', 'hens', 'piglets', 'sheep', 'hay bales', 'cows', 'tractors', 'barns', 'silos', 'farmhouses'][i] })));
+export const COSMOS_KINDS = Object.freeze(['galaxy', 'cluster', 'nebula', 'bubble', 'web']
+  .map((kind, i) => ({ kind, name: ['galaxies', 'galaxy clusters', 'nebulas', 'cosmic bubbles', 'the cosmic web'][i] })));
 export const TIERS = KINDS.length;
 export const TIER_BASE = 2.5;   // mm: a sprinkle
 export const TIER_STEP = 1.75;
@@ -86,6 +107,10 @@ export const TIER_STEP = 1.75;
 export const REALMS = Object.freeze({
   ground: { kinds: KINDS, base: TIER_BASE },
   space: { kinds: SPACE_KINDS, base: 2000 },
+  sea: { kinds: SEA_KINDS, base: 5 },
+  house: { kinds: HOUSE_KINDS, base: 4 },
+  farm: { kinds: FARM_KINDS, base: 5 },
+  cosmos: { kinds: COSMOS_KINDS, base: 60e6 },
 });
 /** The size of a thing of this tier (each one varies a little around it). */
 export const tierSize = (i, realm = 'ground') => REALMS[realm].base * TIER_STEP ** i;
@@ -126,6 +151,18 @@ export const FLIP_MIN = 0.3, FLIP_MAX = 1.3;
 export const SHY_NEAR = 2.5, SHY_SPEED = 1.1, SHY_TETHER = 1.6;
 /** Runaway Gumdrop: how fast it goes (start radii a second), round a loop this many start radii across. */
 export const RUNNER_SPEED = 1.6, RUNNER_LOOP = 22;
+/** Magnet Gum: candy this near (ball radii) is pulled in, this fast. */
+export const MAGNET_NEAR = 3, MAGNET_PULL = 1.4;
+/** Slippy: how quickly the ball changes speed on a slippy floor (instead of ACCEL). */
+export const SLIP_ACCEL = 1.1;
+/** Wind: how hard it blows (a share of top speed); a storm's wind turns this fast (radians a second). */
+export const WIND = 0.45, STORM_TURN = 0.35;
+/** Nap Time: candy sleeps for half of each nap (seconds), awake the other half. */
+export const NAP = 4;
+/** One Colour / Rainbow: the colour groups; One Colour changes every COLOUR_SECS. */
+export const COLOURS = 4, RAINBOW = 6, COLOUR_SECS = 7;
+/** Bouncy Gum: one bounce takes this long; it only sticks when it's this low. */
+export const HOP = 0.9, HOP_LOW = 0.35;
 
 /** World layout: a tier's things sit in a grid of cells this many sizes wide. */
 const CELL = 7;
@@ -153,6 +190,48 @@ export const LEVELS = Object.freeze([
   { name: 'Upside-Down Sticky', say: 'Only BIG things stick now!', start: 40, goal: 400, par: 95, flip: true },
   { name: 'Give It Back', say: 'Put the candy back in its spots!', start: 400, goal: 50, par: 60, unroll: 16 },
   { name: 'Runaway Gumdrop', say: 'Grow big, then catch the gumdrop!', start: 100, goal: 100 * 3 / ABSORB, par: 130, chase: 3 },
+  // ---- Under the Sea. ----
+  { name: 'Sandy Shore', say: 'Under the sea! Roll up the shells.', realm: 'sea', start: 10, goal: 40, par: 165 },
+  { name: 'Rock Pools', say: 'Crabs and starfish!', realm: 'sea', start: 40, goal: 250, par: 150 },
+  { name: 'Coral Reef', say: 'Fish and turtles!', realm: 'sea', start: 250, goal: 1500, par: 200 },
+  { name: 'Open Sea', say: 'Dolphins and boats!', realm: 'sea', start: 1500, goal: 6000, par: 130 },
+  { name: 'Whale Waters', say: 'Big enough for a whale?', realm: 'sea', start: 6000, goal: 30000, par: 130 },
+  // ---- Inside the House. ----
+  { name: 'Under the Sofa', say: 'Crumbs and buttons!', realm: 'house', start: 10, goal: 40, par: 145 },
+  { name: 'Toy Box', say: 'Toy blocks and rubber ducks!', realm: 'house', start: 40, goal: 250, par: 150 },
+  { name: 'Bedroom', say: 'Teddies, books... the cat!', realm: 'house', start: 250, goal: 1500, par: 125 },
+  { name: 'Living Room', say: 'Chairs, tables, sofas!', realm: 'house', start: 1500, goal: 9000, par: 140 },
+  { name: 'The Whole House', say: 'Roll up the whole house!', realm: 'house', start: 9000, goal: 30000, par: 120 },
+  // ---- Odd rules. ----
+  { name: 'Magnet Gum', say: 'Candy comes to you!', start: 40, goal: 250, par: 140, magnet: true },
+  { name: 'Slippy Floor', say: 'So slippy! Steer early.', start: 250, goal: 1500, par: 150, slip: true },
+  { name: 'Nap Time', say: 'Only sleepy candy sticks. Shh!', start: 40, goal: 250, par: 180, nap: true },
+  { name: 'One Colour', say: 'Only one colour sticks at a time!', start: 40, goal: 160, par: 240, colour: true },
+  { name: 'Windy Day', say: 'The wind pushes you about!', start: 250, goal: 1500, par: 150, wind: 1 },
+  // ---- Weather. ----
+  { name: 'Snowball', say: 'A snowball! It grows so fast.', start: 10, goal: 250, par: 150, snow: true, grow: 2.2, slip: true },
+  { name: 'Rainbow Roll', say: 'Red, orange, yellow... in order!', start: 40, goal: 160, par: 200, rainbow: true },
+  { name: 'Foggy Day', say: 'Foggy! Things pop out of the mist.', start: 250, goal: 1500, par: 150, fog: true },
+  { name: 'Night Roll', say: 'Night time! The candy glows.', start: 1500, goal: 9000, par: 160, night: true },
+  { name: 'Stormy Day', say: 'The wind keeps turning round!', start: 40, goal: 250, par: 160, wind: 1, storm: true },
+  // ---- Puzzles. ----
+  { name: 'Gumdrops Only', say: 'Only gumdrops stick! Get 75.', start: 16, goal: 16, par: 100, only: 'gumdrop', count: 75 },
+  { name: 'Treasure Hunt', say: 'Follow the arrow to the treasure!', start: 40, goal: 40, par: 80, treasure: 6 },
+  { name: 'Big Ones Only', say: 'Only BIG things stick!', start: 250, goal: 1500, par: 130, flip: true, flipMin: 0.42, flipMax: 1.2 },
+  { name: 'Shadow Land', say: 'Only shadows... until you\'re close!', start: 40, goal: 250, par: 150, peek: true },
+  { name: 'Bouncy Gum', say: 'Boing! It sticks when it lands.', start: 250, goal: 1500, par: 160, hop: true },
+  // ---- Past the galaxy, and back down. ----
+  { name: 'Galaxy Hop', say: 'Past the galaxy! Roll up galaxies.', realm: 'cosmos', space: true, start: GALAXY_GOAL, goal: 450e6, par: 130 },
+  { name: 'Nebula Clouds', say: 'Glowing star clouds!', realm: 'cosmos', space: true, start: 450e6, goal: 1.5e9, par: 130 },
+  { name: 'Everything!', say: 'Roll up everything there is!', realm: 'cosmos', space: true, start: 1.5e9, goal: 5e9, par: 140 },
+  { name: 'Zoom Down', say: 'Put it back and shrink right down!', start: 30000, goal: 30, par: 150, unroll: 24 },
+  { name: 'Tidy the House', say: 'Put everything back in the house!', realm: 'house', start: 9000, goal: 40, par: 140, unroll: 18 },
+  // ---- The finale. ----
+  { name: 'Hot Beach', say: 'The sun melts gum! Keep rolling!', realm: 'sea', start: 250, goal: 1500, par: 150, melt: 0.05 },
+  { name: 'Shy Fish', say: 'The fish swim away! Catch them!', realm: 'sea', start: 40, goal: 250, par: 170, shy: true },
+  { name: 'Farm Fields', say: 'The farm! Roll up the crops.', realm: 'farm', start: 16, goal: 150, par: 190 },
+  { name: 'Runaway Tractor', say: 'Grow big, then catch the tractor!', realm: 'farm', start: 400, goal: 400 * 3 / ABSORB, par: 150, chase: 3, runner: 'tractor' },
+  { name: 'Roll Up the Farm', say: 'Roll up the whole farm!', realm: 'farm', start: 2000, goal: 30000, par: 200 },
 ]);
 /** Free roll: from a tiny gumball to the planet, then on through space, no clock. */
 export const FREE = Object.freeze({ name: 'Free Roll', say: 'Start tiny. Grow as big as a galaxy!', start: 10, goal: GALAXY_GOAL, par: Infinity });
@@ -199,11 +278,24 @@ export function cellItems(w, i, cx, cy) {
       const x = mx + Math.cos(a) * d, y = my + Math.sin(a) * d;
       if (w.clear && s > w.startR * ABSORB && Math.hypot(x, y) < w.clear + s) continue;
       if (underBigger(w, i, x, y, s)) continue;
+      // (Treasure Hunt: nothing too big on the trail from chest to chest.)
+      if (w.trail && s > w.startR * ABSORB && nearTrail(w.trail, x, y, w.startR * 5 + s)) continue;
       list.push({ id: `${k},${j}`, tier: i, kind: kinds[i].kind, x, y, s, v: hash(sd, cx, cy, 40 + j) });
     }
   }
   w.cells.set(k, list);
   return list;
+}
+
+/** Is (x, y) within d of the trail (a list of points, joined up)? */
+function nearTrail(pts, x, y, d) {
+  for (let i = 1; i < pts.length; i++) {
+    const a = pts[i - 1], b = pts[i];
+    const vx = b.x - a.x, vy = b.y - a.y, l2 = vx * vx + vy * vy || 1;
+    const k = Math.max(0, Math.min(1, ((x - a.x) * vx + (y - a.y) * vy) / l2));
+    if (Math.hypot(a.x + vx * k - x, a.y + vy * k - y) < d) return true;
+  }
+  return false;
 }
 
 /** Is a spot under something bigger (so nothing smaller is put there)? */
@@ -242,16 +334,40 @@ export const tinyTier = (r, realm = 'ground') => Math.max(0, Math.ceil(Math.log(
 /** The biggest tier a ball of radius r can roll up (some of them: they vary). */
 export const topTier = (r, realm = 'ground') => Math.floor(Math.log((r * ABSORB) / (REALMS[realm].base * 0.82)) / Math.log(TIER_STEP));
 /** Is the round out in space? */
-export const inSpace = (s) => s.world.realm === 'space';
+export const inSpace = (s) => s.world.realm === 'space' || s.world.realm === 'cosmos';
 /** Can a ball of radius r roll this up? */
 export const canTake = (r, o) => o.s <= r * ABSORB;
 /** Can this round's ball roll this up (Upside-Down Sticky: only big things)? */
 export function takeable(s, o) {
-  if (s.level.flip) return o.s >= s.r * FLIP_MIN && o.s <= s.r * FLIP_MAX;
-  return canTake(s.r, o);
+  const L = s.level;
+  if (L.flip) return o.s >= s.r * (L.flipMin ?? FLIP_MIN) && o.s <= s.r * (L.flipMax ?? FLIP_MAX);
+  if (!canTake(s.r, o)) return false;
+  if (L.only && o.kind !== L.only) return false;
+  if (L.nap && !asleep(s, o)) return false;
+  if (L.colour && groupOf(o, COLOURS) !== s.colour) return false;
+  if (L.rainbow && groupOf(o, RAINBOW) !== s.need) return false;
+  if (L.hop && s.hop > HOP_LOW) return false;
+  return true;
 }
-/** Upside-Down Sticky: things this small just roll under the ball. */
-const rollsUnder = (s, o) => s.level.flip && o.s < s.r * FLIP_MIN;
+/** Things too small to stick roll under the ball (Upside-Down Sticky; and the other picky levels). */
+const rollsUnder = (s, o) => {
+  const L = s.level;
+  if (L.flip) return o.s < s.r * (L.flipMin ?? FLIP_MIN);
+  return !!(L.only || L.nap || L.colour || L.rainbow || L.hop) && canTake(s.r, o) && !takeable(s, o);
+};
+/** Nap Time: is this one asleep now? (Each naps on its own beat.) */
+export const asleep = (s, o) => ((s.t / NAP + o.v * 7.3) % 1) < 0.5;
+/** One Colour / Rainbow: which colour group a thing is in. */
+export const groupOf = (o, n) => Math.floor(((o.v * 13.7) % 1) * n);
+/** Bouncy Gum: how high the ball is in its bounce (0 on the ground .. 1). */
+export const hopAt = (t) => Math.abs(Math.sin((Math.PI * t) / HOP));
+/** The wind now (Windy Day, Stormy Day): a push, as a share of top speed. */
+export function windAt(s) {
+  const L = s.level;
+  if (!L.wind) return { x: 0, y: 0 };
+  const a = L.storm ? s.windA + s.t * STORM_TURN : s.windA;
+  return { x: Math.cos(a) * WIND * L.wind, y: Math.sin(a) * WIND * L.wind };
+}
 
 // ---- A round ---------------------------------------------------------------------------------
 
@@ -260,9 +376,9 @@ export function newRound(index, opts = {}) {
   const level = free ? FREE : LEVELS[index];
   const r = level.start;
   const seed = opts.seed ?? (free ? 7 : 11 + index * 13);
-  const realm = level.space ? 'space' : 'ground';
+  const realm = level.realm ?? (level.space ? 'space' : 'ground');
   // (Upside-Down Sticky: keep only things too big even for it away from the start.)
-  const clearR = level.flip ? (r * FLIP_MAX) / ABSORB : r;
+  const clearR = level.flip ? (r * (level.flipMax ?? FLIP_MAX)) / ABSORB : r;
   const s = {
     index, level, free,
     world: newWorld(seed, r * 5, clearR, realm, !!level.unroll),
@@ -273,11 +389,13 @@ export function newRound(index, opts = {}) {
     got: 0, bumpT: 0, bumps: 0,
     since: 0, squish: 0, touching: false, // seconds since the last roll-up; how squished; pushing on something
     top: topTier(r, realm),        // the biggest tier it can roll up so far
+    count: 0, colour: 0, need: 0, hop: 0, windA: 0.6,
     phase: 'run', t: 0, events: [],
   };
+  if (level.treasure) setUpTreasure(s);
   if (level.unroll) setUpUnroll(s);
   if (level.chase) {
-    s.runner = { x: 0, y: 0, s: r * level.chase, a: 0.3, kind: 'gumdrop', v: 0.35 };
+    s.runner = { x: 0, y: 0, s: r * level.chase, a: 0.3, kind: level.runner ?? 'gumdrop', v: 0.35 };
     Object.assign(s.runner, runnerAt(level, s.runner.a));
   }
   return s;
@@ -295,18 +413,34 @@ function setUpUnroll(s) {
   let x = 0, y = 0, a = hash(s.world.seed, 5, 5, 5) * TAU;
   for (let j = 0; j < n; j++) {
     const rj = L.start * f ** j;               // about how big the ball is by then
-    const tier = Math.max(0, topTier(rj) - 1);
-    const sz = Math.min(rj * 0.5, tierSize(tier) * (0.9 + hash(s.world.seed, j, 1, 2) * 0.2));
+    const realm = s.world.realm, kinds = REALMS[realm].kinds;
+    const tier = Math.max(0, Math.min(kinds.length - 1, topTier(rj, realm) - 1));
+    const sz = Math.min(rj * 0.5, tierSize(tier, realm) * (0.9 + hash(s.world.seed, j, 1, 2) * 0.2));
     a += (hash(s.world.seed, j, 3, 4) - 0.5) * 2.4;
     const d = rj * (9 + hash(s.world.seed, j, 5, 6) * 4);
     x += Math.cos(a) * d;
     y += Math.sin(a) * d;
-    s.spots.push({ id: j, x, y, s: sz, kind: KINDS[tier].kind, tier, v: hash(s.world.seed, j, 7, 8), done: false });
+    s.spots.push({ id: j, x, y, s: sz, kind: kinds[tier].kind, tier, v: hash(s.world.seed, j, 7, 8), done: false });
     const u = hash(s.world.seed, j, 9, 1) * TAU, w = hash(s.world.seed, j, 9, 2) * 2 - 1;
     const q = Math.sqrt(1 - w * w);
-    s.stuck.push({ kind: KINDS[tier].kind, tier, s: sz, v: hash(s.world.seed, j, 7, 8), at: [Math.cos(u) * q, Math.sin(u) * q, w], spot: j });
+    s.stuck.push({ kind: kinds[tier].kind, tier, s: sz, v: hash(s.world.seed, j, 7, 8), at: [Math.cos(u) * q, Math.sin(u) * q, w], spot: j });
   }
   s.unrollF = f;
+}
+
+/** Treasure Hunt: chests along a winding trail; roll over each one to dig it up. */
+function setUpTreasure(s) {
+  const L = s.level;
+  s.chests = [];
+  let x = 0, y = 0, a = hash(s.world.seed, 6, 6, 6) * TAU;
+  for (let j = 0; j < L.treasure; j++) {
+    a += (hash(s.world.seed, j, 13, 4) - 0.5) * 2.2;
+    const d = L.start * (14 + j * 5 + hash(s.world.seed, j, 15, 6) * 6);
+    x += Math.cos(a) * d;
+    y += Math.sin(a) * d;
+    s.chests.push({ id: j, x, y, s: L.start * 0.6, done: false });
+  }
+  s.world.trail = [{ x: 0, y: 0 }, ...s.chests];
 }
 
 export function takeEvents(s) {
@@ -325,6 +459,8 @@ export function setAim(s, x, y) {
 export function progress(s) {
   const L = s.level;
   if (L.unroll) return s.spots.filter((p) => p.done).length / s.spots.length;
+  if (L.count) return Math.min(1, s.count / L.count);
+  if (L.treasure) return s.chests.filter((p) => p.done).length / s.chests.length;
   return Math.max(0, Math.min(1, Math.log(s.r / L.start) / Math.log(L.goal / L.start)));
 }
 
@@ -345,11 +481,18 @@ export function step(s, dt) {
     s.melting = s.r < r0;
   }
   if (L.shy) shyStep(s, dt);
+  if (L.magnet) magnetStep(s, dt);
   if (L.chase && s.runner) runnerStep(s, dt);
+  if (L.colour) {
+    const c = Math.floor(s.t / COLOUR_SECS) % COLOURS;
+    if (c !== s.colour) { s.colour = c; s.events.push({ type: 'colour', colour: c }); }
+  }
+  if (L.hop) s.hop = hopAt(s.t);
   const top = SPEED * s.r;
-  const k = Math.min(1, dt * ACCEL);
-  s.vx += (s.aim.x * top - s.vx) * k;
-  s.vy += (s.aim.y * top - s.vy) * k;
+  const k = Math.min(1, dt * (L.slip ? SLIP_ACCEL : ACCEL));
+  const wind = windAt(s);
+  s.vx += ((s.aim.x + wind.x) * top - s.vx) * k;
+  s.vy += ((s.aim.y + wind.y) * top - s.vy) * k;
   // Small moves, so nothing is skipped over.
   const dist = Math.hypot(s.vx, s.vy) * dt;
   const n = Math.max(1, Math.ceil(dist / (s.r * 0.4)));
@@ -362,7 +505,7 @@ function shyStep(s, dt) {
   w.flee = SHY_TETHER * s.r * 1.2;
   const near = SHY_NEAR * s.r, box = near * 1.5;
   // (only the bigger candy runs: the littlest bits don't bother)
-  for (let i = Math.max(tinyTier(s.r), s.top - 2); i <= Math.min(TIERS - 1, s.top); i++) {
+  for (let i = Math.max(tinyTier(s.r, w.realm), s.top - 2); i <= Math.min(tierCount(w.realm) - 1, s.top); i++) {
     for (const o of itemsIn(w, i, s.x - box, s.y - box, s.x + box, s.y + box)) {
       o.hx ??= o.x;
       o.hy ??= o.y;
@@ -393,6 +536,23 @@ export function runnerAt(L, a) {
   return { x: Math.sin(a) * R * wob, y: R - Math.cos(a) * R * wob };
 }
 
+/** Magnet Gum: candy it could roll up, near the ball, slides in towards it. */
+function magnetStep(s, dt) {
+  const w = s.world;
+  w.flee = MAGNET_NEAR * s.r;
+  const near = MAGNET_NEAR * s.r;
+  for (let i = Math.max(tinyTier(s.r, w.realm), s.top - 3); i <= Math.min(tierCount(w.realm) - 1, s.top); i++) {
+    for (const o of itemsIn(w, i, s.x - near, s.y - near, s.x + near, s.y + near)) {
+      if (!canTake(s.r, o)) continue;
+      const dx = s.x - o.x, dy = s.y - o.y, d = Math.hypot(dx, dy) || 1;
+      if (d > near) continue;
+      const v = Math.min(d, MAGNET_PULL * s.r * dt * (1.5 - d / near));
+      o.x += (dx / d) * v; o.y += (dy / d) * v;
+      o.runT = s.t;
+    }
+  }
+}
+
 function runnerStep(s, dt) {
   const g = s.runner, L = s.level;
   g.a += (RUNNER_SPEED * L.start * dt) / (RUNNER_LOOP * L.start * 0.5);
@@ -411,6 +571,7 @@ function move(s, dx, dy) {
 function touch(s) {
   const w = s.world;
   if (s.spots) putBack(s);
+  if (s.chests) digUp(s);
   if (s.runner) touchRunner(s);
   if (s.phase !== 'run') return;
   const from = tinyTier(s.r, w.realm), n = tierCount(w.realm);
@@ -466,6 +627,21 @@ function putBack(s) {
   }
 }
 
+/** Treasure Hunt: roll over a chest to dig it up. */
+function digUp(s) {
+  for (const p of s.chests) {
+    if (p.done || Math.hypot(p.x - s.x, p.y - s.y) > s.r + p.s) continue;
+    p.done = true;
+    const left = s.chests.filter((q) => !q.done).length;
+    s.events.push({ type: 'treasure', x: p.x, y: p.y, s: p.s, left });
+    if (!left) {
+      s.phase = 'won';
+      s.events.push({ type: 'goal', t: s.t, treasure: true });
+      return;
+    }
+  }
+}
+
 /** Runaway Gumdrop: too big, it's in the way; big enough, catch it and win. */
 function touchRunner(s) {
   const g = s.runner;
@@ -501,7 +677,9 @@ function pick(s, o) {
   w.picked.add(o.id);
   s.got++;
   s.since = 0;
-  s.r = Math.sqrt(s.r * s.r + GROW * o.s * o.s);
+  s.r = Math.sqrt(s.r * s.r + GROW * (s.level.grow ?? 1) * o.s * o.s);
+  if (s.level.rainbow) { s.need = (s.need + 1) % RAINBOW; s.events.push({ type: 'colour', colour: s.need }); }
+  if (s.level.count) s.count++;
   // Where it sticks: the side of the ball it touched, turned into the ball's own frame.
   const d = Math.hypot(o.x - s.x, o.y - s.y) || 1;
   const wx = (o.x - s.x) / d * 0.85, wy = (o.y - s.y) / d * 0.85, wz = 0.5 + o.v * 0.3;
@@ -517,8 +695,10 @@ function pick(s, o) {
     s.top = top;
     if (top < kinds.length) s.events.push({ type: 'grow', tier: top, name: kinds[top].name });
   }
-  if (s.level.chase) {
-    // (the goal is catching the gumdrop: see touchRunner)
+  if (s.level.chase || s.level.treasure) {
+    // (the goal is catching the gumdrop, or the treasure: see touchRunner, digUp)
+  } else if (s.level.count) {
+    if (s.count >= s.level.count) { s.phase = 'won'; s.events.push({ type: 'goal', t: s.t, counted: true }); }
   } else if (s.r >= s.level.goal) {
     s.phase = 'won';
     s.events.push({ type: s.level.goal >= GALAXY_GOAL ? 'galaxy' : s.level.goal === PLANET_GOAL ? 'planet' : 'goal', t: s.t });
@@ -582,6 +762,18 @@ export function sizeText(r) {
 
 // ---- A robot player (for the tests and the demo) ---------------------------------------------
 
+/** Worth heading for: takeable, or will be soon (the next colour of the rainbow; candy about to nap; the ball coming down). */
+function wantable(s, o) {
+  const L = s.level;
+  if (L.nap || L.colour || L.hop) {
+    if (!canTake(s.r, o) || (L.only && o.kind !== L.only)) return false;
+    if (L.colour && groupOf(o, COLOURS) !== s.colour) return false;
+    if (L.nap) { const k = ((s.t / NAP + o.v * 7.3) % 1); if (k > 0.4 && k < 0.92) return false; }
+    return true;
+  }
+  return takeable(s, o);
+}
+
 /**
  * Steer towards the best thing to roll up nearby: big and close. If
  * nothing's in reach, wander. Sticks with a target for a while, and gives
@@ -590,15 +782,25 @@ export function sizeText(r) {
 export function autoplay(s) {
   const w = s.world;
   if (s.spots) {
-    // Give It Back: to the nearest empty spot.
-    let best = null, bd = Infinity;
+    // Give It Back: along the trail, to the next empty spot (or a nearer one right by it).
+    let best = s.spots.find((p) => !p.done), bd = best ? Math.hypot(best.x - s.x, best.y - s.y) : Infinity;
     for (const p of s.spots) {
+      if (p.done) continue;
+      const d = Math.hypot(p.x - s.x, p.y - s.y);
+      if (d < bd * 0.5) { bd = d; best = p; }
+    }
+    if (best) setAim(s, best.x - s.x, best.y - s.y);
+    return;
+  }
+  if (s.chests && s.r >= s.level.start * 1.6) {
+    // Treasure Hunt: once it's grown a bit, off to the nearest chest.
+    let best = null, bd = Infinity;
+    for (const p of s.chests) {
       if (p.done) continue;
       const d = Math.hypot(p.x - s.x, p.y - s.y);
       if (d < bd) { bd = d; best = p; }
     }
-    if (best) setAim(s, best.x - s.x, best.y - s.y);
-    return;
+    if (best && !(s.detour > 0)) { setAim(s, best.x - s.x, best.y - s.y); if (Math.hypot(s.vx, s.vy) > SPEED * s.r * 0.3) return; }
   }
   if (s.runner && canTake(s.r, s.runner)) {
     // Big enough: go and catch the gumdrop (aiming a little ahead of it).
@@ -636,7 +838,7 @@ export function autoplay(s) {
     const upTo = s.level.flip ? tierCount(w.realm) - 1 : s.top + 1;
     for (let i = tinyTier(s.r, w.realm); i <= Math.min(tierCount(w.realm) - 1, upTo); i++) {
       for (const o of itemsIn(w, i, s.x - look, s.y - look, s.x + look, s.y + look)) {
-        if (!takeable(s, o) || s.skip.has(o.id)) continue;
+        if (!wantable(s, o) || s.skip.has(o.id)) continue;
         const d = Math.hypot(o.x - s.x, o.y - s.y);
         const score = (o.s * o.s) / (s.r * s.r) / (0.4 + d / s.r);
         if (score > best) { best = score; tgt = o; }
