@@ -607,6 +607,20 @@ Live at **https://jackfhebert.github.io/Sprinkle-farm-2/**, published from
   "Hop up the clouds and pat its nose?". Yes sends it off with the crops
   it slurped given back, and opens it over the farm at that farm's next
   level; a win pays 15 harvests per star.
+- **Popcorn Pinball** (`pinball-lab.html`): a prototype pinball game. Hold
+  Space (or press and hold) to pull the plunger, let go to launch the
+  popcorn ball; Z / ← and / / → work the flippers (or tap the left or right
+  side). Red corn-pot bumpers pop popcorn into the bucket; fill it to win.
+  If the ball rolls out past the flippers it comes back to the plunger
+  with the popcorn kept (a roll-out just after a launch is free); stars
+  count roll-outs. Levels add top lanes, drop targets, a spinner, five
+  pots, sliding pots, little flippers, two balls and wind. Five
+  rule-bending levels: Moon Bounce (low gravity), Upside Down (the table
+  is turned over, so the ball falls up), Growing Ball (every pop makes it
+  bigger), Tiny Triplets (three tiny balls) and Popcorn Party. On the farm,
+  the Popcorn Storm asks "Play pinball with it?". Yes stops the storm and
+  wipes up its butter, and opens it over the farm at that farm's next
+  level; a win pays 15 harvests per star.
 - **The Big Table** (`strike-lab.html`): helper strikes, as a haggle,
   Monkey Island style. Pick what to say from a short list of lines (never
   more than 4; some open a smaller list, and you can tap a helper to talk to
@@ -779,6 +793,7 @@ toast-lab.html       Toasty Space (a space game; the farm opens it too)
 snack-lab.html       Snack Toss (a throwing game; the farm opens it too)
 glide-lab.html       Gust Glider (a flying game; the farm opens it too)
 cloud-lab.html       Cloud Hop (a bouncing game; the farm opens it too)
+pinball-lab.html     Popcorn Pinball (a pinball game; the farm opens it too)
 js/version.js        APP_VERSION, shown on screen
 js/analytics.js      counting plays with GoatCounter (no cookies, no names or
                      saves: page views, devices, bonus games started/won)

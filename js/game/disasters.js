@@ -256,7 +256,13 @@ export function startDisaster(s, kind, now, rng = Math.random) {
     cloud = { ...(s.cloud ?? { played: 0, level: 0 }), offer: { island } };
     events.push({ type: 'cloud', island });
   }
-  return { ...s, tiles, events, disasters, disaster, cannons, invaders, ants, rescue, dash, gum, choc, crawl, bounce, blocks, cross, soda, maze, pipes, dragon, tower, whack, song, lull, toast, snack, glide, cloud };
+  // The Popcorn Storm: play pinball with it instead (Popcorn Pinball, pinball-lab.html).
+  let pinball = s.pinball;
+  if (kind === 'popcorn') {
+    pinball = { ...(s.pinball ?? { played: 0, level: 0 }), offer: { island } };
+    events.push({ type: 'pinball', island });
+  }
+  return { ...s, tiles, events, disasters, disaster, cannons, invaders, ants, rescue, dash, gum, choc, crawl, bounce, blocks, cross, soda, maze, pipes, dragon, tower, whack, song, lull, toast, snack, glide, cloud, pinball };
 }
 
 /**
@@ -326,6 +332,16 @@ export function shooHail(s) {
   const d = s.disaster;
   if (d?.kind !== 'hail') return s;
   return { ...s, tiles: clearMess(s.tiles, messesOn(s.tiles, d.island, 'crumbs')), disaster: null };
+}
+
+/**
+ * Yes, play pinball: the Popcorn Storm stops and its butter is wiped up
+ * (no banner, no bonus here: Popcorn Pinball pays its own).
+ */
+export function shooPopcorn(s) {
+  const d = s.disaster;
+  if (d?.kind !== 'popcorn') return s;
+  return { ...s, tiles: clearMess(s.tiles, messesOn(s.tiles, d.island, 'butter')), disaster: null };
 }
 
 /**
@@ -552,6 +568,7 @@ function endDisaster(s, beaten, extra = {}) {
     dragon: d.kind === 'sneezer' && s.dragon?.offer ? { ...s.dragon, offer: null } : s.dragon,
     tower: d.kind === 'gumball' && s.tower?.offer ? { ...s.tower, offer: null } : s.tower,
     cloud: d.kind === 'whale' && s.cloud?.offer ? { ...s.cloud, offer: null } : s.cloud,
+    pinball: d.kind === 'popcorn' && s.pinball?.offer ? { ...s.pinball, offer: null } : s.pinball,
     glide: d.kind === 'tornado' && s.glide?.offer ? { ...s.glide, offer: null } : s.glide,
     snack: d.kind === 'monster' && s.snack?.offer ? { ...s.snack, offer: null } : s.snack,
     toast: d.kind === 'meteor' && s.toast?.offer ? { ...s.toast, offer: null } : s.toast,
