@@ -103,7 +103,21 @@ function start(i = level) {
   $('end').hidden = true;
   closePop();
   hud();
-  status(round.level.noBuild ? 'Tap a tower to upgrade it' : 'Pick a tower and tap the grass to build', 4000);
+  status(startTip(round), 4000);
+}
+
+/** The first hint of a level: says what's different about its towers. */
+function startTip(s) {
+  if (s.level.noBuild) return 'Tap a tower to upgrade it';
+  const kinds = R.towerKinds(s);
+  const bits = [];
+  const off = R.TOWER_KINDS.filter((k) => !kinds.includes(k));
+  if (off.length === 1) bits.push(`No ${R.TOWERS[off[0]].name} here`);
+  else if (off.length) bits.push(`Only ${kinds.map((k) => R.TOWERS[k].name).join(' and ')} here`);
+  if (s.level.most) bits.push(`${s.level.most} towers at most`);
+  const top = R.topLevel(s);
+  if (top < R.MAX_LEVEL) bits.push(top === 1 ? 'no upgrades' : `upgrade once`);
+  return bits.length ? `${bits.join(', ')}!` : 'Pick a tower and tap the grass to build';
 }
 
 const BLURBS = [
@@ -251,6 +265,8 @@ function hud() {
   const s = round;
   $('candies').textContent = s.candies;
   $('sugar').textContent = s.sugar;
+  $('capStat').hidden = !s.level.most;
+  if (s.level.most) $('towersLeft').textContent = R.towersLeft(s);
   $('lvlName').textContent = s.level.name;
   $('waveLine').textContent = s.phase === 'wave' ? `Wave ${s.wave} of ${s.waves}` : s.wave < s.waves ? `Wave ${s.wave + 1} of ${s.waves} next` : `Wave ${s.wave} of ${s.waves}`;
   $('nextLine').textContent = s.phase === 'build' ? R.nextWave(s).map((g) => `${g.count} ${NAMES[g.kind]}`).join(' · ') : '';
@@ -258,7 +274,7 @@ function hud() {
   $('waveBtn').textContent = s.phase === 'wave' ? 'Here they come!' : s.wave === 0 ? 'Send the ants!' : 'Next wave!';
   for (const b of $('towers').children) {
     b.classList.toggle('on', scene.picked === b.dataset.kind);
-    b.classList.toggle('poor', s.sugar < R.TOWERS[b.dataset.kind].cost);
+    b.classList.toggle('poor', s.sugar < R.TOWERS[b.dataset.kind].cost || R.towersLeft(s) < 1);
     b.hidden = !R.towerKinds(s).includes(b.dataset.kind);
   }
   if (scene.selected) placePop();
@@ -285,8 +301,8 @@ function placePop() {
   pop.style.left = `${Math.max(150, Math.min(W - 150, p.x))}px`;
   pop.style.top = `${Math.max(140, p.y)}px`;
   $('popName').textContent = `${R.TOWERS[t.kind].name}${t.level > 1 ? ` ${'★'.repeat(t.level - 1)}` : ''}`;
-  const cost = R.upgradeCost(t);
-  $('upBtn').textContent = cost == null ? 'Top level!' : `Upgrade ${cost} 🧊`;
+  const cost = R.upgradeCost(t, round);
+  $('upBtn').textContent = cost != null ? `Upgrade ${cost} 🧊` : t.level < R.MAX_LEVEL ? 'No more upgrades here' : 'Top level!';
   $('upBtn').disabled = cost == null || round.sugar < cost;
   $('sellBtn').textContent = `Sell +${R.sellValue(t)}`;
 }
@@ -378,6 +394,8 @@ canvas.addEventListener('pointerdown', (e) => {
     status('Not on the path! Build on the grass beside it', 1800);
   } else if (round.level.noBuild) {
     status('No building here! Tap a tower to upgrade it', 2000);
+  } else if (R.towersLeft(round) < 1 && R.canBuildHere(round, c, r)) {
+    status('No more towers on this level! Upgrade or sell one', 2200);
   } else if (!R.inZone(round, c, r)) {
     status('Build on the bright side only!', 1800);
   } else if (R.isRock(round, c, r)) {

@@ -4,6 +4,9 @@ import * as R from '../js/antlab/round.js';
 import { createScene, drawAnt, drawRock, drawTower, gumdrop } from '../js/antlab/scene.js';
 import { fakeCtx } from './fake-ctx.js';
 
+/** Lift a level's tower limits, to test one tower kind anywhere. */
+const anyTower = (s) => { s.level = { ...s.level, only: undefined, most: undefined, top: undefined }; return s; };
+
 /** Run the current wave to its end (or give up), collecting events. */
 function runWave(s, max = 600) {
   const ev = [];
@@ -234,7 +237,7 @@ test('caramel slows ants; a fan blows them back the way they came', () => {
   assert.ok(s.ants[0].slow < 1, 'sticky');
   assert.ok(s.ants[0].d - 190 < R.ANTS.worker.speed * 0.5 * 0.75, 'and slow');
   // A fan instead.
-  const f = R.newRound(0);
+  const f = anyTower(R.newRound(0));
   R.build(f, 'fan', ...spot);
   f.ants.push({ id: 2, kind: 'worker', hp: 99, max: 99, d: 200, dir: 1, carry: 0, slow: 1, hit: 0, blown: 0, wob: 0 });
   f.phase = 'wave';
@@ -245,7 +248,7 @@ test('caramel slows ants; a fan blows them back the way they came', () => {
 });
 
 test('a soda fizzer splashes a group', () => {
-  const s = R.newRound(0);
+  const s = anyTower(R.newRound(0));
   const p = R.pointAt(s, 300);
   const [c, r] = R.cellAt(p.x, p.y);
   const spot = [[c, r - 1], [c, r + 1], [c - 1, r], [c + 1, r]].find(([x, y]) => R.canBuildHere(s, x, y));
@@ -342,7 +345,7 @@ test('fire ants stop beside a tower and chew it down a level, then eat a level 1
 });
 
 test('a fan blows a chewing fire ant away, and towers shoot the chewer first', () => {
-  const s = R.newRound(0);
+  const s = anyTower(R.newRound(0));
   const { spot, d } = beside(s, 3);
   const fan = R.build(s, 'fan', ...spot);
   s.phase = 'wave'; s.queue = [{ kind: 'worker', at: 1e9 }];
@@ -551,7 +554,7 @@ test('the scene draws everything cleanly', () => {
     if (s.level.surprise) { s.wave = s.level.surprise.wave - 1; R.sendWave(s); s.queue = []; s.phase = 'build'; for (const e of R.takeEvents(s)) scene.onEvent(e, s); }
     assert.ok(s.rockList.length > 0, 'rocks to draw');
     s.sugar = 1000;
-    bestSpots(s).slice(0, 8).forEach((p, i) => { const t = R.build(s, R.TOWER_KINDS[i % 4], p.c, p.r); if (i > 3) R.upgrade(s, t); });
+    bestSpots(s).slice(0, 8).forEach((p, i) => { const t = R.build(s, R.towerKinds(s)[i % R.towerKinds(s).length], p.c, p.r); if (i > 3 && t) R.upgrade(s, t); });
     scene.picked = 'fizzer';
     scene.hover = { c: 0, r: 0 };
     scene.selected = s.towers[0];
@@ -619,7 +622,7 @@ test('leaf ants: the leaf takes the first hits; beetles shrug off lollipops', ()
   assert.equal(a.hp, hp, 'no hurt while the leaf lasted');
   assert.equal(ev.filter((e) => e.type === 'leaf').length, R.ANTS.leaf.shield);
   // A beetle: a lollipop does much less.
-  const b = R.newRound(byName('Candy Beetles'));
+  const b = anyTower(R.newRound(byName('Candy Beetles')));
   const be = place(b, 'beetle', 200), wo = place(b, 'soldier', 200);
   be.hp = be.max = wo.hp = wo.max = 100;
   b.sugar = 100;
@@ -767,4 +770,44 @@ test('the scene draws the new places, ants and rules cleanly', () => {
     scene.draw(ctx, s, 390, 844, 5);
   }
   assert.deepEqual(ctx.__bad, []);
+});
+
+test('defenses change from level to level: tower kinds, how many, how far up', () => {
+  const sets = new Set(R.LEVELS.map((L) => (L.noBuild ? 'none' : (L.only ?? R.TOWER_KINDS).join())));
+  assert.ok(sets.size >= 8, `${sets.size} different tower sets`);
+  assert.ok(R.LEVELS.filter((L) => L.only).length >= 25, 'most levels pick their towers');
+  assert.ok(R.LEVELS.some((L) => L.most) && R.LEVELS.some((L) => L.top));
+  for (const L of R.LEVELS) for (const k of L.only ?? []) assert.ok(R.TOWERS[k], `${L.name}: ${k}`);
+  // A tower cap: build up to it, sell one to make room.
+  const s = R.newRound(byName('Crumb Trail'));
+  s.sugar = 1000;
+  const spots = bestSpots(s);
+  let built = 0;
+  for (const p of spots) if (R.build(s, 'lollipop', p.c, p.r)) built++;
+  assert.equal(built, s.level.most);
+  assert.equal(R.towersLeft(s), 0);
+  const next = spots.find((p) => R.canBuildHere(s, p.c, p.r));
+  assert.equal(R.build(s, 'lollipop', next.c, next.r), false, 'full up');
+  R.sell(s, s.towers[0]);
+  assert.equal(R.towersLeft(s), 1);
+  assert.ok(R.build(s, 'lollipop', next.c, next.r));
+  // An upgrade cap.
+  const u = R.newRound(byName('Ant Parade'));
+  u.sugar = 1000;
+  const p = bestSpots(u)[0];
+  const t = R.build(u, 'lollipop', p.c, p.r);
+  assert.equal(R.upgradeCost(t, u), null);
+  assert.equal(R.upgrade(u, t), false);
+  const q = R.newRound(byName('Sandpit'));
+  q.sugar = 1000;
+  const tq = R.build(q, 'lollipop', bestSpots(q)[0].c, bestSpots(q)[0].r);
+  assert.ok(R.upgrade(q, tq));
+  assert.equal(R.upgrade(q, tq), false, 'upgrade once');
+  assert.equal(tq.level, 2);
+  // Kinds not on the list can't be built.
+  const k = R.newRound(byName('Kitchen Floor'));
+  k.sugar = 1000;
+  const kp = bestSpots(k)[0];
+  assert.equal(R.build(k, 'lollipop', kp.c, kp.r), false);
+  assert.ok(R.build(k, 'fan', kp.c, kp.r));
 });
