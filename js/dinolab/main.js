@@ -51,7 +51,8 @@ $('soundBtn').onclick = () => {
 };
 showSound();
 const SOUND_FOR = { jump: 'tick', jump2: 'whistle', candy: 'pop', golden: 'golden', finish: 'fanfare', tired: 'sneak', roll: 'rustle',
-  flip: 'whistle', rewind: 'wind', through: 'yip', hole: 'giggle', spring: 'unlock', turn: 'rustle' };
+  flip: 'whistle', rewind: 'wind', through: 'yip', hole: 'giggle', spring: 'unlock', turn: 'rustle',
+  ski: 'whistle', swim: 'splash', bubble: 'pop', bubblePop: 'pop', stomp: 'boom', pillow: 'giggle', grow: 'unlock', boing: 'step', mama: 'yip' };
 
 // ---- Size -------------------------------------------------------------------------------------------
 
@@ -100,7 +101,13 @@ function go() {
 const BLURBS = ['Jump the gumdrops.', 'Puddles too.', 'Duck the lollipops!', 'Jump high!', 'Everything, fast!',
   'Rolling gumballs!', 'Two at once!', 'Bouncy marshmallows!', 'Big ponds!', 'Super fast, at night!',
   'Soft clocks. Slow, then fast.', 'A mirror dino upstairs.', 'Floaty jumps, rock to rock.', 'The floor keeps the beat.', 'All four paintings!',
-  'Into a candy cave!', 'Run on the ceiling!', 'Up the screen and round!', 'Bumps go back in time.', 'Holes, bends, turn around!'];
+  'Into a candy cave!', 'Run on the ceiling!', 'Up the screen and round!', 'Bumps go back in time.', 'Holes, bends, turn around!',
+  'Snowmen and snowy hills.', 'Slide on the ice!', 'Rolling snowballs!', 'Duck through igloos.', 'Fly off ski jumps!',
+  'Swim under the sea.', 'Over or under the fish.', 'Bobbing jellyfish.', 'Ride a bubble!', 'Currents push you!',
+  'Floaty moon jumps.', 'Flip-over planets.', 'Loop round the moon!', 'Meteors land!', 'Float in space.',
+  'Run the wrong way!', 'Things hide from you!', 'A twin upstairs.', 'Big dino, tiny dino.', 'Bouncy! Duck to stop.',
+  'Shadow puppets!', 'Pop-up book!', 'Stomp it all flat!', 'Bumps go flump.', 'The world tips!',
+  'Race Mama Dino!', 'Be the egg!', 'Snow, sea, space!', 'All the odd rules!', 'Home to the nest!'];
 function showLevels() {
   paused = true;
   if (embedded) {
@@ -167,7 +174,7 @@ function hud() {
   $('candyNum').textContent = s.got;
   // The big button does what a tap does here: jump, flip or pop.
   const mode = D.modeAt(s.level, s.x);
-  const [icon, word] = mode === 'flip' ? ['⇅', 'Flip'] : ['⬆', 'Jump'];
+  const [icon, word] = mode === 'flip' ? ['⇅', 'Flip'] : mode === 'swim' ? ['⬆', 'Swim'] : ['⬆', 'Jump'];
   if ($('jumpBtn').textContent !== icon + word) { $('jumpBtn').innerHTML = `<span>${icon}</span>${word}`; $('jumpBtn').setAttribute('aria-label', word); }
   $('lvlName').textContent = s.endless ? 'Endless Run' : `${s.index + 1}. ${s.level.name}`;
   $('bar').hidden = s.endless;
@@ -195,7 +202,10 @@ function handle(e) {
       beat: { gumdrop: 'Jump the blocks!', tall: 'Tall blocks! Jump early, or twice', lolly: 'Duck the flying blocks!', marsh: 'Hopping block: jump low, duck high!', gap: 'Blocks come and go: jump when one is gone' },
     };
     let tip = ART_TIPS[e.art]?.[e.kind] ?? { gumdrop: 'Jump the gumdrops!', tall: 'Tall one! Jump early, or jump twice', puddle: 'Jump the puddles!', lolly: 'Hold Duck for the lollipops!', drip: 'Duck under the candy drips!',
-      gumball: 'Gumballs roll at you: jump early!', marsh: 'Jump it low, duck it high!', pond: 'Big pond! Jump at the edge, or twice', gap: 'Boing! Jump at the edge of a gap' }[e.kind];
+      gumball: 'Gumballs roll at you: jump early!', marsh: 'Jump it low, duck it high!', pond: 'Big pond! Jump at the edge, or twice', gap: 'Boing! Jump at the edge of a gap',
+      snowman: 'Snowmen are tall: jump early!', snowball: 'Snowballs roll at you: jump early!', igloo: 'Hold Duck all the way through the igloo!',
+      coral: 'Swim up over the coral!', kelp: 'Tall seaweed: swim up high!', fish: 'Swim over the fish, or under!', jelly: 'Watch the jellyfish bob!',
+      rock: 'Float over or under the space rocks!', meteor: 'Jump the meteors!', crop: 'Hop over the crops!' }[e.kind];
     if (e.sky) tip = `The mirror dino bumped! ${tip}`;
     if (e.mode === 'flip') tip = 'Tap to flip away from it!';
     status(e.hearts === 1 ? `${tip} Last heart!` : tip, 1800);
@@ -206,6 +216,12 @@ function handle(e) {
   if (e.type === 'hole') status('Down the hole! A candy cave!', 1600);
   if (e.type === 'turn') status(e.back ? 'Turn around! Back the other way!' : 'Round the bend!', 1400);
   if (e.type === 'flip' && round.flip && round.t < 6) status('Upside down!', 900);
+  if (e.type === 'ski') status('Whoosh! Up and over!', 1200);
+  if (e.type === 'bubble') status('A bubble ride! Wheee!', 1400);
+  if (e.type === 'stomp' && round.stomps === 1) status('Stomp! Big dinos squash candy. Hop the crops!', 2400);
+  if (e.type === 'pillow') status('Flump! It turned into a pillow.', 1400);
+  if (e.type === 'grow') status(e.big ? 'Big dino!' : 'Tiny dino! Lollipops fly over you.', 1400);
+  if (e.type === 'mama') status(e.ahead ? 'Mama is ahead! Go go go!' : 'You\'re ahead of Mama!', 1400);
   if (e.type === 'finish' || e.type === 'tired') finish(e);
 }
 
@@ -227,7 +243,7 @@ function finish(e) {
       progress.best[level] = Math.max(progress.best[level] ?? 0, sum.stars);
       saveProgress();
     }
-    $('endTitle').textContent = sum.won ? (sum.stars === 3 ? 'Super dash!' : 'Made it!') : 'Nap time!';
+    $('endTitle').textContent = sum.won ? (round.level.mama ? 'You beat Mama!' : round.level.nest ? 'Home at last!' : sum.stars === 3 ? 'Super dash!' : 'Made it!') : 'Nap time!';
     $('endStars').innerHTML = sum.won ? `${'★'.repeat(sum.stars)}<i>${'★'.repeat(3 - sum.stars)}</i>` : '';
     $('endLine').textContent = sum.won
       ? `The dino made it to the flag with ${sum.got} of ${sum.total} candy!${sum.stars < 3 ? ' Grab more for more stars.' : ''}`

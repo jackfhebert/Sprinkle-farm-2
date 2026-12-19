@@ -31,6 +31,22 @@
 // sends time back a couple of seconds instead of costing a heart) and The
 // Long Way Home (holes, bends and a wall where it turns right round).
 //
+// Levels 21-50 go further afield, five to a world. Snowy Peaks (slippy
+// ice that speeds you up, rolling snowballs, igloos to duck through, ski
+// jumps that launch you over a gap), Under the Sea (no jumping: tap to
+// swim up, sink back down, go over or under the fish, coral and jellyfish;
+// bubbles give you a ride; currents push you about), Space (floaty moon
+// hops, planets that flip you upside down, a track that loops round a
+// moon, meteors landing ahead, and a space walk). Then odd rules:
+// Backwards Day, Hide and Seek (things vanish as you get near), Twin
+// Dinos (one upstairs copies you), Grow and Shrink, and Opposite Day (the
+// dino bounces all the time; hold Duck to stay down). Even odder: a
+// shadow show, a pop-up book, a giant dino that stomps the candy flat
+// (just hop the crops), a dream where bumps turn into pillows, and a
+// world that tips like a boat. And a finale: a race with Mama Dino, an egg
+// roll, a run through snow, sea and space, a mixed-up run through the odd
+// rules, and the long run home to the nest.
+//
 // Units: x along the track in px (the dino's front-ish middle), h is height
 // above the ground in px (up is +).
 
@@ -59,7 +75,24 @@ export const KINDS = Object.freeze({
   marsh: { w: 46, bottom: 0, top: 44, bob: 76, period: 1.6 }, // bounces up and down
   pond: { w: 220, bottom: 0, top: 6 },
   drip: { w: 40, bottom: 50, top: 330 },              // a candy drip hanging from a cave's roof: duck under it
+  // Snowy Peaks.
+  snowman: { w: 44, bottom: 0, top: 80 },
+  snowball: { w: 50, bottom: 0, top: 50, roll: 160 },
+  igloo: { w: 240, bottom: 50, top: 170 },           // a long igloo tunnel: duck all the way through
+  // Under the Sea (and a space walk): swim over them, or under the ones that float.
+  coral: { w: 50, bottom: 0, top: 100 },
+  kelp: { w: 34, bottom: 0, top: 190 },
+  fish: { w: 54, bottom: 60, top: 110 },
+  jelly: { w: 46, bottom: 110, top: 160, bob: 60, period: 2.4 },
+  rock: { w: 56, bottom: 120, top: 175 },
+  // Space, and the giant dino's field.
+  meteor: { w: 44, bottom: 0, top: 42 },
+  crop: { w: 40, bottom: 0, top: 36 },
 });
+/** Things you duck under (or swim under). */
+export const DUCK_KINDS = new Set(['lolly', 'drip', 'igloo']);
+/** Things that float in the water (or in space): swim under them or over. */
+export const FLOAT_KINDS = new Set(['fish', 'jelly', 'rock']);
 /** A gumball starts rolling when it's this far ahead of the dino. */
 export const ROLL_FROM = 1100;
 /** Things that can come second in a pair (and the ones a pair can start with). */
@@ -85,6 +118,18 @@ export const ROOF = 30;          // the cave's roof: this thick, under the groun
 export const SHAFT = 320;        // the open shaft at the end of a cave, up and out
 export const SPRING_V = 1520;    // the spring mushroom: right up the shaft and out
 export const TURN_LEN = 600;     // a turn of the track takes this long (px)
+/** Levels 21-50. Swimming: gentle gravity, a stroke up, the surface; bubbles; currents. */
+export const SURF = 340;
+export const SWIM_G = 760, SWIM_V = 300, SINK_MAX = 420;
+export const RIDE_SECS = 2.2, RIDE_H = 236;
+export const CURRENT = 520;
+/** Ice: you slide this much faster. A ski ramp launches you this hard. */
+export const ICE_FAST = 1.4;
+export const SKI_V = 1150, RAMP_LEN = 180, RAMP_UP = 70;
+/** Twin Dinos: the upstairs floor. Giant dino: this much bigger. Grow and Shrink: sizes and wave. */
+export const TWIN_UP = 300;
+export const GIANT = 1.8;
+export const GROW = 0.42, GROW_LEN = 4200;
 
 /**
  * The levels. gap: seconds of running between one thing and the next
@@ -126,6 +171,74 @@ export const LEVELS = Object.freeze([
   {
     name: 'The Long Way Home', say: 'Holes, bends, and turn around!', theme: 'night', length: 21000, speed: [430, 540], gap: [1.0, 1.5], kinds: ['gumdrop', 'tall', 'lolly', 'marsh'], land: { chance: 0.3, kinds: ['cave', 'hill'] },
     turns: [{ at: 4000, a: -90 }, { at: 6500, a: 0 }, { at: 10000, back: true }, { at: 14500, a: 90 }, { at: 17000, a: 0 }],
+  },
+  // ---- Snowy Peaks. ----
+  { name: 'Snowy Hills', say: 'Snow! Jump the snowmen.', theme: 'snow', length: 18000, speed: [420, 540], gap: [1.0, 1.5], kinds: ['gumdrop', 'snowman', 'lolly', 'gumdrop'], land: { chance: 0.4, kinds: ['hill'] } },
+  { name: 'Slippy Ice', say: 'Ice! Whee, you slide faster!', theme: 'snow', length: 19000, speed: [420, 540], gap: [1.05, 1.55], kinds: ['gumdrop', 'snowman', 'puddle'], land: { chance: 0.5, kinds: ['ice', 'ice', 'gap'] } },
+  { name: 'Snowball Roll', say: 'Snowballs roll at you. Jump!', theme: 'snow', length: 19500, speed: [430, 560], gap: [1.0, 1.5], kinds: ['snowball', 'snowball', 'gumdrop', 'lolly', 'snowman'], land: { chance: 0.35, kinds: ['hill'] } },
+  { name: 'Igloo Tunnels', say: 'Hold Duck all the way through!', theme: 'snow', length: 19000, speed: [430, 550], gap: [1.0, 1.5], kinds: ['igloo', 'gumdrop', 'igloo', 'snowman', 'lolly'] },
+  { name: 'Ski Jump', say: 'Up the ramps and fly!', theme: 'snow', chase: true, length: 20000, speed: [440, 560], gap: [1.0, 1.5], kinds: ['gumdrop', 'snowman', 'snowball', 'lolly'], land: { chance: 0.45, kinds: ['ramp', 'ramp', 'hill'] } },
+  // ---- Under the Sea: tap to swim up. ----
+  { name: 'Splash Down', say: 'Under the sea! Tap to swim up.', theme: 'sea', mode: 'swim', length: 17000, speed: [380, 460], gap: [1.1, 1.6], kinds: ['coral', 'coral', 'kelp'] },
+  { name: 'Fishy Friends', say: 'Swim over the fish, or under!', theme: 'sea', mode: 'swim', length: 18000, speed: [390, 470], gap: [1.1, 1.6], kinds: ['fish', 'coral', 'fish', 'kelp'] },
+  { name: 'Jellyfish Bob', say: 'Jellyfish bob up and down!', theme: 'sea', mode: 'swim', length: 18000, speed: [390, 480], gap: [1.1, 1.6], kinds: ['jelly', 'jelly', 'coral', 'fish'] },
+  { name: 'Bubble Ride', say: 'Swim into a bubble for a ride!', theme: 'sea', mode: 'swim', bubbles: true, length: 18500, speed: [390, 480], gap: [1.1, 1.6], kinds: ['kelp', 'coral', 'fish', 'kelp'] },
+  { name: 'Deep Currents', say: 'Currents push you up and down!', theme: 'deep', mode: 'swim', length: 19000, speed: [400, 490], gap: [1.1, 1.6], kinds: ['coral', 'jelly', 'fish', 'kelp'], land: { chance: 0.5, kinds: ['current'] } },
+  // ---- Space. ----
+  { name: 'Moon Hop', say: 'On the moon! Floaty jumps.', theme: 'space', float: true, length: 18000, speed: [400, 500], gap: [1.1, 1.6], kinds: ['gumdrop', 'lolly', 'tall'], land: { chance: 0.6, kinds: ['gap', 'gap', 'bridge'] } },
+  {
+    name: 'Upside Planets', say: 'Some planets flip you over!', theme: 'space', clearRooms: true, length: 18000, speed: [400, 500], gap: [1.1, 1.6], kinds: ['gumdrop'],
+    rooms: [
+      { to: 4500, kinds: ['gumdrop', 'tall', 'lolly'] },
+      { mode: 'flip', to: 9000, kinds: ['gumdrop', 'tall', 'gumdrop'] },
+      { to: 13500, kinds: ['gumdrop', 'tall', 'lolly'] },
+      { mode: 'flip', to: Infinity, kinds: ['gumdrop', 'tall', 'gumdrop'] },
+    ],
+  },
+  { name: 'Loop the Moon', say: 'Round and round the moon!', theme: 'space', length: 21000, speed: [420, 520], gap: [1.05, 1.55], kinds: ['gumdrop', 'tall', 'lolly', 'meteor'], turns: [{ at: 2800, a: -90 }, { at: 5100, a: -180 }, { at: 7400, a: -270 }, { at: 9700, a: -360 }, { at: 12000, a: -450 }, { at: 14300, a: -540 }, { at: 16600, a: -630 }, { at: 18900, a: -720 }] },
+  { name: 'Meteor Shower', say: 'Meteors land! Jump them.', theme: 'space', length: 20000, speed: [440, 580], gap: [1.0, 1.5], kinds: ['meteor', 'meteor', 'gumdrop', 'lolly', 'tall'], pairs: 0.3, pairGap: 0.38, second: ['meteor', 'lolly'], land: { chance: 0.3, kinds: ['gap', 'hill'] } },
+  { name: 'Space Walk', say: 'Float in space! Tap to fly up.', theme: 'space', mode: 'swim', length: 18500, speed: [390, 480], gap: [1.1, 1.6], kinds: ['rock', 'gumdrop', 'rock', 'tall'] },
+  // ---- Odd rules. ----
+  { name: 'Backwards Day', say: 'Everything runs backwards!', theme: 'meadow', length: 19000, speed: [430, 560], gap: [1.0, 1.5], kinds: ['gumdrop', 'tall', 'lolly', 'puddle', 'gumball'], land: { chance: 0.35, kinds: ['hill', 'gap'] }, turns: [{ at: -2000, back: true }] },
+  { name: 'Hide and Seek', say: 'Things hide when you get close!', theme: 'lolly', hide: true, length: 18000, speed: [420, 540], gap: [1.05, 1.55], kinds: ['gumdrop', 'tall', 'lolly', 'puddle'], land: { chance: 0.25, kinds: ['hill'] } },
+  { name: 'Twin Dinos', say: 'A twin upstairs copies you!', theme: 'castle', mode: 'twin', length: 18000, speed: [420, 530], gap: [1.05, 1.55], kinds: ['gumdrop', 'tall', 'gumdrop', 'lolly'] },
+  { name: 'Grow and Shrink', say: 'Big dino, tiny dino!', theme: 'river', mode: 'grow', length: 19000, speed: [420, 540], gap: [1.05, 1.55], kinds: ['gumdrop', 'tall', 'lolly', 'puddle', 'lolly'], land: { chance: 0.25, kinds: ['hill'] } },
+  { name: 'Opposite Day', say: 'It bounces! Hold Duck to stop.', theme: 'sunset', mode: 'pogo', length: 18500, speed: [400, 520], gap: [1.1, 1.6], kinds: ['gumdrop', 'lolly', 'tall', 'puddle', 'lolly'], land: { chance: 0.25, kinds: ['gap'] } },
+  // ---- Even odder. ----
+  { name: 'Shadow Show', say: 'A shadow puppet show!', theme: 'night', shadow: true, length: 19000, speed: [430, 560], gap: [1.0, 1.5], kinds: ['gumdrop', 'tall', 'lolly', 'gumball', 'marsh'], land: { chance: 0.3, kinds: ['hill', 'bridge'] } },
+  { name: 'Pop-Up Book', say: 'Things pop up out of the page!', theme: 'paper', popup: true, length: 19500, speed: [440, 570], gap: [1.0, 1.5], kinds: ['gumdrop', 'tall', 'lolly', 'puddle', 'marsh'], land: { chance: 0.3, kinds: ['hill', 'gap'] } },
+  { name: 'Giant Dino', say: 'Stomp the candy! Hop the crops.', theme: 'meadow', mode: 'giant', length: 19000, speed: [440, 560], gap: [1.0, 1.5], kinds: ['gumdrop', 'tall', 'crop', 'crop', 'gumdrop', 'puddle', 'crop'], land: { chance: 0.3, kinds: ['hill'] } },
+  { name: 'Pillow Dream', say: 'A dream! Bumps turn to pillows.', theme: 'dream', mode: 'dream', length: 20000, speed: [450, 580], gap: [1.0, 1.5], kinds: ['gumdrop', 'tall', 'lolly', 'marsh', 'gumball'], pairs: 0.3, pairGap: 0.36, second: ['gumdrop', 'lolly'], land: { chance: 0.3, kinds: ['hill', 'bridge'] } },
+  { name: 'Tippy Land', say: 'The whole world tips like a boat!', theme: 'lolly', length: 20000, speed: [440, 560], gap: [1.0, 1.5], kinds: ['gumdrop', 'tall', 'lolly', 'marsh', 'puddle'], land: { chance: 0.3, kinds: ['hill', 'gap'] }, turns: [{ at: 1500, a: 10, keep: true }, { at: 3200, a: -10, keep: true }, { at: 4900, a: 10, keep: true }, { at: 6600, a: -10, keep: true }, { at: 8300, a: 10, keep: true }, { at: 10000, a: -10, keep: true }, { at: 11700, a: 10, keep: true }, { at: 13400, a: -10, keep: true }, { at: 15100, a: 10, keep: true }, { at: 16800, a: -10, keep: true }, { at: 18500, a: 10, keep: true }, { at: 20200, a: 0, keep: true }] },
+  // ---- The finale. ----
+  { name: 'Race Mama', say: 'Race Mama Dino to the flag!', theme: 'sunset', mama: true, length: 22000, speed: [450, 600], gap: [1.0, 1.5], kinds: ['gumdrop', 'tall', 'lolly', 'gumball', 'marsh', 'puddle'], pairs: 0.3, pairGap: 0.36, second: ['gumdrop', 'lolly'], land: { chance: 0.35, kinds: ['hill', 'gap', 'bridge'] } },
+  { name: 'Egg Roll', say: 'You\'re the egg! Roll and hop.', theme: 'meadow', egg: true, length: 20000, speed: [420, 540], gap: [1.05, 1.55], kinds: ['gumdrop', 'puddle', 'tall', 'pond'], land: { chance: 0.55, kinds: ['hill', 'hill', 'gap'] } },
+  {
+    name: 'Snow, Sea, Space', say: 'Snow, then sea, then space!', theme: 'snow', clearRooms: true, length: 20000, speed: [420, 520], gap: [1.05, 1.55], kinds: ['gumdrop'],
+    rooms: [
+      { theme: 'snow', to: 6500, kinds: ['gumdrop', 'snowman', 'snowball', 'lolly'], land: { chance: 0.4, kinds: ['ice'] } },
+      { theme: 'sea', mode: 'swim', to: 13000, kinds: ['coral', 'fish', 'kelp', 'jelly'] },
+      { theme: 'space', float: true, to: Infinity, kinds: ['gumdrop', 'lolly', 'meteor'], land: { chance: 0.5, kinds: ['gap', 'bridge'] } },
+    ],
+  },
+  {
+    name: 'Mixed-Up Run', say: 'Every odd rule, one by one!', theme: 'meadow', clearRooms: true, length: 20000, speed: [420, 530], gap: [1.05, 1.55], kinds: ['gumdrop'],
+    rooms: [
+      { theme: 'river', mode: 'grow', to: 5000, kinds: ['gumdrop', 'tall', 'lolly'] },
+      { theme: 'sunset', mode: 'pogo', to: 10000, kinds: ['gumdrop', 'lolly', 'tall'] },
+      { theme: 'castle', mode: 'twin', to: 15000, kinds: ['gumdrop', 'tall', 'lolly'] },
+      { theme: 'meadow', mode: 'giant', to: Infinity, kinds: ['gumdrop', 'tall', 'crop', 'crop'] },
+    ],
+  },
+  {
+    name: 'Home to the Nest', say: 'The long run home to Mama!', theme: 'meadow', nest: true, length: 22500, speed: [450, 590], gap: [1.0, 1.5], kinds: ['gumdrop'],
+    rooms: [
+      { theme: 'meadow', to: 4500, kinds: ['gumdrop', 'tall', 'lolly', 'puddle'], land: { chance: 0.35, kinds: ['hill', 'gap'] } },
+      { theme: 'river', to: 9000, kinds: ['gumdrop', 'pond', 'tall', 'marsh'], land: { chance: 0.35, kinds: ['bridge', 'gap'] } },
+      { theme: 'castle', to: 13500, kinds: ['gumdrop', 'tall', 'lolly', 'gumball'], land: { chance: 0.3, kinds: ['cave', 'hill'] } },
+      { theme: 'sunset', to: 18000, kinds: ['gumdrop', 'tall', 'lolly', 'marsh', 'gumball'], land: { chance: 0.35, kinds: ['hill', 'gap', 'bridge'] } },
+      { theme: 'night', to: Infinity, kinds: ['gumdrop', 'tall', 'lolly', 'puddle'], land: { chance: 0.3, kinds: ['hill'] } },
+    ],
   },
 ]);
 /** Endless: every kind, speeding up as you go, until the dino's too tired. */
@@ -178,8 +291,26 @@ export function turnAt(L, x) {
   return { a, m };
 }
 
-/** Which rule-bend x is in: 'flip', 'rewind', or null. */
+/** Which rule-bend x is in: 'flip', 'rewind', 'swim', 'twin', 'grow', 'pogo', 'giant', 'dream', or null. */
 export const modeAt = (L, x) => roomAt(L, x).mode ?? null;
+/** Floaty jumps here (the floating-rocks painting, or the moon)? */
+export const floatyAt = (L, x) => artAt(L, x) === 'float' || !!roomAt(L, x).float;
+/** The dino's size now (Grow and Shrink, the giant dino). */
+export function sizeAt(s) {
+  const mode = modeAt(s.level, s.x);
+  if (mode === 'giant') return GIANT;
+  if (mode === 'grow') return 1 + GROW * Math.sin((2 * Math.PI * s.x) / GROW_LEN);
+  return 1;
+}
+/** A current pushing the swimmer here (px/s/s, up is +), or 0. */
+export const currentAt = (s, x) => s.currents.find((c) => c.x0 <= x && x < c.x1)?.push ?? 0;
+/** Ice under x? */
+export const iceAt = (s, x) => s.land.some((f) => f.ice && f.x0 <= x && x < f.x1);
+/** Race Mama: how far ahead of you Mama Dino is (px; behind once you're nearly home). */
+export function mamaAhead(s) {
+  const p = Math.min(1, s.x / s.level.length);
+  return 150 * Math.sin(s.t * 0.42) * (1 - p) - 220 * p * p * p;
+}
 /** Where Flip Side's ceiling is: [x0, x1] runs of the track. */
 export function ceilingRuns(L) {
   if (!L.rooms) return L.mode === 'flip' ? [[-Infinity, Infinity]] : [];
@@ -194,8 +325,8 @@ export function timeAt(s) {
   return 1 + WARP * Math.sin((2 * Math.PI * s.x) / WARP_LEN);
 }
 /** Gravity here (weak among the floating rocks), and how hard a jump pushes. */
-export const gravityAt = (s) => (artAt(s.level, s.x) === 'float' ? GRAVITY * FLOAT_G : GRAVITY);
-const jumpScale = (s) => (artAt(s.level, s.x) === 'float' ? FLOAT_JUMP : 1);
+export const gravityAt = (s) => (modeAt(s.level, s.x) === 'swim' ? SWIM_G : floatyAt(s.level, s.x) ? GRAVITY * FLOAT_G : GRAVITY);
+const jumpScale = (s) => (floatyAt(s.level, s.x) ? FLOAT_JUMP : 1);
 
 /** Is a boogie block gone right now (its gap open)? Blocks take turns on the beat. */
 export function beatOpen(s, f) {
@@ -216,6 +347,7 @@ export function newRound(index, opts = {}) {
     obstacles: [], candies: [],
     nextX: START_CLEAR, made: 0,
     flip: false, rewinds: 0, rewoundAt: [], snaps: [], snapT: 0, rewinding: null, turned: 0,
+    currents: [], bubbles: [], ride: 0, slide: 1, big: false, small: false, mamaWas: 0, stomps: 0, pillows: 0,
     rand: rng(opts.seed ?? (endless ? (Date.now() & 0xffff) + 7 : 1000 + index * 97)),
     phase: 'run', t: 0, events: [],
   };
@@ -240,8 +372,13 @@ export function fill(s, ahead = 2600) {
     const r = s.rand;
     const R = roomAt(L, s.nextX);
     // A turn coming up: a clear run round the corner.
-    const turn = (L.turns ?? []).find((q) => s.nextX > q.at - 300 && s.nextX < q.at + TURN_LEN + 200);
+    const turn = (L.turns ?? []).find((q) => !q.keep && s.nextX > q.at - 300 && s.nextX < q.at + TURN_LEN + 200);
     if (turn) { s.nextX = turn.at + TURN_LEN + 200; continue; }
+    // Into a new room with its own rules: a clear run in.
+    if (L.clearRooms) {
+      const b = roomStarts(L).find((q) => s.nextX > q - 300 && s.nextX < q + 700);
+      if (b != null) { s.nextX = b + 700; continue; }
+    }
     const kind = (R.kinds ?? L.kinds)[Math.floor(r() * (R.kinds ?? L.kinds).length)];
     const K = KINDS[kind];
     let x = s.nextX;
@@ -259,12 +396,12 @@ export function fill(s, ahead = 2600) {
     s.made++;
     // Sometimes a golden egg, up high: it takes a double jump.
     const mode = modeAt(L, x);
-    if (s.made % 7 === 4 && kind !== 'lolly' && !K.roll && !paired && (!mode || mode === 'rewind')) addCandy(s, x + K.w / 2 + v * 0.05, s.gh + 270, true);
+    if (s.made % 7 === 4 && kind !== 'lolly' && !DUCK_KINDS.has(kind) && !K.roll && !paired && mode !== 'flip' && mode !== 'swim' && mode !== 'twin' && kind !== 'crop') addCandy(s, x + K.w / 2 + v * 0.05, s.gh + 270, true);
     const gap = (L.gap[0] + r() * (L.gap[1] - L.gap[0])) * v;
     s.lastGap = gap;
     // Sometimes the ground changes between things: a hill, a gap, a bridge.
     // (Floaty jumps carry a long way: more room before a gap among the floating rocks.)
-    const from = end + gap * (artAt(L, end) === 'float' ? 1.5 : 0.6);
+    const from = end + gap * (floatyAt(L, end) ? 1.5 : 0.6);
     const land = L.rooms ? R.land : L.land;
     if (land && r() < land.chance && from + 1500 < L.length) {
       let what = land.kinds[Math.floor(r() * land.kinds.length)];
@@ -274,7 +411,12 @@ export function fill(s, ahead = 2600) {
       continue;
     }
     // Sometimes a row of candy on the ground between things.
-    if (r() < 0.5 && gap > 360 && mode !== 'flip') {
+    if (mode === 'swim' && r() < 0.6) {
+      // A bubble to ride (where there are bubbles), or a little line of candy mid-water.
+      const at = end + gap * 0.45;
+      if (L.bubbles || R.bubbles) s.bubbles.push({ x: at, h: 30 + r() * 40, got: false });
+      else for (let i = 0; i < 3; i++) addCandy(s, at + i * 44, 40 + i * 30);
+    } else if (r() < 0.5 && gap > 360 && mode !== 'flip') {
       const at = end + gap * 0.45;
       for (let i = 0; i < 3; i++) addCandy(s, at + i * 44, s.gh + 16);
     }
@@ -295,16 +437,40 @@ function feature(s, what, x, v) {
     for (let i = 1; i < 4; i++) addCandy(s, x + (len * i) / 4, s.gh - rise + (rise * i) / 4 + 18);
     return x + len;
   }
+  if (what === 'ice') {
+    // A slippy patch of ice: whee, faster! (candy all along it)
+    const len = v * (1.6 + r() * 0.6);
+    s.land.push({ x0: x, x1: x + len, h0: s.gh, h1: s.gh, ice: true });
+    for (let cx = x + 60; cx < x + len - 40; cx += 50) addCandy(s, cx, s.gh + 16);
+    return x + len;
+  }
+  if (what === 'ramp') {
+    // A ski jump: up a little ramp, launched high over a wide gap.
+    const h0 = s.gh, top = h0 + RAMP_UP, w = v * 0.75;
+    s.land.push({ x0: x, x1: x + RAMP_LEN, h0, h1: top, ramp: true });
+    s.land.push({ x0: x + RAMP_LEN, x1: x + RAMP_LEN + w, h0: top, h1: h0, gap: true, ski: true });
+    // Candy along the flight.
+    const g = GRAVITY;
+    for (const q of [0.2, 0.35, 0.5, 0.65]) addCandy(s, x + RAMP_LEN + v * q, top + SKI_V * q - (g * q * q) / 2 + 30);
+    return x + RAMP_LEN + w;
+  }
+  if (what === 'current') {
+    // A current in the water, pushing up or down for a while (things carry on through it).
+    const len = v * (2.2 + r() * 0.8);
+    s.currents.push({ x0: x, x1: x + len, push: (s.currents.length % 2 ? -1 : 1) * CURRENT });
+    return x;
+  }
   if (what === 'gap') {
     const art = artAt(s.level, x);
+    const floaty = floatyAt(s.level, x);
     // Among the floating rocks the gaps are wide open sky (the jumps are floaty).
-    const w = v * (art === 'float' ? 0.6 + r() * 0.2 : 0.3 + r() * 0.12);
+    const w = v * (floaty ? 0.6 + r() * 0.2 : 0.3 + r() * 0.12);
     const f = { x0: x, x1: x + w, h0: s.gh, h1: s.gh, gap: true };
     // On the boogie grid a gap is a block that comes and goes (every other one off the beat).
     if (art === 'beat') { f.beat = true; f.off = (s.made % 2) * 0.5; }
     s.land.push(f);
     // A little arc of candy shows where to jump (a higher, longer one for a floaty jump).
-    const fl = art === 'float' ? 1.6 : 1;
+    const fl = floaty ? 1.6 : 1;
     for (let i = -1; i <= 1; i++) addCandy(s, x + w / 2 + i * 40 * fl, s.gh + 110 * fl - i * i * 14);
     return x + w;
   }
@@ -335,7 +501,7 @@ function feature(s, what, x, v) {
   const h = s.gh + BRIDGE_UP;
   s.bridges.push({ x0: x, x1: x + len, h });
   // (A floaty jump up onto a floating rock comes down well along it: candy from there.)
-  const land = artAt(s.level, x) === 'float' ? v * 0.9 : 0;
+  const land = floatyAt(s.level, x) ? v * 0.9 : 0;
   for (let cx = x + 50 + land; cx < x + len - 30; cx += 46) addCandy(s, cx, h + 22);
   place(s, r() < 0.5 ? 'gumdrop' : 'tall', x + len * 0.5, v, false, true);
   return x + len;
@@ -385,17 +551,28 @@ function place(s, kind, x, v, pair = false, under = false) {
   const mode = modeAt(s.level, x);
   // Flip Side: half of them hang from the ceiling.
   if (mode === 'flip' && s.rand() < 0.5) o.ceil = true;
+  // Twin Dinos: half of them are upstairs, in the twin's way.
+  if (mode === 'twin' && !under && s.rand() < 0.5) o.twin = true;
+  const up = o.twin ? TWIN_UP : 0;
   if (K.roll) {
     o.roll = K.roll; o.spin = 0;
     // It starts rolling ROLL_FROM ahead of the dino and meets it about here.
     o.meet = x - K.roll * Math.max(0, ROLL_FROM - 60) / (v + K.roll);
   }
   if (K.bob) o.phase = (x * 0.0137) % 1;
+  if (kind === 'meteor') o.drop = 1;
   s.obstacles.push(o);
+  const n0 = s.candies.length;
   // Candy: an arc over jumps, a low row under a lollipop.
   if (mode === 'flip') {
     // On the other side from it: flip away and you grab it.
     for (let i = 0; i < 3; i++) addCandy(s, x + K.w / 2 + (i - 1) * 40, o.ceil ? base + 16 : CEIL - 16);
+  } else if (mode === 'swim') {
+    // Swim over it (a little arc of candy just above), or under a floating one (candy on the sea floor).
+    if (FLOAT_KINDS.has(kind)) for (let i = -1; i <= 1; i++) addCandy(s, x + K.w / 2 + i * 34, base + 14);
+    else for (let i = -1; i <= 1; i++) addCandy(s, x + K.w / 2 + i * 34, base + K.top + 66 - i * i * 10);
+  } else if (kind === 'igloo') {
+    for (let cx = x + 20; cx < x + K.w; cx += 44) addCandy(s, cx, base + 14);
   } else if (kind === 'lolly' || kind === 'drip') {
     for (let i = -1; i <= 1; i++) addCandy(s, x + K.w / 2 + i * 34, base + 14);
   } else if (kind === 'marsh') {
@@ -403,13 +580,15 @@ function place(s, kind, x, v, pair = false, under = false) {
     for (let i = 0; i < 4; i++) addCandy(s, x + K.w + 150 + i * 40, base + 16);
   } else if (!pair && !under) {
     // Floaty jumps (among the floating rocks) go higher and further, and top out further on.
-    const fl = artAt(s.level, x) === 'float' ? 1.6 : 1;
+    const fl = floatyAt(s.level, x) ? 1.6 : 1;
     const mid = (o.meet ?? x) + K.w / 2 + (fl > 1 ? v * 0.3 : 0);
-    const up = (kind === 'tall' ? 150 : kind === 'pond' ? 130 : 120) * fl;
+    const up = (kind === 'tall' || kind === 'snowman' ? 150 : kind === 'pond' ? 130 : 120) * fl;
     // Faster running makes a longer, flatter jump: spread the candy to match.
     const step = (kind === 'pond' ? 40 : 34) * Math.max(1, v / 460) * fl;
     for (let i = -2; i <= 2; i++) addCandy(s, mid + i * step, base + up - i * i * 9);
   }
+  // Upstairs things: their candy is upstairs too, for the twin.
+  if (up) for (let i = n0; i < s.candies.length; i++) { s.candies[i].h += up; s.candies[i].twin = true; }
   return x + K.w;
 }
 
@@ -421,6 +600,13 @@ export function jump(s) {
   if (s.phase !== 'run' || s.rewinding) return false;
   const mode = modeAt(s.level, s.x);
   if (mode === 'flip') return flip(s);
+  if (mode === 'swim') {
+    // A swim stroke: up you go (as often as you like; not while riding a bubble).
+    if (s.ride > 0) return false;
+    s.vy = Math.max(s.vy, SWIM_V); s.air = true; s.on = null; s.duck = false; s.jumps = 1;
+    ev(s, 'swim');
+    return true;
+  }
   if (!s.air) {
     s.vy = JUMP_V * jumpScale(s); s.jumps = 1; s.duck = false; s.air = true; s.on = null;
     ev(s, 'jump');
@@ -486,9 +672,11 @@ export function setDuck(s, on) {
 
 /** The dino's box now. */
 export function box(s) {
-  const tall = s.duck && !s.air && !s.flip ? DINO.low : DINO.tall;
-  return { x0: s.x - DINO.back, x1: s.x + DINO.front, y0: s.h, y1: s.h + tall };
+  const z = sizeAt(s);
+  const tall = (s.duck && !s.air && !s.flip ? DINO.low : DINO.tall) * z;
+  return { x0: s.x - DINO.back * z, x1: s.x + DINO.front * z, y0: s.h, y1: s.h + tall };
 }
+const upstairs = (b) => ({ ...b, y0: b.y0 + TWIN_UP, y1: b.y1 + TWIN_UP });
 
 const overlaps = (b, o) => b.x1 > o.x && b.x0 < o.x + o.w && (o.ceil
   ? b.y1 > CEIL - o.top && b.y0 < CEIL - o.bottom
@@ -521,10 +709,24 @@ export function step(s, dt) {
   } else if (s.snaps.length) s.snaps = [];
   // Out of Flip Side's room: gravity's back to normal.
   if (s.flip && mode !== 'flip') { s.flip = false; s.air = true; s.vy = 0; }      // melting time: the whole world slows and rushes together
+  if (mode !== 'swim') s.ride = 0;
+  // Opposite Day: on the ground, the dino bounces right back up (unless you hold Duck).
+  if (mode === 'pogo' && !s.air && !s.duck) {
+    s.vy = JUMP_V; s.jumps = 1; s.air = true; s.on = null;
+    ev(s, 'boing');
+  }
   s.t += dt;
   const base = speedAt(s.level, s.x);
   const slow = s.slowT > 0 ? SLOW_TO + (1 - SLOW_TO) * (1 - s.slowT / SLOW_SECS) : 1;
-  s.speed = base * slow;
+  // Ice: slide faster (easing back off the ice). The egg rolls faster downhill, slower up.
+  const slideTo = !s.air && iceAt(s, s.x) ? ICE_FAST : 1;
+  s.slide += (slideTo - s.slide) * Math.min(1, dt * (slideTo > s.slide ? 6 : 2.5));
+  let roll = 1;
+  if (s.level.egg && !s.air) {
+    const a = groundAt(s, s.x - 20), b = groundAt(s, s.x + 20);
+    if (a != null && b != null) roll = 1 - Math.max(-0.35, Math.min(0.35, (b - a) / 40)) * 0.6;
+  }
+  s.speed = base * slow * s.slide * roll;
   const wasH = s.h;
   s.x += s.speed * dt;
   // In a gap: the far wall stops you.
@@ -547,6 +749,12 @@ export function step(s, dt) {
         s.vy = SPRING_V; s.air = true; s.jumps = 2; s.duck = false;
         ev(s, 'spring');
       }
+      // The top of a ski jump: whoosh, up and over the gap.
+      const rp = !s.air && s.land.find((q) => q.ramp && s.x + FOOT_FRONT >= q.x1 && s.x - FOOT_BACK < q.x1);
+      if (rp) {
+        s.vy = SKI_V; s.air = true; s.jumps = 1; s.duck = false; s.h = rp.h1;
+        ev(s, 'ski');
+      }
     }
   }
   // Up and down.
@@ -555,6 +763,21 @@ export function step(s, dt) {
     s.vy += gravityAt(s) * dt;
     s.h += s.vy * dt;
     if (s.h + DINO.tall >= CEIL) { s.h = CEIL - DINO.tall; s.vy = 0; s.jumps = 0; s.air = false; ev(s, 'land', { ceil: true }); }
+  } else if (s.air && mode === 'swim' && s.ride > 0) {
+    // Riding a bubble: up it floats, over everything, then pop.
+    s.ride -= dt;
+    s.vy = 0;
+    s.h += (RIDE_H - s.h) * Math.min(1, dt * 3);
+    if (s.ride <= 0 || s.duck) { s.ride = 0; ev(s, 'bubblePop'); }
+  } else if (s.air && mode === 'swim') {
+    // Swimming: gentle gravity (or a current), a top speed sinking, the surface above.
+    s.vy -= (gravityAt(s) * (s.duck ? FAST_FALL : 1) - currentAt(s, s.x)) * dt;
+    s.vy = Math.max(-SINK_MAX, Math.min(SWIM_V, s.vy));
+    s.h += s.vy * dt;
+    const z = sizeAt(s);
+    if (s.h + DINO.tall * z > SURF) { s.h = SURF - DINO.tall * z; s.vy = Math.min(0, s.vy); }
+    const g = standAt(s, s.x) ?? 0;
+    if (s.h <= g) landOn(s, g);
   } else if (s.air) {
     s.vy -= gravityAt(s) * (s.duck && s.vy < 200 ? FAST_FALL : 1) * dt;
     s.h += s.vy * dt;
@@ -595,26 +818,53 @@ export function step(s, dt) {
   s.slowT = Math.max(0, s.slowT - dt);
   // A turn of the track coming up.
   const turn = s.level.turns?.[s.turned];
-  if (turn && s.x >= turn.at - 150) { s.turned++; ev(s, 'turn', { back: !!turn.back, a: turn.a ?? null }); }
+  if (turn && s.x >= turn.at - 150) { s.turned++; if (!turn.keep) ev(s, 'turn', { back: !!turn.back, a: turn.a ?? null }); }
+  // Grow and Shrink: say when it's big, or tiny.
+  if (mode === 'grow') {
+    const z = sizeAt(s);
+    if (z > 1.3 && !s.big) { s.big = true; ev(s, 'grow', { big: true }); }
+    if (z < 1.15) s.big = false;
+    if (z < 0.7 && !s.small) { s.small = true; ev(s, 'grow', { big: false }); }
+    if (z > 0.85) s.small = false;
+  }
+  // Race Mama: who's in front?
+  if (s.level.mama) {
+    const m = mamaAhead(s);
+    if (Math.sign(m) !== Math.sign(s.mamaWas) && Math.abs(m) > 20) { s.mamaWas = m; ev(s, 'mama', { ahead: m > 0 }); }
+  }
   moveThings(s, dt);
   const b = box(s);
   // Bumps.
   for (const o of s.obstacles) {
     if (o.hit || o.x > b.x1 || o.x + o.w < b.x0) continue;
+    // (The twin is just as high over its floor as you are over yours.)
     if (!overlaps(b, o)) continue;
+    const om = modeAt(s.level, o.x);
+    // The giant dino stomps candy flat (just not the crops).
+    if (om === 'giant' && o.kind !== 'crop') { o.hit = true; o.squash = true; s.stomps++; ev(s, 'stomp', { kind: o.kind, ox: o.x }); continue; }
     if (s.bumpT > 0) { o.hit = true; continue; }
     o.hit = true;
+    // In the dream, a bump turns the thing into a pillow: flump. A little slower, no heart lost.
+    if (om === 'dream') { o.pillow = true; s.pillows++; s.bumpT = 0.4; s.slowT = SLOW_SECS * 0.5; ev(s, 'pillow', { kind: o.kind, ox: o.x }); continue; }
     if (hurt(s, o.kind, { sky: !!o.sky, art: artAt(s.level, o.x) })) return;
     if (s.rewinding) return;
   }
   // Candy.
+  const twin = modeAt(s.level, s.x) === 'twin';
   for (const c of s.candies) {
     if (c.got || c.x < b.x0 - REACH || c.x > b.x1 + REACH) continue;
-    if (c.h < b.y0 - REACH || c.h > b.y1 + REACH) continue;
+    const cb = c.twin && twin ? upstairs(b) : b;
+    if (c.h < cb.y0 - REACH || c.h > cb.y1 + REACH) continue;
     c.got = true;
     s.got += c.value;
     if (c.gold) s.golden++;
     ev(s, c.gold ? 'golden' : 'candy', { cx: c.x, ch: c.h });
+  }
+  // Bubbles: swim into one for a ride.
+  for (const q of s.bubbles) {
+    if (q.got || q.x < b.x0 - 30 || q.x > b.x1 + 30 || q.h < b.y0 - 40 || q.h > b.y1 + 30) continue;
+    q.got = true;
+    if (mode === 'swim') { s.ride = RIDE_SECS; s.air = true; s.on = null; ev(s, 'bubble', { cx: q.x, ch: q.h }); }
   }
   // The flag.
   if (!s.endless && s.x >= s.level.length) {
@@ -627,6 +877,8 @@ export function step(s, dt) {
   if (s.candies.length && s.candies[0].x < s.x - 800) s.candies = s.candies.filter((c) => c.x > s.x - 800);
   while (s.land.length > 1 && s.land[1].x1 < s.x - 1500) s.land.shift();
   if (s.bridges.length && s.bridges[0].x1 < s.x - 1500) s.bridges.shift();
+  if (s.bubbles.length && s.bubbles[0].x < s.x - 800) s.bubbles.shift();
+  if (s.currents.length && s.currents[0].x1 < s.x - 1500) s.currents.shift();
   fill(s);
 }
 
@@ -647,9 +899,11 @@ function moveThings(s, dt) {
     }
     if (o.phase != null) {
       const K = KINDS[o.kind];
-      o.bottom = marshLift(o, s.t);
-      o.top = o.bottom + K.top;
+      o.bottom = K.bottom + marshLift(o, s.t);
+      o.top = o.bottom + K.top - K.bottom;
     }
+    // A meteor falls from the sky and lands well before you get there.
+    if (o.drop != null) o.drop = Math.max(0, Math.min(1, (o.x - s.x - 280) / 320));
   }
 }
 
@@ -673,7 +927,7 @@ export function stars(s) {
 }
 
 export function summary(s) {
-  return { won: s.phase === 'won', stars: stars(s), got: s.got, total: s.total, golden: s.golden, bumps: s.bumps, metres: metres(s), score: score(s) };
+  return { stomps: s.stomps, pillows: s.pillows, won: s.phase === 'won', stars: stars(s), got: s.got, total: s.total, golden: s.golden, bumps: s.bumps, metres: metres(s), score: score(s) };
 }
 
 // ---- A robot player (for tests and the demo) ----------------------------------------------
@@ -693,15 +947,21 @@ export function autoplay(s, greedy = true) {
     setDuck(s, false);
     return;
   }
-  // Things it could bump (not the ones down under a bridge it's on).
-  const ahead = s.obstacles.filter((o) => o.x + o.w > b.x0 && !o.hit && !(s.on && o.base + o.top < s.on.h));
+  if (mode === 'swim') { swimPlay(s, b); return; }
+  const pogo = mode === 'pogo';
+  let release = false;
+  // A jump from the ground (on Opposite Day: let go of Duck, and it bounces).
+  const hop = () => { if (pogo) release = true; else jump(s); };
+  // Things it could bump (not the ones down under a bridge it's on; not what a giant stomps flat).
+  const ahead = s.obstacles.filter((o) => o.x + o.w > b.x0 && !o.hit && !(s.on && o.base + o.top < s.on.h)
+    && !(modeAt(s.level, o.x) === 'giant' && o.kind !== 'crop'));
   const next = ahead[0];
   // When will it reach us? (A rolling gumball closes in faster.)
   const when = (o) => (o.x - b.x1) / Math.max(1, s.speed + (o.roll && !o.stopped && (o.rolling || o.x - s.x < ROLL_FROM + 40) ? o.roll : 0));
   let duck = false;
   if (next) {
     const t = when(next);
-    if (next.kind === 'lolly' || next.kind === 'drip') {
+    if (DUCK_KINDS.has(next.kind)) {
       duck = t < 0.42;
     } else if (next.kind === 'marsh') {
       // High while it goes by? Duck under. Low? Jump it, a bit early.
@@ -709,18 +969,18 @@ export function autoplay(s, greedy = true) {
       let low = Infinity;
       for (let k = 0; k <= 8; k++) low = Math.min(low, marshLift(next, s.t + t + ((t1 - t) * k) / 8));
       if (low > DINO.low + 6) duck = t < 0.42;
-      else if (!s.air && t < 0.24 && t > -0.05) jump(s);
+      else if (!s.air && t < 0.24 && t > -0.05) hop();
     } else if (!s.air && t < (next.kind === 'pond' ? 0.08 : 0.16 + (next.w / s.speed) * 0.15) && t > -0.05) {
-      jump(s);
+      hop();
     }
   }
   // Gaps: jump at the edge. Bridges: hop up for the candy.
   if (!s.air && !s.on) {
     const gap = s.land.find((f) => f.gap && f.x1 > s.x);
-    if (gap) { const t = (gap.x0 - (s.x + FOOT_FRONT)) / s.speed; if (t < 0.05 && t > -0.12) jump(s); }
+    if (gap && !gap.ski) { const t = (gap.x0 - (s.x + FOOT_FRONT)) / s.speed; if (t < 0.05 && t > -0.12) hop(); }
     if (greedy) {
       const br = s.bridges.find((p) => p.x1 > s.x + 200 && p.x0 > s.x - 40);
-      if (br) { const t = (br.x0 - s.x) / s.speed; if (t < 0.24 && t > -0.1) jump(s); }
+      if (br) { const t = (br.x0 - s.x) / s.speed; if (t < 0.24 && t > -0.1) hop(); }
     }
   }
   if (s.air && s.jumps === 1) {
@@ -731,7 +991,7 @@ export function autoplay(s, greedy = true) {
     const tl = (s.vy + Math.sqrt(s.vy * s.vy + 2 * g * above)) / g;
     const xl = s.x + s.speed * tl;
     let risky = ahead.some((o) => {
-      if (o.kind === 'lolly') return false;
+      if (DUCK_KINDS.has(o.kind)) return false;
       const tt = when(o);
       if (o.kind === 'marsh') return tt < 0.35 && s.vy < 400;
       return tt < tl + 0.04 && tt + (o.w + DINO.back + DINO.front) / s.speed > tl - 0.02 && s.vy < 250;
@@ -743,7 +1003,51 @@ export function autoplay(s, greedy = true) {
   }
   if (greedy && s.jumps === 1 && s.vy < 80 && s.vy > -100) {
     const egg = s.candies.find((c) => c.gold && !c.got && c.x > b.x0 && c.x - b.x1 < s.speed * 0.25);
-    if (egg) jump(s);
+    // (Not if the double jump would come down in a gap.)
+    const g = gravityAt(s), v2 = DOUBLE_V * jumpScale(s);
+    const above = Math.max(0, s.h - (standAt(s, s.x) ?? s.h));
+    const xl = s.x + s.speed * ((v2 + Math.sqrt(v2 * v2 + 2 * g * above)) / g);
+    if (egg && (standAt(s, xl) != null || s.bridges.some((p) => xl >= p.x0 && xl <= p.x1))) jump(s);
   }
+  // Opposite Day: hold Duck on the ground to stay down, until it's time to bounce.
+  if (pogo) duck = s.air ? duck : duck || !release;
   setDuck(s, duck);
+}
+
+/**
+ * Swimming: pick a height that clears what's coming (over it, or under a
+ * floating one), or follow the candy; stroke up to it, sink down to it.
+ */
+function swimPlay(s, b) {
+  const z = sizeAt(s);
+  const tall = DINO.tall * z;
+  const ahead = s.obstacles.filter((o) => !o.hit && o.x + o.w > b.x0 - 4 && o.x < b.x1 + s.speed * 0.85);
+  // Stay between floor and ceil (heights of the dino's feet).
+  let floor = 0, ceil = SURF, duck = false;
+  const o = ahead[0];
+  if (o) {
+    // Its lowest bottom and highest top while it goes by.
+    const t0 = Math.max(0, (o.x - b.x1) / s.speed), t1 = (o.x + o.w - b.x0) / s.speed;
+    let lo = o.bottom, hi = o.top;
+    if (o.phase != null) {
+      const K = KINDS[o.kind];
+      lo = Infinity; hi = -Infinity;
+      for (let k = 0; k <= 8; k++) { const l = K.bottom + marshLift(o, s.t + t0 + ((t1 - t0) * k) / 8); lo = Math.min(lo, l); hi = Math.max(hi, l + K.top - K.bottom); }
+    }
+    if (FLOAT_KINDS.has(o.kind)) {
+      // Under it, along the sea floor (ducking if it's low).
+      ceil = Math.min(lo - tall - 8, 20);
+      if (ceil < 0 && t0 < 0.42) duck = true;
+    } else floor = hi + 12;
+  } else {
+    const c = s.candies.find((q) => !q.got && q.x > b.x0 && q.x < b.x1 + s.speed * 0.7);
+    if (c) { floor = Math.max(0, c.h - 50); ceil = c.h - 6; }
+  }
+  if (s.ride > 0) { setDuck(s, false); return; }
+  const rise = (SWIM_V * SWIM_V) / (2 * Math.max(200, SWIM_G - currentAt(s, s.x)));
+  // A stroke when it's low (and keep stroking to climb a long way), unless that would bump the top.
+  if ((s.h <= floor + 4 && s.vy <= 40) || (s.h < floor - 30 && s.vy < SWIM_V * 0.9)) {
+    if (s.h + rise <= Math.max(ceil, floor) + 24) jump(s);
+  }
+  setDuck(s, duck || (s.air && s.h > ceil && s.vy > -300));
 }

@@ -16,6 +16,7 @@ import { CANDY, EARTH, SPRINKLES } from '../art/palette.js';
 import { ball, oval, outline, shade, mix, sparkle, hash, shadow, sprinkle, gloss, litFill } from '../art/kit.js';
 import { eyes, smile } from '../art/disasters.js';
 import { PAINT_THEMES, drawBackdrop, drawSoil, drawSkyGap, drawBeatBlock, drawFrame, drawArtThing } from './paintings.js';
+import { WORLD_THEMES, drawWorldBack, drawWorldThing, drawSquashed, drawPillow, drawBubble, drawCurrent, drawIce, drawSkiFlags, drawShelf, drawEgg, drawNest, drawChaser } from './worlds.js';
 
 const TAU = Math.PI * 2;
 const rgba = (hex, a) => {
@@ -30,6 +31,7 @@ const THEMES = {
   castle: { sky: [CANDY.grape, CANDY.bubblegum], hills: [CANDY.blueberry, CANDY.grape, CANDY.sky], far: CANDY.blueberry, grass: EARTH.grassDark, soil: EARTH.soilDark },
   sunset: { sky: [CANDY.tangerine, CANDY.bubblegum], hills: [CANDY.strawberry, CANDY.tangerine, CANDY.caramel], far: CANDY.berryRed, grass: EARTH.grass, soil: CANDY.cookie },
   night: { sky: [CANDY.blackberry, CANDY.grape], hills: [CANDY.blueberry, CANDY.grape, CANDY.blackberry], far: CANDY.blueberry, grass: EARTH.grassDark, soil: EARTH.soilDark, stars: true },
+  ...WORLD_THEMES,
 };
 const SWEETS = [CANDY.cherry, CANDY.sky, CANDY.lemon, CANDY.mint, CANDY.grape, CANDY.tangerine];
 
@@ -114,6 +116,7 @@ function gumdrop(ctx, x, y, w, h, color, seed) {
 
 export function drawObstacle(ctx, o, x, y, t) {
   const seed = Math.floor(o.x);
+  if (drawWorldThing(ctx, o, x, y, t)) return;
   if (o.kind === 'drip') {
     // A long candy drip hanging from the cave's roof, swaying a little.
     const c = [CANDY.caramel, CANDY.strawberry, CANDY.grape][seed % 3];
@@ -303,6 +306,13 @@ export function createScene() {
       if (e.type === 'flip') fx.push({ kind: 'ring', x: e.x, h: e.h + 32, life: 0, max: 0.4 });
       if (e.type === 'rewind') text(e.x, e.h + 120, 'Whoosh! Back in time', CANDY.cream, 24);
       if (e.type === 'through') text(e.x, e.h + 110, 'Phew!', CANDY.cream, 22);
+      if (e.type === 'ski') { burst(e.x, e.h, 14, ['#ffffff', CANDY.sky, CANDY.cream], 180); text(e.x + 60, e.h + 120, 'Whoosh!', CANDY.cream, 26); }
+      if (e.type === 'swim') fx.push({ kind: 'bubbles', x: e.x - 20, h: e.h + 20, life: 0, max: 0.6 });
+      if (e.type === 'bubble') text(e.cx, e.ch + 60, 'Wheee!', CANDY.cream, 24);
+      if (e.type === 'bubblePop') burst(e.x, e.h + 40, 10, ['#ffffff', CANDY.sky], 140);
+      if (e.type === 'stomp') { burst(e.ox + 20, e.h + 10, 12, SPRINKLES, 200); text(e.ox, e.h + 150, 'Stomp!', CANDY.lemon, 26); }
+      if (e.type === 'pillow') { burst(e.ox + 20, e.h + 40, 10, ['#ffffff', CANDY.bubblegum], 120); text(e.ox, e.h + 120, 'Flump!', CANDY.cream, 24); }
+      if (e.type === 'grow') text(e.x, e.h + 150, e.big ? 'Big dino!' : 'Tiny dino!', CANDY.lemon, 24);
     },
     update(dt) {
       blinkT += dt;
@@ -316,6 +326,7 @@ export function createScene() {
 
     /** Draw the round. pad: room the HUD (top) and buttons (bottom) take. */
     draw(ctx, s, W, H, now, pad = { top: 70, bottom: 110 }) {
+      if (s.level.shadow) { drawShadowShow(ctx, s, W, H, now, pad); return; }
       if (!s.level.turns) { drawScene(ctx, s, W, H, now, pad, null); return; }
       // A turning track: the sky stays put, and the track (and the dino
       // on it) turns round it. Drawn on a big square canvas of its own,
@@ -330,7 +341,7 @@ export function createScene() {
       g.addColorStop(0, th.sky[0]); g.addColorStop(1, th.sky[1]);
       ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
       if (th.stars) for (let i = 0; i < 40; i++) sparkle(ctx, hash(i, 21) * W, pad.top * 0.3 + hash(i, 22) * (H - pad.top), 2.5 + hash(i, 23) * 3, t * 2 + i * 1.7, CANDY.cream);
-      for (let i = 0; i < 6; i++) {
+      for (let i = 0; i < (th.space ? 0 : 6); i++) {
         const cx = ((hash(i, 3) * 1600 - t * 8) % 1600 + 1600) % 1600 - 200;
         const cy = pad.top + 20 + hash(i, 9) * (H - pad.top) * 0.8;
         ctx.fillStyle = 'rgba(255,255,255,0.6)';
@@ -351,8 +362,35 @@ export function createScene() {
     },
   };
 
+  /**
+   * Shadow Show: everything is a dark shadow puppet on a glowing screen
+   * (the candy still shines, so you can see what to grab).
+   */
+  function drawShadowShow(ctx, s, W, H, now, pad) {
+    const t = now / 1000;
+    ctx.save();
+    ctx.clearRect(0, 0, W, H);
+    drawScene(ctx, s, W, H, now, pad, null, { noSky: true, noCandy: true });
+    ctx.globalCompositeOperation = 'source-atop';
+    ctx.fillStyle = mix(CANDY.darkChocolate, CANDY.licorice, 0.5); ctx.fillRect(0, 0, W, H);
+    ctx.globalCompositeOperation = 'destination-over';
+    const g = ctx.createRadialGradient(W * 0.5, H * 0.4, 20, W * 0.5, H * 0.45, Math.max(W, H) * 0.75);
+    g.addColorStop(0, CANDY.lemon); g.addColorStop(0.55, CANDY.tangerine); g.addColorStop(1, shade(CANDY.tangerine, 0.3));
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    ctx.restore();
+    const { k, ground, camX, camH } = view;
+    for (const c of s.candies) {
+      if (c.got) continue;
+      const cx = (c.x - camX) * k;
+      if (cx > W + 40 || cx < -40) continue;
+      ctx.save(); ctx.translate(cx, ground - (c.h - camH) * k); ctx.scale(k, k);
+      drawSweet(ctx, 0, 0, t, c.gold, Math.floor(c.x / 7));
+      ctx.restore();
+    }
+  }
+
   /** The world: background (unless cam), track, things, the dino. cam: a turning track's camera. */
-  function drawScene(ctx, s, W, H, now, pad, cam) {
+  function drawScene(ctx, s, W, H, now, pad, cam, opts = {}) {
     {
       const t = now / 1000;
       // In a painting, its world (in the gallery, the room the dino is in).
@@ -361,7 +399,9 @@ export function createScene() {
       const th = art ? { ...THEMES.meadow, ...PAINT_THEMES[art] } : THEMES[theme] ?? THEMES.meadow;
       // Big enough to see the dino well, small enough to see what's coming
       // (and room above for a double jump).
-      const k = cam?.k ?? Math.max(0.6, Math.min(1.7, (H - pad.top - pad.bottom - 30) / 300, W / 600));
+      // (Twin Dinos: zoomed out a little, to see the twin upstairs.)
+      const twin = s.level.mode === 'twin' || s.level.rooms?.some((r) => r.mode === 'twin');
+      const k = cam?.k ?? Math.max(0.55, Math.min(1.7, (H - pad.top - pad.bottom - 30) / (twin ? 450 : 300), W / 600));
       const ground = cam?.ground ?? Math.min(H - pad.bottom - 10, Math.max(pad.top + 60 + 330 * k, H * 0.7));
       const dinoX = cam?.dinoX ?? (W > H ? Math.min(W * 0.22, 280) : W * 0.16);
       const camX = s.x - dinoX / k;
@@ -371,7 +411,7 @@ export function createScene() {
       Object.assign(view, { k, ground, camX, dinoX, camH });
       const X = (wx) => (wx - camX) * k;
       const Y = (h) => ground - (h - camH) * k;
-      if (!cam) {
+      if (!cam && !opts.noSky) {
       // Sky.
       const g = ctx.createLinearGradient(0, 0, 0, ground);
       g.addColorStop(0, th.sky[0]); g.addColorStop(1, th.sky[1]);
@@ -392,8 +432,9 @@ export function createScene() {
       }
       if (art) drawBackdrop(ctx, art, s, { W, H, ground, k, x: s.x, t, ceil: Y(D.MIRROR_UP) });
       else {
+      const bare = drawWorldBack(ctx, th, { W, H, ground, k, x: s.x, t, surf: Y(D.SURF) });
       // Clouds, slowly.
-      for (let i = 0; i < 6; i++) {
+      for (let i = 0; i < (bare ? 0 : 6); i++) {
         const cx = ((hash(i, 3) * 1600 - s.x * 0.05 * k - t * 8) % 1600 + 1600) % 1600 - 200;
         const cy = pad.top + 20 + hash(i, 9) * (ground - pad.top) * 0.35;
         ctx.fillStyle = 'rgba(255,255,255,0.75)';
@@ -419,7 +460,7 @@ export function createScene() {
       // the way stand out).
       const off = s.x * 0.6 * k, stepT = 300 * k;
       ctx.globalAlpha = 0.85;
-      for (let i = Math.floor(off / stepT) - 1; i < Math.floor(off / stepT) + W / stepT + 2; i++) {
+      for (let i = Math.floor(off / stepT) - 1; !bare && i < Math.floor(off / stepT) + W / stepT + 2; i++) {
         const tx = i * stepT - off + hash(i, 4) * 120 * k;
         const tc = [CANDY.bubblegum, CANDY.sky, CANDY.grape, CANDY.mint][((i % 4) + 4) % 4];
         const th2 = (70 + hash(i, 8) * 40) * k;
@@ -540,7 +581,7 @@ export function createScene() {
         if (f.beat && X(f.x1) > -40 && X(f.x0) < W + 40) drawBeatBlock(ctx, s, f, X(f.x0), X(f.x1), Y(f.h0), k, i);
       });
       // The gallery's golden frames between rooms.
-      for (const fx0 of D.roomStarts(s.level)) {
+      for (const fx0 of s.level.rooms?.some((r) => r.art) ? D.roomStarts(s.level) : []) {
         if (X(fx0) > -120 && X(fx0) < W + 120) drawFrame(ctx, X(fx0), Y(D.groundAt(s, fx0) ?? 0), k, t);
       }
       // Candy bridges: the high road (among the floating rocks, a rock floating up high).
@@ -549,10 +590,34 @@ export function createScene() {
         floatingRock(ctx, X(p.x0), X(p.x1), Y(p.h), k);
       }
       for (const p of s.bridges) if (X(p.x1) > -40 && X(p.x0) < W + 40 && D.artAt(s.level, p.x0) !== 'float') bridge(ctx, X(p.x0), X(p.x1), Y(p.h), (gx) => Y(D.groundAt(s, gx) ?? p.h - 130), camX, k, t);
-      // The flag.
+      // Ice, ski ramps' flags.
+      for (const f of s.land) {
+        if (X(f.x1) < -40 || X(f.x0) > W + 40) continue;
+        if (f.ice) drawIce(ctx, X(f.x0), X(f.x1), Y(f.h0), k, t);
+        if (f.ramp) drawSkiFlags(ctx, X(f.x1) - 6 * k, Y(f.h1), k);
+      }
+      // Currents in the water, and bubbles to ride.
+      for (const c of s.currents) {
+        if (X(c.x1) < -40 || X(c.x0) > W + 40) continue;
+        drawCurrent(ctx, Math.max(-10, X(c.x0)), Math.min(W + 10, X(c.x1)), Y(D.SURF), Y(0), c.push > 0, t);
+      }
+      for (const q of s.bubbles) {
+        if (q.got || X(q.x) < -60 || X(q.x) > W + 60) continue;
+        drawBubble(ctx, X(q.x), Y(q.h + 20), t + q.x, 28 * k);
+      }
+      // Twin Dinos: the upstairs floor.
+      {
+        const tw = (s.level.rooms ?? [s.level]).map((r, i, a) => [i && s.level.rooms ? a[i - 1].to : -Infinity, s.level.rooms ? r.to : Infinity, r.mode]).filter((r) => r[2] === 'twin');
+        for (const [a, b] of tw) { const x0 = Math.max(-10, X(a)), x1 = Math.min(W + 10, X(b)); if (x1 > x0) drawShelf(ctx, x0, x1, Y(D.TWIN_UP), k); }
+      }
+      // The flag (or, on the way home, Mama's nest).
       if (!s.endless) {
         const fxp = X(s.level.length);
-        if (fxp < W + 100) { ctx.save(); ctx.translate(fxp, Y(D.groundAt(s, s.level.length) ?? 0)); ctx.scale(k, k); flag(ctx, 0, 0, t); ctx.restore(); }
+        if (fxp < W + 200) {
+          ctx.save(); ctx.translate(fxp, Y(D.groundAt(s, s.level.length) ?? 0)); ctx.scale(k, k);
+          if (s.level.nest) { drawNest(ctx, 60, 0, t); drawRunner(ctx, 150, 0, 1.9, t, { color: CANDY.mint, happy: true, run: 0 }); } else flag(ctx, 0, 0, t);
+          ctx.restore();
+        }
       }
       // Flip Side: a candy ceiling to run along, upside down.
       for (const [a, b] of D.ceilingRuns(s.level)) {
@@ -576,11 +641,18 @@ export function createScene() {
         const ox = X(o.x);
         if (ox > W + 120 || ox + o.w * k < -120) continue;
         // Things on the mirror ceiling (or Flip Side's) hang upside down from it.
-        if (o.sky || o.ceil) { ctx.save(); ctx.translate(ox, Y((o.base ?? 0) + D.MIRROR_UP)); ctx.scale(k, -k); } else { ctx.save(); ctx.translate(ox, Y(o.base ?? 0)); ctx.scale(k, k); }
-        if (!drawArtThing(ctx, o, D.artAt(s.level, o.x), 0, 0, t)) drawObstacle(ctx, o, 0, 0, t);
+        if (o.sky || o.ceil) { ctx.save(); ctx.translate(ox, Y((o.base ?? 0) + D.MIRROR_UP)); ctx.scale(k, -k); } else { ctx.save(); ctx.translate(ox, Y((o.base ?? 0) + (o.twin ? D.TWIN_UP : 0))); ctx.scale(k, k); }
+        // Hide and Seek: things fade away as you get near (a shadow stays). Pop-Up Book: they pop up out of the page.
+        const near = o.x - s.x;
+        if (s.level.hide && !o.hit) { const a = Math.max(0, Math.min(1, (near - 160) / 260)); shadow(ctx, o.w / 2, 2, o.w * 0.5, 5, 0.3 * (1 - a)); ctx.globalAlpha = a; }
+        if (s.level.popup) { const p = Math.max(0, Math.min(1, (1000 - near) / 320)); ctx.scale(1, Math.max(0.02, p < 1 ? p * (1.15 - 0.15 * p) : 1)); }
+        if (o.squash) drawSquashed(ctx, o, 0, 0);
+        else if (o.pillow) drawPillow(ctx, o, 0, 0, t);
+        else if (!drawArtThing(ctx, o, D.artAt(s.level, o.x), 0, 0, t)) drawObstacle(ctx, o, 0, 0, t);
+        ctx.globalAlpha = 1;
         ctx.restore();
       }
-      for (const c of s.candies) {
+      for (const c of opts.noCandy ? [] : s.candies) {
         if (c.got) continue;
         const cx = X(c.x);
         if (cx > W + 40 || cx < -40) continue;
@@ -593,7 +665,16 @@ export function createScene() {
       // Its shadow stays on the ground (or the bridge) under it; it rises above.
       const under = s.on?.h ?? (s.bridges.find((p) => s.x >= p.x0 && s.x <= p.x1 && s.h >= p.h - 1)?.h) ?? D.standAt(s, s.x);
       const up = under == null ? 0 : Math.max(0, s.h - under);
-      const big = 1.1;
+      const big = 1.1 * D.sizeAt(s);
+      // Ski Jump: the big friendly snowball rolls along behind. Race Mama: Mama Dino runs alongside.
+      if (s.level.chase) { const cx = s.x - 118 + Math.sin(s.t * 0.8) * 18; ctx.save(); ctx.translate(X(cx), Y(D.standAt(s, cx) ?? under ?? 0)); ctx.scale(k, k); drawChaser(ctx, 0, 0, 42, s.t); ctx.restore(); }
+      if (s.level.mama) {
+        const mx = s.x + D.mamaAhead(s);
+        ctx.save(); ctx.translate(X(mx), Y(D.standAt(s, mx) ?? 0) - 6 * k); ctx.scale(k, k);
+        ctx.globalAlpha = 0.92;
+        drawRunner(ctx, 0, 0, 1.8, t, { color: CANDY.mint, run: mx / 30, happy: true, shadow: 0.9 });
+        ctx.restore();
+      }
       const look = { run: s.x / 22, duck: s.duck && !s.air && !s.flip, air: s.air, blink, dizzy: s.phase === 'tired' || (s.slowT > 0.5), happy: s.phase === 'won' };
       if (s.flip) {
         // Upside down, feet on the ceiling.
@@ -603,7 +684,16 @@ export function createScene() {
       } else {
         ctx.save(); ctx.translate(X(s.x), Y(under ?? s.h)); ctx.scale(k, k);
         if (under != null) shadow(ctx, 0, 2, 24 * Math.max(0.4, 1 - up / 300), 6 * Math.max(0.4, 1 - up / 300), 0.22);
-        drawRunner(ctx, 0, -up, big, t, { ...look, shadow: 0 });
+        if (s.level.egg) drawEgg(ctx, 0, -up, big, s.x / 30, t, { ...look, shadow: 0 });
+        else drawRunner(ctx, 0, -up, big, t, { ...look, shadow: 0 });
+        ctx.restore();
+        // In a bubble.
+        if (s.ride > 0) drawBubble(ctx, X(s.x), Y(s.h + 36), t, 50 * k);
+      }
+      if (D.modeAt(s.level, s.x) === 'twin') {
+        // The twin upstairs, doing just what you do.
+        ctx.save(); ctx.translate(X(s.x), Y(s.h + D.TWIN_UP)); ctx.scale(k, k);
+        drawRunner(ctx, 0, 0, big, t, { ...look, color: CANDY.sky, shadow: s.air ? 0.4 : 1 });
         ctx.restore();
       }
       if (art === 'mirror') {
@@ -772,6 +862,11 @@ function drawFx(ctx, p, X, Y, k, cam) {
     ctx.globalAlpha = 1 - q;
     ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3;
     ctx.beginPath(); ctx.ellipse(X(p.x), Y(p.h), (14 + q * 30) * k, (5 + q * 10) * k, 0, 0, TAU); ctx.stroke();
+  } else if (p.kind === 'bubbles') {
+    // A swim stroke: a few bubbles behind.
+    ctx.globalAlpha = 1 - q;
+    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.5;
+    for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.arc(X(p.x - i * 10 - q * 20), Y(p.h + q * 40 + i * 8), (3 + i * 1.5) * k, 0, TAU); ctx.stroke(); }
   }
   ctx.restore();
 }

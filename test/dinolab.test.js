@@ -39,7 +39,7 @@ test('levels bring in each thing in turn', () => {
 
 test('later levels bring rolling gumballs, pairs, bouncing marshmallows and big ponds', () => {
   const kinds = (i) => { const s = D.newRound(i); D.fill(s, D.LEVELS[i].length); return s.obstacles; };
-  assert.equal(D.LEVELS.length, 20);
+  assert.equal(D.LEVELS.length, 50);
   assert.ok(kinds(5).some((o) => o.kind === 'gumball'));
   assert.ok(kinds(6).some((o) => o.pair), 'pairs');
   assert.ok(kinds(7).some((o) => o.kind === 'marsh'));
@@ -238,7 +238,7 @@ test('stars by candy; endless keeps going and scores', () => {
 test('the scene draws cleanly', () => {
   const ctx = fakeCtx();
   const scene = createScene();
-  for (const i of [0, 2, 3, 4, 5, 7, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 'endless']) {
+  for (const i of [0, 2, 3, 4, 5, 7, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, ...Array.from({ length: 30 }, (_, j) => 20 + j), 'endless']) {
     const s = D.newRound(i);
     for (let n = 0; n < 2800 && s.phase === 'run'; n++) {
       D.autoplay(s); D.step(s, 1 / 60);
@@ -447,7 +447,7 @@ test('Rewind Run: a bump sends time back a couple of seconds instead of costing 
 });
 
 test('the last five: caves, Flip Side, the turning track, Rewind Run, and the long way home', () => {
-  assert.deepEqual(D.LEVELS.slice(15).map((L) => L.name), ['Down the Hole', 'Flip Side', 'Round the Bend', 'Rewind Run', 'The Long Way Home']);
+  assert.deepEqual(D.LEVELS.slice(15, 20).map((L) => L.name), ['Down the Hole', 'Flip Side', 'Round the Bend', 'Rewind Run', 'The Long Way Home']);
   assert.equal(D.modeAt(D.LEVELS[P('Flip Side')], 100), 'flip');
   assert.equal(D.modeAt(D.LEVELS[P('Rewind Run')], 100), 'rewind');
   for (const L of D.LEVELS.slice(0, 15)) { assert.equal(D.modeAt(L, 1000), null); assert.deepEqual(D.turnAt(L, 5000), { a: 0, m: 1 }); }
@@ -516,4 +516,196 @@ test('The Long Way Home: a wall where it turns right round, and runs home the ot
   assert.equal(D.turnAt(L, back.at + D.TURN_LEN).m, -1);
   assert.ok(Math.abs(D.turnAt(L, back.at + D.TURN_LEN / 2).m) < 0.05);
   assert.equal(D.turnAt(L, L.length).m, -1, 'it gets home running the other way');
+});
+
+// ---- Levels 21-50 ------------------------------------------------------------------------------
+
+/** A course with nothing on it but what's given. */
+function bare(i, { x = 2000 } = {}) {
+  const s = D.newRound(i);
+  s.obstacles = []; s.candies = []; s.land = []; s.bridges = []; s.bubbles = []; s.currents = [];
+  s.nextX = Infinity; s.total = 0;
+  s.x = x;
+  return s;
+}
+const run = (s, secs, each = () => {}) => { const ev = []; for (let n = 0; n < secs * 60 && s.phase === 'run'; n++) { each(s, n); D.step(s, 1 / 60); ev.push(...D.takeEvents(s)); } return ev; };
+
+test('levels 21-50: five worlds of five, then the odd ones, then the finale', () => {
+  assert.deepEqual(D.LEVELS.slice(20, 25).map((L) => L.theme), Array(5).fill('snow'));
+  assert.ok(D.LEVELS.slice(25, 30).every((L) => L.mode === 'swim'));
+  assert.ok(D.LEVELS.slice(30, 35).every((L) => L.theme === 'space'));
+  assert.equal(D.LEVELS[49].name, 'Home to the Nest');
+  for (const L of D.LEVELS.slice(20)) assert.ok(L.say.length < 45, L.name);
+});
+
+test('Slippy Ice: on the ice the dino slides faster, then eases back', () => {
+  const s = bare(P('Slippy Ice'));
+  s.land.push({ x0: 2000, x1: 4000, h0: 0, h1: 0, ice: true });
+  run(s, 1);
+  const base = D.speedAt(s.level, s.x);
+  assert.ok(s.speed > base * 1.3, 'faster on the ice');
+  s.x = 4200; run(s, 1.5);
+  assert.ok(s.speed < D.speedAt(s.level, s.x) * 1.05, 'back to normal');
+});
+
+test('Ski Jump: the top of a ramp launches the dino over the gap', () => {
+  const s = bare(P('Ski Jump'));
+  s.land.push({ x0: 2100, x1: 2100 + D.RAMP_LEN, h0: 0, h1: D.RAMP_UP, ramp: true });
+  s.land.push({ x0: 2100 + D.RAMP_LEN, x1: 2100 + D.RAMP_LEN + 380, h0: D.RAMP_UP, h1: 0, gap: true, ski: true });
+  const ev = run(s, 3);
+  assert.ok(ev.some((e) => e.type === 'ski'), 'whoosh');
+  assert.equal(s.bumps, 0, 'cleared the gap');
+  assert.ok(s.x > 2700 && !s.air);
+});
+
+test('Igloo Tunnels: duck all the way through; stand up and you bump it', () => {
+  for (const duck of [true, false]) {
+    const s = bare(P('Igloo Tunnels'));
+    s.obstacles.push({ kind: 'igloo', x: 2150, w: D.KINDS.igloo.w, bottom: 50, top: 170, base: 0, hit: false });
+    D.setDuck(s, duck);
+    run(s, 1.5);
+    assert.equal(s.bumps, duck ? 0 : 1);
+  }
+});
+
+test('swimming: a tap is a stroke up, you sink slowly, the surface is the top', () => {
+  const s = bare(P('Splash Down'));
+  assert.equal(D.modeAt(s.level, s.x), 'swim');
+  assert.ok(D.jump(s) && D.jump(s), 'stroke after stroke');
+  run(s, 0.3);
+  assert.ok(s.h > 40 && s.air);
+  for (let i = 0; i < 40; i++) { D.jump(s); run(s, 0.1); }
+  assert.ok(s.h + D.DINO.tall <= D.SURF + 0.01, 'at the surface');
+  run(s, 0.4);
+  assert.ok(s.vy >= -D.SINK_MAX - 1, 'sinks gently');
+  run(s, 3);
+  assert.ok(!s.air && s.h === 0, 'back on the sea floor');
+});
+
+test('Fishy Friends: run under a fish on the sea floor (ducking), or swim over it', () => {
+  const fish = () => ({ kind: 'fish', x: 2400, w: D.KINDS.fish.w, bottom: 60, top: 110, base: 0, hit: false });
+  const under = bare(P('Fishy Friends')); under.obstacles.push(fish()); D.setDuck(under, true); run(under, 1);
+  assert.equal(under.bumps, 0, 'under');
+  const over = bare(P('Fishy Friends')); over.obstacles.push(fish());
+  run(over, 1, (s) => { if (s.h < 130) D.jump(s); });
+  assert.equal(over.bumps, 0, 'over');
+  const smack = bare(P('Fishy Friends')); smack.obstacles.push(fish()); smack.h = 70; smack.air = true;
+  run(smack, 1, (s) => { if (s.h < 70) D.jump(s); });
+  assert.equal(smack.bumps, 1, 'right into it');
+});
+
+test('Bubble Ride: swim into a bubble and it carries you up over everything, then pops', () => {
+  const s = bare(P('Bubble Ride'));
+  s.bubbles.push({ x: 2100, h: 20, got: false });
+  const ev = run(s, 1.2);
+  assert.ok(ev.some((e) => e.type === 'bubble'));
+  assert.ok(s.h > D.RIDE_H - 30, `up high (${s.h.toFixed(0)})`);
+  assert.equal(D.jump(s), false, 'no strokes in a bubble');
+  const ev2 = run(s, 1.5);
+  assert.ok(ev2.some((e) => e.type === 'bubblePop'));
+});
+
+test('Deep Currents: a current pushes the swimmer up, or down', () => {
+  for (const push of [D.CURRENT, -D.CURRENT]) {
+    const s = bare(P('Deep Currents'));
+    s.currents.push({ x0: 1000, x1: 9000, push });
+    s.h = 150; s.air = true; s.vy = 0;
+    const calm = bare(P('Deep Currents')); calm.h = 150; calm.air = true;
+    run(s, 0.4); run(calm, 0.4);
+    assert.ok(push > 0 ? s.h > calm.h + 20 : s.h < calm.h - 15);
+  }
+});
+
+test('Meteor Shower: a meteor falls and lands well before the dino gets there', () => {
+  const s = D.newRound(P('Meteor Shower'));
+  D.fill(s, 20000);
+  const m = s.obstacles.find((o) => o.kind === 'meteor');
+  assert.equal(m.drop, 1, 'up in the sky');
+  s.x = m.x - 260; D.step(s, 1 / 60);
+  assert.equal(m.drop, 0, 'landed');
+});
+
+test('Twin Dinos: the twin upstairs bumps its own things; its candy is upstairs', () => {
+  const s = bare(P('Twin Dinos'));
+  s.obstacles.push({ kind: 'gumdrop', x: 2150, w: 40, bottom: 0, top: 40, base: 0, hit: false, twin: true });
+  s.candies.push({ x: 2400, h: D.TWIN_UP + 16, gold: false, value: 1, got: false, twin: true });
+  s.total = 1;
+  run(s, 2);
+  assert.equal(s.bumps, 1, 'the twin bumped it');
+  assert.equal(s.got, 1, 'the twin grabbed it');
+  const j = bare(P('Twin Dinos'));
+  j.obstacles.push({ kind: 'gumdrop', x: 2150, w: 40, bottom: 0, top: 40, base: 0, hit: false, twin: true });
+  run(j, 1.2, (s) => D.autoplay(s));
+  assert.equal(j.bumps, 0, 'a jump takes both over');
+  // Laid out: half the things are upstairs.
+  const L = laidOut(P('Twin Dinos'));
+  const up = L.obstacles.filter((o) => o.twin).length;
+  assert.ok(up > L.obstacles.length * 0.25 && up < L.obstacles.length * 0.75);
+});
+
+test('Grow and Shrink: tiny, a lollipop flies over; big, a bigger box', () => {
+  const L = D.LEVELS[P('Grow and Shrink')];
+  const s = bare(P('Grow and Shrink'));
+  s.x = D.GROW_LEN * 0.75; // smallest
+  assert.ok(D.sizeAt(s) < 0.6);
+  s.obstacles.push({ kind: 'lolly', x: s.x + 100, w: 36, bottom: 50, top: 98, base: 0, hit: false });
+  run(s, 0.5);
+  assert.equal(s.bumps, 0, 'under it standing up');
+  const b = bare(P('Grow and Shrink')); b.x = D.GROW_LEN * 0.25;
+  assert.ok(D.sizeAt(b) > 1.4 && D.box(b).y1 > D.DINO.tall * 1.4);
+  assert.equal(L.mode, 'grow');
+});
+
+test('Opposite Day: the dino bounces by itself; hold Duck to stay down', () => {
+  const s = bare(P('Opposite Day'));
+  const ev = run(s, 1.5);
+  assert.ok(ev.filter((e) => e.type === 'boing').length >= 2, 'boing boing');
+  const d = bare(P('Opposite Day'));
+  D.setDuck(d, true);
+  const ev2 = run(d, 1.5);
+  assert.equal(ev2.filter((e) => e.type === 'boing').length, 0);
+  assert.ok(!d.air);
+});
+
+test('Giant Dino: stomps candy flat, no bump; only a crop bumps it', () => {
+  const s = bare(P('Giant Dino'));
+  assert.equal(D.sizeAt(s), D.GIANT);
+  const tall = { kind: 'tall', x: 2150, w: 42, bottom: 0, top: 84, base: 0, hit: false };
+  s.obstacles.push(tall, { kind: 'crop', x: 2700, w: 40, bottom: 0, top: 36, base: 0, hit: false });
+  const ev = run(s, 2.5);
+  assert.ok(ev.some((e) => e.type === 'stomp'));
+  assert.ok(tall.squash);
+  assert.equal(s.bumps, 1, 'the crop');
+});
+
+test('Pillow Dream: a bump turns the thing into a pillow, and costs no heart', () => {
+  const s = bare(P('Pillow Dream'));
+  s.obstacles.push({ kind: 'gumdrop', x: 2150, w: 40, bottom: 0, top: 40, base: 0, hit: false });
+  const ev = run(s, 1);
+  assert.ok(ev.some((e) => e.type === 'pillow'));
+  assert.equal(s.hearts, D.HEARTS);
+  assert.ok(s.obstacles[0].pillow);
+});
+
+test('rooms with their own rules get a clear run in; the finale mixes them', () => {
+  for (const name of ['Upside Planets', 'Snow, Sea, Space', 'Mixed-Up Run']) {
+    const L = D.LEVELS[P(name)];
+    const s = laidOut(P(name));
+    for (const b of D.roomStarts(L)) assert.ok(!s.obstacles.some((o) => o.x > b - 60 && o.x < b + 600), `${name}: clear at ${b}`);
+  }
+  const m = D.LEVELS[P('Mixed-Up Run')];
+  assert.deepEqual(m.rooms.map((r) => r.mode), ['grow', 'pogo', 'twin', 'giant']);
+  assert.equal(D.modeAt(D.LEVELS[P('Snow, Sea, Space')], 8000), 'swim');
+  assert.ok(D.floatyAt(D.LEVELS[P('Snow, Sea, Space')], 15000));
+});
+
+test('Race Mama: Mama is sometimes ahead, and behind you at the end; Egg Roll rolls faster downhill', () => {
+  const s = D.newRound(P('Race Mama'));
+  const ev = play(s);
+  assert.ok(ev.some((e) => e.type === 'mama' && e.ahead) && ev.some((e) => e.type === 'mama' && !e.ahead));
+  assert.ok(D.mamaAhead(s) < 0, 'you win the race');
+  const e = bare(P('Egg Roll'));
+  e.land.push({ x0: 2000, x1: 3000, h0: 300, h1: 0 });
+  run(e, 0.5);
+  assert.ok(e.speed > D.speedAt(e.level, e.x) * 1.1, 'whee, downhill');
 });

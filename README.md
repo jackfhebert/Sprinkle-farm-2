@@ -254,6 +254,26 @@ Live at **https://jackfhebert.github.io/Sprinkle-farm-2/**, published from
   (a bump sends time back two seconds instead of costing a heart; the same
   thing twice lets you through) and The Long Way Home (caves, bends, and a
   wall where it turns right round and runs home the other way).
+  And thirty more (50 in all), five to a world. Snowy Peaks: snowmen,
+  slippy ice that speeds you up, rolling snowballs, igloos to duck all
+  the way through, and ski ramps that fling you over a gap (with a big
+  friendly snowball rolling along behind). Under the Sea: no jumping,
+  tap to swim up and sink back down, over the coral and kelp, over or
+  under the fish and bobbing jellyfish; bubbles to ride; currents that
+  push you up or down. Space: floaty moon hops, planets that flip you
+  upside down, a track that loops twice round a moon, meteors that land
+  ahead of you, and a space walk. Odd rules: Backwards Day, Hide and Seek
+  (things vanish as you get near; a shadow stays), Twin Dinos (a twin on
+  a shelf upstairs copies you, with its own things to jump), Grow and
+  Shrink (tiny, lollipops fly over you; big, a bigger target) and
+  Opposite Day (the dino bounces all the time: hold Duck to stay down).
+  Even odder: a Shadow Show (shadow puppets on a glowing screen), a
+  Pop-Up Book, a Giant Dino (stomp the candy flat, just hop the crops), a
+  Pillow Dream (bumps turn things into pillows: no hearts lost) and Tippy
+  Land (the world rocks like a boat). And the finale: Race Mama (Mama
+  Dino runs alongside), Egg Roll (you're the egg: faster downhill),
+  Snow, Sea, Space (all three in a row), Mixed-Up Run (big and tiny,
+  bouncy, twins, giant) and Home to the Nest, where Mama waits.
   On the farm, the Dino Egg disaster asks "Race it?". Yes hatches the
   egg and opens Dino Dash over the farm, which waits, at that farm's next
   level; "Not now" leaves the disaster as usual. Reaching the flag pays
