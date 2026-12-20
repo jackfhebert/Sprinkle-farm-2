@@ -90,7 +90,7 @@ function start(i = level) {
   $('end').hidden = true;
   buildAmmo();
   hud();
-  status('Your turn! Drag back to aim, let go to fire', 5000);
+  status(level < 3 ? 'Your turn! Drag back to aim, let go to fire' : R.LEVELS[level].blurb, 5000);
 }
 
 function showLevels() {
@@ -110,19 +110,7 @@ function showLevels() {
     b.type = 'button';
     b.disabled = !unlocked(i);
     const best = progress.best[i] ?? 0;
-    const blurb = [
-      'Barely a breeze. Learn to aim.',
-      'Wind! It changes every turn.',
-      'Strong wind, and the ship rides the waves.',
-      'Big hull, two cannons. Good luck!',
-      'Very windy! Watch the flag.',
-      'A fast little ship. Quick!',
-      'Two cannons on a smaller ship.',
-      'Wild wind and big waves.',
-      'A tough hull. Extra jawbreakers!',
-      'The biggest pirate of all!',
-    ][i];
-    b.innerHTML = `<b>${i + 1}. ${L.name}</b><span>${b.disabled ? '🔒 Beat the one before' : blurb}</span><div class="stars">${'★'.repeat(best)}${'☆'.repeat(3 - best)}</div>`;
+    b.innerHTML = `<b>${i + 1}. ${L.name}</b><span>${b.disabled ? '🔒 Beat the one before' : L.blurb}</span><div class="stars">${'★'.repeat(best)}${'☆'.repeat(3 - best)}</div>`;
     b.onclick = () => start(i);
     return b;
   }));
@@ -187,7 +175,7 @@ function hud() {
   $('lvlName').textContent = s.level.name;
   $('turnLine').textContent = `Turn ${s.turn} · Tide turns in ${s.holdLeft}`;
   const w = s.wind, a = Math.abs(w);
-  $('windText').textContent = a < 0.05 ? 'No wind' : `${a < 0.5 ? 'Light' : a < 1 ? 'Breezy' : 'Strong'} wind`;
+  $('windText').textContent = a < 0.05 ? 'No wind' : `${a < 0.5 ? 'Light' : a < 1 ? 'Breezy' : a < 2.2 ? 'Strong' : 'Wild'} wind`;
   const len = 6 + Math.min(1.5, a) * 30, dir = w >= 0 ? 1 : -1, cx = 27;
   $('windArrow').setAttribute('d', a < 0.05 ? '' : `M${cx - dir * len / 2} 6 L${cx + dir * (len / 2 - 8)} 6 L${cx + dir * (len / 2 - 8)} 2 L${cx + dir * len / 2} 9 L${cx + dir * (len / 2 - 8)} 16 L${cx + dir * (len / 2 - 8)} 12 L${cx - dir * len / 2} 12 Z`);
   for (const b of $('ammo').children) {
@@ -218,6 +206,8 @@ function handle(e) {
   if (e.type === 'turn' && e.who === 'pirates') status(e.target === 'reef' ? 'The pirates are blasting your reef!' : 'The pirates are taking aim…');
   if (e.type === 'turn' && e.who === 'you') status(round.wind ? 'Your turn! Check the wind' : 'Your turn!');
   if (e.type === 'sail') status('The ship sails closer!');
+  if (e.type === 'repair') status('The pirates patched their ship!');
+  if (e.type === 'pushed') status('Bump! Back they go!');
   if (e.type === 'aground') status('Blocked by your rock candy reef!');
   if (e.type === 'win' || e.type === 'lose') finish(e);
   hud();

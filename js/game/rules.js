@@ -1293,7 +1293,7 @@ export function finishLightsOn(s, result, now) {
 // opens the next of its levels for this farm; losing costs nothing.
 
 /** How many levels Candy Cannons has (js/cannonlab/round.js LEVELS). */
-export const CANNONS_LEVELS = 10;
+export const CANNONS_LEVELS = 50;
 /** Reward: this many harvests of your current crop per star (1 to 3 for a win). */
 export const CANNONS_PER_STAR = 15;
 

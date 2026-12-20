@@ -7,7 +7,7 @@
 // test/gamelist.test.js checks the pages exist and the level counts.
 
 export const GAME_LIST = Object.freeze([
-  { name: 'Candy Cannons', file: 'cannon-lab.html', icon: '⛵', from: 'Candy Pirates', what: 'Aim the cannons at the pirate galleon.', save: 'sprinkle-cannon-lab', levels: 10, genre: 'artillery game', like: 'Scorched Earth' },
+  { name: 'Candy Cannons', file: 'cannon-lab.html', icon: '⛵', from: 'Candy Pirates', what: 'Aim the cannons at the pirate galleon.', save: 'sprinkle-cannon-lab', levels: 50, genre: 'artillery game', like: 'Scorched Earth' },
   { name: 'Gumdrop Invaders', file: 'invaders-lab.html', icon: '🛸', from: 'Gumdrop UFO', what: 'Zap the gumdrop fleet before it lands.', save: 'sprinkle-invaders-lab', levels: 15, genre: 'shoot-em-up', like: 'Space Invaders' },
   { name: 'Sugar Ants', file: 'ants-lab.html', icon: '🐜', from: 'Sugar Ants', what: 'Build towers to keep the ants off the candy.', save: 'sprinkle-ants-lab', levels: 50, genre: 'tower defense game', like: 'Bloons Tower Defense' },
   { name: 'Robot Rescue', file: 'robot-lab.html', icon: '🤖', from: 'Gingerbread Robot', what: 'Lay picture cards to program the robot.', save: 'sprinkle-robot-lab', levels: 10, genre: 'coding puzzle', like: 'Lightbot' },

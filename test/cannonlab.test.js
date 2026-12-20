@@ -248,8 +248,10 @@ test('the scene draws every phase cleanly', () => {
   assert.deepEqual(ctx.__bad, []);
 });
 
-test('ten levels, harder as they go; a robot player wins every one, even aiming a little off', () => {
-  assert.equal(R.LEVELS.length, 10);
+test('fifty levels, harder then stranger; a robot player wins every one, even aiming a little off', () => {
+  assert.equal(R.LEVELS.length, 50);
+  for (const L of R.LEVELS) assert.ok(L.blurb && L.blurb.length < 60, L.name);
+  assert.equal(new Set(R.LEVELS.map((L) => L.name)).size, 50);
   for (const [i, L] of R.LEVELS.entries()) {
     for (const off of [0, 0.06]) {
       for (const k of [1, 2, 3]) {
@@ -266,7 +268,7 @@ test('ten levels, harder as they go; a robot player wins every one, even aiming 
   }
   // Bigger hulls and more shots later on; extra jawbreakers where the hull is toughest.
   const last = R.LEVELS[R.LEVELS.length - 1];
-  assert.ok(last.hp > R.LEVELS[3].hp && last.shots === 2);
+  assert.ok(last.hp > R.LEVELS[3].hp && last.shots === 2 && last.boss);
   assert.equal(R.newRound(seeded(), R.LEVELS.findIndex((L) => L.name === 'Iron Hull')).ammo.jawbreaker, 6);
   assert.equal(R.newRound(seeded(), 0).ammo.jawbreaker, 3);
 });
@@ -283,4 +285,60 @@ test('the robot aims true: knowing the wind, its shot lands on the galleon', () 
     for (let n = 0; n < 600 && s.phase === 'flight'; n++) { R.step(s, 1 / 60, seeded()); if (R.takeEvents(s).some((e) => e.type === 'shipHit')) hit = true; }
     assert.ok(hit, `wind ${wind}`);
   }
+});
+
+test('strange seas: the new level knobs do what they say', () => {
+  const at = (name) => R.LEVELS.findIndex((L) => L.name === name);
+  // Fewer aiming dots, or none.
+  const full = R.previewPath(R.newRound(seeded(), 0)).length;
+  assert.ok(full > 0);
+  assert.deepEqual(R.previewPath(R.newRound(seeded(), at('No Dots'))), []);
+  // Moon gravity is weaker; ships come in sizes.
+  assert.ok(R.grav(R.newRound(seeded(), at('Moon Cove'))) < R.grav(R.newRound(seeded(), 0)));
+  assert.equal(R.shipSize(R.newRound(seeded(), at('Tiny Raft'))), 0.5);
+  assert.ok(R.shipSize(R.newRound(seeded(), at('Giant Galleon'))) > 1);
+  // One kind of ammo, as much as you like.
+  const rock = R.newRound(seeded(), at('Rock Wall'));
+  assert.equal(rock.ammo.rock, Infinity);
+  assert.equal(rock.pick, 'rock');
+  assert.equal(rock.ammo.gumball, 0);
+  // Repairs each turn, never past full.
+  const fix = R.newRound(seeded(), at('The Patch-Up Crew'));
+  let rng = seeded(5), ev = [];
+  fix.ship.hp = fix.ship.max - 30;
+  R.setAim(fix, 0.3, 0.05);
+  R.fire(fix);
+  for (let n = 0; n < 60 * 40 && !ev.some((e) => e.type === 'repair'); n++) { R.step(fix, 1 / 60, rng); ev.push(...R.takeEvents(fix)); }
+  assert.ok(ev.some((e) => e.type === 'repair'));
+  assert.ok(fix.ship.hp <= fix.ship.max);
+  // A bumper boat goes back out to sea when hit.
+  const bump = R.newRound(seeded(), at('Bumper Boat'));
+  bump.ship.x = 1100;
+  const x0 = bump.ship.x;
+  R.pickAmmo(bump, 'jawbreaker');
+  const a = R.aimAt(bump, 'jawbreaker', bump.ship.x - 10, R.shipY(bump) + 30);
+  R.setAim(bump, a.angle, a.power);
+  R.fire(bump);
+  rng = seeded(2); ev = [];
+  for (let n = 0; n < 60 * 10 && !ev.some((e) => e.type === 'shipHit'); n++) { R.step(bump, 1 / 60, rng); ev.push(...R.takeEvents(bump)); }
+  assert.ok(ev.some((e) => e.type === 'pushed'));
+  assert.ok(bump.ship.x > x0);
+  // A silent ship never fires back.
+  const quiet = R.newRound(seeded(), at('Silent Ship'));
+  R.setAim(quiet, 0.3, 0.05);
+  R.fire(quiet);
+  rng = seeded(3); ev = [];
+  for (let n = 0; n < 60 * 20; n++) { R.step(quiet, 1 / 60, rng); ev.push(...R.takeEvents(quiet)); }
+  assert.ok(!ev.some((e) => e.type === 'fire' && e.who === 'pirate'));
+  // Night, fog and odd sizes draw cleanly.
+  const ctx = fakeCtx();
+  const scene = createScene();
+  for (const name of ['Midnight Fog', 'Tiny Raft', 'The Pirate King']) {
+    const s = R.newRound(seeded(), at(name));
+    scene.onEvent({ type: 'repair', hp: 6 }, s);
+    scene.onEvent({ type: 'pushed', dx: 20 }, s);
+    scene.update(1 / 60);
+    for (const [W, H] of [[1280, 760], [390, 844]]) scene.draw(ctx, s, W, H, 1000);
+  }
+  assert.deepEqual(ctx.__bad, []);
 });

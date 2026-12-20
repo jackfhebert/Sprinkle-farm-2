@@ -189,6 +189,11 @@ export function createScene() {
       } else if (e.type === 'fire') {
         if (e.who === 'pirate') shipFire = 1;
         for (let i = 0; i < 6; i++) fx.push({ type: 'smoke', x: e.x, y: e.y, vx: (e.who === 'pirate' ? -1 : 1) * (30 + Math.random() * 60), vy: 20 + Math.random() * 40, age: 0, life: 0.9 + Math.random() * 0.4, c: e.who === 'pirate' ? CANDY.bubblegum : '#ffffff' });
+      } else if (e.type === 'repair') {
+        pop(s.ship.x, R.shipY(s) + 150 * R.shipSize(s), `+${Math.round(e.hp)} patched`, CANDY.lime, 0.9);
+      } else if (e.type === 'pushed') {
+        splash(s.ship.x - R.BOW * R.shipSize(s), 0.5);
+        pop(s.ship.x, R.shipY(s) + 120 * R.shipSize(s), 'bump!', CANDY.sky, 0.9);
       } else if (e.type === 'aground') {
         pop(s.ship.x - 60, R.SEA + 230, 'Blocked!', CANDY.grape, 1.1);
       } else if (e.type === 'win' && e.why === 'sunk') {
@@ -225,12 +230,14 @@ export function createScene() {
       const Y = (y) => v.base - y * k;
       ctx.save();
       if (shake > 0.2) ctx.translate((Math.random() - 0.5) * shake * k * 1.4, (Math.random() - 0.5) * shake * k * 1.4);
-      sky(ctx, W, H, Y(R.SEA), t, X, Y, k, s.wind);
+      sky(ctx, W, H, Y(R.SEA), t, X, Y, k, s.wind, !!s.level.night);
       seaBack(ctx, W, H, Y(R.SEA));
       ground(ctx, s, W, H, X, Y, k, t);
       for (const m of s.mines) drawAmmo(ctx, 'mine', X(m.x), Y(R.SEA + 3 + Math.sin(t * 2 + m.x) * 2), 9 * k, t);
       ship(ctx, s, X, Y, k, t);
       seaFront(ctx, W, H, Y(R.SEA), k, t, v.ox);
+      if (s.level.night) dusk(ctx, W, H);
+      if (s.level.fog) fog(ctx, s, X, Y, k, t);
       crops(ctx, s, X, Y, k, t);
       windFlag(ctx, s, X, Y, k, t);
       cannonAndFarmer(ctx, s, X, Y, k, t);
@@ -350,13 +357,39 @@ export function createScene() {
 
   // ---- Backdrop ----
 
-  function sky(ctx, W, H, seaY, t, X, Y, k, wind) {
+  function sky(ctx, W, H, seaY, t, X, Y, k, wind, night = false) {
     const g = ctx.createLinearGradient(0, 0, 0, seaY);
-    g.addColorStop(0, mix(CANDY.sky, CANDY.blueberry, 0.25));
-    g.addColorStop(0.6, mix(CANDY.sky, '#ffffff', 0.35));
-    g.addColorStop(1, mix(CANDY.vanilla, CANDY.bubblegum, 0.3));
+    if (night) {
+      g.addColorStop(0, mix(CANDY.blueberry, CANDY.licorice, 0.55));
+      g.addColorStop(0.7, mix(CANDY.blueberry, CANDY.grape, 0.4));
+      g.addColorStop(1, mix(CANDY.grape, CANDY.bubblegum, 0.35));
+    } else {
+      g.addColorStop(0, mix(CANDY.sky, CANDY.blueberry, 0.25));
+      g.addColorStop(0.6, mix(CANDY.sky, '#ffffff', 0.35));
+      g.addColorStop(1, mix(CANDY.vanilla, CANDY.bubblegum, 0.3));
+    }
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, W, seaY + 2);
+    if (night) {
+      // Twinkly stars and a friendly moon, top left.
+      for (let i = 0; i < 60; i++) {
+        const tw = 0.5 + 0.5 * Math.sin(t * 2 + i * 1.7);
+        ctx.fillStyle = rgba(CANDY.cream, 0.4 + tw * 0.5);
+        ctx.beginPath();
+        ctx.arc(hash(i, 61) * W, hash(i, 62) * seaY * 0.85, (1 + hash(i, 63) * 1.6) * k, 0, TAU);
+        ctx.fill();
+      }
+      const mx = X(430), my = Math.max(90 * k, Y(R.SEA + 470));
+      const mg = ctx.createRadialGradient(mx, my, 0, mx, my, 130 * k);
+      mg.addColorStop(0, rgba(CANDY.cream, 0.5));
+      mg.addColorStop(1, rgba(CANDY.cream, 0));
+      ctx.fillStyle = mg;
+      ctx.fillRect(mx - 130 * k, my - 130 * k, 260 * k, 260 * k);
+      ball(ctx, mx, my, 38 * k, CANDY.cream, { line: 0 });
+      ball(ctx, mx - 10 * k, my + 6 * k, 7 * k, mix(CANDY.cream, CANDY.vanilla, 0.6), { glossy: false, line: 0 });
+      ball(ctx, mx + 12 * k, my - 10 * k, 5 * k, mix(CANDY.cream, CANDY.vanilla, 0.6), { glossy: false, line: 0 });
+      return;
+    }
     // The sun, top left.
     const sx = X(430), sy = Math.max(90 * k, Y(R.SEA + 470));
     const sg = ctx.createRadialGradient(sx, sy, 0, sx, sy, 160 * k);
@@ -379,6 +412,28 @@ export function createScene() {
       ctx.ellipse(X(x), seaY, w * k / 2, h * k, 0, Math.PI, TAU);
       ctx.fill();
     }
+  }
+
+  // Night: a soft blue wash over everything, so the moon and stars stay bright.
+  function dusk(ctx, W, H) {
+    ctx.fillStyle = rgba(mix(CANDY.blueberry, CANDY.licorice, 0.4), 0.28);
+    ctx.fillRect(0, 0, W, H);
+  }
+
+  // Fog over the pirates' half of the sea. The ship still shows, faintly.
+  function fog(ctx, s, X, Y, k, t) {
+    ctx.save();
+    for (let i = 0; i < 14; i++) {
+      const x = 950 + ((hash(i, 71) * 900 + t * 10 * (0.6 + hash(i, 72))) % 900);
+      const y = R.SEA + 30 + hash(i, 73) * 300;
+      const r = (110 + hash(i, 74) * 90) * k;
+      const g = ctx.createRadialGradient(X(x), Y(y), 0, X(x), Y(y), r);
+      g.addColorStop(0, rgba(CANDY.cream, 0.55));
+      g.addColorStop(1, rgba(CANDY.cream, 0));
+      ctx.fillStyle = g;
+      ctx.fillRect(X(x) - r, Y(y) - r, r * 2, r * 2);
+    }
+    ctx.restore();
   }
 
   function cloud(ctx, x, y, s) {
@@ -743,7 +798,7 @@ export function createScene() {
     ctx.save();
     ctx.translate(X(sh.x + away * 700), Y(y));
     ctx.rotate(tilt);
-    ctx.scale(SHIP_SCALE * k, SHIP_SCALE * k);
+    ctx.scale(SHIP_SCALE * R.shipSize(s) * k, SHIP_SCALE * R.shipSize(s) * k);
     ctx.scale(away > 0 ? 1 : -1, 1);   // faces the island (left); turns tail when it gives up
     drawGalleon(ctx, t, { hit: shipHit, fire: shipFire, captain: !(s.phase === 'won' && s.why === 'sunk') });
     // Damage: patches and holes in the chocolate hull, more as it takes hits.

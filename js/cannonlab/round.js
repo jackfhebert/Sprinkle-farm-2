@@ -61,19 +61,65 @@ export const LOADOUT_KINDS = Object.freeze(['gumball', 'jawbreaker', 'sprinkle',
  * pirates' first shot is (it shrinks as they find their range); shots: shots
  * per pirate turn; sail: how far the galleon sails each turn; hold: pirate
  * turns to hold out for; bob: how much the galleon rides the waves;
- * ammo: more of some kinds than usual.
+ * ammo: more of some kinds than usual. Later levels add: preview (seconds of
+ * aiming dots, 0 for none), fix (hull mended each turn), push (hits knock
+ * the ship back), grav (gravity), size (ship size), bouncy (your shots
+ * bounce), only (one kind of ammo, as many as you like), shots: 0 (they
+ * never fire), and night / fog (how it looks). blurb: the level list's line.
  */
 export const LEVELS = Object.freeze([
-  { name: 'Calm Cove', wind: 0.25, hp: 90, err: 0.24, minErr: 0.06, shots: 1, sail: 85, hold: 10, bob: 0, start: 1380 },
-  { name: 'Breezy Bay', wind: 1.0, hp: 110, err: 0.22, minErr: 0.05, shots: 1, sail: 95, hold: 10, bob: 0, start: 1380 },
-  { name: 'Rough Water', wind: 1.5, hp: 120, err: 0.2, minErr: 0.045, shots: 1, sail: 95, hold: 11, bob: 14, start: 1400 },
-  { name: 'The Boss Galleon', wind: 1.2, hp: 170, err: 0.26, minErr: 0.07, shots: 2, sail: 90, hold: 12, bob: 6, start: 1400, boss: true },
-  { name: 'Windy Point', wind: 2.0, hp: 130, err: 0.22, minErr: 0.05, shots: 1, sail: 95, hold: 11, bob: 0, start: 1400 },
-  { name: 'Swift Sloop', wind: 1.2, hp: 110, err: 0.22, minErr: 0.05, shots: 1, sail: 125, hold: 9, bob: 4, start: 1460 },
-  { name: 'Two Gunners', wind: 1.0, hp: 140, err: 0.24, minErr: 0.06, shots: 2, sail: 90, hold: 11, bob: 6, start: 1400 },
-  { name: 'Stormy Seas', wind: 2.0, hp: 150, err: 0.2, minErr: 0.045, shots: 1, sail: 95, hold: 12, bob: 20, start: 1420 },
-  { name: 'Iron Hull', wind: 1.3, hp: 230, err: 0.22, minErr: 0.05, shots: 1, sail: 85, hold: 13, bob: 8, start: 1420, ammo: { jawbreaker: 6 } },
-  { name: 'The Pirate Admiral', wind: 1.6, hp: 240, err: 0.22, minErr: 0.05, shots: 2, sail: 95, hold: 13, bob: 12, start: 1440, boss: true, ammo: { jawbreaker: 5, mine: 3 } },
+  { name: 'Calm Cove', wind: 0.25, hp: 90, err: 0.24, minErr: 0.06, shots: 1, sail: 85, hold: 10, bob: 0, start: 1380, blurb: 'Barely a breeze. Learn to aim.' },
+  { name: 'Breezy Bay', wind: 1.0, hp: 110, err: 0.22, minErr: 0.05, shots: 1, sail: 95, hold: 10, bob: 0, start: 1380, blurb: 'Wind! It changes every turn.' },
+  { name: 'Rough Water', wind: 1.5, hp: 120, err: 0.2, minErr: 0.045, shots: 1, sail: 95, hold: 11, bob: 14, start: 1400, blurb: 'Strong wind, and the ship rides the waves.' },
+  { name: 'The Boss Galleon', wind: 1.2, hp: 170, err: 0.26, minErr: 0.07, shots: 2, sail: 90, hold: 12, bob: 6, start: 1400, boss: true, blurb: 'Big hull, two cannons. Good luck!' },
+  { name: 'Windy Point', wind: 2.0, hp: 130, err: 0.22, minErr: 0.05, shots: 1, sail: 95, hold: 11, bob: 0, start: 1400, blurb: 'Very windy! Watch the flag.' },
+  { name: 'Swift Sloop', wind: 1.2, hp: 110, err: 0.22, minErr: 0.05, shots: 1, sail: 125, hold: 9, bob: 4, start: 1460, blurb: 'A fast little ship. Quick!' },
+  { name: 'Two Gunners', wind: 1.0, hp: 140, err: 0.24, minErr: 0.06, shots: 2, sail: 90, hold: 11, bob: 6, start: 1400, blurb: 'Two cannons on a smaller ship.' },
+  { name: 'Stormy Seas', wind: 2.0, hp: 150, err: 0.2, minErr: 0.045, shots: 1, sail: 95, hold: 12, bob: 20, start: 1420, blurb: 'Wild wind and big waves.' },
+  { name: 'Iron Hull', wind: 1.3, hp: 230, err: 0.22, minErr: 0.05, shots: 1, sail: 85, hold: 13, bob: 8, start: 1420, ammo: { jawbreaker: 6 }, blurb: 'A tough hull. Extra jawbreakers!' },
+  { name: 'The Pirate Admiral', wind: 1.6, hp: 240, err: 0.22, minErr: 0.05, shots: 2, sail: 95, hold: 13, bob: 12, start: 1440, boss: true, ammo: { jawbreaker: 5, mine: 3 }, blurb: 'The biggest pirate of all!' },
+  // ---- Harder ----
+  { name: 'Choppy Channel', wind: 1.4, hp: 160, err: 0.2, minErr: 0.05, shots: 1, sail: 95, hold: 12, bob: 16, start: 1420, blurb: 'Choppy water all the way in.' },
+  { name: 'Far Horizon', wind: 1.3, hp: 150, err: 0.2, minErr: 0.05, shots: 1, sail: 110, hold: 12, bob: 6, start: 1540, blurb: 'They start a long way out.' },
+  { name: 'Short Sight', wind: 1.2, hp: 150, err: 0.22, minErr: 0.05, shots: 1, sail: 95, hold: 12, bob: 6, start: 1420, preview: 0.3, blurb: 'Only a few aiming dots!' },
+  { name: 'Twin Gunners', wind: 1.5, hp: 170, err: 0.24, minErr: 0.05, shots: 2, sail: 95, hold: 12, bob: 10, start: 1420, blurb: 'Two cannons and a bumpy sea.' },
+  { name: 'The Patch-Up Crew', wind: 1.2, hp: 160, err: 0.22, minErr: 0.05, shots: 1, sail: 95, hold: 12, bob: 6, start: 1420, fix: 12, blurb: 'They patch the ship every turn!' },
+  { name: 'Squall Line', wind: 2.4, hp: 160, err: 0.2, minErr: 0.045, shots: 1, sail: 95, hold: 12, bob: 14, start: 1420, blurb: 'Big gusts. Watch the flag!' },
+  { name: 'Quick Clipper', wind: 1.2, hp: 140, err: 0.2, minErr: 0.05, shots: 1, sail: 135, hold: 10, bob: 6, start: 1500, blurb: 'The fastest ship yet!' },
+  { name: 'Sharpshooters', wind: 1.2, hp: 160, err: 0.12, minErr: 0.03, shots: 2, sail: 90, hold: 12, bob: 6, start: 1420, blurb: 'These pirates aim well. Be quick!' },
+  { name: 'Ironclad', wind: 1.3, hp: 280, err: 0.22, minErr: 0.05, shots: 1, sail: 85, hold: 14, bob: 8, start: 1440, ammo: { jawbreaker: 7 }, blurb: 'A very tough hull. Lots of jawbreakers.' },
+  { name: 'Captain Taffybeard', wind: 1.7, hp: 200, err: 0.28, minErr: 0.06, shots: 2, sail: 90, hold: 14, bob: 12, start: 1440, fix: 6, boss: true, ammo: { jawbreaker: 6 }, blurb: 'A big boss who patches up!' },
+  { name: 'Big Swell', wind: 1.4, hp: 170, err: 0.22, minErr: 0.05, shots: 1, sail: 95, hold: 12, bob: 28, start: 1420, blurb: 'Huge waves lift the ship up and down.' },
+  { name: 'Gale Force', wind: 2.8, hp: 170, err: 0.2, minErr: 0.045, shots: 1, sail: 95, hold: 12, bob: 14, start: 1420, preview: 0.4, blurb: 'A howling gale!' },
+  { name: 'No Dots', wind: 1.0, hp: 150, err: 0.22, minErr: 0.05, shots: 1, sail: 95, hold: 12, bob: 6, start: 1420, preview: 0, blurb: 'No aiming dots at all. Feel it!' },
+  { name: 'Three Cannons', wind: 1.3, hp: 170, err: 0.28, minErr: 0.06, shots: 3, sail: 90, hold: 12, bob: 8, start: 1420, blurb: 'Three shots every turn!' },
+  { name: 'Close Quarters', wind: 1.2, hp: 200, err: 0.22, minErr: 0.05, shots: 1, sail: 70, hold: 14, bob: 6, start: 1220, blurb: 'Already close, sailing slowly.' },
+  { name: 'Patchwork Hull', wind: 1.4, hp: 200, err: 0.22, minErr: 0.05, shots: 1, sail: 90, hold: 13, bob: 8, start: 1420, fix: 20, ammo: { jawbreaker: 6 }, blurb: 'Big repairs every turn. Hit hard!' },
+  { name: 'Night Raid', wind: 1.4, hp: 190, err: 0.22, minErr: 0.05, shots: 1, sail: 95, hold: 13, bob: 8, start: 1420, preview: 0.35, night: true, blurb: 'A raid by moonlight.' },
+  { name: 'Fog Bank', wind: 1.3, hp: 190, err: 0.22, minErr: 0.05, shots: 1, sail: 95, hold: 13, bob: 8, start: 1420, fog: true, blurb: 'The ship hides in the fog.' },
+  { name: 'Storm and Steel', wind: 2.4, hp: 230, err: 0.26, minErr: 0.06, shots: 2, sail: 90, hold: 14, bob: 20, start: 1440, ammo: { jawbreaker: 6 }, blurb: 'A tough ship in a wild storm.' },
+  { name: 'The Pirate Queen', wind: 1.6, hp: 170, err: 0.4, minErr: 0.08, shots: 3, sail: 90, hold: 15, bob: 14, start: 1440, fix: 6, boss: true, ammo: { jawbreaker: 8, mine: 3 }, blurb: 'The Queen of the Candy Pirates!' },
+  // ---- Strange seas ----
+  { name: 'Moon Cove', wind: 0.6, hp: 160, err: 0.22, minErr: 0.05, shots: 1, sail: 90, hold: 12, bob: 6, start: 1420, grav: 0.35, night: true, blurb: 'Floaty moon shots!' },
+  { name: 'Heavy Water', wind: 1.0, hp: 170, err: 0.22, minErr: 0.05, shots: 1, sail: 85, hold: 13, bob: 6, start: 1300, grav: 1.4, blurb: 'Heavy shots drop fast.' },
+  { name: 'Tiny Raft', wind: 1.2, hp: 70, err: 0.22, minErr: 0.05, shots: 1, sail: 90, hold: 13, bob: 6, start: 1420, size: 0.5, blurb: 'A teeny tiny pirate ship!' },
+  { name: 'Giant Galleon', wind: 1.2, hp: 320, err: 0.24, minErr: 0.05, shots: 1, sail: 80, hold: 15, bob: 6, start: 1420, size: 1.6, ammo: { jawbreaker: 6 }, blurb: 'The biggest ship you ever saw!' },
+  { name: 'Bumper Boat', wind: 1.2, hp: 220, err: 0.22, minErr: 0.05, shots: 1, sail: 110, hold: 13, bob: 6, start: 1420, push: 3, blurb: 'Every hit bumps them back!' },
+  { name: 'Jelly World', wind: 1.4, hp: 180, err: 0.22, minErr: 0.05, shots: 1, sail: 95, hold: 13, bob: 8, start: 1420, bouncy: true, blurb: 'Everything you fire bounces!' },
+  { name: 'Sprinkle Storm', wind: 1.2, hp: 200, err: 0.22, minErr: 0.05, shots: 1, sail: 90, hold: 13, bob: 6, start: 1420, only: 'sprinkle', blurb: 'Nothing but sprinkle bombs!' },
+  { name: 'Rock Wall', wind: 1.0, hp: 200, err: 0.22, minErr: 0.05, shots: 1, sail: 120, hold: 9, bob: 4, start: 1420, only: 'rock', blurb: 'Only rock candy. Build walls until the tide turns!' },
+  { name: 'Popping Party', wind: 1.0, hp: 160, err: 0.22, minErr: 0.05, shots: 1, sail: 110, hold: 12, bob: 4, start: 1420, only: 'mine', blurb: 'Only popping candy. Fill the sea!' },
+  { name: 'Silent Ship', wind: 1.2, hp: 200, err: 0.2, minErr: 0.05, shots: 0, sail: 150, hold: 9, bob: 6, start: 1520, blurb: 'They never fire. They just sail. Fast!' },
+  { name: 'Hurricane', wind: 3.2, hp: 160, err: 0.2, minErr: 0.045, shots: 1, sail: 90, hold: 12, bob: 16, start: 1420, blurb: 'The wildest wind of all!' },
+  { name: 'Bouncy Castle', wind: 1.2, hp: 220, err: 0.22, minErr: 0.05, shots: 1, sail: 105, hold: 13, bob: 8, start: 1420, bouncy: true, push: 2, blurb: 'Bouncy shots and a bumper boat!' },
+  { name: 'Feather Cannon', wind: 2.2, hp: 170, err: 0.22, minErr: 0.05, shots: 1, sail: 90, hold: 12, bob: 6, start: 1420, grav: 0.5, blurb: 'Light shots, strong wind. Whee!' },
+  { name: 'Pocket Pirates', wind: 1.3, hp: 90, err: 0.26, minErr: 0.06, shots: 3, sail: 90, hold: 13, bob: 10, start: 1420, size: 0.6, blurb: 'A tiny ship with three cannons!' },
+  { name: 'Midnight Fog', wind: 1.3, hp: 190, err: 0.22, minErr: 0.05, shots: 1, sail: 95, hold: 13, bob: 8, start: 1420, preview: 0.3, night: true, fog: true, blurb: 'Dark and foggy. Can you find them?' },
+  { name: 'Fix-It Pirates', wind: 1.0, hp: 160, err: 0.3, minErr: 0.08, shots: 1, sail: 55, hold: 11, bob: 6, start: 1420, fix: 24, blurb: 'They fix everything! Hold them off.' },
+  { name: 'Moon Storm', wind: 1.8, hp: 180, err: 0.22, minErr: 0.05, shots: 1, sail: 90, hold: 13, bob: 10, start: 1420, grav: 0.4, night: true, blurb: 'Moon shots in a storm!' },
+  { name: 'Topsy Tide', wind: 1.2, hp: 200, err: 0.22, minErr: 0.05, shots: 1, sail: 90, hold: 13, bob: 40, start: 1420, blurb: 'Giant waves toss the ship about!' },
+  { name: 'Everything Bounces', wind: 1.5, hp: 220, err: 0.22, minErr: 0.05, shots: 1, sail: 100, hold: 13, bob: 10, start: 1420, grav: 0.6, bouncy: true, push: 2, blurb: 'Floaty, bouncy and bumpy!' },
+  { name: 'The Pirate King', wind: 1.6, hp: 210, err: 0.34, minErr: 0.07, shots: 2, sail: 85, hold: 16, bob: 14, start: 1440, size: 1.4, fix: 6, boss: true, ammo: { jawbreaker: 9, mine: 3 }, blurb: 'The King of all the Candy Pirates!' },
 ]);
 const AMMO_COUNTS = { gumball: Infinity, jawbreaker: 3, sprinkle: 2, jelly: 2, rock: 3, mine: 2 };
 
@@ -106,6 +152,11 @@ function makeGround(rng) {
   return land;
 }
 
+/** Gravity on this level (the moon is floaty, heavy water isn't). */
+export const grav = (s) => G * (s.level.grav ?? 1);
+/** How big the galleon is on this level (1 = normal). */
+export const shipSize = (s) => s.level.size ?? 1;
+
 export const groundAt = (s, x) => { const i = colOf(x); return s.land[i] + s.crystal[i]; };
 export const isWater = (s, x) => groundAt(s, x) < SEA;
 const farmerY = (s) => groundAt(s, s.farmer.x);
@@ -128,8 +179,8 @@ export function newRound(rng = Math.random, levelIndex = 0) {
     scorch: new Float32Array(COLS),
     farmer: { x: FARMER_X, cheer: START_CHEER },
     ship: { x: level.start, hp: level.hp, max: level.hp, sailFrom: level.start, sailTo: level.start, aground: false, ashore: false },
-    ammo: { ...AMMO_COUNTS, ...level.ammo },
-    pick: 'gumball',
+    ammo: level.only ? Object.fromEntries(LOADOUT_KINDS.map((k) => [k, k === level.only ? Infinity : 0])) : { ...AMMO_COUNTS, ...level.ammo },
+    pick: level.only ?? 'gumball',
     aim: { angle: 0.75, power: 0.62 },   // angle in radians up from the right; power 0..1
     wind: 0,
     shots: [],
@@ -201,7 +252,7 @@ export function fire(s) {
   s.phase = 'flight';
   s.flightOf = 'you';
   s.events.push({ type: 'fire', who: 'you', kind, x: m.x, y: m.y });
-  if (s.ammo[kind] <= 0) s.pick = 'gumball';
+  if (s.ammo[kind] <= 0) s.pick = LOADOUT_KINDS.find((k) => s.ammo[k] > 0) ?? kind;
   return true;
 }
 
@@ -209,14 +260,15 @@ export function fire(s) {
  * The first stretch of a shot's path (no wind, the first `secs` seconds),
  * for the aiming guide. The rest you have to judge.
  */
-export function previewPath(s, secs = 0.55, n = 14) {
+export function previewPath(s, secs = s.level.preview ?? 0.55, n = 14) {
+  if (secs <= 0) return [];
   const m = muzzle(s);
   const v = speedOf(s.aim.power);
   const vx = Math.cos(s.aim.angle) * v, vy = Math.sin(s.aim.angle) * v;
   const pts = [];
   for (let i = 1; i <= n; i++) {
     const t = (secs * i) / n;
-    pts.push({ x: m.x + vx * t, y: m.y + vy * t - (G * t * t) / 2 });
+    pts.push({ x: m.x + vx * t, y: m.y + vy * t - (grav(s) * t * t) / 2 });
   }
   return pts;
 }
@@ -224,7 +276,8 @@ export function previewPath(s, secs = 0.55, n = 14) {
 let nextId = 1;
 function launch(s, kind, x, y, vx, vy, who) {
   const a = AMMO[kind];
-  s.shots.push({ id: nextId++, kind, who, x, y, vx, vy, age: 0, bounces: a.bounces ?? 0, trail: [] });
+  const bounces = a.bounces ?? (s.level.bouncy && who === 'you' && kind !== 'bit' ? 2 : 0);
+  s.shots.push({ id: nextId++, kind, who, x, y, vx, vy, age: 0, bounces, trail: [] });
 }
 
 // ---- The clock ---------------------------------------------------------------------------------
@@ -276,8 +329,9 @@ function afterSettle(s, rng) {
     startSail(s);
     return;
   }
-  // Your shot is done: the pirates' turn.
+  // Your shot is done: the pirates' turn (some just sail).
   s.flightOf = 'pirate';
+  if (!s.level.shots) { startSail(s); return; }
   s.pirateShotsLeft = s.level.shots;
   s.pirateTarget = chooseTarget(s);
   s.phase = 'pirate';
@@ -303,6 +357,11 @@ function startSail(s) {
 
 function newTurn(s, rng) {
   s.turn += 1;
+  if (s.level.fix && s.ship.hp < s.ship.max) {
+    const fixed = Math.min(s.level.fix, s.ship.max - s.ship.hp);
+    s.ship.hp += fixed;
+    s.events.push({ type: 'repair', hp: fixed });
+  }
   s.flightOf = 'you';
   s.wind = rollWind(s, rng);
   s.phase = 'aim';
@@ -316,11 +375,12 @@ function newTurn(s, rng) {
  * beach, where the pirates go ashore (shore: true).
  */
 export function reefStop(s, want) {
-  const from = s.ship.x - BOW;
-  for (let x = from; x >= want - BOW; x -= COL) {
+  const bow = BOW * shipSize(s);
+  const from = s.ship.x - bow;
+  for (let x = from; x >= want - bow; x -= COL) {
     const i = colOf(x);
     if (s.land[i] + s.crystal[i] < SEA - DRAFT) continue;
-    const stopAt = Math.min(s.ship.x, x + COL + BOW + 4);
+    const stopAt = Math.min(s.ship.x, x + COL + bow + 4);
     if (s.crystal[i] > 1) return { x: stopAt, reef: true };
     return { x: stopAt, shore: true };
   }
@@ -330,7 +390,8 @@ export function reefStop(s, want) {
 /** The rock candy in front of the bow that's stopping the ship, if any. */
 export function reefAhead(s) {
   let best = null;
-  for (let x = s.ship.x - BOW - 2; x > s.ship.x - BOW - 140 && x > 0; x -= COL) {
+  const bow = BOW * shipSize(s);
+  for (let x = s.ship.x - bow - 2; x > s.ship.x - bow - 140 && x > 0; x -= COL) {
     const i = colOf(x);
     const h = s.land[i] + s.crystal[i];
     if (s.crystal[i] > 1 && h >= SEA - DRAFT && (!best || h > best.y)) best = { x, y: h };
@@ -340,9 +401,10 @@ export function reefAhead(s) {
 
 function hitMines(s) {
   for (const m of [...s.mines]) {
-    if (s.ship.x - BOW <= m.x + 6) {
+    const bow = BOW * shipSize(s);
+    if (s.ship.x - bow <= m.x + 6) {
       s.mines = s.mines.filter((o) => o !== m);
-      s.ship.sailTo = Math.max(s.ship.x, m.x + BOW + 6);
+      s.ship.sailTo = Math.max(s.ship.x, m.x + bow + 6);
       s.ship.sailFrom = s.ship.x;
       s.timer = SAIL_SECS;
       explode(s, 'mine', m.x, SEA + 4, 'you', { direct: true });
@@ -370,17 +432,17 @@ function end(s, phase, why) {
 
 /** Is (x, y) inside the galleon? Hull, and the sails above it. */
 export function inShip(s, x, y) {
-  const sx = s.ship.x, sy = shipY(s);
-  if (x > sx - BOW && x < sx + BOW && y > sy - 18 && y < sy + 62) return true; // hull
-  if (x > sx - 70 && x < sx + 46 && y >= sy + 62 && y < sy + 175) return true;  // sails and masts
+  const sx = s.ship.x, sy = shipY(s), z = shipSize(s);
+  if (x > sx - BOW * z && x < sx + BOW * z && y > sy - 18 * z && y < sy + 62 * z) return true; // hull
+  if (x > sx - 70 * z && x < sx + 46 * z && y >= sy + 62 * z && y < sy + 175 * z) return true;  // sails and masts
   return false;
 }
 
 /** How far (x, y) is from the hull (0 inside). */
 function shipDist(s, x, y) {
-  const sx = s.ship.x, sy = shipY(s);
-  const dx = Math.max(sx - BOW - x, 0, x - (sx + BOW));
-  const dy = Math.max(sy - 18 - y, 0, y - (sy + 175));
+  const sx = s.ship.x, sy = shipY(s), z = shipSize(s);
+  const dx = Math.max(sx - BOW * z - x, 0, x - (sx + BOW * z));
+  const dy = Math.max(sy - 18 * z - y, 0, y - (sy + 175 * z));
   return Math.hypot(dx, dy);
 }
 
@@ -388,7 +450,7 @@ function moveShot(s, shot, h) {
   const a = AMMO[shot.kind];
   shot.age += h;
   shot.vx += s.wind * WIND_ACC * a.drift * h;
-  shot.vy -= G * h;
+  shot.vy -= grav(s) * h;
   const px = shot.x, py = shot.y;
   shot.x += shot.vx * h;
   shot.y += shot.vy * h;
@@ -519,6 +581,16 @@ function damageShip(s, x, y, r, dmg, kind, direct = false) {
   s.ship.hp = Math.max(0, s.ship.hp - hurt);
   s.stats.hits += 1;
   s.events.push({ type: 'shipHit', dmg: hurt, x, y, kind });
+  // Bumper boats: a hit knocks the galleon back out to sea.
+  if (s.level.push && s.ship.hp > 0 && s.phase !== 'sail') {
+    const back = Math.min(WORLD_W - BOW * shipSize(s) - 20, s.ship.x + hurt * s.level.push) - s.ship.x;
+    if (back > 0) {
+      s.ship.x += back;
+      s.ship.sailFrom = s.ship.sailTo = s.ship.x;
+      s.ship.aground = false;
+      s.events.push({ type: 'pushed', dx: back });
+    }
+  }
 }
 
 /** Dig a round crater: crystal goes first, then land. Nothing digs below the floor. */
@@ -572,7 +644,8 @@ export function crystallize(s, x, r, amount, water) {
 
 /** Their cannon's mouth: on the deck, facing left at the island. */
 export function pirateMuzzle(s) {
-  return { x: s.ship.x - 58, y: shipY(s) + 44 };
+  const z = shipSize(s);
+  return { x: s.ship.x - 58 * z, y: shipY(s) + 44 * z };
 }
 
 /** If the way in is blocked, blast the reef; otherwise go for the farmer. */
@@ -590,7 +663,7 @@ function heightAt(s, x, y, v, ang, tx, drift = 1) {
   let vx = -Math.cos(ang) * v, vy = Math.sin(ang) * v;
   for (let t = 0; t < 8; t += 1 / 60) {
     vx += s.wind * WIND_ACC * drift / 60;
-    vy -= G / 60;
+    vy -= grav(s) / 60;
     const nx = x + vx / 60, ny = y + vy / 60;
     if (nx <= tx) return y + (ny - y) * ((x - tx) / Math.max(1e-6, x - nx));
     x = nx; y = ny;
@@ -649,7 +722,7 @@ function heightAtRight(s, kind, angle, v, tx) {
   let x = m.x, y = m.y, vx = Math.cos(angle) * v, vy = Math.sin(angle) * v;
   for (let t = 0; t < 8; t += STEP) {
     vx += s.wind * WIND_ACC * a.drift * STEP;
-    vy -= G * STEP;
+    vy -= grav(s) * STEP;
     const nx = x + vx * STEP, ny = y + vy * STEP;
     if (nx >= tx) return y + (ny - y) * ((tx - x) / Math.max(1e-6, nx - x));
     x = nx; y = ny;
@@ -679,9 +752,14 @@ export function aimAt(s, kind, tx, ty) {
  */
 export function autoplay(s, off = 0) {
   if (!canFire(s)) return false;
-  const kind = s.ammo.jawbreaker > 0 ? 'jawbreaker' : 'gumball';
+  const only = s.level.only;
+  const kind = only ?? (s.ammo.jawbreaker > 0 ? 'jawbreaker' : 'gumball');
   pickAmmo(s, kind);
-  const a = aimAt(s, kind, s.ship.x - 10, shipY(s) + 30);
+  // Rock candy and popping candy go in the water ahead of the bow; the rest at the hull.
+  const ahead = only === 'rock' ? 60 : only === 'mine' ? Math.min(140, s.level.sail * 0.7) : null;
+  const a = ahead !== null
+    ? aimAt(s, kind, s.ship.x - BOW * shipSize(s) - ahead, SEA)
+    : aimAt(s, kind, s.ship.x - 10, shipY(s) + 30 * shipSize(s));
   if (!a) return false;
   setAim(s, a.angle, a.power * (1 + off));
   return fire(s);
