@@ -35,7 +35,11 @@ Live at **https://jackfhebert.github.io/Sprinkle-farm-2/**, published from
   growing while you're away. Helpers candy-blast foxes and burglars,
   blackberry brambles creep in, some crops grow golden, and the Candy
   Collection book fills up as you harvest. Pick which candy to plant in the
-  Planting bar. Sound effects, with a mute button. Drag to look around,
+  Planting bar. There are 36 crops: the Plow unlocks a new one at each
+  prime level, from the Sprinkle Tree to Ganache Grove (Plow 97) on the
+  classic islands, then ten more past them, from the Gummy Bear Bush
+  (Plow 101) to the Rainbow Cake Tower (Plow 149). Land past the classic
+  islands gets dearer as they arrive, then levels off. Sound effects, with a mute button. Drag to look around,
   scroll or use the buttons to zoom. Keyboard: G grow, P plow, H helper,
   S speed, B book, F my island, 0 whole farm.
 - **Original v1** (`v1.html`): a faithful rebuild of the first version, kept

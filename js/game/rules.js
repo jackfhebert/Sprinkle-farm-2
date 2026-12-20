@@ -48,11 +48,16 @@ export const TILES_PER_HELPER = 20;
 /** A Grow Farm chunk costs about this many whole-farm harvests "at par". */
 export const LAND_CYCLES = 0.5;
 /**
- * Past the classic islands there are no new crops, so income levels off:
- * land there is priced at this share of the Candy Castle's, in chunks that
- * stop growing, so a new island takes minutes rather than hours.
+ * Past the classic islands land is priced at this share of the Candy
+ * Castle's, in chunks that stop growing, so a new island takes minutes
+ * rather than hours.
  */
 export const NEW_ISLAND_PRICE = 0.15;
+/**
+ * The newer crops (after Ganache Grove) spread over this many tiles past the
+ * classic islands: par climbs through them, then levels off.
+ */
+export const NEW_CROP_TILES = 2400;
 /**
  * The last island of the crop ladder (the Candy Castle on the candy farm) is
  * the biggest and sits at the top of the price curve, so it took hours. Its
@@ -89,8 +94,14 @@ export const CROP_VALUES = Object.freeze({
   TAFFY_TULIP: 15e5, CARAMEL_CANE: 4e6, PEPPERMINT_PILLAR: 1e7, FUDGE_FERN: 25e6, SORBET_SHRUB: 6e7,
   TRUFFLE_TREE: 15e7, NOUGAT_NETTLE: 4e8, PRALINE_POPLAR: 1e9, SHERBET_SHELF: 25e8,
   MARZIPAN_MAPLE: 6e9, TOFFEE_THISTLE: 15e9, BRITTLE_BUSH: 4e10, GANACHE_GROVE: 1e11,
+  // After Ganache Grove, for farms past the classic islands: Plow 101 to 149.
+  GUMMY_BEAR_BUSH: 25e10, ROCK_CANDY_CRYSTAL: 6e11, ICE_CREAM_CONE_TREE: 15e11, BUBBLEGUM_BALLOON: 4e12,
+  CANDY_CORN_STALK: 1e13, CUPCAKE_CLOVER: 25e12, CHOCOLATE_BAMBOO: 6e13, SWIRL_POP_PALM: 15e13,
+  GUMBALL_GLOBE: 4e14, RAINBOW_CAKE_TOWER: 1e15,
 });
 export const CROP_ORDER = Object.freeze(Object.keys(CROP_VALUES));
+/** The v1 crops (Sprinkle Tree to Ganache Grove): the classic islands' price ladder. */
+export const CLASSIC_CROPS = 26;
 export const cropName = (id) => id.replace(/_/g, ' ').toLowerCase();
 
 export function isPrime(n) {
@@ -276,10 +287,17 @@ export const landChunk = (s) => 3 + Math.floor(Math.min(tileCount(s), LADDER_TIL
  */
 export function parValue(tiles) {
   const start = ISLANDS[0].tiles.length;
-  const u = Math.max(0, (tiles - start) / (LADDER_TILES - start));
-  const tier = Math.min(CROP_ORDER.length - 1, u ** PAR_CURVE * CROP_ORDER.length);
+  const last = CROP_ORDER.length - 1;
+  let tier;
+  if (tiles <= LADDER_TILES) {
+    const u = Math.max(0, (tiles - start) / (LADDER_TILES - start));
+    tier = Math.min(CLASSIC_CROPS - 1, u ** PAR_CURVE * CLASSIC_CROPS);
+  } else {
+    // Past the classic islands, par climbs on through the newer crops.
+    tier = Math.min(last, CLASSIC_CROPS - 1 + ((tiles - LADDER_TILES) / NEW_CROP_TILES) * (last - CLASSIC_CROPS + 1));
+  }
   const i = Math.floor(tier), f = tier - i;
-  const j = Math.min(CROP_ORDER.length - 1, i + 1);
+  const j = Math.min(last, i + 1);
   const geo = (a, b) => a ** (1 - f) * b ** f;
   return geo(CROP_VALUES[CROP_ORDER[i]], CROP_VALUES[CROP_ORDER[j]]) * geo(UNLOCK_PLOW[i], UNLOCK_PLOW[j]);
 }

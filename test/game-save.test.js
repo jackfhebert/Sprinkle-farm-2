@@ -92,6 +92,6 @@ test('localStorage wrapper saves, loads and clears; survives storage errors', ()
 
 test('short number format', () => {
   const cases = [[0, '0'], [7.9, '7'], [999, '999'], [1000, '1K'], [1234, '1.2K'], [12345, '12.3K'],
-    [123456, '123K'], [3.4e6, '3.4M'], [5.67e9, '5.6B'], [7.8e12, '7.8T'], [2e15, '2Q'], [1e20, '1.0e20'], [-1500, '-1.5K']];
+    [123456, '123K'], [3.4e6, '3.4M'], [5.67e9, '5.6B'], [7.8e12, '7.8T'], [2e15, '2Q'], [2.3e18, '2.3Qi'], [4e22, '40Sx'], [5e25, '5.0e25'], [-1500, '-1.5K']];
   for (const [n, s] of cases) assert.equal(fmt(n), s, String(n));
 });

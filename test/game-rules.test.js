@@ -52,8 +52,14 @@ test('harvest pays value × Plow level and plants the newest crop', () => {
 
 test('crop unlocks and values match v1', async () => {
   const V1 = await import('../js/v1/rules.js');
-  assert.deepEqual(G.CROP_VALUES, V1.CROP_VALUES);
-  for (const p of [1, 2, 3, 10, 50, 97, 200]) assert.deepEqual(G.unlockedCrops(p), V1.unlockedCrops(p));
+  assert.deepEqual(Object.fromEntries(Object.entries(G.CROP_VALUES).slice(0, G.CLASSIC_CROPS)), V1.CROP_VALUES);
+  for (const p of [1, 2, 3, 10, 50, 97, 100]) assert.deepEqual(G.unlockedCrops(p), V1.unlockedCrops(p));
+  // The newer crops carry on past v1's last one.
+  assert.deepEqual(G.unlockedCrops(200).slice(0, 26), V1.unlockedCrops(200));
+  assert.equal(G.unlockedCrops(200).length, 36);
+  assert.equal(G.bestCrop(100), 'GANACHE_GROVE');
+  assert.equal(G.bestCrop(101), 'GUMMY_BEAR_BUSH');
+  assert.equal(G.bestCrop(149), 'RAINBOW_CAKE_TOWER');
 });
 
 test('Grow Farm adds a few tiles at a time and charges for them', () => {
@@ -72,7 +78,8 @@ test('Grow Farm adds a few tiles at a time and charges for them', () => {
 
 test('land is priced against par: from tens of gold to ~10^16 for the castle', () => {
   assert.deepEqual(G.UNLOCK_PLOW.slice(0, 6), [1, 2, 3, 5, 7, 11]);
-  assert.equal(G.UNLOCK_PLOW.at(-1), 97);
+  assert.equal(G.UNLOCK_PLOW[G.CLASSIC_CROPS - 1], 97);
+  assert.equal(G.UNLOCK_PLOW.at(-1), 149);
   let prev = 0;
   for (let t = 9; t < G.LADDER_TILES; t += 7) {
     const c = G.landCost({ farm: { land: { size: t } } });
@@ -272,18 +279,28 @@ test('tick and actions never mutate their input', () => {
   assert.equal(JSON.stringify({ ...s, farm: [...s.farm.land, ...s.farm.bridges] }), snap);
 });
 
-test('100 islands: land prices climb over the first 12 islands, then drop to a flat, cheaper price', () => {
+test('100 islands: land climbs over the first 12 islands, drops to a cheaper share, climbs with the newer crops, then levels off', () => {
   const classic = ISLANDS.slice(0, 12).reduce((n, i) => n + i.tiles.length, 0);
   assert.equal(G.LADDER_TILES, classic, 'the price curve still spans the original islands');
   assert.ok(G.TOTAL_TILES > classic * 5);
   const top = G.parValue(classic);
-  assert.equal(G.parValue(classic * 3), top);
-  assert.equal(G.parValue(G.TOTAL_TILES), top);
-  // Past the castle the chunk and its price stop growing: a share of the castle's last price.
-  const castle = Math.floor(G.LAND_CYCLES * classic * top);
-  const s = growTo(G.newGame(), classic + 3000);
+  assert.equal(top, G.CROP_VALUES.GANACHE_GROVE * 97, 'the classic ladder ends at Ganache Grove, Plow 97');
+  // Past the castle, par climbs on through the ten newer crops…
+  let prev = top;
+  for (let k = 1; k <= 10; k++) {
+    const v = G.parValue(classic + (k * G.NEW_CROP_TILES) / 10);
+    assert.ok(v > prev, `climbs at ${k}`);
+    prev = v;
+  }
+  const end = G.CROP_VALUES.RAINBOW_CAKE_TOWER * 149;
+  assert.ok(Math.abs(prev - end) / end < 1e-9, 'reaches the Rainbow Cake Tower at Plow 149');
+  // …then levels off.
+  assert.equal(G.parValue(classic + G.NEW_CROP_TILES + 500), prev);
+  assert.equal(G.parValue(G.TOTAL_TILES), prev);
+  // Chunks stop growing past the castle, priced at a share of the curve.
+  const s = growTo(G.newGame(), classic + G.NEW_CROP_TILES + 600);
   assert.ok(G.islandIndex(s) > 12, 'past the castle');
-  assert.equal(G.landCost(s), Math.floor(castle * G.NEW_ISLAND_PRICE));
+  assert.equal(G.landCost(s), Math.floor(G.LAND_CYCLES * classic * end * G.NEW_ISLAND_PRICE));
   assert.equal(G.landChunk(s), 3 + Math.floor(classic / 100));
   assert.equal(G.landCost(growTo(s, G.TOTAL_TILES - 50)), G.landCost(s));
 });
@@ -292,15 +309,16 @@ test('100 islands: a new island\'s bonus is one chunk, so islands never pay for 
   let s = growTo(G.newGame(), G.LADDER_TILES + 10);
   for (let n = 0; n < 5; n++) {
     const start = G.islandIndex(s);
-    let spent = 0, back = 0;
+    let spent = 0, back = 0, bonus = 0;
     while (G.islandIndex(s) === start) {
       const cost = G.landCost(s);
       s = G.buyLand({ ...s, gold: cost, events: [] });
       spent += cost; back += s.gold;
       const won = s.events.find((e) => e.type === 'island');
-      if (won) assert.equal(won.bonus, cost);
+      if (won) { assert.equal(won.bonus, cost); bonus = won.bonus; }
     }
-    assert.ok(spent - back >= 2 * G.landCost(s), `island ${start + 1} costs more than its bonus`);
+    // (Land climbs here with the newer crops, so compare with the island's own last chunk.)
+    assert.ok(spent - back >= bonus, `island ${start + 1} costs more than its bonus`);
   }
 });
 

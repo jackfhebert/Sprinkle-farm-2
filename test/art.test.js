@@ -43,15 +43,23 @@ test('colour helpers produce valid hex', () => {
   assert.equal(hash(3, 4), h, 'hash is deterministic');
 });
 
-test('crop table matches v1: 26 crops, values and prime unlock levels', () => {
-  assert.equal(CROPS.length, 26);
+test('crop table matches v1: the first 26 crops, values and prime unlock levels', () => {
+  assert.equal(CROPS.length, 36);
   assert.equal(CROPS[0].id, 'SPRINKLE_TREE');
   assert.equal(CROPS[25].id, 'GANACHE_GROVE');
   assert.equal(CROPS[25].value, 1e11);
   assert.deepEqual(CROPS.slice(0, 6).map((c) => c.unlockPlow), [1, 2, 3, 5, 7, 11]);
   assert.equal(CROPS[25].unlockPlow, 97);
   for (let i = 1; i < CROPS.length; i++) assert.ok(CROPS[i].value > CROPS[i - 1].value, 'values increase');
-  assert.equal(new Set(CROPS.map((c) => c.id)).size, 26, 'ids unique');
+  assert.equal(new Set(CROPS.map((c) => c.id)).size, 36, 'ids unique');
+});
+
+test('ten newer crops after Ganache Grove: Plow 101 to 149, up to 1Q gold', () => {
+  const late = CROPS.slice(26);
+  assert.equal(late.length, 10);
+  assert.deepEqual(late.map((c) => c.unlockPlow), [101, 103, 107, 109, 113, 127, 131, 137, 139, 149]);
+  assert.equal(late.at(-1).id, 'RAINBOW_CAKE_TOWER');
+  assert.equal(late.at(-1).value, 1e15);
 });
 
 test('bramble is a wild plant worth little, not part of the crop ladder', () => {
@@ -160,4 +168,22 @@ test('moflins draw cleanly in every colour, sitting or mid-hop, with their glow'
     drawMoflin(ctx, 0, 0, 1, t);
     assert.deepEqual(ctx.__bad, [], `t=${t}`);
   }
+});
+
+test('the newer crops draw cleanly at every stage, candy and coffee', async () => {
+  const { fakeCtx } = await import('./fake-ctx.js');
+  const { setCropSkin, CROP_BY_ID } = await import('../js/art/crops.js');
+  for (const skin of ['candy', 'coffee']) {
+    setCropSkin(skin);
+    for (const c of CROPS.slice(26)) {
+      const crop = CROP_BY_ID[c.id];
+      if (skin === 'coffee') assert.equal(crop.coffee, true, `${c.id} has a coffee twin`);
+      for (const p of [0, 0.05, 0.2, 0.4, 0.6, 0.8, 1]) {
+        const ctx = fakeCtx();
+        drawCrop(ctx, crop, 0, 0, 1, p, 1.2, { readyAge: 0.3 });
+        assert.deepEqual(ctx.__bad, [], `${skin} ${c.id} at ${p}`);
+      }
+    }
+  }
+  setCropSkin('candy');
 });

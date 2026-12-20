@@ -304,7 +304,7 @@ import { WAVE3, WAVE3_KINDS } from './game/disasters3.js';
     sunlight(ctx, w, h);
   }
 
-  // ── Crop gallery: all 26, click to choose ──────────────────────────────
+  // ── Crop gallery: every crop, click to choose ──────────────────────────────
   const galleryEl = document.getElementById('gallery');
   const gallery = setup(galleryEl);
   let galleryCells = [];

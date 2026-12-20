@@ -222,4 +222,15 @@ export const COFFEE_CROPS = {
   TOFFEE_THISTLE: B('Caramel Macchiato Bean', { color: CANDY.caramel, drizzle: CANDY.toffee }),
   BRITTLE_BUSH: T('Golden Tea', { leaf: mix(CANDY.gold, EARTH.leaf, 0.4), flower: CANDY.gold, centre: CANDY.cream }),
   GANACHE_GROVE: S('Golden Biscotti', { color: CANDY.gold, bits: CANDY.cream, dip: CANDY.darkChocolate }),
+  // After the Golden Biscotti (Plow 101 to 149).
+  GUMMY_BEAR_BUSH: B('Cold Brew Bean', { color: mix(CANDY.darkChocolate, CANDY.licorice, 0.4) }),
+  ROCK_CANDY_CRYSTAL: T('Lavender Tea', { leaf: mix(EARTH.leaf, CANDY.grape, 0.3), flower: CANDY.grape, centre: CANDY.cream }),
+  ICE_CREAM_CONE_TREE: S('Almond Chocolate Biscotti', { color: CANDY.peanut, bits: CANDY.chocolate, dip: CANDY.chocolate }),
+  BUBBLEGUM_BALLOON: B('Honey Latte Bean', { color: CANDY.vanilla, drizzle: CANDY.gold }),
+  CANDY_CORN_STALK: T('Lemon Ginger Tea', { leaf: EARTH.leaf, flower: CANDY.lemon, centre: CANDY.tangerine }),
+  CUPCAKE_CLOVER: S('Cherry Biscotti', { color: CANDY.cookie, bits: CANDY.cherry, dip: CANDY.cream }),
+  CHOCOLATE_BAMBOO: B('Flat White Bean', { color: CANDY.cookie, drizzle: CANDY.cream }),
+  SWIRL_POP_PALM: T('Rose Tea', { leaf: EARTH.leafDark, flower: CANDY.bubblegum, centre: CANDY.lemon }),
+  GUMBALL_GLOBE: S('Toffee Biscotti', { color: CANDY.toffee, bits: CANDY.caramel, dip: CANDY.darkChocolate }),
+  RAINBOW_CAKE_TOWER: B('Golden Espresso Bean', { color: CANDY.gold, drizzle: CANDY.darkChocolate }),
 };

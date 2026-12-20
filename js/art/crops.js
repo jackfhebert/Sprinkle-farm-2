@@ -1,4 +1,4 @@
-// Crop registry and the shared crop renderer. Art lives in crops-a/b/c.js.
+// Crop registry and the shared crop renderer. Art lives in crops-a/b/c/d.js.
 //
 // Growth stages shared by all crops:
 //   seed     p < 0.10   seed + twinkle on the mound
@@ -10,10 +10,11 @@ import { shadow, range } from './kit.js';
 import * as A from './crops-a.js';
 import * as B from './crops-b.js';
 import * as C from './crops-c.js';
+import * as D from './crops-d.js';
 import { BRAMBLE } from './bramble.js';
 import { COFFEE_CROPS } from './crops-coffee.js';
 
-// [id, name, base value, accent colour, draw]. Order and values match v1.
+// [id, name, base value, accent colour, draw]. The first 26 match v1.
 const TABLE = [
   ['SPRINKLE_TREE', 'Sprinkle Tree', 10, CANDY.bubblegum, A.sprinkleTree],
   ['DONUT_BUSH', 'Donut Bush', 25, CANDY.strawberry, A.donutBush],
@@ -41,6 +42,17 @@ const TABLE = [
   ['TOFFEE_THISTLE', 'Toffee Thistle', 15e9, CANDY.toffee, C.toffeeThistle],
   ['BRITTLE_BUSH', 'Brittle Bush', 4e10, CANDY.peanut, C.brittleBush],
   ['GANACHE_GROVE', 'Ganache Grove', 1e11, CANDY.gold, C.ganacheGrove],
+  // After Ganache Grove: Plow 101 to 149.
+  ['GUMMY_BEAR_BUSH', 'Gummy Bear Bush', 25e10, CANDY.cherry, D.gummyBearBush],
+  ['ROCK_CANDY_CRYSTAL', 'Rock Candy Crystal', 6e11, CANDY.sky, D.rockCandyCrystal],
+  ['ICE_CREAM_CONE_TREE', 'Ice Cream Cone Tree', 15e11, CANDY.strawberry, D.iceCreamConeTree],
+  ['BUBBLEGUM_BALLOON', 'Bubblegum Balloon', 4e12, CANDY.bubblegum, D.bubblegumBalloon],
+  ['CANDY_CORN_STALK', 'Candy Corn Stalk', 1e13, CANDY.tangerine, D.candyCornStalk],
+  ['CUPCAKE_CLOVER', 'Cupcake Clover', 25e12, CANDY.grape, D.cupcakeClover],
+  ['CHOCOLATE_BAMBOO', 'Chocolate Bamboo', 6e13, CANDY.chocolate, D.chocolateBamboo],
+  ['SWIRL_POP_PALM', 'Swirl Pop Palm', 15e13, CANDY.mint, D.swirlPopPalm],
+  ['GUMBALL_GLOBE', 'Gumball Globe', 4e14, CANDY.blueberry, D.gumballGlobe],
+  ['RAINBOW_CAKE_TOWER', 'Rainbow Cake Tower', 1e15, CANDY.gold, D.rainbowCakeTower],
 ];
 
 const isPrime = (n) => {
@@ -56,7 +68,7 @@ const unlockLevels = (() => {
 })();
 
 export const CROPS = TABLE.map(([id, name, value, color, draw], i) => ({ id, name, value, color, draw, tier: i + 1, unlockPlow: unlockLevels[i] }));
-/** Every drawable plant: the 26 crops plus wild plants that aren't planted on purpose. */
+/** Every drawable plant: the crops plus wild plants that aren't planted on purpose. */
 export const PLANTS = [...CROPS, BRAMBLE];
 export const CROP_BY_ID = Object.fromEntries(PLANTS.map((c) => [c.id, c]));
 

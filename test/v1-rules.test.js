@@ -32,8 +32,9 @@ test('starting state matches v1', () => {
 
 test('crop table: 26 crops, same order and values as the art', () => {
   assert.equal(R.CROP_ORDER.length, 26);
-  assert.deepEqual(R.CROP_ORDER, CROPS.map((c) => c.id));
-  for (const c of CROPS) assert.equal(R.CROP_VALUES[c.id], c.value, c.id);
+  // (v2 adds ten more after these; the v1 rules stay at 26.)
+  assert.deepEqual(R.CROP_ORDER, CROPS.slice(0, 26).map((c) => c.id));
+  for (const c of CROPS.slice(0, 26)) assert.equal(R.CROP_VALUES[c.id], c.value, c.id);
   assert.equal(R.cropName('COTTON_CANDY_CLOUD'), 'cotton candy cloud');
 });
 
@@ -46,7 +47,7 @@ test('a new crop unlocks at every prime Plow level', () => {
   assert.equal(R.activeCrop(97), 'GANACHE_GROVE');
   assert.equal(R.unlockedCrops(500).length, 26, 'no crop past the 26th');
   // Unlock levels agree with the art table.
-  for (const c of CROPS) {
+  for (const c of CROPS.slice(0, 26)) {
     assert.equal(R.activeCrop(c.unlockPlow), c.id);
     if (c.unlockPlow > 1) assert.notEqual(R.activeCrop(c.unlockPlow - 1), c.id);
   }
