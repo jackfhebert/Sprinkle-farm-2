@@ -37,3 +37,27 @@ test('stars from saved progress: summed, clamped, and safe on junk', () => {
   assert.equal(starsFrom('not json', 15), 0);
   assert.equal(starsFrom('{"best":5}', 15), 0);
 });
+
+test('search text: every game page has a title, description and canonical link from the list', async () => {
+  const { seoTitle, seoDescription } = await import('../js/gamelist.js');
+  const esc = (s) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+  for (const g of GAME_LIST) {
+    const page = read(g.file);
+    assert.ok(page.includes(`<title>${esc(seoTitle(g))}</title>`), `${g.name} title`);
+    assert.ok(page.includes(`<meta name="description" content="${esc(seoDescription(g))}">`), `${g.name} description`);
+    assert.ok(page.includes(`<link rel="canonical" href="https://sprinkle.farm/${g.file}">`), `${g.name} canonical`);
+    assert.ok(seoDescription(g).includes('free') && seoDescription(g).includes('no ads'), g.name);
+    if (g.like) assert.ok(seoTitle(g).includes(g.like), `${g.name} names its classic`);
+  }
+});
+
+test('search text: games.html has every card written in, and the sitemap lists every page', async () => {
+  const { cardHtml } = await import('../js/gamelist.js');
+  const page = read('games.html');
+  const block = page.slice(page.indexOf('<!-- cards:start -->'), page.indexOf('<!-- cards:end -->'));
+  for (const g of GAME_LIST) assert.ok(block.includes(cardHtml(g)), `${g.name} card is in games.html`);
+  const map = read('sitemap.xml');
+  for (const f of ['', 'play.html', 'games.html', ...GAME_LIST.map((g) => g.file)]) {
+    assert.ok(map.includes(`<loc>https://sprinkle.farm/${f}</loc>`), `sitemap: ${f || 'home'}`);
+  }
+});

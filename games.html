@@ -3,8 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Sprinkle Farm mini games</title>
-<meta name="description" content="Every Sprinkle Farm mini game in one place: pick one and play it straight away.">
+<title>Free kid-safe browser games: candy takes on the classics | Sprinkle Farm</title>
+<meta name="description" content="27 free mini games for kids that play in the browser: candy takes on classics like Tetris, Pac-Man, Snake, Breakout, Space Invaders, Frogger, Donkey Kong and Pinball. No ads, no sign-up, no chat, nothing to install.">
+<link rel="canonical" href="https://sprinkle.farm/games.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Sprinkle Farm">
+<meta property="og:title" content="Free kid-safe browser games: candy takes on the classics">
+<meta property="og:description" content="27 free mini games for kids: candy takes on Tetris, Pac-Man, Snake, Breakout, Space Invaders, Frogger and more. No ads, no sign-up, no chat.">
+<meta property="og:url" content="https://sprinkle.farm/games.html">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@400;700&display=swap" rel="stylesheet">
@@ -20,9 +26,10 @@ header p{color:var(--soft);margin:0 auto;max-width:52ch}
 .grid a{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;align-items:center;height:100%;padding:14px 16px;border-radius:20px;background:var(--card);border:2px solid var(--edge);color:inherit;text-decoration:none;box-shadow:0 4px 0 var(--edge);transition:transform .12s}
 .grid a:hover{transform:translateY(-2px)}
 .grid a:focus-visible{outline:3px solid var(--pink);outline-offset:3px}
-.icon{grid-row:span 4;font-size:42px;line-height:1}
+.icon{grid-row:span 5;font-size:42px;line-height:1}
 .name{font:800 21px/1.15 "Baloo 2",system-ui,sans-serif}
 .what{font-size:15px}
+.like{font-size:13px;font-weight:700;color:#d9466f}
 .from{font-size:13px;color:var(--soft)}
 .stars{grid-column:2;font-size:13px;font-weight:700;color:#f5a623}
 .stars i{font-style:normal;color:var(--soft);font-weight:400}
@@ -31,6 +38,10 @@ a.btn{display:inline-flex;align-items:center;min-height:48px;padding:0 24px;bord
 a.btn.alt{background:var(--card);color:var(--ink);border:2px solid var(--edge);box-shadow:0 4px 0 var(--edge)}
 a.btn:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
 small{display:block;text-align:center;margin-top:24px;color:var(--soft)}
+.about{max-width:720px;margin:36px auto 0;text-align:center}
+.about h2{font:800 26px/1.2 "Baloo 2",system-ui,sans-serif;margin:0 0 8px}
+.about p{color:var(--soft);margin:0 0 12px}
+.about .fine{font-size:13px}
 @media (prefers-reduced-motion:reduce){.grid a{transition:none}}
 </style>
 </head>
@@ -38,13 +49,49 @@ small{display:block;text-align:center;margin-top:24px;color:var(--soft)}
 <main>
   <header>
     <h1>Mini games</h1>
-    <p>On the farm, each disaster brings its own game. Here you can play any of them, any time. Your stars are kept in each game.</p>
+    <p>Free, kid-safe browser games: candy takes on the classics, from Tetris and Pac-Man to Snake, Breakout and Pinball. On the farm, each disaster brings its own game. Here you can play any of them, any time. Your stars are kept in each game.</p>
   </header>
-  <ul class="grid" id="games"></ul>
+  <ul class="grid" id="games">
+    <!-- cards:start -->
+    <li><a href="cannon-lab.html"><span class="icon" aria-hidden="true">⛵</span><b class="name">Candy Cannons</b><span class="what">Aim the cannons at the pirate galleon.</span><span class="like">Like Scorched Earth</span><span class="from">On the farm: Candy Pirates</span></a></li>
+    <li><a href="invaders-lab.html"><span class="icon" aria-hidden="true">🛸</span><b class="name">Gumdrop Invaders</b><span class="what">Zap the gumdrop fleet before it lands.</span><span class="like">Like Space Invaders</span><span class="from">On the farm: Gumdrop UFO</span></a></li>
+    <li><a href="ants-lab.html"><span class="icon" aria-hidden="true">🐜</span><b class="name">Sugar Ants</b><span class="what">Build towers to keep the ants off the candy.</span><span class="like">Like Bloons Tower Defense</span><span class="from">On the farm: Sugar Ants</span></a></li>
+    <li><a href="robot-lab.html"><span class="icon" aria-hidden="true">🤖</span><b class="name">Robot Rescue</b><span class="what">Lay picture cards to program the robot.</span><span class="like">Like Lightbot</span><span class="from">On the farm: Gingerbread Robot</span></a></li>
+    <li><a href="dino-lab.html"><span class="icon" aria-hidden="true">🦖</span><b class="name">Dino Dash</b><span class="what">Run and jump with the baby dino.</span><span class="like">Like the Chrome dinosaur game</span><span class="from">On the farm: Dino Egg</span></a></li>
+    <li><a href="gum-lab.html"><span class="icon" aria-hidden="true">🫧</span><b class="name">Gum Roll</b><span class="what">Roll up candy into a giant gumball.</span><span class="like">Like Katamari Damacy</span><span class="from">On the farm: Bubblegum Blob</span></a></li>
+    <li><a href="choc-lab.html"><span class="icon" aria-hidden="true">🍫</span><b class="name">Choc Drop</b><span class="what">Put out planks to steer the chocolate.</span><span class="like">Like Where's My Water?</span><span class="from">On the farm: Chocolate Flood</span></a></li>
+    <li><a href="crawl-lab.html"><span class="icon" aria-hidden="true">🐛</span><b class="name">Caterpillar Crawl</b><span class="what">Steer a caterpillar to the leaves.</span><span class="like">Like Snake</span><span class="from">On the farm: Hungry Caterpillars</span></a></li>
+    <li><a href="bounce-lab.html"><span class="icon" aria-hidden="true">🍬</span><b class="name">Jawbreaker Bounce</b><span class="what">Bounce the jawbreaker and break the blocks.</span><span class="like">Like Breakout</span><span class="from">On the farm: Jawbreaker Hail</span></a></li>
+    <li><a href="blocks-lab.html"><span class="icon" aria-hidden="true">🧱</span><b class="name">Sugar Blocks</b><span class="what">Fit falling blocks to mend the ground.</span><span class="like">Like Tetris</span><span class="from">On the farm: Sugarquake</span></a></li>
+    <li><a href="cross-lab.html"><span class="icon" aria-hidden="true">🐌</span><b class="name">Snail Crossing</b><span class="what">Hop the snail over the roads to the veggies.</span><span class="like">Like Frogger</span><span class="from">On the farm: Giant Hungry Snail</span></a></li>
+    <li><a href="soda-lab.html"><span class="icon" aria-hidden="true">🌋</span><b class="name">Fizz Pop</b><span class="what">Shoot bubbles to pop the matching colours.</span><span class="like">Like Puzzle Bobble</span><span class="from">On the farm: Soda Volcano</span></a></li>
+    <li><a href="maze-lab.html"><span class="icon" aria-hidden="true">🐭</span><b class="name">Mouse Maze</b><span class="what">Eat the crumbs, dodge the sleepy kittens.</span><span class="like">Like Pac-Man</span><span class="from">On the farm: Candy Mice</span></a></li>
+    <li><a href="pipe-lab.html"><span class="icon" aria-hidden="true">❄️</span><b class="name">Cocoa Pipes</b><span class="what">Lay pipes to bring warm cocoa to the crops.</span><span class="like">Like Pipe Mania</span><span class="from">On the farm: Sprinkle Blizzard</span></a></li>
+    <li><a href="dragon-lab.html"><span class="icon" aria-hidden="true">🐉</span><b class="name">Achoo Flight</b><span class="what">Fly the dragon home through the candy sky.</span><span class="like">Like Flappy Bird</span><span class="from">On the farm: Sneezy Sugar Dragon</span></a></li>
+    <li><a href="tower-lab.html"><span class="icon" aria-hidden="true">🔴</span><b class="name">Gumball Tower</b><span class="what">Climb the ladders and jump the gumballs.</span><span class="like">Like Donkey Kong</span><span class="from">On the farm: Giant Gumball</span></a></li>
+    <li><a href="whack-lab.html"><span class="icon" aria-hidden="true">🪅</span><b class="name">Piñata Bop</b><span class="what">Bop the piñatas as they pop up.</span><span class="like">Like Whac-A-Mole</span><span class="from">On the farm: Runaway Piñata</span></a></li>
+    <li><a href="song-lab.html"><span class="icon" aria-hidden="true">⛈️</span><b class="name">Storm Song</b><span class="what">Sing the clouds' song back to them.</span><span class="like">Like Simon</span><span class="from">On the farm: Lollipop Lightning Storm</span></a></li>
+    <li><a href="lull-lab.html"><span class="icon" aria-hidden="true">🐰</span><b class="name">Lullaby Hop</b><span class="what">Pat the bouncing bunny to sleep.</span><span class="from">On the farm: Giant Jelly Bunny</span></a></li>
+    <li><a href="toast-lab.html"><span class="icon" aria-hidden="true">🚀</span><b class="name">Toasty Space</b><span class="what">Fly a rocket and toast floating marshmallows.</span><span class="like">Like Asteroids</span><span class="from">On the farm: Marshmallow Meteors</span></a></li>
+    <li><a href="snack-lab.html"><span class="icon" aria-hidden="true">🍭</span><b class="name">Snack Toss</b><span class="what">Throw snacks into the hungry monster's mouth.</span><span class="like">Like Angry Birds</span><span class="from">On the farm: Gummy Monster</span></a></li>
+    <li><a href="glide-lab.html"><span class="icon" aria-hidden="true">🪁</span><b class="name">Gust Glider</b><span class="what">Ride the gusts and catch the tossed-up crops.</span><span class="like">Like the Helicopter Game</span><span class="from">On the farm: Cotton Candy Tornado</span></a></li>
+    <li><a href="cloud-lab.html"><span class="icon" aria-hidden="true">☁️</span><b class="name">Cloud Hop</b><span class="what">Bounce up the clouds to pat the whale.</span><span class="like">Like Doodle Jump</span><span class="from">On the farm: Sky Whale</span></a></li>
+    <li><a href="pinball-lab.html"><span class="icon" aria-hidden="true">🍿</span><b class="name">Popcorn Pinball</b><span class="what">Flip the popcorn ball into the corn pots.</span><span class="like">Like Space Cadet Pinball</span><span class="from">On the farm: Popcorn Storm</span></a></li>
+    <li><a href="fox-lab.html"><span class="icon" aria-hidden="true">🦊</span><b class="name">Fox Round-Up</b><span class="what">Spot the hiding foxes and catch them.</span><span class="from">On the farm: Fox swarm</span></a></li>
+    <li><a href="lights-on.html"><span class="icon" aria-hidden="true">🔦</span><b class="name">Lights On!</b><span class="what">Find the burglars hiding in the dark.</span><span class="from">On the farm: A burglar</span></a></li>
+    <li><a href="strike-lab.html"><span class="icon" aria-hidden="true">🤝</span><b class="name">The Big Table</b><span class="what">Talk the helpers round, with silly offers.</span><span class="from">On the farm: Helper strike</span></a></li>
+    <!-- cards:end -->
+  </ul>
   <nav>
     <a class="btn" href="play.html">Play the farm</a>
     <a class="btn alt" href="index.html">Home</a>
   </nav>
+  <section class="about">
+    <h2>Free games that are safe for kids</h2>
+    <p>Every game here is free and plays straight away in the browser, on a computer, tablet or phone. There are no ads, no sign-up, no chat with strangers and nothing to download. Progress is saved on your own device. The games are made for young kids: bright, silly and never scary, with no game over that wipes your progress.</p>
+    <p>Each one is our own candy take on a classic, so if your child likes Tetris, Pac-Man, Snake, Frogger, Breakout, Space Invaders, Donkey Kong, Flappy Bird, Angry Birds or pinball, there's a game here for them.</p>
+    <p class="fine">Tetris, Pac-Man and the other game names belong to their owners. Sprinkle Farm's games are our own, inspired by those classics, and aren't made by or connected to them.</p>
+  </section>
   <small>Version <span id="ver"></span></small>
 </main>
 <script type="module">
@@ -60,6 +107,7 @@ const items = GAME_LIST.map((g) => {
   add('icon', g.icon).setAttribute('aria-hidden', 'true');
   add('name', g.name, 'b');
   add('what', g.what);
+  if (g.like) add('like', `Like ${g.like}`);
   add('from', `On the farm: ${g.from}`);
   if (g.levels) {
     const won = starsFrom(read(g.save), g.levels);
