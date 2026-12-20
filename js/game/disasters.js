@@ -262,7 +262,13 @@ export function startDisaster(s, kind, now, rng = Math.random) {
     pinball = { ...(s.pinball ?? { played: 0, level: 0 }), offer: { island } };
     events.push({ type: 'pinball', island });
   }
-  return { ...s, tiles, events, disasters, disaster, cannons, invaders, ants, rescue, dash, gum, choc, crawl, bounce, blocks, cross, soda, maze, pipes, dragon, tower, whack, song, lull, toast, snack, glide, cloud, pinball };
+  // The Runaway Balloons: pop them instead (Balloon Pop, balloon-lab.html).
+  let balloon = s.balloon;
+  if (kind === 'balloons') {
+    balloon = { ...(s.balloon ?? { played: 0, level: 0 }), offer: { island } };
+    events.push({ type: 'balloon', island });
+  }
+  return { ...s, tiles, events, disasters, disaster, cannons, invaders, ants, rescue, dash, gum, choc, crawl, bounce, blocks, cross, soda, maze, pipes, dragon, tower, whack, song, lull, toast, snack, glide, cloud, pinball, balloon };
 }
 
 /**
@@ -322,6 +328,14 @@ export function shooCaterpillars(s, now) {
  */
 export function shooMice(s, now) {
   return shooSwarm(s, now, 'mice');
+}
+
+/**
+ * Yes, pop them: the Runaway Balloons float off (no banner, no bonus here:
+ * Balloon Pop pays its own), dropping the crops they were carrying.
+ */
+export function shooBalloons(s, now) {
+  return shooSwarm(s, now, 'balloons');
 }
 
 /**
@@ -569,6 +583,7 @@ function endDisaster(s, beaten, extra = {}) {
     tower: d.kind === 'gumball' && s.tower?.offer ? { ...s.tower, offer: null } : s.tower,
     cloud: d.kind === 'whale' && s.cloud?.offer ? { ...s.cloud, offer: null } : s.cloud,
     pinball: d.kind === 'popcorn' && s.pinball?.offer ? { ...s.pinball, offer: null } : s.pinball,
+    balloon: d.kind === 'balloons' && s.balloon?.offer ? { ...s.balloon, offer: null } : s.balloon,
     glide: d.kind === 'tornado' && s.glide?.offer ? { ...s.glide, offer: null } : s.glide,
     snack: d.kind === 'monster' && s.snack?.offer ? { ...s.snack, offer: null } : s.snack,
     toast: d.kind === 'meteor' && s.toast?.offer ? { ...s.toast, offer: null } : s.toast,

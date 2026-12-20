@@ -32,6 +32,7 @@ export const GAME_LIST = Object.freeze([
   { name: 'Gust Glider', file: 'glide-lab.html', icon: '🪁', from: 'Cotton Candy Tornado', what: 'Ride the gusts and catch the tossed-up crops.', save: 'sprinkle-glide-lab', levels: 15, genre: 'flying game', like: 'the Helicopter Game' },
   { name: 'Cloud Hop', file: 'cloud-lab.html', icon: '☁️', from: 'Sky Whale', what: 'Bounce up the clouds to pat the whale.', save: 'sprinkle-cloud-lab', levels: 15, genre: 'jumping game', like: 'Doodle Jump' },
   { name: 'Popcorn Pinball', file: 'pinball-lab.html', icon: '🍿', from: 'Popcorn Storm', what: 'Flip the popcorn ball into the corn pots.', save: 'sprinkle-pinball-lab', levels: 15, genre: 'pinball game', like: 'Space Cadet Pinball' },
+  { name: 'Balloon Pop', file: 'balloon-lab.html', icon: '🎈', from: 'Runaway Balloons', what: 'Pop the runaway balloons with a licorice lace.', save: 'sprinkle-balloon-lab', levels: 15, genre: 'balloon-popping arcade game', like: 'Pang' },
   { name: 'Fox Round-Up', file: 'fox-lab.html', icon: '🦊', from: 'Fox swarm', what: 'Spot the hiding foxes and catch them.', genre: 'hide-and-seek game', like: null },
   { name: 'Lights On!', file: 'lights-on.html', icon: '🔦', from: 'A burglar', what: 'Find the burglars hiding in the dark.', genre: '3D hide-and-seek game', like: null },
   { name: 'The Big Table', file: 'strike-lab.html', icon: '🤝', from: 'Helper strike', what: 'Talk the helpers round, with silly offers.', genre: 'silly haggling game', like: null },

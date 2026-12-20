@@ -4,7 +4,7 @@
 // so they carry on growing while the game is closed. Version 1 saves from
 // before M5 load fine: the newer fields (collection, crop pick, sound,
 // brambles, golden crops) just take their defaults.
-import { newGame, makeHelper, TILE, ISLAND_OF, CROP_ORDER, GROW_MS, DISASTERS, PROP_IDS, MOFLIN_COLORS, MOFLIN_PER_COLOR, MOFLIN_ISLANDS, CANNONS_LEVELS, INVADERS_LEVELS, ANTS_LEVELS, RESCUE_LEVELS, DASH_LEVELS, GUM_LEVELS, CHOC_LEVELS, CRAWL_LEVELS, BOUNCE_LEVELS, BLOCKS_LEVELS, CROSS_LEVELS, SODA_LEVELS, MAZE_LEVELS, PIPES_LEVELS, DRAGON_LEVELS, TOWER_LEVELS, WHACK_LEVELS, SONG_LEVELS, LULL_LEVELS, TOAST_LEVELS, SNACK_LEVELS, GLIDE_LEVELS, CLOUD_LEVELS, PINBALL_LEVELS, MATCH_LEVELS, key } from './rules.js';
+import { newGame, makeHelper, TILE, ISLAND_OF, CROP_ORDER, GROW_MS, DISASTERS, PROP_IDS, MOFLIN_COLORS, MOFLIN_PER_COLOR, MOFLIN_ISLANDS, CANNONS_LEVELS, INVADERS_LEVELS, ANTS_LEVELS, RESCUE_LEVELS, DASH_LEVELS, GUM_LEVELS, CHOC_LEVELS, CRAWL_LEVELS, BOUNCE_LEVELS, BLOCKS_LEVELS, CROSS_LEVELS, SODA_LEVELS, MAZE_LEVELS, PIPES_LEVELS, DRAGON_LEVELS, TOWER_LEVELS, WHACK_LEVELS, SONG_LEVELS, LULL_LEVELS, TOAST_LEVELS, SNACK_LEVELS, GLIDE_LEVELS, CLOUD_LEVELS, PINBALL_LEVELS, MATCH_LEVELS, BALLOON_LEVELS, key } from './rules.js';
 import { ISLANDS, LAYOUT, newFarm, grow } from '../farmgrowth.js';
 import { readFactory } from './factory.js';
 
@@ -66,6 +66,7 @@ export function serialize(s, now) {
     cloud: s.cloud?.played || s.cloud?.level ? { played: s.cloud.played, level: s.cloud.level } : undefined,
     pinball: s.pinball?.played || s.pinball?.level ? { played: s.pinball.played, level: s.pinball.level } : undefined,
     match: s.match?.played || s.match?.level ? { played: s.match.played, level: s.match.level } : undefined,
+    balloon: s.balloon?.played || s.balloon?.level ? { played: s.balloon.played, level: s.balloon.level } : undefined,
     rescue: s.rescue?.played || s.rescue?.level ? { played: s.rescue.played, level: s.rescue.level } : undefined,
     pets: s.pets || undefined,
     moflins: s.moflins?.length ? s.moflins.map((m) => [m.color, m.x, m.y]) : undefined,
@@ -184,7 +185,7 @@ export function deserialize(text) {
       level: Math.min(CRAWL_LEVELS - 1, Math.floor(num(data.crawl.level, 0, 0))),
     };
   }
-  for (const [k, n] of [['bounce', BOUNCE_LEVELS], ['blocks', BLOCKS_LEVELS], ['cross', CROSS_LEVELS], ['soda', SODA_LEVELS], ['maze', MAZE_LEVELS], ['pipes', PIPES_LEVELS], ['dragon', DRAGON_LEVELS], ['tower', TOWER_LEVELS], ['whack', WHACK_LEVELS], ['song', SONG_LEVELS], ['lull', LULL_LEVELS], ['toast', TOAST_LEVELS], ['snack', SNACK_LEVELS], ['glide', GLIDE_LEVELS], ['cloud', CLOUD_LEVELS], ['pinball', PINBALL_LEVELS], ['match', MATCH_LEVELS]]) {
+  for (const [k, n] of [['bounce', BOUNCE_LEVELS], ['blocks', BLOCKS_LEVELS], ['cross', CROSS_LEVELS], ['soda', SODA_LEVELS], ['maze', MAZE_LEVELS], ['pipes', PIPES_LEVELS], ['dragon', DRAGON_LEVELS], ['tower', TOWER_LEVELS], ['whack', WHACK_LEVELS], ['song', SONG_LEVELS], ['lull', LULL_LEVELS], ['toast', TOAST_LEVELS], ['snack', SNACK_LEVELS], ['glide', GLIDE_LEVELS], ['cloud', CLOUD_LEVELS], ['pinball', PINBALL_LEVELS], ['match', MATCH_LEVELS], ['balloon', BALLOON_LEVELS]]) {
     if (data[k] && typeof data[k] === 'object') {
       s[k] = { ...s[k], played: Math.floor(num(data[k].played, 0, 0)), level: Math.min(n - 1, Math.floor(num(data[k].level, 0, 0))) };
     }

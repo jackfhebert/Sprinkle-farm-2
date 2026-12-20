@@ -19,7 +19,7 @@
 // in so tests can control time and chance. Things the UI should react to
 // (sounds, effects) are queued in `state.events`.
 import { ISLANDS, newFarm, grow, currentIsland, progressOf, setLayout, CLASSIC_ISLANDS } from '../farmgrowth.js';
-import { disasterTick, newDisasters, shooPirates, shooUfo, shooAnts, shooRobot, friendlyRobot, shooDino, shooBlob, shooFlood, shooCaterpillars, shooHail, shooQuake, shooSnail, shooVolcano, shooMice, shooBlizzard, shooSneezer, shooGumball, shooPinata, shooStorm, shooBunny, shooMeteor, shooMonster, shooTornado, shooWhale, shooPopcorn } from './disasters.js';
+import { disasterTick, newDisasters, shooPirates, shooUfo, shooAnts, shooRobot, friendlyRobot, shooDino, shooBlob, shooFlood, shooCaterpillars, shooHail, shooQuake, shooSnail, shooVolcano, shooMice, shooBlizzard, shooSneezer, shooGumball, shooPinata, shooStorm, shooBunny, shooMeteor, shooMonster, shooTornado, shooWhale, shooPopcorn, shooBalloons } from './disasters.js';
 import { moflinNear, moveMoflins, MOFLIN_MULT } from './moflins.js';
 export * from './moflins.js';
 import { newFactory, offerHarvest, factoryTick } from './factory.js';
@@ -210,6 +210,7 @@ export function newGame() {
     snack: newSnack(), // Snack Toss (a throwing game), offered by the Gummy Monster (see "Snack Toss" below)
     toast: newToast(), // Toasty Space (a space game), offered by the Marshmallow Meteors (see "Toasty Space" below)
     lull: newLull(), // Lullaby Hop (a timing game), offered by the Giant Jelly Bunny (see "Lullaby Hop" below)
+    balloon: newBalloon(), // Balloon Pop (a balloon-popping game), offered by the Runaway Balloons (see "Balloon Pop" below)
     match: newMatch(), // Lolly Match (a match-three game), the storm's other choice (see "Lolly Match" below)
     song: newSong(), // Storm Song (copy the tune), offered by the Lollipop Lightning Storm (see "Storm Song" below)
     whack: newWhack(), // Piñata Bop (whack-a-mole), offered by the Runaway Piñata (see "Piñata Bop" below)
@@ -2332,6 +2333,63 @@ export function finishSong(s, result) {
     song: { ...d, offer: null, playing: null, played: (d.played ?? 0) + 1, level: next },
     disasters: { ...s.disasters, beaten },
     events: [...s.events, { type: 'songReward', gold, won, stars: won ? Math.max(1, Math.min(3, result?.stars || 1)) : 0 }],
+  };
+}
+
+// ---- Balloon Pop ----------------------------------------------------------------------------------
+// When the Runaway Balloons float in, a card offers Balloon Pop
+// (balloon-lab.html: fire a licorice lace up at the bouncing balloons,
+// which split into smaller ones, in a frame over the farm, which waits).
+// Yes sends the balloons off and gives back the crops they carried; Not now
+// leaves them to tap as usual. A finish pays gold by stars (bumps), counts
+// as beating the balloons, and opens the next level; there's no losing,
+// and leaving costs nothing.
+
+/** How many levels Balloon Pop has. */
+export const BALLOON_LEVELS = 15;
+/** Reward: this many harvests of your current crop per star (1 to 3 for a win). */
+export const BALLOON_PER_STAR = 15;
+
+export function newBalloon() {
+  return { played: 0, level: 0, offer: null };
+}
+
+/** The level this farm plays next: the first it hasn't finished yet (the last, once all are). */
+export const balloonLevel = (s) => Math.max(0, Math.min(BALLOON_LEVELS - 1, s.balloon?.level ?? 0));
+
+export function acceptBalloon(s, now) {
+  const offer = s.balloon?.offer;
+  if (!offer) return s;
+  const s2 = shooBalloons(s, now);
+  return { ...s2, balloon: { ...(s2.balloon ?? newBalloon()), offer: null, playing: { island: offer.island, at: now } } };
+}
+
+export function declineBalloon(s) {
+  if (!s.balloon?.offer) return s;
+  return { ...s, balloon: { ...s.balloon, offer: null } };
+}
+
+/** Gold for a Balloon Pop finish: scales with the farm (your current crop and Plow). */
+export function balloonReward(s, { won = false, stars = 0 } = {}) {
+  if (!won) return 0;
+  const n = Math.max(1, Math.min(3, Math.floor(stars) || 1));
+  return Math.round(harvestValue(activeCrop(s), s.plowLevel) * BALLOON_PER_STAR * n);
+}
+
+/** Back from Balloon Pop. result: { won, stars, bumps, level }. */
+export function finishBalloon(s, result) {
+  const d = s.balloon ?? newBalloon();
+  const won = result?.won === true;
+  const gold = balloonReward(s, result ?? {});
+  const level = balloonLevel(s);
+  const next = won && (result?.level ?? level) >= level ? Math.min(BALLOON_LEVELS - 1, level + 1) : level;
+  const beaten = won ? { ...s.disasters.beaten, balloons: (s.disasters.beaten.balloons || 0) + 1 } : s.disasters.beaten;
+  return {
+    ...s,
+    gold: s.gold + gold,
+    balloon: { ...d, offer: null, playing: null, played: (d.played ?? 0) + 1, level: next },
+    disasters: { ...s.disasters, beaten },
+    events: [...s.events, { type: 'balloonReward', gold, won, stars: won ? Math.max(1, Math.min(3, result?.stars || 1)) : 0 }],
   };
 }
 
