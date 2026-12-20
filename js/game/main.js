@@ -25,6 +25,7 @@ import { drawMachine, drawGumball, drawMallet, GUM } from '../towerlab/scene.js'
 import { drawWhale, drawBear, drawHopCloud } from '../cloudlab/scene.js';
 import { drawBucket, drawCornPot, drawPopcornBall } from '../pinlab/scene.js';
 import { drawBalloon, BALLOON_COLORS } from '../balloonlab/scene.js';
+import { drawLander, drawStar } from '../landerlab/scene.js';
 import { drawGlider, drawTwister, drawCrop as drawGlideCrop } from '../glidelab/scene.js';
 import { drawGummyMonster, drawFood } from '../snacklab/scene.js';
 import { drawRocket, drawMallow } from '../toastlab/scene.js';
@@ -204,7 +205,7 @@ factoryPanel.refresh();
 let readyCount = 0;
 let tickN = 0;
 setInterval(() => {
-  if (document.hidden || roundupOpen || strikeOpen || lightsOpen || cannonsOpen || invadersOpen || antsOpen || rescueOpen || dashOpen || gumOpen || chocOpen || crawlOpen || bounceOpen || blocksOpen || crossOpen || sodaOpen || mazeOpen || pipesOpen || dragonOpen || towerOpen || whackOpen || songOpen || matchOpen || lullOpen || toastOpen || snackOpen || glideOpen || cloudOpen || pinballOpen || balloonOpen) return; // the farm waits while a bonus game is open over it
+  if (document.hidden || roundupOpen || strikeOpen || lightsOpen || cannonsOpen || invadersOpen || antsOpen || rescueOpen || dashOpen || gumOpen || chocOpen || crawlOpen || bounceOpen || blocksOpen || crossOpen || sodaOpen || mazeOpen || pipesOpen || dragonOpen || towerOpen || whackOpen || songOpen || matchOpen || lullOpen || toastOpen || snackOpen || glideOpen || cloudOpen || pinballOpen || balloonOpen || landerOpen) return; // the farm waits while a bonus game is open over it
   set(G.tick(game, Date.now()));
   factoryPanel.ticked();
   // A tiny twinkle when crops become ready (rate-limited in the sound module).
@@ -384,6 +385,18 @@ function handleEvent(e) {
       break;
     case 'balloon':
       showBalloonOffer(e.island);
+      break;
+    case 'lander':
+      showLanderOffer(e.island);
+      break;
+    case 'landerReward':
+      if (e.won) {
+        showBanner(e.stars === 3 ? 'Not one bonk!' : 'Every star fetched!', `${'★'.repeat(e.stars)} · +${fmt(e.gold)} gold`);
+        burstConfetti(ui.confetti, W, H, now, reduced ? 40 : 120);
+        sound.play('fanfare');
+      } else {
+        showBanner('The stars twinkled off on their own', 'Nothing lost. Try again next time!');
+      }
       break;
     case 'balloonReward':
       if (e.won) {
@@ -699,6 +712,7 @@ function handleEvent(e) {
       if (e.kind === 'whale') hideCloudOffer();
       if (e.kind === 'popcorn') hidePinballOffer();
       if (e.kind === 'balloons') hideBalloonOffer();
+      if (e.kind === 'stars') hideLanderOffer();
       if (e.kind === 'tornado') hideGlideOffer();
       if (e.kind === 'monster') hideSnackOffer();
       if (e.kind === 'meteor') hideToastOffer();
@@ -1888,6 +1902,61 @@ function answerBalloon(yes) {
 $('balloonYes').onclick = () => answerBalloon(true);
 $('balloonNo').onclick = () => answerBalloon(false);
 
+// ---- Star Lander ----------------------------------------------------------------------------------
+// When the Shooting Star Shower comes, a card offers to fly out and fetch
+// the stars (Star Lander, in a frame over the farm, which waits). "Not now"
+// leaves them to tap; the card goes when the shower does.
+
+let landerOpen = false;
+let landerTimer = 0;
+
+function showLanderOffer(island) {
+  const name = ISLANDS[island]?.shape.name ?? 'your';
+  $('landerSub').textContent = `Stars are falling on ${name} island! Fly the rocket out and fetch them?`;
+  $('landerOffer').hidden = false;
+  $('landerOffer').dataset.island = name;
+  const art = $('landerArt').getContext('2d');
+  if (art) {
+    art.clearRect(0, 0, 168, 120);
+    drawStar(art, 30, 30, 13, 0);
+    drawStar(art, 140, 46, 10, 1);
+    drawLander(art, 86, 62, 1.6, { puff: true, t: 0, soft: true });
+  }
+  let nudges = 0;
+  clearInterval(landerTimer);
+  landerTimer = setInterval(() => {
+    const card = $('landerOffer');
+    if (card.hidden) return clearInterval(landerTimer);
+    card.classList.remove('nudge');
+    void card.offsetWidth;
+    card.classList.add('nudge');
+    if (nudges++ < NUDGE_YIPS) sound.play('tick');
+  }, NUDGE_MS);
+}
+
+function hideLanderOffer() {
+  clearInterval(landerTimer);
+  $('landerOffer').hidden = true;
+}
+
+function answerLander(yes) {
+  const card = $('landerOffer');
+  if (card.hidden) return;
+  hideLanderOffer();
+  if (!yes || !game.lander?.offer) return set(G.declineLander(game));
+  set(G.acceptLander(game, Date.now()));
+  persist();
+  landerOpen = true;
+  rFrame.title = 'Star Lander';
+  rFrame.style.background = '#4a3b7a';
+  rFrame.src = `lander-lab.html?embed=1&level=${G.landerLevel(game)}&island=${encodeURIComponent(card.dataset.island)}`;
+  gameOpened('lander');
+  rFrame.hidden = false;
+  rFrame.focus();
+}
+$('landerYes').onclick = () => answerLander(true);
+$('landerNo').onclick = () => answerLander(false);
+
 // ---- Gust Glider --------------------------------------------------------------------------------
 // When the Cotton Candy Tornado whirls in, a card offers to fly up and
 // catch the crops (Gust Glider, in a frame over the farm, which waits).
@@ -2298,7 +2367,7 @@ let strikeOpen = false;
 
 function showStrike() {
   const n = G.striking(game).length;
-  if (!$('roundupOffer').hidden || !$('lightsOffer').hidden || !$('cannonsOffer').hidden || !$('invadersOffer').hidden || !$('antsOffer').hidden || !$('rescueOffer').hidden || !$('dashOffer').hidden || !$('gumOffer').hidden || !$('chocOffer').hidden || !$('crawlOffer').hidden || !$('bounceOffer').hidden || !$('blocksOffer').hidden || !$('crossOffer').hidden || !$('sodaOffer').hidden || !$('mazeOffer').hidden || !$('pipesOffer').hidden || !$('dragonOffer').hidden || !$('towerOffer').hidden || !$('whackOffer').hidden || !$('songOffer').hidden || !$('lullOffer').hidden || !$('toastOffer').hidden || !$('snackOffer').hidden || !$('glideOffer').hidden || !$('cloudOffer').hidden || !$('pinballOffer').hidden || !$('balloonOffer').hidden || strikeOpen || roundupOpen || lightsOpen || cannonsOpen || invadersOpen || antsOpen || rescueOpen || dashOpen || gumOpen || chocOpen || crawlOpen || bounceOpen || blocksOpen || crossOpen || sodaOpen || mazeOpen || pipesOpen || dragonOpen || towerOpen || whackOpen || songOpen || matchOpen || lullOpen || toastOpen || snackOpen || glideOpen || cloudOpen || pinballOpen || balloonOpen) return; // the badge will do
+  if (!$('roundupOffer').hidden || !$('lightsOffer').hidden || !$('cannonsOffer').hidden || !$('invadersOffer').hidden || !$('antsOffer').hidden || !$('rescueOffer').hidden || !$('dashOffer').hidden || !$('gumOffer').hidden || !$('chocOffer').hidden || !$('crawlOffer').hidden || !$('bounceOffer').hidden || !$('blocksOffer').hidden || !$('crossOffer').hidden || !$('sodaOffer').hidden || !$('mazeOffer').hidden || !$('pipesOffer').hidden || !$('dragonOffer').hidden || !$('towerOffer').hidden || !$('whackOffer').hidden || !$('songOffer').hidden || !$('lullOffer').hidden || !$('toastOffer').hidden || !$('snackOffer').hidden || !$('glideOffer').hidden || !$('cloudOffer').hidden || !$('pinballOffer').hidden || !$('balloonOffer').hidden || !$('landerOffer').hidden || strikeOpen || roundupOpen || lightsOpen || cannonsOpen || invadersOpen || antsOpen || rescueOpen || dashOpen || gumOpen || chocOpen || crawlOpen || bounceOpen || blocksOpen || crossOpen || sodaOpen || mazeOpen || pipesOpen || dragonOpen || towerOpen || whackOpen || songOpen || matchOpen || lullOpen || toastOpen || snackOpen || glideOpen || cloudOpen || pinballOpen || balloonOpen || landerOpen) return; // the badge will do
   $('strikeSub').textContent = `${n} helpers stopped work. Come and make a deal at the Big Table?`;
   $('strikeOffer').hidden = false;
   const art = $('strikeArt').getContext('2d');
@@ -2312,7 +2381,7 @@ function showStrike() {
 function openTable() {
   $('strikeOffer').hidden = true;
   renderHud();
-  if (!G.striking(game).length || roundupOpen || strikeOpen || lightsOpen || cannonsOpen || invadersOpen || antsOpen || rescueOpen || dashOpen || gumOpen || chocOpen || crawlOpen || bounceOpen || blocksOpen || crossOpen || sodaOpen || mazeOpen || pipesOpen || dragonOpen || towerOpen || whackOpen || songOpen || matchOpen || lullOpen || toastOpen || snackOpen || glideOpen || cloudOpen || pinballOpen || balloonOpen) return;
+  if (!G.striking(game).length || roundupOpen || strikeOpen || lightsOpen || cannonsOpen || invadersOpen || antsOpen || rescueOpen || dashOpen || gumOpen || chocOpen || crawlOpen || bounceOpen || blocksOpen || crossOpen || sodaOpen || mazeOpen || pipesOpen || dragonOpen || towerOpen || whackOpen || songOpen || matchOpen || lullOpen || toastOpen || snackOpen || glideOpen || cloudOpen || pinballOpen || balloonOpen || landerOpen) return;
   persist();
   strikeOpen = true;
   rFrame.title = 'The Big Table';
@@ -2397,6 +2466,12 @@ window.addEventListener('message', (e) => {
     glideOpen = false;
     closeFrame();
     set(G.finishGlide(game, e.data));
+    return;
+  }
+  if (landerOpen && e.data?.type === 'lander-done') {
+    landerOpen = false;
+    closeFrame();
+    set(G.finishLander(game, e.data));
     return;
   }
   if (balloonOpen && e.data?.type === 'balloon-done') {

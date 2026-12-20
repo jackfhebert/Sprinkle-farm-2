@@ -663,6 +663,21 @@ Live at **https://jackfhebert.github.io/Sprinkle-farm-2/**, published from
   field is narrower. On the farm, the Runaway Balloons ask "Pop them!".
   Yes sends the balloons off, and opens it over the farm at that farm's
   next level; a win pays 15 harvests per star.
+- **Star Lander** (`lander-lab.html`): a prototype lander game, like Lunar
+  Lander. The shooting stars fell onto the candy moon; fly a gumdrop
+  rocket out to fetch them. Hold Puff! (or Space / ↑) to fly up, ◀ ▶ (or
+  ← →) to puff sideways; touching the field puffs up too. Land gently on
+  a star's pad to scoop it up (the rocket's feet glow green when it's slow
+  enough), fly through floating stars, then land home by the flag. Coming
+  down too fast, or touching a rock or the cave roof, is just a bonk: it
+  bounces off (stars count bonks: 3 for none, 2 for up to three). Levels
+  add hills, little pads, floating stars, drifting rocks, wind and a cave;
+  then strange skies: Floaty Moon (low gravity), Heavy Planet, Sliding
+  Pads, Jelly Moon (bouncy ground, no bonks), Upside-Down Sky (drawn
+  turned over), Dark Side (only near the rocket is lit) and Star Party. On
+  the farm, the Shooting Star Shower asks "Fetch them!". Yes stops the
+  shower and sweeps up its stardust, and opens it over the farm at that
+  farm's next level; a win pays 15 harvests per star.
 - **The Big Table** (`strike-lab.html`): helper strikes, as a haggle,
   Monkey Island style. Pick what to say from a short list of lines (never
   more than 4; some open a smaller list, and you can tap a helper to talk to
@@ -835,6 +850,7 @@ glide-lab.html       Gust Glider (a flying game; the farm opens it too)
 cloud-lab.html       Cloud Hop (a bouncing game; the farm opens it too)
 pinball-lab.html     Popcorn Pinball (a pinball game; the farm opens it too)
 balloon-lab.html     Balloon Pop (a balloon-popping game; the farm opens it too)
+lander-lab.html      Star Lander (a lander game; the farm opens it too)
 js/version.js        APP_VERSION, shown on screen
 js/analytics.js      counting plays with GoatCounter (no cookies, no names or
                      saves: page views, devices, bonus games started/won)

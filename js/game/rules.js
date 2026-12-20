@@ -19,7 +19,7 @@
 // in so tests can control time and chance. Things the UI should react to
 // (sounds, effects) are queued in `state.events`.
 import { ISLANDS, newFarm, grow, currentIsland, progressOf, setLayout, CLASSIC_ISLANDS } from '../farmgrowth.js';
-import { disasterTick, newDisasters, shooPirates, shooUfo, shooAnts, shooRobot, friendlyRobot, shooDino, shooBlob, shooFlood, shooCaterpillars, shooHail, shooQuake, shooSnail, shooVolcano, shooMice, shooBlizzard, shooSneezer, shooGumball, shooPinata, shooStorm, shooBunny, shooMeteor, shooMonster, shooTornado, shooWhale, shooPopcorn, shooBalloons } from './disasters.js';
+import { disasterTick, newDisasters, shooPirates, shooUfo, shooAnts, shooRobot, friendlyRobot, shooDino, shooBlob, shooFlood, shooCaterpillars, shooHail, shooQuake, shooSnail, shooVolcano, shooMice, shooBlizzard, shooSneezer, shooGumball, shooPinata, shooStorm, shooBunny, shooMeteor, shooMonster, shooTornado, shooWhale, shooPopcorn, shooBalloons, shooStars } from './disasters.js';
 import { moflinNear, moveMoflins, MOFLIN_MULT } from './moflins.js';
 export * from './moflins.js';
 import { newFactory, offerHarvest, factoryTick } from './factory.js';
@@ -211,6 +211,7 @@ export function newGame() {
     toast: newToast(), // Toasty Space (a space game), offered by the Marshmallow Meteors (see "Toasty Space" below)
     lull: newLull(), // Lullaby Hop (a timing game), offered by the Giant Jelly Bunny (see "Lullaby Hop" below)
     balloon: newBalloon(), // Balloon Pop (a balloon-popping game), offered by the Runaway Balloons (see "Balloon Pop" below)
+    lander: newLander(), // Star Lander (a lander game), offered by the Shooting Star Shower (see "Star Lander" below)
     match: newMatch(), // Lolly Match (a match-three game), the storm's other choice (see "Lolly Match" below)
     song: newSong(), // Storm Song (copy the tune), offered by the Lollipop Lightning Storm (see "Storm Song" below)
     whack: newWhack(), // Piñata Bop (whack-a-mole), offered by the Runaway Piñata (see "Piñata Bop" below)
@@ -2390,6 +2391,63 @@ export function finishBalloon(s, result) {
     balloon: { ...d, offer: null, playing: null, played: (d.played ?? 0) + 1, level: next },
     disasters: { ...s.disasters, beaten },
     events: [...s.events, { type: 'balloonReward', gold, won, stars: won ? Math.max(1, Math.min(3, result?.stars || 1)) : 0 }],
+  };
+}
+
+// ---- Star Lander ----------------------------------------------------------------------------------
+// When the Shooting Star Shower comes, a card offers Star Lander
+// (lander-lab.html: fly a gumdrop rocket over the candy moon and land
+// gently on the pads where the stars fell, in a frame over the farm, which
+// waits). Yes stops the shower and sweeps up its stardust; Not now leaves
+// the stars to tap as usual. A finish pays gold by stars (bonks), counts as
+// beating the shower, and opens the next level; there's no losing, and
+// leaving costs nothing.
+
+/** How many levels Star Lander has. */
+export const LANDER_LEVELS = 15;
+/** Reward: this many harvests of your current crop per star (1 to 3 for a win). */
+export const LANDER_PER_STAR = 15;
+
+export function newLander() {
+  return { played: 0, level: 0, offer: null };
+}
+
+/** The level this farm plays next: the first it hasn't finished yet (the last, once all are). */
+export const landerLevel = (s) => Math.max(0, Math.min(LANDER_LEVELS - 1, s.lander?.level ?? 0));
+
+export function acceptLander(s, now) {
+  const offer = s.lander?.offer;
+  if (!offer) return s;
+  const s2 = shooStars(s);
+  return { ...s2, lander: { ...(s2.lander ?? newLander()), offer: null, playing: { island: offer.island, at: now } } };
+}
+
+export function declineLander(s) {
+  if (!s.lander?.offer) return s;
+  return { ...s, lander: { ...s.lander, offer: null } };
+}
+
+/** Gold for a Star Lander finish: scales with the farm (your current crop and Plow). */
+export function landerReward(s, { won = false, stars = 0 } = {}) {
+  if (!won) return 0;
+  const n = Math.max(1, Math.min(3, Math.floor(stars) || 1));
+  return Math.round(harvestValue(activeCrop(s), s.plowLevel) * LANDER_PER_STAR * n);
+}
+
+/** Back from Star Lander. result: { won, stars, bonks, level }. */
+export function finishLander(s, result) {
+  const d = s.lander ?? newLander();
+  const won = result?.won === true;
+  const gold = landerReward(s, result ?? {});
+  const level = landerLevel(s);
+  const next = won && (result?.level ?? level) >= level ? Math.min(LANDER_LEVELS - 1, level + 1) : level;
+  const beaten = won ? { ...s.disasters.beaten, stars: (s.disasters.beaten.stars || 0) + 1 } : s.disasters.beaten;
+  return {
+    ...s,
+    gold: s.gold + gold,
+    lander: { ...d, offer: null, playing: null, played: (d.played ?? 0) + 1, level: next },
+    disasters: { ...s.disasters, beaten },
+    events: [...s.events, { type: 'landerReward', gold, won, stars: won ? Math.max(1, Math.min(3, result?.stars || 1)) : 0 }],
   };
 }
 

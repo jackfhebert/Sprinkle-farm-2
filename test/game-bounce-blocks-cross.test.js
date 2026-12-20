@@ -13,6 +13,7 @@ import { LEVELS as TOWER } from '../js/towerlab/round.js';
 import { LEVELS as CLOUD } from '../js/cloudlab/round.js';
 import { LEVELS as PINBALL } from '../js/pinlab/round.js';
 import { LEVELS as BALLOON } from '../js/balloonlab/round.js';
+import { LEVELS as LANDER } from '../js/landerlab/round.js';
 import { LEVELS as GLIDE } from '../js/glidelab/round.js';
 import { LEVELS as SNACK } from '../js/snacklab/round.js';
 import { LEVELS as TOAST } from '../js/toastlab/round.js';
@@ -44,6 +45,7 @@ const GAMES = [
   { name: 'Cloud Hop', key: 'cloud', kind: 'whale', N: G.CLOUD_LEVELS, levels: CLOUD, PER: G.CLOUD_PER_STAR, accept: G.acceptCloud, decline: G.declineCloud, finish: G.finishCloud, level: G.cloudLevel },
   { name: 'Popcorn Pinball', key: 'pinball', kind: 'popcorn', N: G.PINBALL_LEVELS, levels: PINBALL, PER: G.PINBALL_PER_STAR, accept: G.acceptPinball, decline: G.declinePinball, finish: G.finishPinball, level: G.pinballLevel },
   { name: 'Balloon Pop', key: 'balloon', kind: 'balloons', N: G.BALLOON_LEVELS, levels: BALLOON, PER: G.BALLOON_PER_STAR, accept: G.acceptBalloon, decline: G.declineBalloon, finish: G.finishBalloon, level: G.balloonLevel },
+  { name: 'Star Lander', key: 'lander', kind: 'stars', N: G.LANDER_LEVELS, levels: LANDER, PER: G.LANDER_PER_STAR, accept: G.acceptLander, decline: G.declineLander, finish: G.finishLander, level: G.landerLevel },
   { name: 'Gust Glider', key: 'glide', kind: 'tornado', N: G.GLIDE_LEVELS, levels: GLIDE, PER: G.GLIDE_PER_STAR, accept: G.acceptGlide, decline: G.declineGlide, finish: G.finishGlide, level: G.glideLevel },
   { name: 'Snack Toss', key: 'snack', kind: 'monster', N: G.SNACK_LEVELS, levels: SNACK, PER: G.SNACK_PER_STAR, accept: G.acceptSnack, decline: G.declineSnack, finish: G.finishSnack, level: G.snackLevel },
   { name: 'Toasty Space', key: 'toast', event: 'toastOffer', kind: 'meteor', N: G.TOAST_LEVELS, levels: TOAST, PER: G.TOAST_PER_STAR, accept: G.acceptToast, decline: G.declineToast, finish: G.finishToast, level: G.toastLevel },
