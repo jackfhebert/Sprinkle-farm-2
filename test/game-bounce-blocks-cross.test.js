@@ -16,6 +16,7 @@ import { LEVELS as GLIDE } from '../js/glidelab/round.js';
 import { LEVELS as SNACK } from '../js/snacklab/round.js';
 import { LEVELS as TOAST } from '../js/toastlab/round.js';
 import { LEVELS as LULL } from '../js/lulllab/round.js';
+import { LEVELS as MATCH } from '../js/matchlab/round.js';
 import { LEVELS as SONG } from '../js/songlab/round.js';
 import { LEVELS as WHACK } from '../js/whacklab/round.js';
 
@@ -150,6 +151,31 @@ test('yes to the storm sends it off: no more zaps', () => {
   const a = G.acceptSong(s, T0 + 100);
   assert.equal(a.disaster, null);
   assert.equal(a.song.playing.island, s.song.offer.island);
+});
+test('the storm can be matched instead (Lolly Match): same offer, its own levels, saved', () => {
+  assert.equal(G.MATCH_LEVELS, MATCH.length);
+  const s = G.startDisaster(cropFarm(), 'storm', T0, () => 0.5);
+  const a = G.acceptMatch(s, T0 + 100);
+  assert.equal(a.disaster, null);
+  assert.equal(a.song.offer, null);
+  assert.equal(a.match.playing.island, s.song.offer.island);
+  const none = cropFarm();
+  assert.equal(G.acceptMatch(none, T0), none, 'no storm, no game');
+  const per = G.harvestValue(G.activeCrop(a), a.plowLevel);
+  const w = G.finishMatch(a, { won: true, stars: 3, moves: 9, level: 0 });
+  assert.equal(w.gold - a.gold, per * G.MATCH_PER_STAR * 3);
+  assert.equal(w.disasters.beaten.storm, (a.disasters.beaten.storm || 0) + 1);
+  assert.equal(G.matchLevel(w), 1);
+  assert.equal(G.songLevel(w), G.songLevel(a), 'Storm Song keeps its own level');
+  assert.ok(w.events.some((e) => e.type === 'matchReward' && e.won && e.stars === 3));
+  const left = G.finishMatch(a, { won: false, stars: 0, level: 0 });
+  assert.equal(left.gold, a.gold);
+  assert.equal(G.matchLevel(left), 0);
+  let t = cropFarm();
+  for (let i = 0; i < G.MATCH_LEVELS + 1; i++) t = G.finishMatch(t, { won: true, stars: 2, level: G.matchLevel(t) });
+  const back = deserialize(serialize(t, T0));
+  assert.equal(G.matchLevel(back), G.MATCH_LEVELS - 1);
+  assert.equal(back.match.played, G.MATCH_LEVELS + 1);
 });
 test('yes to the giant jelly bunny gives back the crops it took', () => {
   let s = G.startDisaster(cropFarm(), 'bunny', T0, () => 0.5);

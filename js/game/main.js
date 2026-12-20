@@ -203,7 +203,7 @@ factoryPanel.refresh();
 let readyCount = 0;
 let tickN = 0;
 setInterval(() => {
-  if (document.hidden || roundupOpen || strikeOpen || lightsOpen || cannonsOpen || invadersOpen || antsOpen || rescueOpen || dashOpen || gumOpen || chocOpen || crawlOpen || bounceOpen || blocksOpen || crossOpen || sodaOpen || mazeOpen || pipesOpen || dragonOpen || towerOpen || whackOpen || songOpen || lullOpen || toastOpen || snackOpen || glideOpen || cloudOpen || pinballOpen) return; // the farm waits while a bonus game is open over it
+  if (document.hidden || roundupOpen || strikeOpen || lightsOpen || cannonsOpen || invadersOpen || antsOpen || rescueOpen || dashOpen || gumOpen || chocOpen || crawlOpen || bounceOpen || blocksOpen || crossOpen || sodaOpen || mazeOpen || pipesOpen || dragonOpen || towerOpen || whackOpen || songOpen || matchOpen || lullOpen || toastOpen || snackOpen || glideOpen || cloudOpen || pinballOpen) return; // the farm waits while a bonus game is open over it
   set(G.tick(game, Date.now()));
   factoryPanel.ticked();
   // A tiny twinkle when crops become ready (rate-limited in the sound module).
@@ -449,6 +449,15 @@ function handleEvent(e) {
       break;
     case 'song':
       showSongOffer(e.island);
+      break;
+    case 'matchReward':
+      if (e.won) {
+        showBanner(e.stars === 3 ? 'Lolly-licious!' : 'The storm turned into a rainbow!', `${'★'.repeat(e.stars)} · +${fmt(e.gold)} gold`);
+        burstConfetti(ui.confetti, W, H, now, reduced ? 40 : 120);
+        sound.play('fanfare');
+      } else {
+        showBanner('The storm floated off on its own', 'Nothing lost. Try again next time!');
+      }
       break;
     case 'songReward':
       if (e.won) {
@@ -2033,11 +2042,12 @@ $('lullNo').onclick = () => answerLull(false);
 // waits). "Not now" leaves it to tap; the card goes when it does.
 
 let songOpen = false;
+let matchOpen = false; // Lolly Match, the storm's other choice
 let songTimer = 0;
 
 function showSongOffer(island) {
   const name = ISLANDS[island]?.shape.name ?? 'your';
-  $('songSub').textContent = `A Lollipop Lightning Storm on ${name} island! Its clouds want to sing. Sing their song back?`;
+  $('songSub').textContent = `A Lollipop Lightning Storm on ${name} island! Its clouds want to sing. Sing their song back, or match its lollies?`;
   $('songOffer').hidden = false;
   $('songOffer').dataset.island = name;
   const art = $('songArt').getContext('2d');
@@ -2081,6 +2091,24 @@ function answerSong(yes) {
 }
 $('songYes').onclick = () => answerSong(true);
 $('songNo').onclick = () => answerSong(false);
+
+// Or match the storm's lollies instead (Lolly Match).
+function answerMatch() {
+  const card = $('songOffer');
+  if (card.hidden) return;
+  hideSongOffer();
+  if (!game.song?.offer) return;
+  set(G.acceptMatch(game, Date.now()));
+  persist();
+  matchOpen = true;
+  rFrame.title = 'Lolly Match';
+  rFrame.style.background = '#9a7fe0';
+  rFrame.src = `match-lab.html?embed=1&level=${G.matchLevel(game)}&island=${encodeURIComponent(card.dataset.island)}`;
+  gameOpened('match');
+  rFrame.hidden = false;
+  rFrame.focus();
+}
+$('songMatch').onclick = answerMatch;
 
 // ---- Piñata Bop ---------------------------------------------------------------------------------
 // When the Runaway Piñata hops in, a card offers to bop the little
@@ -2201,7 +2229,7 @@ let strikeOpen = false;
 
 function showStrike() {
   const n = G.striking(game).length;
-  if (!$('roundupOffer').hidden || !$('lightsOffer').hidden || !$('cannonsOffer').hidden || !$('invadersOffer').hidden || !$('antsOffer').hidden || !$('rescueOffer').hidden || !$('dashOffer').hidden || !$('gumOffer').hidden || !$('chocOffer').hidden || !$('crawlOffer').hidden || !$('bounceOffer').hidden || !$('blocksOffer').hidden || !$('crossOffer').hidden || !$('sodaOffer').hidden || !$('mazeOffer').hidden || !$('pipesOffer').hidden || !$('dragonOffer').hidden || !$('towerOffer').hidden || !$('whackOffer').hidden || !$('songOffer').hidden || !$('lullOffer').hidden || !$('toastOffer').hidden || !$('snackOffer').hidden || !$('glideOffer').hidden || !$('cloudOffer').hidden || !$('pinballOffer').hidden || strikeOpen || roundupOpen || lightsOpen || cannonsOpen || invadersOpen || antsOpen || rescueOpen || dashOpen || gumOpen || chocOpen || crawlOpen || bounceOpen || blocksOpen || crossOpen || sodaOpen || mazeOpen || pipesOpen || dragonOpen || towerOpen || whackOpen || songOpen || lullOpen || toastOpen || snackOpen || glideOpen || cloudOpen || pinballOpen) return; // the badge will do
+  if (!$('roundupOffer').hidden || !$('lightsOffer').hidden || !$('cannonsOffer').hidden || !$('invadersOffer').hidden || !$('antsOffer').hidden || !$('rescueOffer').hidden || !$('dashOffer').hidden || !$('gumOffer').hidden || !$('chocOffer').hidden || !$('crawlOffer').hidden || !$('bounceOffer').hidden || !$('blocksOffer').hidden || !$('crossOffer').hidden || !$('sodaOffer').hidden || !$('mazeOffer').hidden || !$('pipesOffer').hidden || !$('dragonOffer').hidden || !$('towerOffer').hidden || !$('whackOffer').hidden || !$('songOffer').hidden || !$('lullOffer').hidden || !$('toastOffer').hidden || !$('snackOffer').hidden || !$('glideOffer').hidden || !$('cloudOffer').hidden || !$('pinballOffer').hidden || strikeOpen || roundupOpen || lightsOpen || cannonsOpen || invadersOpen || antsOpen || rescueOpen || dashOpen || gumOpen || chocOpen || crawlOpen || bounceOpen || blocksOpen || crossOpen || sodaOpen || mazeOpen || pipesOpen || dragonOpen || towerOpen || whackOpen || songOpen || matchOpen || lullOpen || toastOpen || snackOpen || glideOpen || cloudOpen || pinballOpen) return; // the badge will do
   $('strikeSub').textContent = `${n} helpers stopped work. Come and make a deal at the Big Table?`;
   $('strikeOffer').hidden = false;
   const art = $('strikeArt').getContext('2d');
@@ -2215,7 +2243,7 @@ function showStrike() {
 function openTable() {
   $('strikeOffer').hidden = true;
   renderHud();
-  if (!G.striking(game).length || roundupOpen || strikeOpen || lightsOpen || cannonsOpen || invadersOpen || antsOpen || rescueOpen || dashOpen || gumOpen || chocOpen || crawlOpen || bounceOpen || blocksOpen || crossOpen || sodaOpen || mazeOpen || pipesOpen || dragonOpen || towerOpen || whackOpen || songOpen || lullOpen || toastOpen || snackOpen || glideOpen || cloudOpen || pinballOpen) return;
+  if (!G.striking(game).length || roundupOpen || strikeOpen || lightsOpen || cannonsOpen || invadersOpen || antsOpen || rescueOpen || dashOpen || gumOpen || chocOpen || crawlOpen || bounceOpen || blocksOpen || crossOpen || sodaOpen || mazeOpen || pipesOpen || dragonOpen || towerOpen || whackOpen || songOpen || matchOpen || lullOpen || toastOpen || snackOpen || glideOpen || cloudOpen || pinballOpen) return;
   persist();
   strikeOpen = true;
   rFrame.title = 'The Big Table';
@@ -2264,6 +2292,12 @@ window.addEventListener('message', (e) => {
     whackOpen = false;
     closeFrame();
     set(G.finishWhack(game, e.data));
+    return;
+  }
+  if (matchOpen && e.data?.type === 'match-done') {
+    matchOpen = false;
+    closeFrame();
+    set(G.finishMatch(game, e.data));
     return;
   }
   if (songOpen && e.data?.type === 'song-done') {

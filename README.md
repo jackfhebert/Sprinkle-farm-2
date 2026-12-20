@@ -538,6 +538,24 @@ Live at **https://jackfhebert.github.io/Sprinkle-farm-2/**, published from
   farm, the storm asks "Sing with it?". Yes sends it floating off (no more
   zaps) and opens it over the farm at that farm's next level; a win pays
   15 harvests per star.
+- **Lolly Match** (`match-lab.html`): a prototype match-three game, the
+  storm's other choice. Drag a lolly onto a neighbour (or click one, then
+  the other; arrow keys and Space work too) to make a row of three the
+  same, and they pop. Four in a row makes a lightning lolly that zaps its
+  row or column; five makes a rainbow swirl that pops every lolly of the
+  colour you swap it with. Each lolly colour has its own shape. Goals:
+  pop so many of a colour, wake the sleepy storm clouds on some squares
+  (big ones need two pops), and bring golden sun drops down to the bottom
+  (pop under or beside them). No losing: no move limit, a swap that
+  doesn't match just swaps back, and a board with no matches shuffles
+  itself; fewer moves, more stars. Twenty levels, `?all`, `?level=3&play`
+  (from 0), `?demo`. The last ten bend the rules: lollies that float up,
+  wind that blows them sideways, ring, heart, diamond and twin boards,
+  gravity that turns after every move, special lollies raining down, and
+  only three colours. On the farm, the storm's card has a "Match lollies!"
+  button next to "Sing with it!"; either sends the storm off. A finish
+  pays 15 harvests per star and opens the next level; each game keeps its
+  own level.
 - **Lullaby Hop** (`lull-lab.html`): a prototype timing game. The Giant
   Jelly Bunny won't stop bouncing on its jelly trampoline. Click (or press
   Space) just as it lands, when the ring closes in, to pat it: each pat
@@ -795,6 +813,7 @@ dragon-lab.html      Achoo Flight (a side-scrolling flyer; the farm opens it too
 tower-lab.html       Gumball Tower (a ladder climber; the farm opens it too)
 whack-lab.html       Piñata Bop (whack-a-mole; the farm opens it too)
 song-lab.html        Storm Song (copy the tune; the farm opens it too)
+match-lab.html       Lolly Match (match three lollies; the farm opens it too)
 lull-lab.html        Lullaby Hop (a timing game; the farm opens it too)
 toast-lab.html       Toasty Space (a space game; the farm opens it too)
 snack-lab.html       Snack Toss (a throwing game; the farm opens it too)

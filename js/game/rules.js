@@ -210,6 +210,7 @@ export function newGame() {
     snack: newSnack(), // Snack Toss (a throwing game), offered by the Gummy Monster (see "Snack Toss" below)
     toast: newToast(), // Toasty Space (a space game), offered by the Marshmallow Meteors (see "Toasty Space" below)
     lull: newLull(), // Lullaby Hop (a timing game), offered by the Giant Jelly Bunny (see "Lullaby Hop" below)
+    match: newMatch(), // Lolly Match (a match-three game), the storm's other choice (see "Lolly Match" below)
     song: newSong(), // Storm Song (copy the tune), offered by the Lollipop Lightning Storm (see "Storm Song" below)
     whack: newWhack(), // Piñata Bop (whack-a-mole), offered by the Runaway Piñata (see "Piñata Bop" below)
     crawl: newCrawl(), // Caterpillar Crawl (a snake game), offered by the Hungry Caterpillars (see "Caterpillar Crawl" below)
@@ -2331,6 +2332,62 @@ export function finishSong(s, result) {
     song: { ...d, offer: null, playing: null, played: (d.played ?? 0) + 1, level: next },
     disasters: { ...s.disasters, beaten },
     events: [...s.events, { type: 'songReward', gold, won, stars: won ? Math.max(1, Math.min(3, result?.stars || 1)) : 0 }],
+  };
+}
+
+// ---- Lolly Match ----------------------------------------------------------------------------------
+// The Lollipop Lightning Storm's card has a second choice: Lolly Match
+// (match-lab.html: swap the storm's scattered lollies into rows of three
+// until the sky clears, in a frame over the farm, which waits). It uses the
+// storm's offer (s.song.offer), so taking either game sends the storm off.
+// A finish pays gold by stars (fewer moves), counts as beating the storm,
+// and opens the next level; there's no losing, and leaving costs nothing.
+
+/** How many levels Lolly Match has. */
+export const MATCH_LEVELS = 20;
+/** Reward: this many harvests of your current crop per star (1 to 3 for a win). */
+export const MATCH_PER_STAR = 15;
+
+export function newMatch() {
+  return { played: 0, level: 0 };
+}
+
+/** The level this farm plays next: the first it hasn't finished yet (the last, once all are). */
+export const matchLevel = (s) => Math.max(0, Math.min(MATCH_LEVELS - 1, s.match?.level ?? 0));
+
+/** Take the storm's offer as Lolly Match instead of Storm Song. */
+export function acceptMatch(s, now) {
+  const offer = s.song?.offer;
+  if (!offer) return s;
+  const s2 = shooStorm(s);
+  return {
+    ...s2,
+    song: { ...(s2.song ?? newSong()), offer: null },
+    match: { ...(s2.match ?? newMatch()), playing: { island: offer.island, at: now } },
+  };
+}
+
+/** Gold for a Lolly Match finish: scales with the farm (your current crop and Plow). */
+export function matchReward(s, { won = false, stars = 0 } = {}) {
+  if (!won) return 0;
+  const n = Math.max(1, Math.min(3, Math.floor(stars) || 1));
+  return Math.round(harvestValue(activeCrop(s), s.plowLevel) * MATCH_PER_STAR * n);
+}
+
+/** Back from Lolly Match. result: { won, stars, moves, level }. */
+export function finishMatch(s, result) {
+  const d = s.match ?? newMatch();
+  const won = result?.won === true;
+  const gold = matchReward(s, result ?? {});
+  const level = matchLevel(s);
+  const next = won && (result?.level ?? level) >= level ? Math.min(MATCH_LEVELS - 1, level + 1) : level;
+  const beaten = won ? { ...s.disasters.beaten, storm: (s.disasters.beaten.storm || 0) + 1 } : s.disasters.beaten;
+  return {
+    ...s,
+    gold: s.gold + gold,
+    match: { ...d, playing: null, played: (d.played ?? 0) + 1, level: next },
+    disasters: { ...s.disasters, beaten },
+    events: [...s.events, { type: 'matchReward', gold, won, stars: won ? Math.max(1, Math.min(3, result?.stars || 1)) : 0 }],
   };
 }
 
