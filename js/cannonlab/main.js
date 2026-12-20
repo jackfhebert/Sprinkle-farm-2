@@ -3,6 +3,7 @@ import * as R from './round.js';
 import { createScene, drawAmmo } from './scene.js';
 import { createSound } from '../game/sound.js';
 import { APP_VERSION } from '../version.js';
+import { installTouchText } from '../touchtext.js';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('field');
@@ -304,6 +305,8 @@ function frame(now) {
   }
   scene.update(dt);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  // Keep the beach and cannon above the dock (it's two rows tall on a phone).
+  scene.dock = Math.max(84, $('dock').offsetHeight + 20);
   scene.draw(ctx, round, W, H, now);
   drawIcons(now / 1000);
   if (endAt && now >= endAt) {
@@ -321,3 +324,4 @@ document.addEventListener('visibilitychange', () => { last = performance.now(); 
 
 // For screenshots and trying things out: window.cannon.round, .fire(), .aim(a, p).
 window.cannon = { get round() { return round; }, fire, aim: (a, p) => R.setAim(round, a, p), start, R };
+installTouchText();

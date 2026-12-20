@@ -3,6 +3,7 @@ import * as G from './round.js';
 import { createScene } from './scene.js';
 import { createSound } from '../game/sound.js';
 import { APP_VERSION } from '../version.js';
+import { installTouchText } from '../touchtext.js';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('field');
@@ -338,3 +339,4 @@ window.gum = {
   /** Grow the ball straight to radius r (mm), to look at a size. */
   grow(r) { round.r = r; round.top = G.topTier(r, round.world.realm); hud(); },
 };
+installTouchText();

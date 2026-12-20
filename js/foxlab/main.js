@@ -6,6 +6,7 @@ import { drawFox } from '../art/characters.js';
 import { APP_VERSION } from '../version.js';
 import { PAGES, drawDemo } from './howto.js';
 import { pickWeather, END_TITLE, HINTS } from './weather.js';
+import { installTouchText } from '../touchtext.js';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('field');
@@ -300,3 +301,4 @@ requestAnimationFrame(frame);
 
 // Pause the clock while the tab is hidden, so a round isn't lost in the background.
 document.addEventListener('visibilitychange', () => { last = performance.now(); });
+installTouchText();

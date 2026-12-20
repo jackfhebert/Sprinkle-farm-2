@@ -3,6 +3,7 @@ import * as R from './round.js';
 import { createScene, drawCardIcon } from './scene.js';
 import { createSound } from '../game/sound.js';
 import { APP_VERSION } from '../version.js';
+import { installTouchText } from '../touchtext.js';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('field');
@@ -418,3 +419,4 @@ window.robot = {
   set prog(p) { prog = p; target = null; backToStart(); build(); },
   get running() { return running; },
 };
+installTouchText();

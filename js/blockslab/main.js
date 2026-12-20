@@ -6,6 +6,7 @@ import * as G from './round.js';
 import { createScene } from './scene.js';
 import { createSound } from '../game/sound.js';
 import { APP_VERSION } from '../version.js';
+import { installTouchText } from '../touchtext.js';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('field');
@@ -318,3 +319,4 @@ window.blocks = {
   /** Jump ahead with the robot player, without drawing. */
   skip(secs) { for (let i = 0; i < secs * 60 && round.phase !== 'done'; i++) { if (i % 8 === 0) G.autoplay(round, { slow: true }); G.step(round, 1 / 60); flush(); } hud(); },
 };
+installTouchText();

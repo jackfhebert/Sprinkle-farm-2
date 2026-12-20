@@ -135,6 +135,7 @@ export function createScene() {
   const S = {
     drag: null,            // { x0, y0, x1, y1 } while aiming by dragging
     view: { k: 1, ox: 0, base: 0 },
+    dock: DOCK,            // screen px the page keeps clear at the bottom (it measures its dock)
 
     reset() {
       fx.length = 0; pops.length = 0; flung.length = 0;
@@ -146,7 +147,7 @@ export function createScene() {
       const k = Math.min(W / R.WORLD_W, H / VIEW_H);
       const ox = (W - R.WORLD_W * k) / 2;
       // The sea floor sits just above the ammo dock, so you can watch reefs grow.
-      const base = H - DOCK + FLOOR_Y * k;
+      const base = H - S.dock + FLOOR_Y * k;
       S.view = { k, ox, base, W, H };
       return S.view;
     },

@@ -32,7 +32,7 @@ import { drawSingCloud, NOTE_COLORS } from '../songlab/scene.js';
 import { drawPinata } from '../whacklab/scene.js';
 import { walkTo } from './farmer.js';
 import { fmt } from './format.js';
-import { ISLANDS } from '../farmgrowth.js';
+import { ISLANDS, DEPTH } from '../farmgrowth.js';
 import { CROPS, CROP_BY_ID, drawCrop, setCropSkin } from '../art/crops.js';
 import { drawFox, drawHelper, drawBurglar } from '../art/characters.js';
 import { PROP_NAMES } from '../art/bigtable.js';
@@ -116,16 +116,33 @@ function islandBox(i) {
 }
 
 const hudPad = () => (W < 900 ? 30 : 70);
+/**
+ * Frame a box of tiles. On a narrow screen the HUD stacks over the top half,
+ * so the box is fitted into the open space between the HUD and the Planting
+ * bar instead of the middle of the screen.
+ */
+function frameBox(box, opts = {}) {
+  if (W >= 900) return Cam.frame(box, W, H - 160, { pad: hudPad(), ...opts });
+  const hud = document.querySelector('.hud')?.getBoundingClientRect();
+  const pick = document.querySelector('.pickbar')?.getBoundingClientRect();
+  const top = hud ? hud.bottom : 0;
+  const bottom = pick && pick.height ? pick.top : H - 130;
+  const room = Math.max(160, bottom - top);
+  const cam = Cam.frame(box, W, room, { pad: hudPad(), ...opts });
+  // Move the view so the box sits in the middle of that space.
+  const shift = (top + room / 2) - H / 2;
+  return { ...cam, cy: cam.cy - shift / (cam.b * DEPTH) };
+}
 const frameIsland = () => {
   const i = G.shownIsland(game);
   const started = G.islandProgress(game) > 0 || game.farm.bridges.size > 0 || i === 0;
   // Before the next island has started, frame the one just finished.
-  return Cam.frame(islandBox(started ? i : Math.max(0, i - 1)), W, H - 160, { pad: hudPad() });
+  return frameBox(islandBox(started ? i : Math.max(0, i - 1)));
 };
 const frameWhole = () => {
   const pts = [...game.farm.land, ...game.farm.bridges].map((k) => k.split(',').map(Number));
   if (!G.farmComplete(game)) pts.push(...ISLANDS[G.shownIsland(game)].tiles);
-  return Cam.frame(Cam.boxOf(pts), W, H - 160, { pad: hudPad(), minTile: Cam.MIN_TILE });
+  return frameBox(Cam.boxOf(pts), { minTile: Cam.MIN_TILE });
 };
 
 // ---- Canvas sizing ---------------------------------------------------------
@@ -255,7 +272,7 @@ function handleEvent(e) {
       e.keys.slice(0, 6).forEach((_, i) => setTimeout(() => sound.play('pop'), i * 60));
       break;
     case 'bridge':
-      camTarget = Cam.frame(islandBox(e.island), W, H - 160, { pad: hudPad() });
+      camTarget = frameBox(islandBox(e.island));
       break;
     case 'island':
       showBanner(grewTitle(e.island), `Bonus +${fmt(e.bonus)} gold`);
@@ -637,7 +654,7 @@ function handleEvent(e) {
       // Leave headroom above the island: these disasters are giants.
       const box = islandBox(e.island);
       box.minY -= 8;
-      camTarget = Cam.frame(box, W, H - 160, { pad: hudPad() });
+      camTarget = frameBox(box);
       break;
     }
     case 'disasterOver': {

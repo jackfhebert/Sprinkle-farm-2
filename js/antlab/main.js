@@ -3,6 +3,7 @@ import * as R from './round.js';
 import { createScene, drawTower } from './scene.js';
 import { createSound } from '../game/sound.js';
 import { APP_VERSION } from '../version.js';
+import { installTouchText } from '../touchtext.js';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('field');
@@ -72,7 +73,8 @@ function resize() {
 window.addEventListener('resize', resize);
 resize();
 /** Room the HUD and dock take, so the board fits between them. */
-const pad = () => ({ top: $('dock').offsetHeight > 90 ? 64 : 70, bottom: $('dock').offsetHeight + 16 });
+// On a phone the hint bubble sits under the HUD, so the board starts below it.
+const pad = () => ({ top: innerWidth <= 560 ? 130 : $('dock').offsetHeight > 90 ? 64 : 70, bottom: $('dock').offsetHeight + 16 });
 
 // ---- The round ----------------------------------------------------------------------------------------
 
@@ -461,3 +463,4 @@ document.addEventListener('visibilitychange', () => { last = performance.now(); 
 
 // For screenshots and trying things out.
 window.ants = { get round() { return round; }, start, R, scene, flush, hud };
+installTouchText();

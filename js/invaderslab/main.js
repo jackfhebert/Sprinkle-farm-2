@@ -3,6 +3,7 @@ import * as R from './round.js';
 import { createScene } from './scene.js';
 import { createSound } from '../game/sound.js';
 import { APP_VERSION } from '../version.js';
+import { installTouchText } from '../touchtext.js';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('field');
@@ -292,3 +293,4 @@ document.addEventListener('visibilitychange', () => { last = performance.now(); 
 
 // For screenshots and trying things out.
 window.invaders = { get round() { return round; }, start, R, scene };
+installTouchText();

@@ -7,6 +7,7 @@ import * as G from './round.js';
 import { createScene } from './scene.js';
 import { createSound } from '../game/sound.js';
 import { APP_VERSION } from '../version.js';
+import { installTouchText } from '../touchtext.js';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('field');
@@ -507,3 +508,4 @@ window.choc = {
   skip(secs) { for (let i = 0; i < secs / G.DT && round.phase === 'pour'; i++) G.step(round); flush(); hud(); },
   select(i) { sel = i; hud(); },
 };
+installTouchText();
