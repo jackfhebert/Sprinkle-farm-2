@@ -280,7 +280,19 @@ export function startDisaster(s, kind, now, rng = Math.random) {
     jar = { ...(s.jar ?? { played: 0, level: 0 }), offer: { island } };
     events.push({ type: 'jar', island });
   }
-  return { ...s, tiles, events, disasters, disaster, cannons, invaders, ants, rescue, dash, gum, choc, crawl, bounce, blocks, cross, soda, maze, pipes, dragon, tower, whack, song, lull, toast, snack, glide, cloud, pinball, balloon, lander, jar };
+  // The Donut Drop: Donut Defense (donut-lab.html).
+  let donut = s.donut;
+  if (kind === 'donuts') {
+    donut = { ...(s.donut ?? { played: 0, level: 0 }), offer: { island } };
+    events.push({ type: 'donut', island });
+  }
+  // The Cupcake Rain: Cupcake Rally (rally-lab.html).
+  let rally = s.rally;
+  if (kind === 'cupcakes') {
+    rally = { ...(s.rally ?? { played: 0, level: 0 }), offer: { island } };
+    events.push({ type: 'rally', island });
+  }
+  return { ...s, tiles, events, disasters, disaster, cannons, invaders, ants, rescue, dash, gum, choc, crawl, bounce, blocks, cross, soda, maze, pipes, dragon, tower, whack, song, lull, toast, snack, glide, cloud, pinball, balloon, lander, jar, donut, rally };
 }
 
 /**
@@ -354,6 +366,26 @@ export function shooBalloons(s, now) {
  * Yes, smash: the Jawbreaker Hail stops and its crumbs are swept away (no
  * banner, no bonus here: Jawbreaker Bounce pays its own).
  */
+/**
+ * Yes, pop them: the Donut Drop stops and its glaze is swept up (no
+ * banner, no bonus here: Donut Defense pays its own).
+ */
+export function shooDonuts(s) {
+  const d = s.disaster;
+  if (d?.kind !== 'donuts') return s;
+  return { ...s, tiles: clearMess(s.tiles, messesOn(s.tiles, d.island, 'glaze')), disaster: null };
+}
+
+/**
+ * Yes, play: the Cupcake Rain stops and its frosting is wiped up (no
+ * banner, no bonus here: Cupcake Rally pays its own).
+ */
+export function shooCupcakes(s) {
+  const d = s.disaster;
+  if (d?.kind !== 'cupcakes') return s;
+  return { ...s, tiles: clearMess(s.tiles, messesOn(s.tiles, d.island, 'frosting')), disaster: null };
+}
+
 /**
  * Yes, clear the jar: the Grape Jelly Ooze is scooped up (no banner, no
  * bonus here: Jelly Jar pays its own).
@@ -617,6 +649,8 @@ function endDisaster(s, beaten, extra = {}) {
     pinball: d.kind === 'popcorn' && s.pinball?.offer ? { ...s.pinball, offer: null } : s.pinball,
     balloon: d.kind === 'balloons' && s.balloon?.offer ? { ...s.balloon, offer: null } : s.balloon,
     lander: d.kind === 'stars' && s.lander?.offer ? { ...s.lander, offer: null } : s.lander,
+    rally: d.kind === 'cupcakes' && s.rally?.offer ? { ...s.rally, offer: null } : s.rally,
+    donut: d.kind === 'donuts' && s.donut?.offer ? { ...s.donut, offer: null } : s.donut,
     jar: d.kind === 'jelly' && s.jar?.offer ? { ...s.jar, offer: null } : s.jar,
     glide: d.kind === 'tornado' && s.glide?.offer ? { ...s.glide, offer: null } : s.glide,
     snack: d.kind === 'monster' && s.snack?.offer ? { ...s.snack, offer: null } : s.snack,

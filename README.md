@@ -695,6 +695,33 @@ Live at **https://jackfhebert.github.io/Sprinkle-farm-2/**, published from
   (drawn turned over) and the Jelly Party. On the farm, the Grape Jelly
   Ooze asks "Clear the jar!". Yes scoops up the ooze, and opens it over
   the farm at that farm's next level; a win pays 15 harvests per star.
+- **Donut Defense** (`donut-lab.html`): a prototype missile-defence game,
+  like Missile Command. Giant donuts with happy faces drift down toward six
+  crop patches. Tap (or click) the sky and the nearest candy-cane sprinkle
+  tower fires a sprinkle rocket there; it puffs into a cloud of sprinkles
+  that pops any donut it touches, and a popped donut puffs too, so one tap
+  can pop a few (a combo). With keys, the arrows move an aiming ring and
+  Space fires. A donut that lands goes thud and squashes a patch, which
+  grows back; there's no losing, and stars count the thuds. Levels add
+  donuts, three towers and speed; then strange ones: Donut Holes (small
+  and quick), Splitting Donuts, Wobbly Donuts, a Rolling Pin that drops
+  them, a Windy Day, Giant Donuts (three puffs each), Sneaky Donuts (they
+  fade), a Night Bakery, a Donut Storm and the Donut Party. On the farm,
+  the Donut Drop asks "Pop the donuts!"; yes stops the drop, and a win pays
+  15 harvests per star.
+- **Cupcake Rally** (`rally-lab.html`): a prototype bat-and-ball game, like
+  Pong. A cupcake bounces down a long picnic table between your mint tray
+  and a friendly gummy bear's wafer tray. Slide a finger (or move the
+  mouse, or ← →) to move the tray; the ends of the tray send it off to the
+  side, and it speeds up with each hit. Past the bear is a point; past you
+  is a miss, and it just comes back. Reach the level's points to win;
+  stars count the misses. Levels speed up the cupcake and the bear; then
+  strange tables: Gumdrop Bumpers, Two and Three Cupcakes, a Sprinkle Wall
+  to pop through, a Curly Cupcake (it curls the way your tray slid), a
+  Windy Picnic, a Sliding Gate, a Sneaky Cupcake (it fades in the middle),
+  Wandering Bumpers, a Jelly Middle, a Speedy Rally and the Cupcake Party.
+  On the farm, the Cupcake Rain asks "Let's rally!"; yes stops the rain,
+  and a win pays 15 harvests per star.
 - **The Big Table** (`strike-lab.html`): helper strikes, as a haggle,
   Monkey Island style. Pick what to say from a short list of lines (never
   more than 4; some open a smaller list, and you can tap a helper to talk to
@@ -869,6 +896,8 @@ pinball-lab.html     Popcorn Pinball (a pinball game; the farm opens it too)
 balloon-lab.html     Balloon Pop (a balloon-popping game; the farm opens it too)
 lander-lab.html      Star Lander (a lander game; the farm opens it too)
 jar-lab.html         Jelly Jar (a falling-capsule puzzle; the farm opens it too)
+donut-lab.html       Donut Defense (a missile-defence game; the farm opens it too)
+rally-lab.html       Cupcake Rally (a bat-and-ball game; the farm opens it too)
 js/version.js        APP_VERSION, shown on screen
 js/analytics.js      counting plays with GoatCounter (no cookies, no names or
                      saves: page views, devices, bonus games started/won)

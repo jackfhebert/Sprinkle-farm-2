@@ -15,6 +15,8 @@ import { LEVELS as PINBALL } from '../js/pinlab/round.js';
 import { LEVELS as BALLOON } from '../js/balloonlab/round.js';
 import { LEVELS as LANDER } from '../js/landerlab/round.js';
 import { LEVELS as JAR } from '../js/jarlab/round.js';
+import { LEVELS as RALLY } from '../js/rallylab/round.js';
+import { LEVELS as DONUT } from '../js/donutlab/round.js';
 import { LEVELS as GLIDE } from '../js/glidelab/round.js';
 import { LEVELS as SNACK } from '../js/snacklab/round.js';
 import { LEVELS as TOAST } from '../js/toastlab/round.js';
@@ -47,6 +49,8 @@ const GAMES = [
   { name: 'Popcorn Pinball', key: 'pinball', kind: 'popcorn', N: G.PINBALL_LEVELS, levels: PINBALL, PER: G.PINBALL_PER_STAR, accept: G.acceptPinball, decline: G.declinePinball, finish: G.finishPinball, level: G.pinballLevel },
   { name: 'Balloon Pop', key: 'balloon', kind: 'balloons', N: G.BALLOON_LEVELS, levels: BALLOON, PER: G.BALLOON_PER_STAR, accept: G.acceptBalloon, decline: G.declineBalloon, finish: G.finishBalloon, level: G.balloonLevel },
   { name: 'Star Lander', key: 'lander', kind: 'stars', N: G.LANDER_LEVELS, levels: LANDER, PER: G.LANDER_PER_STAR, accept: G.acceptLander, decline: G.declineLander, finish: G.finishLander, level: G.landerLevel },
+  { name: 'Donut Defense', key: 'donut', kind: 'donuts', N: G.DONUT_LEVELS, levels: DONUT, PER: G.DONUT_PER_STAR, accept: G.acceptDonut, decline: G.declineDonut, finish: G.finishDonut, level: G.donutLevel },
+  { name: 'Cupcake Rally', key: 'rally', kind: 'cupcakes', N: G.RALLY_LEVELS, levels: RALLY, PER: G.RALLY_PER_STAR, accept: G.acceptRally, decline: G.declineRally, finish: G.finishRally, level: G.rallyLevel },
   { name: 'Jelly Jar', key: 'jar', kind: 'jelly', N: G.JAR_LEVELS, levels: JAR, PER: G.JAR_PER_STAR, accept: G.acceptJar, decline: G.declineJar, finish: G.finishJar, level: G.jarLevel },
   { name: 'Gust Glider', key: 'glide', kind: 'tornado', N: G.GLIDE_LEVELS, levels: GLIDE, PER: G.GLIDE_PER_STAR, accept: G.acceptGlide, decline: G.declineGlide, finish: G.finishGlide, level: G.glideLevel },
   { name: 'Snack Toss', key: 'snack', kind: 'monster', N: G.SNACK_LEVELS, levels: SNACK, PER: G.SNACK_PER_STAR, accept: G.acceptSnack, decline: G.declineSnack, finish: G.finishSnack, level: G.snackLevel },

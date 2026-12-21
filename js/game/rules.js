@@ -19,7 +19,7 @@
 // in so tests can control time and chance. Things the UI should react to
 // (sounds, effects) are queued in `state.events`.
 import { ISLANDS, newFarm, grow, currentIsland, progressOf, setLayout, CLASSIC_ISLANDS } from '../farmgrowth.js';
-import { disasterTick, newDisasters, shooPirates, shooUfo, shooAnts, shooRobot, friendlyRobot, shooDino, shooBlob, shooFlood, shooCaterpillars, shooHail, shooQuake, shooSnail, shooVolcano, shooMice, shooBlizzard, shooSneezer, shooGumball, shooPinata, shooStorm, shooBunny, shooMeteor, shooMonster, shooTornado, shooWhale, shooPopcorn, shooBalloons, shooStars, shooJelly } from './disasters.js';
+import { disasterTick, newDisasters, shooPirates, shooUfo, shooAnts, shooRobot, friendlyRobot, shooDino, shooBlob, shooFlood, shooCaterpillars, shooHail, shooQuake, shooSnail, shooVolcano, shooMice, shooBlizzard, shooSneezer, shooGumball, shooPinata, shooStorm, shooBunny, shooMeteor, shooMonster, shooTornado, shooWhale, shooPopcorn, shooBalloons, shooStars, shooJelly, shooDonuts, shooCupcakes } from './disasters.js';
 import { moflinNear, moveMoflins, MOFLIN_MULT } from './moflins.js';
 export * from './moflins.js';
 import { newFactory, offerHarvest, factoryTick } from './factory.js';
@@ -213,6 +213,8 @@ export function newGame() {
     balloon: newBalloon(), // Balloon Pop (a balloon-popping game), offered by the Runaway Balloons (see "Balloon Pop" below)
     lander: newLander(), // Star Lander (a lander game), offered by the Shooting Star Shower (see "Star Lander" below)
     jar: newJar(), // Jelly Jar (a falling-capsule puzzle), offered by the Grape Jelly Ooze (see "Jelly Jar" below)
+    rally: newRally(), // Cupcake Rally (a bat-and-ball game), offered by the Cupcake Rain (see "Cupcake Rally" below)
+    donut: newDonut(), // Donut Defense (a missile-defence game), offered by the Donut Drop (see "Donut Defense" below)
     match: newMatch(), // Lolly Match (a match-three game), the storm's other choice (see "Lolly Match" below)
     song: newSong(), // Storm Song (copy the tune), offered by the Lollipop Lightning Storm (see "Storm Song" below)
     whack: newWhack(), // Piñata Bop (whack-a-mole), offered by the Runaway Piñata (see "Piñata Bop" below)
@@ -2505,6 +2507,118 @@ export function finishJar(s, result) {
     jar: { ...d, offer: null, playing: null, played: (d.played ?? 0) + 1, level: next },
     disasters: { ...s.disasters, beaten },
     events: [...s.events, { type: 'jarReward', gold, won, stars: won ? Math.max(1, Math.min(3, result?.stars || 1)) : 0 }],
+  };
+}
+
+// ---- Cupcake Rally -------------------------------------------------------------------------------------
+// When the Cupcake Rain comes, a card offers Cupcake Rally (rally-lab.html:
+// bat a cupcake back and forth with a friendly gummy bear, in a frame over
+// the farm, which waits). Yes stops the rain and wipes up the frosting;
+// Not now leaves it to tap as usual. A finish pays gold by stars (misses),
+// counts as beating the Cupcake Rain, and opens the next level; there's no
+// losing, and leaving costs nothing.
+
+/** How many levels Cupcake Rally has. */
+export const RALLY_LEVELS = 15;
+/** Reward: this many harvests of your current crop per star (1 to 3 for a win). */
+export const RALLY_PER_STAR = 15;
+
+export function newRally() {
+  return { played: 0, level: 0, offer: null };
+}
+
+/** The level this farm plays next: the first it hasn't finished yet (the last, once all are). */
+export const rallyLevel = (s) => Math.max(0, Math.min(RALLY_LEVELS - 1, s.rally?.level ?? 0));
+
+export function acceptRally(s, now) {
+  const offer = s.rally?.offer;
+  if (!offer) return s;
+  const s2 = shooCupcakes(s);
+  return { ...s2, rally: { ...(s2.rally ?? newRally()), offer: null, playing: { island: offer.island, at: now } } };
+}
+
+export function declineRally(s) {
+  if (!s.rally?.offer) return s;
+  return { ...s, rally: { ...s.rally, offer: null } };
+}
+
+/** Gold for a Cupcake Rally finish: scales with the farm (your current crop and Plow). */
+export function rallyReward(s, { won = false, stars = 0 } = {}) {
+  if (!won) return 0;
+  const n = Math.max(1, Math.min(3, Math.floor(stars) || 1));
+  return Math.round(harvestValue(activeCrop(s), s.plowLevel) * RALLY_PER_STAR * n);
+}
+
+/** Back from Cupcake Rally. result: { won, stars, misses, level }. */
+export function finishRally(s, result) {
+  const d = s.rally ?? newRally();
+  const won = result?.won === true;
+  const gold = rallyReward(s, result ?? {});
+  const level = rallyLevel(s);
+  const next = won && (result?.level ?? level) >= level ? Math.min(RALLY_LEVELS - 1, level + 1) : level;
+  const beaten = won ? { ...s.disasters.beaten, cupcakes: (s.disasters.beaten.cupcakes || 0) + 1 } : s.disasters.beaten;
+  return {
+    ...s,
+    gold: s.gold + gold,
+    rally: { ...d, offer: null, playing: null, played: (d.played ?? 0) + 1, level: next },
+    disasters: { ...s.disasters, beaten },
+    events: [...s.events, { type: 'rallyReward', gold, won, stars: won ? Math.max(1, Math.min(3, result?.stars || 1)) : 0 }],
+  };
+}
+
+// ---- Donut Defense -------------------------------------------------------------------------------------
+// When the Donut Drop comes, a card offers Donut Defense (donut-lab.html:
+// tap the sky to fire sprinkle puffs that pop the falling donuts, in a frame
+// over the farm, which waits). Yes stops the donuts and sweeps up the
+// glaze; Not now leaves them to tap as usual. A finish pays gold by stars
+// (thuds), counts as beating the Donut Drop, and opens the next level;
+// there's no losing, and leaving costs nothing.
+
+/** How many levels Donut Defense has. */
+export const DONUT_LEVELS = 15;
+/** Reward: this many harvests of your current crop per star (1 to 3 for a win). */
+export const DONUT_PER_STAR = 15;
+
+export function newDonut() {
+  return { played: 0, level: 0, offer: null };
+}
+
+/** The level this farm plays next: the first it hasn't finished yet (the last, once all are). */
+export const donutLevel = (s) => Math.max(0, Math.min(DONUT_LEVELS - 1, s.donut?.level ?? 0));
+
+export function acceptDonut(s, now) {
+  const offer = s.donut?.offer;
+  if (!offer) return s;
+  const s2 = shooDonuts(s);
+  return { ...s2, donut: { ...(s2.donut ?? newDonut()), offer: null, playing: { island: offer.island, at: now } } };
+}
+
+export function declineDonut(s) {
+  if (!s.donut?.offer) return s;
+  return { ...s, donut: { ...s.donut, offer: null } };
+}
+
+/** Gold for a Donut Defense finish: scales with the farm (your current crop and Plow). */
+export function donutReward(s, { won = false, stars = 0 } = {}) {
+  if (!won) return 0;
+  const n = Math.max(1, Math.min(3, Math.floor(stars) || 1));
+  return Math.round(harvestValue(activeCrop(s), s.plowLevel) * DONUT_PER_STAR * n);
+}
+
+/** Back from Donut Defense. result: { won, stars, thuds, level }. */
+export function finishDonut(s, result) {
+  const d = s.donut ?? newDonut();
+  const won = result?.won === true;
+  const gold = donutReward(s, result ?? {});
+  const level = donutLevel(s);
+  const next = won && (result?.level ?? level) >= level ? Math.min(DONUT_LEVELS - 1, level + 1) : level;
+  const beaten = won ? { ...s.disasters.beaten, donuts: (s.disasters.beaten.donuts || 0) + 1 } : s.disasters.beaten;
+  return {
+    ...s,
+    gold: s.gold + gold,
+    donut: { ...d, offer: null, playing: null, played: (d.played ?? 0) + 1, level: next },
+    disasters: { ...s.disasters, beaten },
+    events: [...s.events, { type: 'donutReward', gold, won, stars: won ? Math.max(1, Math.min(3, result?.stars || 1)) : 0 }],
   };
 }
 
