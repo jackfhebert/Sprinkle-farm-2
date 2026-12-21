@@ -349,6 +349,11 @@ Live at **https://jackfhebert.github.io/Sprinkle-farm-2/**, published from
   dropping your candy, cells that split when bumped, a wiggly pond, a
   water bear to catch, then grow back to crumb size), and a finale on
   the beach and the farm (a runaway tractor, then the whole farm).
+  Levels 56-70 (0.103) mix the worlds with the odd rules: a foggy sea, a
+  night reef, a windy shore, an upside-down sea, a bouncy sea, magnet
+  toys, a slippy kitchen, shy toys, a shadow house, a melty sofa, a farm
+  treasure hunt, rainbow toys, a snowball at night, a stormy farm, and a
+  dark and windy night.
   On the farm, the Bubblegum Blob disaster asks "Roll it up?". Yes rolls
   the blob (and all its gum) off the farm and opens Gum Roll over the
   farm, which waits, at that farm's next level; "Not now" leaves the

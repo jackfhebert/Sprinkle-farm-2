@@ -245,6 +245,22 @@ export const LEVELS = Object.freeze([
   { name: 'Farm Fields', say: 'The farm! Roll up the crops.', realm: 'farm', start: 16, goal: 150, par: 240 },
   { name: 'Runaway Tractor', say: 'Grow big, then catch the tractor!', realm: 'farm', start: 400, goal: 400 * 3 / ABSORB, par: 150, chase: 3, runner: 'tractor' },
   { name: 'Roll Up the Farm', say: 'Roll up the whole farm!', realm: 'farm', start: 2000, goal: 30000, par: 200 },
+  // Levels 56-70: the worlds meet the odd rules.
+  { name: 'Foggy Sea', say: 'Fish pop out of the fog!', realm: 'sea', start: 250, goal: 1500, par: 120, fog: true },
+  { name: 'Night Reef', say: 'Night under the sea. It glows!', realm: 'sea', start: 1500, goal: 6000, par: 80, night: true },
+  { name: 'Windy Shore', say: 'The sea wind pushes you!', realm: 'sea', start: 40, goal: 250, par: 125, wind: 1 },
+  { name: 'Upside-Down Sea', say: 'Only BIG sea things stick!', realm: 'sea', start: 40, goal: 400, par: 145, flip: true },
+  { name: 'Bouncy Sea', say: 'Boing! Sticks when it lands.', realm: 'sea', start: 250, goal: 1500, par: 160, hop: true },
+  { name: 'Magnet Toys', say: 'The toys come to you!', realm: 'house', start: 40, goal: 250, par: 95, magnet: true },
+  { name: 'Slippy Kitchen', say: 'A slippy floor! Steer early.', realm: 'house', start: 250, goal: 900, par: 180, slip: true },
+  { name: 'Shy Toys', say: 'The toys run away! Catch them!', realm: 'house', start: 40, goal: 250, par: 180, shy: true },
+  { name: 'Shadow House', say: 'Only shadows... until close!', realm: 'house', start: 1500, goal: 9000, par: 145, peek: true },
+  { name: 'Melty Sofa', say: 'Warm sofa! Keep rolling!', realm: 'house', start: 40, goal: 160, par: 95, melt: 0.05 },
+  { name: 'Farm Treasure', say: 'Follow the arrow to the treasure!', realm: 'farm', start: 400, goal: 400, par: 60, treasure: 6 },
+  { name: 'Rainbow Toys', say: 'Red, orange, yellow... in order!', realm: 'house', start: 40, goal: 160, par: 180, rainbow: true },
+  { name: 'Snowy Night', say: 'A snowball at night! It glows.', start: 10, goal: 250, par: 220, snow: true, grow: 2.2, slip: true, night: true },
+  { name: 'Stormy Farm', say: 'The wind keeps turning round!', realm: 'farm', start: 400, goal: 2000, par: 155, wind: 1, storm: true },
+  { name: 'Windy Night', say: 'Dark AND windy! Hold on!', start: 1500, goal: 9000, par: 135, night: true, wind: 1 },
 ]);
 /** Free roll: from a tiny gumball to the planet, then on through space, no clock. */
 export const FREE = Object.freeze({ name: 'Free Roll', say: 'Start tiny. Grow as big as a galaxy!', start: 10, goal: GALAXY_GOAL, par: Infinity });

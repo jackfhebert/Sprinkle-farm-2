@@ -33,7 +33,7 @@ test('every level can be finished by the robot player, in a good time for a kid'
 });
 
 test('the first ten levels follow on: each starts the size the one before ends, up to the planet, then a galaxy', () => {
-  assert.equal(G.LEVELS.length, 55);
+  assert.equal(G.LEVELS.length, 70);
   assert.equal(G.LEVELS.findIndex((L) => L.goal === G.PLANET_GOAL), 5);
   assert.ok(G.LEVELS.slice(6, 10).every((L) => L.space) && !G.LEVELS.slice(0, 6).some((L) => L.space) && !G.LEVELS.slice(10, 15).some((L) => L.space));
   assert.equal(G.LEVELS[0].start, G.FREE.start);
@@ -265,7 +265,7 @@ test('drawing the strange levels (drips, hopping candy, spots, the gumdrop, arro
   assert.deepEqual(ctx.__bad, []);
 });
 
-// ---- Levels 16-55 ----------------------------------------------------------------------------------
+// ---- Levels 16-70 ----------------------------------------------------------------------------------
 
 const byName = (name) => G.LEVELS.findIndex((L) => L.name === name);
 
@@ -405,7 +405,7 @@ test('the runaway tractor and water bear are chased like the gumdrop', () => {
   }
 });
 
-test('drawing levels 16-55 (worlds, weather, colours, naps, chests, cells) stays clean', () => {
+test('drawing levels 16-70 (worlds, weather, colours, naps, chests, cells) stays clean', () => {
   const ctx = fakeCtx();
   for (const realm of ['sea', 'house', 'tiny', 'farm']) for (const K of G.REALMS[realm].kinds) for (const u of [2, 8, 40, 300]) drawThing(ctx, K.kind, 100, 100, u, 0.3, 0.4, 2);
   for (const K of G.COSMOS_KINDS) for (const v of [0, 0.5, 0.99]) drawSpaceThing(ctx, K.kind, 100, 100, 60, v, 3);
