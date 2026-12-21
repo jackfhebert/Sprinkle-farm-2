@@ -27,6 +27,7 @@ import { drawBucket, drawCornPot, drawPopcornBall } from '../pinlab/scene.js';
 import { drawBalloon, BALLOON_COLORS } from '../balloonlab/scene.js';
 import { drawLander, drawStar } from '../landerlab/scene.js';
 import { drawBlob, drawBean } from '../jarlab/scene.js';
+import { drawMonster, drawCup, colourOf } from '../lemonlab/scene.js';
 import { drawCupcake, drawBear as drawRallyBear, drawTray, TRAYS } from '../rallylab/scene.js';
 import { drawDonut, drawTower, ICINGS } from '../donutlab/scene.js';
 import { drawGlider, drawTwister, drawCrop as drawGlideCrop } from '../glidelab/scene.js';
@@ -208,7 +209,7 @@ factoryPanel.refresh();
 let readyCount = 0;
 let tickN = 0;
 setInterval(() => {
-  if (document.hidden || roundupOpen || strikeOpen || lightsOpen || cannonsOpen || invadersOpen || antsOpen || rescueOpen || dashOpen || gumOpen || chocOpen || crawlOpen || bounceOpen || blocksOpen || crossOpen || sodaOpen || mazeOpen || pipesOpen || dragonOpen || towerOpen || whackOpen || songOpen || matchOpen || lullOpen || toastOpen || snackOpen || glideOpen || cloudOpen || pinballOpen || balloonOpen || landerOpen || jarOpen || donutOpen || rallyOpen) return; // the farm waits while a bonus game is open over it
+  if (document.hidden || roundupOpen || strikeOpen || lightsOpen || cannonsOpen || invadersOpen || antsOpen || rescueOpen || dashOpen || gumOpen || chocOpen || crawlOpen || bounceOpen || blocksOpen || crossOpen || sodaOpen || mazeOpen || pipesOpen || dragonOpen || towerOpen || whackOpen || songOpen || matchOpen || lullOpen || toastOpen || snackOpen || glideOpen || cloudOpen || pinballOpen || balloonOpen || landerOpen || jarOpen || donutOpen || rallyOpen || lemonOpen) return; // the farm waits while a bonus game is open over it
   set(G.tick(game, Date.now()));
   factoryPanel.ticked();
   // A tiny twinkle when crops become ready (rate-limited in the sound module).
@@ -414,6 +415,18 @@ function handleEvent(e) {
         sound.play('fanfare');
       } else {
         showBanner('The cupcakes rolled away on their own', 'Nothing lost. Try again next time!');
+      }
+      break;
+    case 'lemon':
+      showLemonOffer(e.island);
+      break;
+    case 'lemonReward':
+      if (e.won) {
+        showBanner(e.stars === 3 ? 'Every drink just right!' : 'The monsters loved the lemonade!', `${'★'.repeat(e.stars)} · +${fmt(e.gold)} gold`);
+        burstConfetti(ui.confetti, W, H, now, reduced ? 40 : 120);
+        sound.play('fanfare');
+      } else {
+        showBanner('The lemonade dried up on its own', 'Nothing lost. Try again next time!');
       }
       break;
     case 'jar':
@@ -753,6 +766,7 @@ function handleEvent(e) {
       if (e.kind === 'balloons') hideBalloonOffer();
       if (e.kind === 'stars') hideLanderOffer();
       if (e.kind === 'jelly') hideJarOffer();
+      if (e.kind === 'lemonade') hideLemonOffer();
       if (e.kind === 'cupcakes') hideRallyOffer();
       if (e.kind === 'donuts') hideDonutOffer();
       if (e.kind === 'tornado') hideGlideOffer();
@@ -2166,6 +2180,61 @@ function answerRally(yes) {
 $('rallyYes').onclick = () => answerRally(true);
 $('rallyNo').onclick = () => answerRally(false);
 
+// ---- Monster Lemonade ------------------------------------------------------------------------------
+// When the Lemonade Leak comes, a card offers Monster Lemonade (in a frame over the
+// farm, which waits). "Not now" leaves it to tap; the card goes when the
+// Lemonade Leak does.
+
+let lemonOpen = false;
+let lemonTimer = 0;
+
+function showLemonOffer(island) {
+  const name = ISLANDS[island]?.shape.name ?? 'your';
+  $('lemonSub').textContent = `Lemonade is leaking on ${name} island! Open a lemonade stand for the thirsty monsters?`;
+  $('lemonOffer').hidden = false;
+  $('lemonOffer').dataset.island = name;
+  const art = $('lemonArt').getContext('2d');
+  if (art) {
+    art.clearRect(0, 0, 168, 120);
+    drawMonster(art, 52, 112, 0.62, colourOf({ lemon: 1, blue: 1 }), 4, 0);
+    drawMonster(art, 112, 112, 0.5, colourOf({ berry: 1, blue: 1 }), 7, 0, 'happy');
+    drawCup(art, 146, 112, 52, { lemon: 1, berry: 0, blue: 0, cream: 0, sugar: 1, ice: 1 }, 2, 0);
+  }
+  let nudges = 0;
+  clearInterval(lemonTimer);
+  lemonTimer = setInterval(() => {
+    const card = $('lemonOffer');
+    if (card.hidden) return clearInterval(lemonTimer);
+    card.classList.remove('nudge');
+    void card.offsetWidth;
+    card.classList.add('nudge');
+    if (nudges++ < NUDGE_YIPS) sound.play('tick');
+  }, NUDGE_MS);
+}
+
+function hideLemonOffer() {
+  clearInterval(lemonTimer);
+  $('lemonOffer').hidden = true;
+}
+
+function answerLemon(yes) {
+  const card = $('lemonOffer');
+  if (card.hidden) return;
+  hideLemonOffer();
+  if (!yes || !game.lemon?.offer) return set(G.declineLemon(game));
+  set(G.acceptLemon(game, Date.now()));
+  persist();
+  lemonOpen = true;
+  rFrame.title = 'Monster Lemonade';
+  rFrame.style.background = '#7cc6ff';
+  rFrame.src = `lemon-lab.html?embed=1&level=${G.lemonLevel(game)}&island=${encodeURIComponent(card.dataset.island)}`;
+  gameOpened('lemon');
+  rFrame.hidden = false;
+  rFrame.focus();
+}
+$('lemonYes').onclick = () => answerLemon(true);
+$('lemonNo').onclick = () => answerLemon(false);
+
 // ---- Gust Glider --------------------------------------------------------------------------------
 // When the Cotton Candy Tornado whirls in, a card offers to fly up and
 // catch the crops (Gust Glider, in a frame over the farm, which waits).
@@ -2576,7 +2645,7 @@ let strikeOpen = false;
 
 function showStrike() {
   const n = G.striking(game).length;
-  if (!$('roundupOffer').hidden || !$('lightsOffer').hidden || !$('cannonsOffer').hidden || !$('invadersOffer').hidden || !$('antsOffer').hidden || !$('rescueOffer').hidden || !$('dashOffer').hidden || !$('gumOffer').hidden || !$('chocOffer').hidden || !$('crawlOffer').hidden || !$('bounceOffer').hidden || !$('blocksOffer').hidden || !$('crossOffer').hidden || !$('sodaOffer').hidden || !$('mazeOffer').hidden || !$('pipesOffer').hidden || !$('dragonOffer').hidden || !$('towerOffer').hidden || !$('whackOffer').hidden || !$('songOffer').hidden || !$('lullOffer').hidden || !$('toastOffer').hidden || !$('snackOffer').hidden || !$('glideOffer').hidden || !$('cloudOffer').hidden || !$('pinballOffer').hidden || !$('balloonOffer').hidden || !$('landerOffer').hidden || !$('jarOffer').hidden || !$('donutOffer').hidden || !$('rallyOffer').hidden || strikeOpen || roundupOpen || lightsOpen || cannonsOpen || invadersOpen || antsOpen || rescueOpen || dashOpen || gumOpen || chocOpen || crawlOpen || bounceOpen || blocksOpen || crossOpen || sodaOpen || mazeOpen || pipesOpen || dragonOpen || towerOpen || whackOpen || songOpen || matchOpen || lullOpen || toastOpen || snackOpen || glideOpen || cloudOpen || pinballOpen || balloonOpen || landerOpen || jarOpen || donutOpen || rallyOpen) return; // the badge will do
+  if (!$('roundupOffer').hidden || !$('lightsOffer').hidden || !$('cannonsOffer').hidden || !$('invadersOffer').hidden || !$('antsOffer').hidden || !$('rescueOffer').hidden || !$('dashOffer').hidden || !$('gumOffer').hidden || !$('chocOffer').hidden || !$('crawlOffer').hidden || !$('bounceOffer').hidden || !$('blocksOffer').hidden || !$('crossOffer').hidden || !$('sodaOffer').hidden || !$('mazeOffer').hidden || !$('pipesOffer').hidden || !$('dragonOffer').hidden || !$('towerOffer').hidden || !$('whackOffer').hidden || !$('songOffer').hidden || !$('lullOffer').hidden || !$('toastOffer').hidden || !$('snackOffer').hidden || !$('glideOffer').hidden || !$('cloudOffer').hidden || !$('pinballOffer').hidden || !$('balloonOffer').hidden || !$('landerOffer').hidden || !$('jarOffer').hidden || !$('donutOffer').hidden || !$('rallyOffer').hidden || !$('lemonOffer').hidden || strikeOpen || roundupOpen || lightsOpen || cannonsOpen || invadersOpen || antsOpen || rescueOpen || dashOpen || gumOpen || chocOpen || crawlOpen || bounceOpen || blocksOpen || crossOpen || sodaOpen || mazeOpen || pipesOpen || dragonOpen || towerOpen || whackOpen || songOpen || matchOpen || lullOpen || toastOpen || snackOpen || glideOpen || cloudOpen || pinballOpen || balloonOpen || landerOpen || jarOpen || donutOpen || rallyOpen || lemonOpen) return; // the badge will do
   $('strikeSub').textContent = `${n} helpers stopped work. Come and make a deal at the Big Table?`;
   $('strikeOffer').hidden = false;
   const art = $('strikeArt').getContext('2d');
@@ -2590,7 +2659,7 @@ function showStrike() {
 function openTable() {
   $('strikeOffer').hidden = true;
   renderHud();
-  if (!G.striking(game).length || roundupOpen || strikeOpen || lightsOpen || cannonsOpen || invadersOpen || antsOpen || rescueOpen || dashOpen || gumOpen || chocOpen || crawlOpen || bounceOpen || blocksOpen || crossOpen || sodaOpen || mazeOpen || pipesOpen || dragonOpen || towerOpen || whackOpen || songOpen || matchOpen || lullOpen || toastOpen || snackOpen || glideOpen || cloudOpen || pinballOpen || balloonOpen || landerOpen || jarOpen || donutOpen || rallyOpen) return;
+  if (!G.striking(game).length || roundupOpen || strikeOpen || lightsOpen || cannonsOpen || invadersOpen || antsOpen || rescueOpen || dashOpen || gumOpen || chocOpen || crawlOpen || bounceOpen || blocksOpen || crossOpen || sodaOpen || mazeOpen || pipesOpen || dragonOpen || towerOpen || whackOpen || songOpen || matchOpen || lullOpen || toastOpen || snackOpen || glideOpen || cloudOpen || pinballOpen || balloonOpen || landerOpen || jarOpen || donutOpen || rallyOpen || lemonOpen) return;
   persist();
   strikeOpen = true;
   rFrame.title = 'The Big Table';
@@ -2687,6 +2756,12 @@ window.addEventListener('message', (e) => {
     rallyOpen = false;
     closeFrame();
     set(G.finishRally(game, e.data));
+    return;
+  }
+  if (lemonOpen && e.data?.type === 'lemon-done') {
+    lemonOpen = false;
+    closeFrame();
+    set(G.finishLemon(game, e.data));
     return;
   }
   if (jarOpen && e.data?.type === 'jar-done') {

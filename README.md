@@ -722,6 +722,20 @@ Live at **https://jackfhebert.github.io/Sprinkle-farm-2/**, published from
   Wandering Bumpers, a Jelly Middle, a Speedy Rally and the Cupcake Party.
   On the farm, the Cupcake Rain asks "Let's rally!"; yes stops the rain,
   and a win pays 15 harvests per star.
+- **Monster Lemonade** (`lemon-lab.html`): a prototype colour-mixing game
+  at a lemonade stand. Friendly blobby monsters line up at the counter,
+  each the colour of the drink it wants. Tap the jars to scoop lemon
+  (yellow), strawberry (red), blueberry (blue) or cream (paler) into the
+  cup, which mixes like paint (lemon + blueberry is green), plus sugar and
+  ice to count; then Serve! (or Tip out). The mix is what counts, not the
+  size. A wrong drink gets spat out in a silly spray with a hint ("More
+  blueberry!", "Too sweet!"), and you try again; stars count the drinks
+  spat out. Early levels show the recipe in the order bubble; later ones
+  just the colour. Then: sugar, two and three in line (tap who to serve),
+  two-of-one mixes, cream, ice, a chameleon whose colour keeps changing,
+  a night stand, an upside-down stand, a giant monster and a Monster Party.
+  On the farm, the Lemonade Leak asks "Open a stand!"; yes mops up the
+  leak, and a win pays 15 harvests per star.
 - **The Big Table** (`strike-lab.html`): helper strikes, as a haggle,
   Monkey Island style. Pick what to say from a short list of lines (never
   more than 4; some open a smaller list, and you can tap a helper to talk to
@@ -898,6 +912,7 @@ lander-lab.html      Star Lander (a lander game; the farm opens it too)
 jar-lab.html         Jelly Jar (a falling-capsule puzzle; the farm opens it too)
 donut-lab.html       Donut Defense (a missile-defence game; the farm opens it too)
 rally-lab.html       Cupcake Rally (a bat-and-ball game; the farm opens it too)
+lemon-lab.html       Monster Lemonade (a colour-mixing game; the farm opens it too)
 js/version.js        APP_VERSION, shown on screen
 js/analytics.js      counting plays with GoatCounter (no cookies, no names or
                      saves: page views, devices, bonus games started/won)

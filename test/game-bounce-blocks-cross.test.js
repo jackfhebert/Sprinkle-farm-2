@@ -15,6 +15,7 @@ import { LEVELS as PINBALL } from '../js/pinlab/round.js';
 import { LEVELS as BALLOON } from '../js/balloonlab/round.js';
 import { LEVELS as LANDER } from '../js/landerlab/round.js';
 import { LEVELS as JAR } from '../js/jarlab/round.js';
+import { LEVELS as LEMON } from '../js/lemonlab/round.js';
 import { LEVELS as RALLY } from '../js/rallylab/round.js';
 import { LEVELS as DONUT } from '../js/donutlab/round.js';
 import { LEVELS as GLIDE } from '../js/glidelab/round.js';
@@ -51,6 +52,7 @@ const GAMES = [
   { name: 'Star Lander', key: 'lander', kind: 'stars', N: G.LANDER_LEVELS, levels: LANDER, PER: G.LANDER_PER_STAR, accept: G.acceptLander, decline: G.declineLander, finish: G.finishLander, level: G.landerLevel },
   { name: 'Donut Defense', key: 'donut', kind: 'donuts', N: G.DONUT_LEVELS, levels: DONUT, PER: G.DONUT_PER_STAR, accept: G.acceptDonut, decline: G.declineDonut, finish: G.finishDonut, level: G.donutLevel },
   { name: 'Cupcake Rally', key: 'rally', kind: 'cupcakes', N: G.RALLY_LEVELS, levels: RALLY, PER: G.RALLY_PER_STAR, accept: G.acceptRally, decline: G.declineRally, finish: G.finishRally, level: G.rallyLevel },
+  { name: 'Monster Lemonade', key: 'lemon', kind: 'lemonade', N: G.LEMON_LEVELS, levels: LEMON, PER: G.LEMON_PER_STAR, accept: G.acceptLemon, decline: G.declineLemon, finish: G.finishLemon, level: G.lemonLevel },
   { name: 'Jelly Jar', key: 'jar', kind: 'jelly', N: G.JAR_LEVELS, levels: JAR, PER: G.JAR_PER_STAR, accept: G.acceptJar, decline: G.declineJar, finish: G.finishJar, level: G.jarLevel },
   { name: 'Gust Glider', key: 'glide', kind: 'tornado', N: G.GLIDE_LEVELS, levels: GLIDE, PER: G.GLIDE_PER_STAR, accept: G.acceptGlide, decline: G.declineGlide, finish: G.finishGlide, level: G.glideLevel },
   { name: 'Snack Toss', key: 'snack', kind: 'monster', N: G.SNACK_LEVELS, levels: SNACK, PER: G.SNACK_PER_STAR, accept: G.acceptSnack, decline: G.declineSnack, finish: G.finishSnack, level: G.snackLevel },

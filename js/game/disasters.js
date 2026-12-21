@@ -292,7 +292,13 @@ export function startDisaster(s, kind, now, rng = Math.random) {
     rally = { ...(s.rally ?? { played: 0, level: 0 }), offer: { island } };
     events.push({ type: 'rally', island });
   }
-  return { ...s, tiles, events, disasters, disaster, cannons, invaders, ants, rescue, dash, gum, choc, crawl, bounce, blocks, cross, soda, maze, pipes, dragon, tower, whack, song, lull, toast, snack, glide, cloud, pinball, balloon, lander, jar, donut, rally };
+  // The Lemonade Leak: Monster Lemonade (lemon-lab.html).
+  let lemon = s.lemon;
+  if (kind === 'lemonade') {
+    lemon = { ...(s.lemon ?? { played: 0, level: 0 }), offer: { island } };
+    events.push({ type: 'lemon', island });
+  }
+  return { ...s, tiles, events, disasters, disaster, cannons, invaders, ants, rescue, dash, gum, choc, crawl, bounce, blocks, cross, soda, maze, pipes, dragon, tower, whack, song, lull, toast, snack, glide, cloud, pinball, balloon, lander, jar, donut, rally, lemon };
 }
 
 /**
@@ -384,6 +390,16 @@ export function shooCupcakes(s) {
   const d = s.disaster;
   if (d?.kind !== 'cupcakes') return s;
   return { ...s, tiles: clearMess(s.tiles, messesOn(s.tiles, d.island, 'frosting')), disaster: null };
+}
+
+/**
+ * Yes, open a stand: the Lemonade Leak stops and its lemonade is mopped up
+ * (no banner, no bonus here: Monster Lemonade pays its own).
+ */
+export function shooLemonade(s) {
+  const d = s.disaster;
+  if (d?.kind !== 'lemonade') return s;
+  return { ...s, tiles: clearMess(s.tiles, messesOn(s.tiles, d.island, 'lemonade')), disaster: null };
 }
 
 /**
@@ -649,6 +665,7 @@ function endDisaster(s, beaten, extra = {}) {
     pinball: d.kind === 'popcorn' && s.pinball?.offer ? { ...s.pinball, offer: null } : s.pinball,
     balloon: d.kind === 'balloons' && s.balloon?.offer ? { ...s.balloon, offer: null } : s.balloon,
     lander: d.kind === 'stars' && s.lander?.offer ? { ...s.lander, offer: null } : s.lander,
+    lemon: d.kind === 'lemonade' && s.lemon?.offer ? { ...s.lemon, offer: null } : s.lemon,
     rally: d.kind === 'cupcakes' && s.rally?.offer ? { ...s.rally, offer: null } : s.rally,
     donut: d.kind === 'donuts' && s.donut?.offer ? { ...s.donut, offer: null } : s.donut,
     jar: d.kind === 'jelly' && s.jar?.offer ? { ...s.jar, offer: null } : s.jar,

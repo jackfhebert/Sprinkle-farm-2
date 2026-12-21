@@ -37,6 +37,7 @@ export const GAME_LIST = Object.freeze([
   { name: 'Jelly Jar', file: 'jar-lab.html', icon: '🍇', from: 'Grape Jelly Ooze', what: 'Drop two-flavour jelly beans and line up four to clear the jelly.', save: 'sprinkle-jar-lab', levels: 15, genre: 'falling-capsule puzzle game', like: 'Dr. Mario' },
   { name: 'Donut Defense', file: 'donut-lab.html', icon: '🍩', from: 'Donut Drop', what: 'Tap the sky to pop the giant donuts before they land.', save: 'sprinkle-donut-lab', levels: 15, genre: 'missile-defence game', like: 'Missile Command' },
   { name: 'Cupcake Rally', file: 'rally-lab.html', icon: '🧁', from: 'Cupcake Rain', what: 'Bat a cupcake back and forth with a friendly gummy bear.', save: 'sprinkle-rally-lab', levels: 15, genre: 'bat-and-ball game', like: 'Pong' },
+  { name: 'Monster Lemonade', file: 'lemon-lab.html', icon: '🍋', from: 'Lemonade Leak', what: 'Mix lemonade the same colour as each thirsty monster.', save: 'sprinkle-lemon-lab', levels: 15, genre: 'colour-mixing game', like: null },
   { name: 'Fox Round-Up', file: 'fox-lab.html', icon: '🦊', from: 'Fox swarm', what: 'Spot the hiding foxes and catch them.', genre: 'hide-and-seek game', like: null },
   { name: 'Lights On!', file: 'lights-on.html', icon: '🔦', from: 'A burglar', what: 'Find the burglars hiding in the dark.', genre: '3D hide-and-seek game', like: null },
   { name: 'The Big Table', file: 'strike-lab.html', icon: '🤝', from: 'Helper strike', what: 'Talk the helpers round, with silly offers.', genre: 'silly haggling game', like: null },
