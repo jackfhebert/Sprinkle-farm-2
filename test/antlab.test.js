@@ -596,8 +596,8 @@ function place(s, kind, d, route = 0) {
   return a;
 }
 
-test('fifty levels, and a fair player wins every new one', () => {
-  assert.equal(R.LEVELS.length, 50);
+test('seventy-five levels, and a fair player wins every new one', () => {
+  assert.equal(R.LEVELS.length, 75);
   for (let i = 14; i < R.LEVELS.length; i++) {
     const L = R.LEVELS[i];
     assert.ok(L.name.length < 24, L.name);

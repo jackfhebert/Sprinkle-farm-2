@@ -75,8 +75,8 @@ export const LEVELS = Object.freeze([
     rows: ['1*1*1*1*1*1*', '*1*1*1*1*1*1', '2.2.2.2.2.2.', '.2.2.2.2.2.2', '3.3.3.3.3.3.'],
   },
   {
-    name: 'Candy Castle', say: 'Storm the candy castle!', speed: 440,
-    rows: ['3.3......3.3', '333..**..333', '322332233223', '322222222223', '3221*11*1223', '#2222..2222#'],
+    name: 'Candy Castle', say: 'Storm the candy castle!', speed: 400,
+    rows: ['2.2......2.2', '222..**..222', '2*12211221*2', '211111111112', '2111*11*1112', '.1111..1111.'],
   },
   {
     name: 'Speedy Sweets', say: 'Zoom! A fast one.', speed: 500,

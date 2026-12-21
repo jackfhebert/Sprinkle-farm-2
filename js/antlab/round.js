@@ -39,6 +39,10 @@
 // of tower only; a tiny budget but rich ants) and a finale with the Giant
 // Ant. Rain helps you: every few seconds it washes the ants back a bit.
 //
+// Levels 51 to 75 mix the places, ants and rules up, with more puzzles (one
+// tower kind, four towers at most, no upgrades), five anthills on one
+// trail, three surprise anthills, and two Giant Ants at the end.
+//
 // Every game the layout changes a little: the level may be mirrored (left
 // to right, top to bottom), and candy rocks land on some of the grass, where
 // nothing can be built. Rocks like the inside corners of the path (the best
@@ -58,7 +62,8 @@ export const MAX_LEVEL = 3;
 export const BLOWN_SECS = 4;        // after a gust, an ant can't be blown back again for this long
 export const WAVE_TOUGHER = 0.15;   // each wave's ants have this much more hp than the last
 export const ROCKS = Object.freeze([2, 2, 3, 3, 4, 4, 5, 5, 6, 3, 3, 3, 4, 4, // rocks per level
-  3, 3, 4, 4, 4, 3, 3, 4, 4, 4, 4, 4, 5, 4, 4, 3, 4, 4, 4, 4, 4, 5, 2, 4, 4, 4, 4, 5, 4, 5, 4, 4, 4, 5, 4, 5]);
+  3, 3, 4, 4, 4, 3, 3, 4, 4, 4, 4, 4, 5, 4, 4, 3, 4, 4, 4, 4, 4, 5, 2, 4, 4, 4, 4, 5, 4, 5, 4, 4, 4, 5, 4, 5,
+  4, 4, 3, 3, 4, 4, 4, 4, 3, 2, 3, 4, 3, 4, 4, 4, 4, 3, 3, 4, 4, 4, 4, 4, 5]);
 export const CORNER_SHARE = 0.35;   // at most this share of the inside corners get a rock
 export const CHEW_SECS = 3.5;       // a fire ant's bite takes this long
 export const CHEW_REST = 1.5;       // and then it walks on for a bit
@@ -875,6 +880,366 @@ export const LEVELS = Object.freeze([
       w(['sneaky', 18, 0.4], ['hopper', 14, 0.4]),
       w(['queen', 1, 2, 0], ['flyer', 16, 0.35], ['queen', 1, 2, 1], ['beetle', 8, 0.8]),
       w(['king', 1, 2, 0], ['tiny', 40, 0.1], ['queen', 1, 2, 2], ['leaf', 14, 0.4]),
+    ],
+  },  // ---- Levels 51-75. Places and ants mixed up. ----
+  {
+    name: 'Snowy Sneaks', only: ['lollipop', 'caramel', 'lantern'], theme: 'snow', sugar: 60, tough: 3.2, speed: 1.2,
+    path: [[0, 2], [11, 2], [11, 6], [4, 6], [4, 9], [15, 9]],
+    waves: [
+      w(['worker', 12, 0.8]),
+      w(['sneaky', 10, 0.8]),
+      w(['soldier', 6, 1.2], ['sneaky', 10, 0.6]),
+      w(['runner', 20, 0.35], ['sneaky', 8, 0.6]),
+      w(['soldier', 10, 0.8], ['sneaky', 14, 0.45]),
+      w(['sneaky', 24, 0.35]),
+      w(['queen', 1, 2], ['sneaky', 18, 0.4], ['soldier', 8, 0.8]),
+    ],
+  },
+  {
+    name: 'Beetle Beach', only: ['lollipop', 'fizzer', 'cannon'], theme: 'sand', sugar: 62, tough: 4, speed: 0.8,
+    path: [[0, 7], [3, 7], [3, 2], [8, 2], [8, 7], [12, 7], [12, 2], [15, 2]],
+    waves: [
+      w(['worker', 12, 0.8]),
+      w(['beetle', 3, 2], ['worker', 10, 0.6]),
+      w(['runner', 14, 0.45], ['beetle', 5, 1.6]),
+      w(['beetle', 8, 1.2], ['tiny', 20, 0.2]),
+      w(['soldier', 8, 0.9], ['beetle', 8, 1.1]),
+      w(['beetle', 12, 0.9], ['runner', 16, 0.3]),
+      w(['queen', 1, 2], ['beetle', 14, 0.8]),
+    ],
+  },
+  {
+    name: 'Kitchen Flyers', only: ['lollipop', 'fizzer', 'spinner'], theme: 'kitchen', sugar: 60, tough: 3.2,
+    path: [[0, 1], [13, 1], [13, 5], [2, 5], [2, 8], [15, 8]],
+    waves: [
+      w(['worker', 12, 0.8]),
+      w(['flyer', 6, 1.2], ['worker', 8, 0.6]),
+      w(['runner', 14, 0.45], ['flyer', 8, 0.9]),
+      w(['flyer', 12, 0.7]),
+      w(['soldier', 8, 0.9], ['flyer', 12, 0.6]),
+      w(['flyer', 18, 0.45], ['tiny', 24, 0.15]),
+      w(['queen', 1, 2], ['flyer', 16, 0.45], ['soldier', 6, 0.9]),
+    ],
+  },
+  {
+    name: 'Jelly Belt', only: ['fizzer', 'caramel', 'spinner', 'jawbreaker'], most: 7, theme: 'belt', sugar: 60, tough: 0.8, out: 1.4, home: 0.7,
+    path: [[0, 2], [12, 2], [12, 7], [15, 7]],
+    waves: [
+      w(['worker', 12, 0.8]),
+      w(['jelly', 6, 1.2], ['worker', 8, 0.6]),
+      w(['runner', 14, 0.45], ['jelly', 8, 1]),
+      w(['jelly', 12, 0.8]),
+      w(['soldier', 8, 0.9], ['jelly', 10, 0.7]),
+      w(['jelly', 16, 0.6], ['tiny', 20, 0.15]),
+      w(['queen', 1, 2], ['jelly', 14, 0.6]),
+    ],
+  },
+  {
+    name: 'Under the Blanket', only: ['lollipop', 'caramel', 'licorice', 'honey'], theme: 'blanket', sugar: 62, tough: 2.8, dig: 1,
+    path: [[0, 5], [4, 5], [4, 1], [10, 1], [10, 8], [15, 8]],
+    waves: [
+      w(['worker', 12, 0.8]),
+      w(['digger', 8, 1], ['worker', 8, 0.6]),
+      w(['soldier', 6, 1.2], ['digger', 8, 0.8]),
+      w(['digger', 16, 0.55]),
+      w(['leaf', 10, 0.7], ['digger', 12, 0.6]),
+      w(['digger', 22, 0.4], ['runner', 12, 0.35]),
+      w(['queen', 1, 2], ['digger', 18, 0.45], ['soldier', 8, 0.8]),
+    ],
+  },
+  // ---- Mixed-up rules. ----
+  {
+    name: 'Night Switch', only: ['lollipop', 'fizzer', 'caramel', 'lantern'], theme: 'night', sugar: 62, tough: 3.2, night: true, swap: 4,
+    path: [[0, 1], [6, 1], [6, 8], [10, 8], [10, 1], [15, 1]],
+    waves: [
+      w(['worker', 12, 0.8]),
+      w(['runner', 14, 0.5]),
+      w(['soldier', 6, 1.2], ['sneaky', 10, 0.6]),
+      w(['worker', 22, 0.35]),
+      w(['soldier', 10, 0.8], ['runner', 14, 0.35]),
+      w(['sneaky', 20, 0.4], ['leaf', 8, 0.7]),
+      w(['queen', 1, 2], ['soldier', 12, 0.6]),
+    ],
+  },
+  {
+    name: 'Right Side Only', only: ['lollipop', 'fizzer', 'caramel', 'fan', 'spinner'], sugar: 62, tough: 4, zone: 'right',
+    path: [[0, 8], [14, 8], [14, 5], [1, 5], [1, 2], [15, 2]],
+    waves: [
+      w(['worker', 12, 0.8]),
+      w(['runner', 14, 0.5]),
+      w(['soldier', 6, 1.2], ['tiny', 20, 0.2]),
+      w(['worker', 22, 0.35], ['hopper', 8, 0.7]),
+      w(['soldier', 10, 0.8], ['runner', 14, 0.35]),
+      w(['leaf', 14, 0.5], ['hopper', 12, 0.5]),
+      w(['queen', 1, 2], ['soldier', 12, 0.6]),
+    ],
+  },
+  {
+    name: 'Baskets at Night', only: ['lollipop', 'fizzer', 'lantern', 'honey'], theme: 'night', sugar: 64, tough: 2, night: true,
+    paths: [
+      [[0, 4], [5, 4], [5, 1], [15, 1]],
+      [[0, 4], [5, 4], [5, 8], [15, 8]],
+    ],
+    waves: [
+      w(['worker', 12, 0.8, 0]),
+      w(['runner', 14, 0.5, 1]),
+      w(['soldier', 6, 1.2], ['sneaky', 10, 0.6]),
+      w(['worker', 22, 0.35, 1], ['runner', 12, 0.4, 0]),
+      w(['soldier', 10, 0.8, 0], ['sneaky', 12, 0.5, 1]),
+      w(['runner', 24, 0.28], ['beetle', 6, 1.1]),
+      w(['queen', 1, 2, 0], ['sneaky', 14, 0.45], ['queen', 1, 2, 1]),
+    ],
+  },
+  {
+    name: 'Candy Shower', only: ['lollipop', 'caramel', 'fan', 'honey'], theme: 'rain', sugar: 34, tough: 2.4, rich: 2, carry: 1.4, rain: 6,
+    path: [[0, 2], [4, 2], [4, 7], [8, 7], [8, 2], [12, 2], [12, 7], [15, 7]],
+    waves: [
+      w(['worker', 12, 0.8]),
+      w(['runner', 16, 0.45]),
+      w(['soldier', 6, 1.2], ['worker', 12, 0.5]),
+      w(['tiny', 30, 0.15]),
+      w(['soldier', 10, 0.8], ['runner', 16, 0.3]),
+      w(['leaf', 12, 0.6], ['runner', 16, 0.3]),
+      w(['queen', 1, 2], ['soldier', 12, 0.6]),
+    ],
+  },
+  {
+    name: 'Upgrade by Night', sugar: 70, tough: 1.6, noBuild: true, night: true, theme: 'night',
+    prebuilt: [['lollipop', 3, 3], ['lantern', 6, 3], ['fizzer', 9, 3], ['cannon', 12, 6], ['lollipop', 7, 6], ['caramel', 2, 6]],
+    path: [[0, 4], [4, 4], [4, 7], [8, 7], [8, 4], [11, 4], [11, 7], [15, 7]],
+    waves: [
+      w(['worker', 12, 0.8]),
+      w(['runner', 14, 0.5]),
+      w(['soldier', 6, 1.2], ['sneaky', 10, 0.6]),
+      w(['worker', 22, 0.35]),
+      w(['soldier', 10, 0.8], ['runner', 14, 0.35]),
+      w(['queen', 1, 2], ['sneaky', 12, 0.5]),
+    ],
+  },
+  // ---- More puzzles. ----
+  {
+    name: 'Only Cannons', only: ['cannon'], sugar: 70, tough: 2.4,
+    path: [[0, 2], [7, 2], [7, 7], [15, 7]],
+    waves: [
+      w(['worker', 10, 1]),
+      w(['soldier', 6, 1.3]),
+      w(['beetle', 4, 1.8], ['worker', 8, 0.8]),
+      w(['soldier', 10, 1]),
+      w(['beetle', 8, 1.2], ['soldier', 6, 1.2]),
+      w(['queen', 1, 2], ['beetle', 8, 1.1]),
+    ],
+  },
+  {
+    name: 'Only Fizzers', only: ['fizzer'], sugar: 60, tough: 1.1,
+    path: [[0, 8], [3, 8], [3, 2], [7, 2], [7, 8], [11, 8], [11, 2], [15, 2]],
+    waves: [
+      w(['worker', 14, 0.6]),
+      w(['tiny', 24, 0.2]),
+      w(['runner', 18, 0.35]),
+      w(['worker', 24, 0.3], ['tiny', 20, 0.15]),
+      w(['soldier', 8, 0.9], ['runner', 16, 0.3]),
+      w(['tiny', 50, 0.1]),
+      w(['queen', 1, 2], ['worker', 20, 0.3]),
+    ],
+  },
+  {
+    name: 'Just Four Towers', only: ['lollipop', 'fizzer', 'caramel', 'fan', 'cannon'], most: 4, sugar: 70, tough: 4.8,
+    path: [[0, 4], [5, 4], [5, 1], [10, 1], [10, 7], [5, 7], [5, 5], [15, 5]],
+    waves: [
+      w(['worker', 10, 0.9]),
+      w(['runner', 12, 0.55]),
+      w(['soldier', 5, 1.3], ['worker', 10, 0.6]),
+      w(['worker', 18, 0.4]),
+      w(['soldier', 8, 0.9], ['runner', 12, 0.4]),
+      w(['leaf', 10, 0.6], ['runner', 12, 0.4]),
+      w(['queen', 1, 2], ['soldier', 8, 0.8]),
+    ],
+  },
+  {
+    name: 'No Upgrades', only: ['lollipop', 'fizzer', 'caramel', 'spinner', 'cannon'], top: 1, sugar: 70, tough: 1.3,
+    paths: [
+      [[0, 1], [8, 1], [8, 5], [15, 5]],
+      [[0, 9], [8, 9], [8, 5], [15, 5]],
+    ],
+    waves: [
+      w(['worker', 14, 0.6]),
+      w(['runner', 16, 0.4]),
+      w(['soldier', 8, 1], ['tiny', 20, 0.2]),
+      w(['worker', 24, 0.3], ['leaf', 8, 0.7]),
+      w(['beetle', 6, 1.1], ['runner', 14, 0.35]),
+      w(['soldier', 12, 0.6], ['hopper', 12, 0.5]),
+      w(['queen', 1, 2, 0], ['soldier', 10, 0.6], ['queen', 1, 2, 1]),
+    ],
+  },
+  {
+    name: 'Spin and Stick', only: ['caramel', 'spinner'], sugar: 60, tough: 0.9,
+    path: [[0, 5], [3, 5], [3, 2], [6, 2], [6, 8], [9, 8], [9, 2], [12, 2], [12, 8], [15, 8]],
+    waves: [
+      w(['worker', 14, 0.6]),
+      w(['tiny', 30, 0.18]),
+      w(['runner', 18, 0.35], ['worker', 10, 0.5]),
+      w(['tiny', 40, 0.14]),
+      w(['soldier', 8, 0.9], ['runner', 16, 0.3]),
+      w(['hopper', 14, 0.5], ['tiny', 30, 0.12]),
+      w(['queen', 1, 2], ['tiny', 40, 0.1]),
+    ],
+  },
+  // ---- Weird ones. ----
+  {
+    name: 'Stormy Day', only: ['lollipop', 'fizzer', 'fan', 'honey'], theme: 'rain', sugar: 64, tough: 1.1, rain: 3.5, speed: 1.3,
+    paths: [
+      [[0, 1], [6, 1], [6, 5], [15, 5]],
+      [[0, 9], [6, 9], [6, 5], [15, 5]],
+    ],
+    waves: [
+      w(['worker', 14, 0.6]),
+      w(['runner', 18, 0.38]),
+      w(['soldier', 8, 1], ['worker', 14, 0.4]),
+      w(['tiny', 30, 0.15], ['runner', 12, 0.35]),
+      w(['soldier', 12, 0.7], ['leaf', 10, 0.6]),
+      w(['runner', 30, 0.22]),
+      w(['queen', 1, 2, 0], ['soldier', 12, 0.6], ['queen', 1, 2, 1]),
+    ],
+  },
+  {
+    name: 'Zoomy Snow', only: ['lollipop', 'caramel', 'fan', 'spinner'], theme: 'snow', sugar: 64, tough: 2.4, speed: 1.5,
+    path: [[0, 1], [3, 1], [3, 8], [7, 8], [7, 1], [11, 1], [11, 8], [15, 8]],
+    waves: [
+      w(['worker', 12, 0.8]),
+      w(['runner', 14, 0.5]),
+      w(['soldier', 6, 1.2], ['worker', 12, 0.5]),
+      w(['tiny', 30, 0.18]),
+      w(['soldier', 10, 0.8], ['runner', 14, 0.4]),
+      w(['hopper', 14, 0.5], ['runner', 16, 0.35]),
+      w(['queen', 1, 2], ['soldier', 10, 0.7]),
+    ],
+  },
+  {
+    name: 'The Long Belt', only: ['lollipop', 'fizzer', 'fan', 'jawbreaker'], most: 7, theme: 'belt', sugar: 64, tough: 2, out: 1.8, home: 0.6,
+    path: [[0, 1], [14, 1], [14, 4], [1, 4], [1, 7], [15, 7]],
+    waves: [
+      w(['worker', 12, 0.8]),
+      w(['runner', 14, 0.5]),
+      w(['soldier', 6, 1.2], ['worker', 12, 0.5]),
+      w(['worker', 22, 0.35], ['tiny', 16, 0.2]),
+      w(['soldier', 10, 0.8], ['runner', 14, 0.35]),
+      w(['beetle', 6, 1.1], ['runner', 20, 0.3]),
+      w(['queen', 1, 2], ['soldier', 12, 0.6]),
+    ],
+  },
+  {
+    name: 'Five Anthills', only: ['lollipop', 'fizzer', 'caramel', 'cannon', 'spinner'], most: 10, sugar: 90, tough: 1.0,
+    paths: [
+      [[0, 1], [4, 1], [4, 5], [9, 5], [9, 1], [13, 1], [13, 8], [15, 8]],
+      [[0, 3], [4, 3], [4, 5], [9, 5], [9, 1], [13, 1], [13, 8], [15, 8]],
+      [[0, 5], [4, 5], [9, 5], [9, 1], [13, 1], [13, 8], [15, 8]],
+      [[0, 7], [4, 7], [4, 5], [9, 5], [9, 1], [13, 1], [13, 8], [15, 8]],
+      [[0, 9], [4, 9], [4, 5], [9, 5], [9, 1], [13, 1], [13, 8], [15, 8]],
+    ],
+    waves: [
+      w(['worker', 15, 0.5]),
+      w(['runner', 20, 0.35]),
+      w(['soldier', 10, 0.8], ['tiny', 20, 0.2]),
+      w(['worker', 30, 0.25], ['leaf', 10, 0.6]),
+      w(['beetle', 8, 1], ['runner', 16, 0.3]),
+      w(['hopper', 16, 0.45], ['digger', 12, 0.5]),
+      w(['queen', 1, 2, 0], ['queen', 1, 2, 2], ['queen', 1, 2, 4], ['soldier', 12, 0.5]),
+    ],
+  },
+  {
+    name: 'Surprise Party', only: ['lollipop', 'fizzer', 'caramel', 'jawbreaker'], sugar: 90, tough: 0.5,
+    path: [[0, 5], [15, 5]],
+    surprise: [
+      { wave: 2, early: true, path: [[0, 1], [8, 1], [8, 5], [15, 5]] },
+      { wave: 4, early: true, path: [[0, 9], [11, 9], [11, 5], [15, 5]] },
+      { wave: 6, early: true, path: [[5, 0], [5, 3], [13, 3], [13, 5], [15, 5]] },
+    ],
+    waves: [
+      w(['worker', 14, 0.6]),
+      w(['runner', 16, 0.4]),
+      w(['soldier', 8, 1], ['worker', 14, 0.45]),
+      w(['leaf', 10, 0.6], ['runner', 16, 0.35]),
+      w(['beetle', 6, 1.1], ['worker', 20, 0.3]),
+      w(['hopper', 14, 0.45], ['soldier', 10, 0.6]),
+      w(['queen', 1, 2, 0], ['runner', 24, 0.25], ['queen', 1, 2, 2], ['queen', 1, 2, 3]),
+    ],
+  },
+  // ---- The grand finale. ----
+  {
+    name: 'Queen Party', only: ['lollipop', 'fizzer', 'caramel', 'cannon', 'honey'], sugar: 80, tough: 0.8,
+    paths: [
+      [[0, 2], [8, 2], [8, 5], [15, 5]],
+      [[0, 8], [8, 8], [8, 5], [15, 5]],
+    ],
+    waves: [
+      w(['worker', 14, 0.6]),
+      w(['queen', 1, 2, 0], ['runner', 14, 0.4]),
+      w(['soldier', 8, 1], ['queen', 1, 2, 1], ['queen', 1, 2, 0]),
+      w(['leaf', 12, 0.6], ['queen', 2, 2.5]),
+      w(['beetle', 6, 1.1], ['queen', 3, 2.5]),
+      w(['queen', 4, 2, 0], ['queen', 4, 2, 1]),
+    ],
+  },
+  {
+    name: 'Fire Ant Kitchen', only: ['lollipop', 'fizzer', 'fan', 'spinner', 'jawbreaker'], theme: 'kitchen', sugar: 80, tough: 1.3,
+    path: [[0, 2], [5, 2], [5, 7], [10, 7], [10, 2], [15, 2]],
+    waves: [
+      w(['fire', 6, 1.4], ['worker', 10, 0.6]),
+      w(['fire', 8, 1.1], ['runner', 10, 0.5]),
+      w(['soldier', 8, 1], ['fire', 8, 0.9]),
+      w(['fire', 12, 0.8], ['tiny', 20, 0.15]),
+      w(['beetle', 6, 1.1], ['fire', 10, 0.8]),
+      w(['fire', 18, 0.6], ['flyer', 10, 0.6]),
+      w(['queen', 1, 2], ['fire', 16, 0.6], ['soldier', 8, 0.8]),
+    ],
+  },
+  {
+    name: 'Two Giants', only: ['lollipop', 'caramel', 'fan', 'cannon', 'spinner'], sugar: 84, tough: 0.8,
+    paths: [
+      [[0, 1], [5, 1], [5, 4], [15, 4]],
+      [[0, 8], [10, 8], [10, 4], [15, 4]],
+    ],
+    waves: [
+      w(['worker', 14, 0.6]),
+      w(['soldier', 8, 1], ['runner', 14, 0.4]),
+      w(['leaf', 12, 0.6], ['beetle', 4, 1.4]),
+      w(['queen', 1, 2, 0], ['soldier', 10, 0.7], ['queen', 1, 2, 1]),
+      w(['beetle', 8, 1], ['hopper', 14, 0.45]),
+      w(['king', 1, 2, 0], ['worker', 20, 0.4], ['king', 1, 2, 1]),
+    ],
+  },
+  {
+    name: 'Everything at Night', only: ['lollipop', 'fizzer', 'cannon', 'spinner', 'licorice', 'lantern'], theme: 'night', sugar: 84, tough: 1.3, night: true,
+    paths: [
+      [[0, 1], [7, 1], [7, 5], [15, 5]],
+      [[0, 9], [11, 9], [11, 5], [15, 5]],
+    ],
+    waves: [
+      w(['tiny', 24, 0.15], ['worker', 10, 0.5]),
+      w(['flyer', 10, 0.7], ['sneaky', 8, 0.7]),
+      w(['fire', 6, 1.1], ['digger', 10, 0.6]),
+      w(['jelly', 10, 0.8], ['sneaky', 10, 0.5]),
+      w(['beetle', 8, 1], ['hopper', 12, 0.45]),
+      w(['flyer', 14, 0.4], ['tiny', 30, 0.12], ['fire', 8, 0.8]),
+      w(['jelly', 12, 0.6], ['beetle', 8, 0.9], ['sneaky', 14, 0.4]),
+      w(['queen', 1, 2, 0], ['flyer', 16, 0.35], ['queen', 1, 2, 1], ['leaf', 14, 0.45]),
+    ],
+  },
+  {
+    name: 'The Giant Party', only: ['lollipop', 'fizzer', 'caramel', 'fan', 'cannon', 'licorice', 'honey'], theme: 'blanket', sugar: 110, tough: 0.5, rain: 8, dig: 1,
+    paths: [
+      [[0, 2], [6, 2], [6, 5], [15, 5]],
+      [[0, 8], [9, 8], [9, 5], [15, 5]],
+    ],
+    surprise: { wave: 5, early: true, path: [[15, 0], [12, 0], [12, 3], [14, 3], [14, 5], [15, 5]] },
+    waves: [
+      w(['worker', 16, 0.5], ['tiny', 20, 0.15]),
+      w(['leaf', 10, 0.6], ['flyer', 10, 0.6]),
+      w(['fire', 8, 1], ['digger', 12, 0.5]),
+      w(['beetle', 8, 1], ['jelly', 10, 0.6]),
+      w(['sneaky', 18, 0.4], ['hopper', 14, 0.4]),
+      w(['queen', 1, 2, 0], ['flyer', 16, 0.35], ['queen', 1, 2, 1], ['beetle', 8, 0.8]),
+      w(['king', 1, 2, 0], ['tiny', 40, 0.1], ['king', 1, 2, 1], ['queen', 1, 2, 2]),
     ],
   },
 ]);
