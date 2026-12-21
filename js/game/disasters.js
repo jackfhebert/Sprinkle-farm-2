@@ -274,7 +274,13 @@ export function startDisaster(s, kind, now, rng = Math.random) {
     lander = { ...(s.lander ?? { played: 0, level: 0 }), offer: { island } };
     events.push({ type: 'lander', island });
   }
-  return { ...s, tiles, events, disasters, disaster, cannons, invaders, ants, rescue, dash, gum, choc, crawl, bounce, blocks, cross, soda, maze, pipes, dragon, tower, whack, song, lull, toast, snack, glide, cloud, pinball, balloon, lander };
+  // The Grape Jelly Ooze: clear it out of the jar (Jelly Jar, jar-lab.html).
+  let jar = s.jar;
+  if (kind === 'jelly') {
+    jar = { ...(s.jar ?? { played: 0, level: 0 }), offer: { island } };
+    events.push({ type: 'jar', island });
+  }
+  return { ...s, tiles, events, disasters, disaster, cannons, invaders, ants, rescue, dash, gum, choc, crawl, bounce, blocks, cross, soda, maze, pipes, dragon, tower, whack, song, lull, toast, snack, glide, cloud, pinball, balloon, lander, jar };
 }
 
 /**
@@ -348,6 +354,16 @@ export function shooBalloons(s, now) {
  * Yes, smash: the Jawbreaker Hail stops and its crumbs are swept away (no
  * banner, no bonus here: Jawbreaker Bounce pays its own).
  */
+/**
+ * Yes, clear the jar: the Grape Jelly Ooze is scooped up (no banner, no
+ * bonus here: Jelly Jar pays its own).
+ */
+export function shooJelly(s) {
+  const d = s.disaster;
+  if (d?.kind !== 'jelly') return s;
+  return { ...s, tiles: clearMess(s.tiles, messesOn(s.tiles, d.island, 'jelly')), disaster: null };
+}
+
 /**
  * Yes, fly: the Shooting Star Shower stops and its stardust is swept up (no
  * banner, no bonus here: Star Lander pays its own).
@@ -601,6 +617,7 @@ function endDisaster(s, beaten, extra = {}) {
     pinball: d.kind === 'popcorn' && s.pinball?.offer ? { ...s.pinball, offer: null } : s.pinball,
     balloon: d.kind === 'balloons' && s.balloon?.offer ? { ...s.balloon, offer: null } : s.balloon,
     lander: d.kind === 'stars' && s.lander?.offer ? { ...s.lander, offer: null } : s.lander,
+    jar: d.kind === 'jelly' && s.jar?.offer ? { ...s.jar, offer: null } : s.jar,
     glide: d.kind === 'tornado' && s.glide?.offer ? { ...s.glide, offer: null } : s.glide,
     snack: d.kind === 'monster' && s.snack?.offer ? { ...s.snack, offer: null } : s.snack,
     toast: d.kind === 'meteor' && s.toast?.offer ? { ...s.toast, offer: null } : s.toast,

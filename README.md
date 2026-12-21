@@ -678,6 +678,23 @@ Live at **https://jackfhebert.github.io/Sprinkle-farm-2/**, published from
   the farm, the Shooting Star Shower asks "Fetch them!". Yes stops the
   shower and sweeps up its stardust, and opens it over the farm at that
   farm's next level; a win pays 15 harvests per star.
+- **Jelly Jar** (`jar-lab.html`): a prototype falling-capsule puzzle, like
+  Dr. Mario. Grape jelly blobs (with happy faces) sit at the bottom of a
+  candy jar; jelly beans drop in, each with two flavours. Slide them with
+  ◀ ▶ (← →), turn with ⟳ (↑), hold ▼ (↓) to drop faster, Space to drop;
+  or tap a column to slide the bean there and tap the bean to turn it.
+  Line up 4 of a flavour, across or down, beans and blobs together, and
+  they clear; loose halves fall, and a clear that makes another is a combo.
+  Clear every blob to win. No losing: if the beans pile up to the top the
+  jar gets a shake and the loose beans pour out (the blobs stay); stars
+  count spills. A kind helping hand gives bean halves the flavour of a blob
+  still in the jar quite often. Levels add flavours, bigger and taller
+  jars and faster beans; then strange jars: Rainbow Beans (match any
+  flavour), Tough Blobs (two clears each), Sprinkle Bombs (clear the cells
+  round them), Wiggle Jar (blobs hop about), Skinny Jar, Upside-Down Jar
+  (drawn turned over) and the Jelly Party. On the farm, the Grape Jelly
+  Ooze asks "Clear the jar!". Yes scoops up the ooze, and opens it over
+  the farm at that farm's next level; a win pays 15 harvests per star.
 - **The Big Table** (`strike-lab.html`): helper strikes, as a haggle,
   Monkey Island style. Pick what to say from a short list of lines (never
   more than 4; some open a smaller list, and you can tap a helper to talk to
@@ -851,6 +868,7 @@ cloud-lab.html       Cloud Hop (a bouncing game; the farm opens it too)
 pinball-lab.html     Popcorn Pinball (a pinball game; the farm opens it too)
 balloon-lab.html     Balloon Pop (a balloon-popping game; the farm opens it too)
 lander-lab.html      Star Lander (a lander game; the farm opens it too)
+jar-lab.html         Jelly Jar (a falling-capsule puzzle; the farm opens it too)
 js/version.js        APP_VERSION, shown on screen
 js/analytics.js      counting plays with GoatCounter (no cookies, no names or
                      saves: page views, devices, bonus games started/won)

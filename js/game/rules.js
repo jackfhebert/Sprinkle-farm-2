@@ -19,7 +19,7 @@
 // in so tests can control time and chance. Things the UI should react to
 // (sounds, effects) are queued in `state.events`.
 import { ISLANDS, newFarm, grow, currentIsland, progressOf, setLayout, CLASSIC_ISLANDS } from '../farmgrowth.js';
-import { disasterTick, newDisasters, shooPirates, shooUfo, shooAnts, shooRobot, friendlyRobot, shooDino, shooBlob, shooFlood, shooCaterpillars, shooHail, shooQuake, shooSnail, shooVolcano, shooMice, shooBlizzard, shooSneezer, shooGumball, shooPinata, shooStorm, shooBunny, shooMeteor, shooMonster, shooTornado, shooWhale, shooPopcorn, shooBalloons, shooStars } from './disasters.js';
+import { disasterTick, newDisasters, shooPirates, shooUfo, shooAnts, shooRobot, friendlyRobot, shooDino, shooBlob, shooFlood, shooCaterpillars, shooHail, shooQuake, shooSnail, shooVolcano, shooMice, shooBlizzard, shooSneezer, shooGumball, shooPinata, shooStorm, shooBunny, shooMeteor, shooMonster, shooTornado, shooWhale, shooPopcorn, shooBalloons, shooStars, shooJelly } from './disasters.js';
 import { moflinNear, moveMoflins, MOFLIN_MULT } from './moflins.js';
 export * from './moflins.js';
 import { newFactory, offerHarvest, factoryTick } from './factory.js';
@@ -212,6 +212,7 @@ export function newGame() {
     lull: newLull(), // Lullaby Hop (a timing game), offered by the Giant Jelly Bunny (see "Lullaby Hop" below)
     balloon: newBalloon(), // Balloon Pop (a balloon-popping game), offered by the Runaway Balloons (see "Balloon Pop" below)
     lander: newLander(), // Star Lander (a lander game), offered by the Shooting Star Shower (see "Star Lander" below)
+    jar: newJar(), // Jelly Jar (a falling-capsule puzzle), offered by the Grape Jelly Ooze (see "Jelly Jar" below)
     match: newMatch(), // Lolly Match (a match-three game), the storm's other choice (see "Lolly Match" below)
     song: newSong(), // Storm Song (copy the tune), offered by the Lollipop Lightning Storm (see "Storm Song" below)
     whack: newWhack(), // Piñata Bop (whack-a-mole), offered by the Runaway Piñata (see "Piñata Bop" below)
@@ -2448,6 +2449,62 @@ export function finishLander(s, result) {
     lander: { ...d, offer: null, playing: null, played: (d.played ?? 0) + 1, level: next },
     disasters: { ...s.disasters, beaten },
     events: [...s.events, { type: 'landerReward', gold, won, stars: won ? Math.max(1, Math.min(3, result?.stars || 1)) : 0 }],
+  };
+}
+
+// ---- Jelly Jar ----------------------------------------------------------------------------------
+// When the Grape Jelly Ooze comes, a card offers Jelly Jar (jar-lab.html:
+// drop two-flavour jelly beans into the jar and line up 4 of a flavour to
+// clear the jelly blobs, in a frame over the farm, which waits). Yes scoops
+// up the ooze; Not now leaves it to tap as usual. A finish pays gold by
+// stars (spills), counts as beating the ooze, and opens the next level;
+// there's no losing, and leaving costs nothing.
+
+/** How many levels Jelly Jar has. */
+export const JAR_LEVELS = 15;
+/** Reward: this many harvests of your current crop per star (1 to 3 for a win). */
+export const JAR_PER_STAR = 15;
+
+export function newJar() {
+  return { played: 0, level: 0, offer: null };
+}
+
+/** The level this farm plays next: the first it hasn't finished yet (the last, once all are). */
+export const jarLevel = (s) => Math.max(0, Math.min(JAR_LEVELS - 1, s.jar?.level ?? 0));
+
+export function acceptJar(s, now) {
+  const offer = s.jar?.offer;
+  if (!offer) return s;
+  const s2 = shooJelly(s);
+  return { ...s2, jar: { ...(s2.jar ?? newJar()), offer: null, playing: { island: offer.island, at: now } } };
+}
+
+export function declineJar(s) {
+  if (!s.jar?.offer) return s;
+  return { ...s, jar: { ...s.jar, offer: null } };
+}
+
+/** Gold for a Jelly Jar finish: scales with the farm (your current crop and Plow). */
+export function jarReward(s, { won = false, stars = 0 } = {}) {
+  if (!won) return 0;
+  const n = Math.max(1, Math.min(3, Math.floor(stars) || 1));
+  return Math.round(harvestValue(activeCrop(s), s.plowLevel) * JAR_PER_STAR * n);
+}
+
+/** Back from Jelly Jar. result: { won, stars, spills, level }. */
+export function finishJar(s, result) {
+  const d = s.jar ?? newJar();
+  const won = result?.won === true;
+  const gold = jarReward(s, result ?? {});
+  const level = jarLevel(s);
+  const next = won && (result?.level ?? level) >= level ? Math.min(JAR_LEVELS - 1, level + 1) : level;
+  const beaten = won ? { ...s.disasters.beaten, jelly: (s.disasters.beaten.jelly || 0) + 1 } : s.disasters.beaten;
+  return {
+    ...s,
+    gold: s.gold + gold,
+    jar: { ...d, offer: null, playing: null, played: (d.played ?? 0) + 1, level: next },
+    disasters: { ...s.disasters, beaten },
+    events: [...s.events, { type: 'jarReward', gold, won, stars: won ? Math.max(1, Math.min(3, result?.stars || 1)) : 0 }],
   };
 }
 
