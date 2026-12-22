@@ -77,6 +77,9 @@ const coffee = layoutFor(player.name) === 'coffee';
 G.useLayout(coffee ? 'coffee' : 'candy');
 setCropSkin(coffee ? 'coffee' : 'candy');
 const loaded = Save.load(localStorage, saveKey);
+/** The save text this tab last read or wrote (see Save.saveIfMine). */
+let mySave = null;
+try { mySave = localStorage.getItem(saveKey); } catch { /* blocked */ }
 /** A brand-new farm: helper strikes (the Big Table) are part of it from the start. */
 const freshGame = () => ({ ...G.newGame(), strikes: G.newStrikes(true, true) });
 let game = loaded ?? freshGame();
@@ -221,7 +224,36 @@ setInterval(() => {
   }
 }, G.TICK_MS);
 
-const persist = () => Save.save(game, Date.now(), localStorage, saveKey);
+// Saving. If this farm is open in another tab too, only one tab may save,
+// or the one left in the background writes its old farm over the new one.
+let elsewhere = false, saveWarned = false;
+function persist() {
+  if (elsewhere) return false;
+  const r = Save.saveIfMine(game, Date.now(), mySave, localStorage, saveKey);
+  if (r.elsewhere) { openElsewhere(); return false; }
+  mySave = r.text;
+  if (!r.ok && !saveWarned) {
+    saveWarned = true;
+    $('saveTrouble').hidden = false;
+  } else if (r.ok && saveWarned) {
+    saveWarned = false;
+    $('saveTrouble').hidden = true;
+  }
+  return r.ok;
+}
+/** Another tab saved this farm: stop saving here, and offer to play here instead. */
+function openElsewhere() {
+  elsewhere = true;
+  $('elsewhereName').textContent = player.name;
+  $('elsewhere').hidden = false;
+}
+window.addEventListener('storage', (e) => {
+  if (e.key === saveKey && Save.savedElsewhere(e.newValue, mySave)) openElsewhere();
+});
+// "Play here": load the newest save in this tab (the other one then stops).
+$('elsewhereHere').onclick = () => location.reload();
+// Claim the farm now, so a tab left open with it stops saving its old one.
+persist();
 setInterval(persist, AUTOSAVE_MS);
 document.addEventListener('visibilitychange', () => { if (document.hidden) persist(); });
 window.addEventListener('pagehide', persist);
@@ -3058,6 +3090,7 @@ $('soundBtn').onclick = () => {
 $('newFarm').onclick = () => {
   if (!window.confirm(`Start ${player.name}'s farm over? ${player.name}'s gold, land, helpers and Candy Collection will be gone. Other farmers' farms stay as they are.`)) return;
   Save.clear(localStorage, saveKey);
+  mySave = null;
   const keepSound = game.sound;
   game = { ...freshGame(), sound: keepSound };
   ui.pops.clear();

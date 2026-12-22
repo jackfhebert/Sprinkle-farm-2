@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as G from '../js/game/rules.js';
-import { serialize, deserialize, migrate, load, save, clear, SAVE_KEY, SAVE_VERSION } from '../js/game/save.js';
+import { serialize, deserialize, migrate, load, save, clear, saveIfMine, savedElsewhere, SAVE_KEY, SAVE_VERSION } from '../js/game/save.js';
 import { fmt } from '../js/game/format.js';
 
 const T0 = new Date(2026, 0, 5, 9).getTime(); // 9 am local: the helpers are awake
@@ -94,4 +94,38 @@ test('short number format', () => {
   const cases = [[0, '0'], [7.9, '7'], [999, '999'], [1000, '1K'], [1234, '1.2K'], [12345, '12.3K'],
     [123456, '123K'], [3.4e6, '3.4M'], [5.67e9, '5.6B'], [7.8e12, '7.8T'], [2e15, '2Q'], [2.3e18, '2.3Qi'], [4e22, '40Sx'], [5e25, '5.0e25'], [-1500, '-1.5K']];
   for (const [n, s] of cases) assert.equal(fmt(n), s, String(n));
+});
+
+test('the same farm open in two tabs: an old tab cannot save over the newer farm', () => {
+  const store = memoryStorage();
+  const key = `${SAVE_KEY}:pfrancis`;
+  // Tab A opens the farm and saves as it plays.
+  const a0 = { ...G.newGame(), gold: 100 };
+  let a = saveIfMine(a0, T0, store.getItem(key), store, key);
+  assert.ok(a.ok);
+  // Tab B opens the same farm later, claims it and plays on.
+  let bMine = store.getItem(key);
+  const b = saveIfMine({ ...a0, gold: 5000 }, T0 + 60e3, bMine, store, key);
+  assert.ok(b.ok);
+  bMine = b.text;
+  // Tab A, left open, tries to auto-save its old farm: refused, nothing changes.
+  const stale = saveIfMine({ ...a0, gold: 120 }, T0 + 120e3, a.text, store, key);
+  assert.equal(stale.ok, false);
+  assert.equal(stale.elsewhere, true);
+  assert.equal(load(store, key).gold, 5000);
+  // Tab B keeps saving.
+  const b2 = saveIfMine({ ...a0, gold: 6000 }, T0 + 180e3, bMine, store, key);
+  assert.ok(b2.ok);
+  assert.equal(load(store, key).gold, 6000);
+});
+
+test('saving your own farm: a first save, saves after starting over, and a full storage', () => {
+  assert.equal(savedElsewhere(null, null), false);
+  assert.equal(savedElsewhere('x', null), false, 'a tab that never saw a save may claim it');
+  assert.equal(savedElsewhere(null, 'x'), false, 'started over somewhere: saving again is fine');
+  assert.equal(savedElsewhere('x', 'x'), false);
+  assert.equal(savedElsewhere('y', 'x'), true);
+  const full = { getItem: () => null, setItem() { throw new Error('full'); } };
+  const r = saveIfMine(G.newGame(), T0, null, full);
+  assert.deepEqual([r.ok, r.elsewhere], [false, false]);
 });

@@ -343,6 +343,36 @@ export function save(s, now, storage = globalThis.localStorage, key = SAVE_KEY) 
   }
 }
 
+/**
+ * The same farm open in two tabs (or windows): a tab left open in the
+ * background kept auto-saving its old farm over the new one, so the farm
+ * kept going back to where that tab was. Each tab remembers the save text
+ * it last read or wrote. If the stored save is something else, another tab
+ * has saved since: this one must not write over it.
+ */
+export function savedElsewhere(stored, mine) {
+  return stored != null && mine != null && stored !== mine;
+}
+
+/**
+ * Save unless another tab has saved since this one's last read or write
+ * (mine). Returns { ok, text, elsewhere }: text is what's in storage now, for
+ * the next call's mine.
+ */
+export function saveIfMine(s, now, mine, storage = globalThis.localStorage, key = SAVE_KEY) {
+  let stored = null;
+  try { stored = storage?.getItem(key) ?? null; } catch { /* blocked */ }
+  if (savedElsewhere(stored, mine)) return { ok: false, text: mine, elsewhere: true };
+  let text;
+  try {
+    text = serialize(s, now);
+    storage?.setItem(key, text);
+  } catch {
+    return { ok: false, text: mine, elsewhere: false }; // storage full or blocked: keep playing
+  }
+  return { ok: true, text, elsewhere: false };
+}
+
 export function clear(storage = globalThis.localStorage, key = SAVE_KEY) {
   try { storage?.removeItem(key); } catch { /* ignore */ }
 }
