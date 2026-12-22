@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as G from '../js/game/rules.js';
-import { serialize, deserialize, migrate, load, save, clear, saveIfMine, savedElsewhere, SAVE_KEY, SAVE_VERSION } from '../js/game/save.js';
+import { serialize, deserialize, migrate, load, save, clear, saveFarm, catchUp, keepProgress, savedElsewhere, SAVE_KEY, SAVE_VERSION } from '../js/game/save.js';
 import { fmt } from '../js/game/format.js';
 
 const T0 = new Date(2026, 0, 5, 9).getTime(); // 9 am local: the helpers are awake
@@ -96,27 +96,57 @@ test('short number format', () => {
   for (const [n, s] of cases) assert.equal(fmt(n), s, String(n));
 });
 
-test('the same farm open in two tabs: an old tab cannot save over the newer farm', () => {
+test('progress never goes backwards: levels, disasters, collection, plow and land keep the furthest along', () => {
+  const a = { ...G.newGame(), gold: 900 };
+  a.gum = { ...a.gum, level: 4, played: 6 };
+  a.ants = { ...a.ants, level: 1 };
+  a.collection = { SPRINKLE_TREE: 5 };
+  a.disasters = { ...a.disasters, beaten: { ...a.disasters.beaten, blob: 2 } };
+  let b = { ...G.newGame(), gold: 10, plowLevel: 3 };
+  for (let i = 0; i < 6; i++) b = G.buyLand({ ...b, gold: 1e12 });
+  b = { ...b, gold: 10, events: [] };
+  b.ants = { ...b.ants, level: 9, played: 12 };
+  b.collection = { SPRINKLE_TREE: 2, DONUT_BUSH: 3 };
+  const m = keepProgress(a, b);
+  assert.equal(m.gold, 900, 'gold is the played farm\'s');
+  assert.deepEqual([m.gum.level, m.gum.played, m.ants.level, m.ants.played], [4, 6, 9, 12]);
+  assert.deepEqual(m.collection, { SPRINKLE_TREE: 5, DONUT_BUSH: 3 });
+  assert.equal(m.disasters.beaten.blob, 2);
+  assert.equal(m.plowLevel, 3);
+  assert.equal(G.tileCount(m), G.tileCount(b), 'the bigger farm\'s land comes along');
+  assert.equal(keepProgress(a, null), a);
+});
+
+test('the same farm open in two tabs: an old tab never saves its farm back over newer progress', () => {
   const store = memoryStorage();
   const key = `${SAVE_KEY}:pfrancis`;
-  // Tab A opens the farm and saves as it plays.
+  // Tab A opens the farm and saves.
   const a0 = { ...G.newGame(), gold: 100 };
-  let a = saveIfMine(a0, T0, store.getItem(key), store, key);
+  const a = saveFarm(a0, T0, store.getItem(key), {}, store, key);
   assert.ok(a.ok);
-  // Tab B opens the same farm later, claims it and plays on.
-  let bMine = store.getItem(key);
-  const b = saveIfMine({ ...a0, gold: 5000 }, T0 + 60e3, bMine, store, key);
+  // Tab B opens it later and gets further in a mini game.
+  const bLoaded = load(store, key);
+  const b = saveFarm({ ...bLoaded, gold: 5000, gum: { ...bLoaded.gum, level: 7, played: 7 } }, T0 + 60e3, store.getItem(key), {}, store, key);
   assert.ok(b.ok);
-  bMine = b.text;
-  // Tab A, left open, tries to auto-save its old farm: refused, nothing changes.
-  const stale = saveIfMine({ ...a0, gold: 120 }, T0 + 120e3, a.text, store, key);
-  assert.equal(stale.ok, false);
-  assert.equal(stale.elsewhere, true);
-  assert.equal(load(store, key).gold, 5000);
-  // Tab B keeps saving.
-  const b2 = saveIfMine({ ...a0, gold: 6000 }, T0 + 180e3, bMine, store, key);
-  assert.ok(b2.ok);
-  assert.equal(load(store, key).gold, 6000);
+  // Tab A, in the background, tries to auto-save its old farm: it leaves B's save alone.
+  const hid = saveFarm({ ...a0, gold: 120 }, T0 + 120e3, a.text, { hidden: true }, store, key);
+  assert.equal(hid.ok, false);
+  assert.equal(load(store, key).gum.level, 7);
+  // An old tab being played saves, but keeps B's progress too.
+  const old = saveFarm({ ...a0, gold: 130 }, T0 + 150e3, a.text, {}, store, key);
+  assert.ok(old.ok);
+  assert.equal(old.state.gum.level, 7, 'the tab plays on with the progress brought in');
+  assert.equal(load(store, key).gum.level, 7);
+  assert.equal(load(store, key).gold, 130);
+  // Tab B comes back: it carries on from the newest save, and keeps its own progress.
+  const back = catchUp({ ...bLoaded, gold: 5000, gum: { ...bLoaded.gum, level: 7, played: 7 }, ants: { ...bLoaded.ants, level: 3 } }, b.text, store, key);
+  assert.equal(back.state.gold, 130);
+  assert.equal(back.state.gum.level, 7);
+  assert.equal(back.state.ants.level, 3);
+  assert.equal(back.text, store.getItem(key));
+  // Nothing changed elsewhere: nothing to catch up on.
+  const same = catchUp(back.state, back.text, store, key);
+  assert.equal(same.state, back.state);
 });
 
 test('saving your own farm: a first save, saves after starting over, and a full storage', () => {
@@ -126,6 +156,6 @@ test('saving your own farm: a first save, saves after starting over, and a full 
   assert.equal(savedElsewhere('x', 'x'), false);
   assert.equal(savedElsewhere('y', 'x'), true);
   const full = { getItem: () => null, setItem() { throw new Error('full'); } };
-  const r = saveIfMine(G.newGame(), T0, null, full);
-  assert.deepEqual([r.ok, r.elsewhere], [false, false]);
+  const r = saveFarm(G.newGame(), T0, null, {}, full);
+  assert.equal(r.ok, false);
 });

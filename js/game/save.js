@@ -343,34 +343,104 @@ export function save(s, now, storage = globalThis.localStorage, key = SAVE_KEY) 
   }
 }
 
+/** Mini games whose progress is { played, level }: both only ever go up. */
+export const MINI_GAMES = Object.freeze(['cannons', 'invaders', 'ants', 'dash', 'gum', 'choc', 'crawl', 'bounce', 'blocks', 'cross', 'soda',
+  'maze', 'pipes', 'dragon', 'tower', 'whack', 'song', 'lull', 'toast', 'snack', 'glide', 'cloud', 'pinball', 'match', 'balloon',
+  'lander', 'lemon', 'rally', 'donut', 'jar', 'rescue']);
+
+const most = (a, b) => Math.max(Number(a) || 0, Number(b) || 0);
+const mostOf = (a = {}, b = {}) => {
+  const out = { ...a };
+  for (const k of Object.keys(b)) out[k] = most(a[k], b[k]);
+  return out;
+};
+
+/**
+ * Progress never goes backwards. base is the farm to keep (its gold, crops
+ * and helpers); anything in other that only ever goes up and is further
+ * along there is kept too: mini game levels, disasters beaten, the Candy
+ * Collection, Plow and helper speed, harvests, Candy Factory orders, and
+ * land (a bigger farm brings its islands and tiles along).
+ */
+export function keepProgress(base, other) {
+  if (!other) return base;
+  const s = { ...base };
+  for (const k of MINI_GAMES) {
+    if (!other[k]) continue;
+    s[k] = { ...(base[k] ?? other[k]), played: most(base[k]?.played, other[k].played), level: most(base[k]?.level, other[k].level) };
+  }
+  s.plowLevel = most(base.plowLevel, other.plowLevel) || 1;
+  s.helperSpeedLevel = most(base.helperSpeedLevel, other.helperSpeedLevel) || 1;
+  s.harvested = most(base.harvested, other.harvested);
+  s.collection = mostOf(base.collection, other.collection);
+  if (base.disasters && other.disasters) s.disasters = { ...base.disasters, beaten: mostOf(base.disasters.beaten, other.disasters.beaten) };
+  if ((other.factory?.done ?? 0) > (base.factory?.done ?? 0)) s.factory = { ...other.factory, on: base.factory?.on ?? other.factory.on };
+  if (other.farm && base.farm && other.farm.land.size > base.farm.land.size) {
+    s.farm = other.farm;
+    s.tiles = other.tiles;
+  }
+  return s;
+}
+
 /**
  * The same farm open in two tabs (or windows): a tab left open in the
- * background kept auto-saving its old farm over the new one, so the farm
- * kept going back to where that tab was. Each tab remembers the save text
- * it last read or wrote. If the stored save is something else, another tab
- * has saved since: this one must not write over it.
+ * background used to keep auto-saving its old farm over the new one, so the
+ * farm kept going back to where that tab was. Each tab remembers the save
+ * text it last read or wrote (mine); if the stored save is something else,
+ * another tab has saved since.
  */
 export function savedElsewhere(stored, mine) {
   return stored != null && mine != null && stored !== mine;
 }
 
-/**
- * Save unless another tab has saved since this one's last read or write
- * (mine). Returns { ok, text, elsewhere }: text is what's in storage now, for
- * the next call's mine.
- */
-export function saveIfMine(s, now, mine, storage = globalThis.localStorage, key = SAVE_KEY) {
+function readStored(storage, key) {
   let stored = null;
   try { stored = storage?.getItem(key) ?? null; } catch { /* blocked */ }
-  if (savedElsewhere(stored, mine)) return { ok: false, text: mine, elsewhere: true };
+  let farm = null;
+  try { farm = stored ? deserialize(stored) : null; } catch { /* unreadable */ }
+  return { stored, farm };
+}
+
+/**
+ * Save this tab's farm without losing anything another tab saved since
+ * (mine: the text this tab last read or wrote). A tab in the background
+ * leaves the other tab's save alone (it catches up when it's back, see
+ * catchUp); the tab being played keeps its own farm and the other's
+ * progress, whichever is further along. Returns { state, ok, text }: state
+ * is the farm to play on, text the save as it now stands (the next mine).
+ */
+export function saveFarm(s, now, mine, { hidden = false } = {}, storage = globalThis.localStorage, key = SAVE_KEY) {
+  const { stored, farm } = readStored(storage, key);
+  let state = s;
+  if (savedElsewhere(stored, mine)) {
+    if (hidden) return { state, ok: false, text: mine };
+    state = keepProgress(s, farm);
+  }
   let text;
   try {
-    text = serialize(s, now);
+    text = serialize(state, now);
     storage?.setItem(key, text);
   } catch {
-    return { ok: false, text: mine, elsewhere: false }; // storage full or blocked: keep playing
+    return { state, ok: false, text: mine }; // storage full or blocked: keep playing
   }
-  return { ok: true, text, elsewhere: false };
+  return { state, ok: true, text };
+}
+
+/**
+ * Coming back to a tab: if another tab saved the farm meanwhile, carry on
+ * from that farm, keeping any progress that's further along here. Returns
+ * { state, text }.
+ */
+export function catchUp(s, mine, storage = globalThis.localStorage, key = SAVE_KEY) {
+  const { stored, farm } = readStored(storage, key);
+  if (!savedElsewhere(stored, mine) || !farm) return { state: s, text: mine };
+  // This farmer's settings (sound, the Big Table, the Candy Factory) stay as this tab set them.
+  const base = {
+    ...farm, sound: s.sound, events: [],
+    strikes: { ...farm.strikes, on: s.strikes?.on ?? farm.strikes?.on, byDefault: s.strikes?.byDefault ?? farm.strikes?.byDefault },
+    factory: { ...farm.factory, on: s.factory?.on ?? farm.factory?.on },
+  };
+  return { state: keepProgress(base, s), text: stored };
 }
 
 export function clear(storage = globalThis.localStorage, key = SAVE_KEY) {

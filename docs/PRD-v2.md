@@ -142,7 +142,7 @@ References are to PRD-v1 §11.
 
 | v1 # | Issue | v2 resolution |
 |---|---|---|
-| 1 | No persistence | Autosave to `localStorage` every few seconds and on `visibilitychange`/`beforeunload`. Versioned save format with a migration hook. A "New farm" option in a small settings menu, behind a confirm. |
+| 1 | No persistence | Autosave to `localStorage` every few seconds and on `visibilitychange`/`beforeunload`. Versioned save format with a migration hook. A "New farm" option in a small settings menu, behind a confirm. **Built**; in 0.104 progress never goes backwards: with the same farm open in two tabs, a tab in the background doesn't save over the other, the tab being played keeps whatever is further along in either save (mini game levels, disasters beaten, the Candy Collection, Plow, land), and a tab catches up when it's looked at again. |
 | 2 | Level switching fires helpers | Levels removed entirely (§7). Helpers are never removed. |
 | 3 | Undisclosed Revolution | Revolution removed (§6.3). |
 | 4 | Burglars mislabelled | Keep the name "Burglar"; the code and any help text describe them honestly as crop tramplers (§6.2). |

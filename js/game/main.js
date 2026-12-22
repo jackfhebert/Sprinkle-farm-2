@@ -77,7 +77,7 @@ const coffee = layoutFor(player.name) === 'coffee';
 G.useLayout(coffee ? 'coffee' : 'candy');
 setCropSkin(coffee ? 'coffee' : 'candy');
 const loaded = Save.load(localStorage, saveKey);
-/** The save text this tab last read or wrote (see Save.saveIfMine). */
+/** The save text this tab last read or wrote (see Save.saveFarm). */
 let mySave = null;
 try { mySave = localStorage.getItem(saveKey); } catch { /* blocked */ }
 /** A brand-new farm: helper strikes (the Big Table) are part of it from the start. */
@@ -224,15 +224,15 @@ setInterval(() => {
   }
 }, G.TICK_MS);
 
-// Saving. If this farm is open in another tab too, only one tab may save,
-// or the one left in the background writes its old farm over the new one.
-let elsewhere = false, saveWarned = false;
+// Saving. Progress never goes backwards: if this farm is open in another
+// tab too, the tab being played keeps whatever is further along in either,
+// and a tab in the background catches up when it's looked at again.
+let saveWarned = false;
 function persist() {
-  if (elsewhere) return false;
-  const r = Save.saveIfMine(game, Date.now(), mySave, localStorage, saveKey);
-  if (r.elsewhere) { openElsewhere(); return false; }
+  const r = Save.saveFarm(game, Date.now(), mySave, { hidden: document.hidden }, localStorage, saveKey);
   mySave = r.text;
-  if (!r.ok && !saveWarned) {
+  if (r.state !== game) adopt(r.state);
+  if (!r.ok && !document.hidden && !saveWarned) {
     saveWarned = true;
     $('saveTrouble').hidden = false;
   } else if (r.ok && saveWarned) {
@@ -241,19 +241,18 @@ function persist() {
   }
   return r.ok;
 }
-/** Another tab saved this farm: stop saving here, and offer to play here instead. */
-function openElsewhere() {
-  elsewhere = true;
-  $('elsewhereName').textContent = player.name;
-  $('elsewhere').hidden = false;
+/** Play on from a farm brought in from another tab's save. */
+function adopt(next) {
+  game = next;
+  sound.setEnabled(game.sound);
+  renderHud();
 }
-window.addEventListener('storage', (e) => {
-  if (e.key === saveKey && Save.savedElsewhere(e.newValue, mySave)) openElsewhere();
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) return;
+  const r = Save.catchUp(game, mySave, localStorage, saveKey);
+  mySave = r.text;
+  if (r.state !== game) adopt(r.state);
 });
-// "Play here": load the newest save in this tab (the other one then stops).
-$('elsewhereHere').onclick = () => location.reload();
-// Claim the farm now, so a tab left open with it stops saving its old one.
-persist();
 setInterval(persist, AUTOSAVE_MS);
 document.addEventListener('visibilitychange', () => { if (document.hidden) persist(); });
 window.addEventListener('pagehide', persist);
