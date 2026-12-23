@@ -174,7 +174,7 @@ function hud() {
   const lives = Math.max(0, s.farmer.lives);
   $('hearts').innerHTML = `${'❤️'.repeat(lives)}<i>${'❤️'.repeat(R.START_LIVES - lives)}</i>`;
   $('score').textContent = s.score;
-  $('lvlName').textContent = s.level.name;
+  $('lvlName').textContent = `${s.levelIndex + 1}. ${s.level.name}`;
   const left = R.aliveSaucers(s).length;
   $('leftLine').textContent = left ? `${left} saucer${left === 1 ? '' : 's'} to go` : 'All popped!';
   $('power').hidden = !s.power;

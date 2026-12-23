@@ -274,7 +274,7 @@ function hud() {
   $('sugar').textContent = s.sugar;
   $('capStat').hidden = !s.level.most;
   if (s.level.most) $('towersLeft').textContent = R.towersLeft(s);
-  $('lvlName').textContent = s.level.name;
+  $('lvlName').textContent = `${s.levelIndex + 1}. ${s.level.name}`;
   $('waveLine').textContent = s.phase === 'wave' ? `Wave ${s.wave} of ${s.waves}` : s.wave < s.waves ? `Wave ${s.wave + 1} of ${s.waves} next` : `Wave ${s.wave} of ${s.waves}`;
   $('nextLine').textContent = s.phase === 'build' ? R.nextWave(s).map((g) => `${g.count} ${NAMES[g.kind]}`).join(' · ') : '';
   $('waveBtn').disabled = !R.canSendWave(s);

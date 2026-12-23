@@ -172,7 +172,7 @@ function hud() {
   $('cheerNum').textContent = Math.ceil(s.farmer.cheer);
   $('hullBar').style.width = `${(s.ship.hp / s.ship.max) * 100}%`;
   $('hullNum').textContent = Math.ceil(s.ship.hp);
-  $('lvlName').textContent = s.level.name;
+  $('lvlName').textContent = `${s.levelIndex + 1}. ${s.level.name}`;
   $('turnLine').textContent = `Turn ${s.turn} · Tide turns in ${s.holdLeft}`;
   const w = s.wind, a = Math.abs(w);
   $('windText').textContent = a < 0.05 ? 'No wind' : `${a < 0.5 ? 'Light' : a < 1 ? 'Breezy' : a < 2.2 ? 'Strong' : 'Wild'} wind`;
