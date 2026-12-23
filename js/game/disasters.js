@@ -298,7 +298,31 @@ export function startDisaster(s, kind, now, rng = Math.random) {
     lemon = { ...(s.lemon ?? { played: 0, level: 0 }), offer: { island } };
     events.push({ type: 'lemon', island });
   }
-  return { ...s, tiles, events, disasters, disaster, cannons, invaders, ants, rescue, dash, gum, choc, crawl, bounce, blocks, cross, soda, maze, pipes, dragon, tower, whack, song, lull, toast, snack, glide, cloud, pinball, balloon, lander, jar, donut, rally, lemon };
+  // The Syrup Spill: Syrup Shove (shove-lab.html).
+  let shove = s.shove;
+  if (kind === 'syrup') {
+    shove = { ...(s.shove ?? { played: 0, level: 0 }), offer: { island } };
+    events.push({ type: 'shove', island });
+  }
+  // The Whipped Cream Wave: Cream Surf (surf-lab.html).
+  let surf = s.surf;
+  if (kind === 'cream') {
+    surf = { ...(s.surf ?? { played: 0, level: 0 }), offer: { island } };
+    events.push({ type: 'surf', island });
+  }
+  // The Cotton Candy Fog: Lighthouse Steer (fog-lab.html).
+  let fog = s.fog;
+  if (kind === 'fog') {
+    fog = { ...(s.fog ?? { played: 0, level: 0 }), offer: { island } };
+    events.push({ type: 'fog', island });
+  }
+  // The Gummy Bees: Hive Herd (hive-lab.html).
+  let hive = s.hive;
+  if (kind === 'bees') {
+    hive = { ...(s.hive ?? { played: 0, level: 0 }), offer: { island } };
+    events.push({ type: 'hive', island });
+  }
+  return { ...s, tiles, events, disasters, disaster, cannons, invaders, ants, rescue, dash, gum, choc, crawl, bounce, blocks, cross, soda, maze, pipes, dragon, tower, whack, song, lull, toast, snack, glide, cloud, pinball, balloon, lander, jar, donut, rally, lemon, shove, surf, fog, hive };
 }
 
 /**
@@ -400,6 +424,40 @@ export function shooLemonade(s) {
   const d = s.disaster;
   if (d?.kind !== 'lemonade') return s;
   return { ...s, tiles: clearMess(s.tiles, messesOn(s.tiles, d.island, 'lemonade')), disaster: null };
+}
+
+/**
+ * Yes, plug it: the Syrup Spill stops and its syrup is mopped up (no banner, no bonus here: Syrup Shove pays its own).
+ */
+export function shooSyrup(s) {
+  const d = s.disaster;
+  if (d?.kind !== 'syrup') return s;
+  return { ...s, tiles: clearMess(s.tiles, messesOn(s.tiles, d.island, 'syrup')), disaster: null };
+}
+
+/**
+ * Yes, surf it: the Whipped Cream Wave stops and its cream piles are scooped up (no banner, no bonus here: Cream Surf pays its own).
+ */
+export function shooCream(s) {
+  const d = s.disaster;
+  if (d?.kind !== 'cream') return s;
+  return { ...s, tiles: clearMess(s.tiles, messesOn(s.tiles, d.island, 'cream')), disaster: null };
+}
+
+/**
+ * Yes, steer through it: the Cotton Candy Fog lifts (no banner, no bonus here: Lighthouse Steer pays its own).
+ */
+export function shooFog(s) {
+  const d = s.disaster;
+  if (d?.kind !== 'fog') return s;
+  return { ...s, tiles: clearMess(s.tiles, messesOn(s.tiles, d.island, 'fog')), disaster: null };
+}
+
+/**
+ * Yes, herd them: the Gummy Bees buzz off home (no banner, no bonus here: Hive Herd pays its own), dropping the crops they were carrying.
+ */
+export function shooBees(s, now) {
+  return shooSwarm(s, now, 'bees');
 }
 
 /**
@@ -666,6 +724,10 @@ function endDisaster(s, beaten, extra = {}) {
     balloon: d.kind === 'balloons' && s.balloon?.offer ? { ...s.balloon, offer: null } : s.balloon,
     lander: d.kind === 'stars' && s.lander?.offer ? { ...s.lander, offer: null } : s.lander,
     lemon: d.kind === 'lemonade' && s.lemon?.offer ? { ...s.lemon, offer: null } : s.lemon,
+    shove: d.kind === 'syrup' && s.shove?.offer ? { ...s.shove, offer: null } : s.shove,
+    surf: d.kind === 'cream' && s.surf?.offer ? { ...s.surf, offer: null } : s.surf,
+    fog: d.kind === 'fog' && s.fog?.offer ? { ...s.fog, offer: null } : s.fog,
+    hive: d.kind === 'bees' && s.hive?.offer ? { ...s.hive, offer: null } : s.hive,
     rally: d.kind === 'cupcakes' && s.rally?.offer ? { ...s.rally, offer: null } : s.rally,
     donut: d.kind === 'donuts' && s.donut?.offer ? { ...s.donut, offer: null } : s.donut,
     jar: d.kind === 'jelly' && s.jar?.offer ? { ...s.jar, offer: null } : s.jar,

@@ -28,6 +28,11 @@ import { drawBalloon, BALLOON_COLORS } from '../balloonlab/scene.js';
 import { drawLander, drawStar } from '../landerlab/scene.js';
 import { drawBlob, drawBean } from '../jarlab/scene.js';
 import { drawMonster, drawCup, colourOf } from '../lemonlab/scene.js';
+import { drawChef, drawCrate, drawPuddle } from '../shovelab/scene.js';
+import { CANDY } from '../art/palette.js';
+import { drawSurfer, drawCherry } from '../surflab/scene.js';
+import { drawBoat, drawLighthouse } from '../foglab/scene.js';
+import { drawBee, drawFlower, drawHive } from '../hivelab/scene.js';
 import { drawCupcake, drawBear as drawRallyBear, drawTray, TRAYS } from '../rallylab/scene.js';
 import { drawDonut, drawTower, ICINGS } from '../donutlab/scene.js';
 import { drawGlider, drawTwister, drawCrop as drawGlideCrop } from '../glidelab/scene.js';
@@ -212,7 +217,7 @@ factoryPanel.refresh();
 let readyCount = 0;
 let tickN = 0;
 setInterval(() => {
-  if (document.hidden || roundupOpen || strikeOpen || lightsOpen || cannonsOpen || invadersOpen || antsOpen || rescueOpen || dashOpen || gumOpen || chocOpen || crawlOpen || bounceOpen || blocksOpen || crossOpen || sodaOpen || mazeOpen || pipesOpen || dragonOpen || towerOpen || whackOpen || songOpen || matchOpen || lullOpen || toastOpen || snackOpen || glideOpen || cloudOpen || pinballOpen || balloonOpen || landerOpen || jarOpen || donutOpen || rallyOpen || lemonOpen) return; // the farm waits while a bonus game is open over it
+  if (document.hidden || roundupOpen || strikeOpen || lightsOpen || cannonsOpen || invadersOpen || antsOpen || rescueOpen || dashOpen || gumOpen || chocOpen || crawlOpen || bounceOpen || blocksOpen || crossOpen || sodaOpen || mazeOpen || pipesOpen || dragonOpen || towerOpen || whackOpen || songOpen || matchOpen || lullOpen || toastOpen || snackOpen || glideOpen || cloudOpen || pinballOpen || balloonOpen || landerOpen || jarOpen || donutOpen || rallyOpen || lemonOpen || shoveOpen || surfOpen || fogOpen || hiveOpen) return; // the farm waits while a bonus game is open over it
   set(G.tick(game, Date.now()));
   factoryPanel.ticked();
   // A tiny twinkle when crops become ready (rate-limited in the sound module).
@@ -446,6 +451,54 @@ function handleEvent(e) {
         sound.play('fanfare');
       } else {
         showBanner('The cupcakes rolled away on their own', 'Nothing lost. Try again next time!');
+      }
+      break;
+    case 'shove':
+      showShoveOffer(e.island);
+      break;
+    case 'shoveReward':
+      if (e.won) {
+        showBanner(e.stars === 3 ? 'Spotless!' : 'The syrup is plugged!', `${'★'.repeat(e.stars)} · +${fmt(e.gold)} gold`);
+        burstConfetti(ui.confetti, W, H, now, reduced ? 40 : 120);
+        sound.play('fanfare');
+      } else {
+        showBanner('The syrup dried up on its own', 'Nothing lost. Try again next time!');
+      }
+      break;
+    case 'surf':
+      showSurfOffer(e.island);
+      break;
+    case 'surfReward':
+      if (e.won) {
+        showBanner(e.stars === 3 ? 'Cherry champion!' : 'What a ride!', `${'★'.repeat(e.stars)} · +${fmt(e.gold)} gold`);
+        burstConfetti(ui.confetti, W, H, now, reduced ? 40 : 120);
+        sound.play('fanfare');
+      } else {
+        showBanner('The cream melted away on its own', 'Nothing lost. Try again next time!');
+      }
+      break;
+    case 'fog':
+      showFogOffer(e.island);
+      break;
+    case 'fogReward':
+      if (e.won) {
+        showBanner(e.stars === 3 ? 'Not a single bonk!' : 'Safe at the dock!', `${'★'.repeat(e.stars)} · +${fmt(e.gold)} gold`);
+        burstConfetti(ui.confetti, W, H, now, reduced ? 40 : 120);
+        sound.play('fanfare');
+      } else {
+        showBanner('The fog blew away on its own', 'Nothing lost. Try again next time!');
+      }
+      break;
+    case 'hive':
+      showHiveOffer(e.island);
+      break;
+    case 'hiveReward':
+      if (e.won) {
+        showBanner(e.stars === 3 ? 'Buzzing brilliant!' : 'All the bees are home!', `${'★'.repeat(e.stars)} · +${fmt(e.gold)} gold`);
+        burstConfetti(ui.confetti, W, H, now, reduced ? 40 : 120);
+        sound.play('fanfare');
+      } else {
+        showBanner('The bees buzzed off on their own', 'Nothing lost. Try again next time!');
       }
       break;
     case 'lemon':
@@ -798,6 +851,10 @@ function handleEvent(e) {
       if (e.kind === 'stars') hideLanderOffer();
       if (e.kind === 'jelly') hideJarOffer();
       if (e.kind === 'lemonade') hideLemonOffer();
+      if (e.kind === 'syrup') hideShoveOffer();
+      if (e.kind === 'cream') hideSurfOffer();
+      if (e.kind === 'fog') hideFogOffer();
+      if (e.kind === 'bees') hideHiveOffer();
       if (e.kind === 'cupcakes') hideRallyOffer();
       if (e.kind === 'donuts') hideDonutOffer();
       if (e.kind === 'tornado') hideGlideOffer();
@@ -2266,6 +2323,226 @@ function answerLemon(yes) {
 $('lemonYes').onclick = () => answerLemon(true);
 $('lemonNo').onclick = () => answerLemon(false);
 
+// ---- Syrup Shove -----------------------------------------------------------------------------------------
+// When the Syrup Spill comes, a card offers Syrup Shove (in a frame over the
+// farm, which waits). "Not now" leaves the disaster as usual; the card goes
+// when the Syrup Spill does.
+
+let shoveOpen = false;
+let shoveTimer = 0;
+
+function showShoveOffer(island) {
+  const name = ISLANDS[island]?.shape.name ?? 'your';
+  $('shoveSub').textContent = `Syrup is spilling on ${name} island! Plug the sticky puddles with candy crates?`;
+  $('shoveOffer').hidden = false;
+  $('shoveOffer').dataset.island = name;
+  const art = $('shoveArt').getContext('2d');
+  if (art) {
+    art.clearRect(0, 0, 168, 120);
+    drawPuddle(art, 116, 92, 56, 0);
+    drawCrate(art, 66, 86, 46, CANDY.strawberry);
+    drawChef(art, 28, 84, 50, 'right', 0, true);
+  }
+  let nudges = 0;
+  clearInterval(shoveTimer);
+  shoveTimer = setInterval(() => {
+    const card = $('shoveOffer');
+    if (card.hidden) return clearInterval(shoveTimer);
+    card.classList.remove('nudge');
+    void card.offsetWidth;
+    card.classList.add('nudge');
+    if (nudges++ < NUDGE_YIPS) sound.play('tick');
+  }, NUDGE_MS);
+}
+
+function hideShoveOffer() {
+  clearInterval(shoveTimer);
+  $('shoveOffer').hidden = true;
+}
+
+function answerShove(yes) {
+  const card = $('shoveOffer');
+  if (card.hidden) return;
+  hideShoveOffer();
+  if (!yes || !game.shove?.offer) return set(G.declineShove(game));
+  set(G.acceptShove(game, Date.now()));
+  persist();
+  shoveOpen = true;
+  rFrame.title = 'Syrup Shove';
+  rFrame.style.background = '#ffe6a8';
+  rFrame.src = `shove-lab.html?embed=1&level=${G.shoveLevel(game)}&island=${encodeURIComponent(card.dataset.island)}`;
+  gameOpened('shove');
+  rFrame.hidden = false;
+  rFrame.focus();
+}
+$('shoveYes').onclick = () => answerShove(true);
+$('shoveNo').onclick = () => answerShove(false);
+
+// ---- Cream Surf ------------------------------------------------------------------------------------------
+// When the Whipped Cream Wave comes, a card offers Cream Surf (in a frame over the
+// farm, which waits). "Not now" leaves the disaster as usual; the card goes
+// when the Whipped Cream Wave does.
+
+let surfOpen = false;
+let surfTimer = 0;
+
+function showSurfOffer(island) {
+  const name = ISLANDS[island]?.shape.name ?? 'your';
+  $('surfSub').textContent = `Whipped cream is rolling over ${name} island! Grab a wafer board and surf it?`;
+  $('surfOffer').hidden = false;
+  $('surfOffer').dataset.island = name;
+  const art = $('surfArt').getContext('2d');
+  if (art) {
+    art.clearRect(0, 0, 168, 120);
+    drawCherry(art, 130, 34, 11, 0);
+    drawCherry(art, 152, 52, 9, 0);
+    drawSurfer(art, 76, 92, 30, -0.25, 0, 0, true);
+  }
+  let nudges = 0;
+  clearInterval(surfTimer);
+  surfTimer = setInterval(() => {
+    const card = $('surfOffer');
+    if (card.hidden) return clearInterval(surfTimer);
+    card.classList.remove('nudge');
+    void card.offsetWidth;
+    card.classList.add('nudge');
+    if (nudges++ < NUDGE_YIPS) sound.play('tick');
+  }, NUDGE_MS);
+}
+
+function hideSurfOffer() {
+  clearInterval(surfTimer);
+  $('surfOffer').hidden = true;
+}
+
+function answerSurf(yes) {
+  const card = $('surfOffer');
+  if (card.hidden) return;
+  hideSurfOffer();
+  if (!yes || !game.surf?.offer) return set(G.declineSurf(game));
+  set(G.acceptSurf(game, Date.now()));
+  persist();
+  surfOpen = true;
+  rFrame.title = 'Cream Surf';
+  rFrame.style.background = '#9fd6ff';
+  rFrame.src = `surf-lab.html?embed=1&level=${G.surfLevel(game)}&island=${encodeURIComponent(card.dataset.island)}`;
+  gameOpened('surf');
+  rFrame.hidden = false;
+  rFrame.focus();
+}
+$('surfYes').onclick = () => answerSurf(true);
+$('surfNo').onclick = () => answerSurf(false);
+
+// ---- Lighthouse Steer ------------------------------------------------------------------------------------
+// When the Cotton Candy Fog comes, a card offers Lighthouse Steer (in a frame over the
+// farm, which waits). "Not now" leaves the disaster as usual; the card goes
+// when the Cotton Candy Fog does.
+
+let fogOpen = false;
+let fogTimer = 0;
+
+function showFogOffer(island) {
+  const name = ISLANDS[island]?.shape.name ?? 'your';
+  $('fogSub').textContent = `Cotton candy fog is rolling over ${name} island! Steer the little boat home through it?`;
+  $('fogOffer').hidden = false;
+  $('fogOffer').dataset.island = name;
+  const art = $('fogArt').getContext('2d');
+  if (art) {
+    art.clearRect(0, 0, 168, 120);
+    drawLighthouse(art, 126, 86, 26, true, 0);
+    drawBoat(art, 54, 80, 22, -0.4, 0);
+  }
+  let nudges = 0;
+  clearInterval(fogTimer);
+  fogTimer = setInterval(() => {
+    const card = $('fogOffer');
+    if (card.hidden) return clearInterval(fogTimer);
+    card.classList.remove('nudge');
+    void card.offsetWidth;
+    card.classList.add('nudge');
+    if (nudges++ < NUDGE_YIPS) sound.play('tick');
+  }, NUDGE_MS);
+}
+
+function hideFogOffer() {
+  clearInterval(fogTimer);
+  $('fogOffer').hidden = true;
+}
+
+function answerFog(yes) {
+  const card = $('fogOffer');
+  if (card.hidden) return;
+  hideFogOffer();
+  if (!yes || !game.fog?.offer) return set(G.declineFog(game));
+  set(G.acceptFog(game, Date.now()));
+  persist();
+  fogOpen = true;
+  rFrame.title = 'Lighthouse Steer';
+  rFrame.style.background = '#7cc6ff';
+  rFrame.src = `fog-lab.html?embed=1&level=${G.fogLevel(game)}&island=${encodeURIComponent(card.dataset.island)}`;
+  gameOpened('fog');
+  rFrame.hidden = false;
+  rFrame.focus();
+}
+$('fogYes').onclick = () => answerFog(true);
+$('fogNo').onclick = () => answerFog(false);
+
+// ---- Hive Herd -------------------------------------------------------------------------------------------
+// When the Gummy Bees comes, a card offers Hive Herd (in a frame over the
+// farm, which waits). "Not now" leaves the disaster as usual; the card goes
+// when the Gummy Bees does.
+
+let hiveOpen = false;
+let hiveTimer = 0;
+
+function showHiveOffer(island) {
+  const name = ISLANDS[island]?.shape.name ?? 'your';
+  $('hiveSub').textContent = `Gummy bees are buzzing round ${name} island! Lead them home to their hive with a flower?`;
+  $('hiveOffer').hidden = false;
+  $('hiveOffer').dataset.island = name;
+  const art = $('hiveArt').getContext('2d');
+  if (art) {
+    art.clearRect(0, 0, 168, 120);
+    drawHive(art, 128, 74, 34, 'pink', 0, 0);
+    drawFlower(art, 52, 60, 18, 0);
+    drawBee(art, 30, 96, 11, 0, 'pink', 0);
+    drawBee(art, 80, 100, 11, 0, 'pink', 1);
+  }
+  let nudges = 0;
+  clearInterval(hiveTimer);
+  hiveTimer = setInterval(() => {
+    const card = $('hiveOffer');
+    if (card.hidden) return clearInterval(hiveTimer);
+    card.classList.remove('nudge');
+    void card.offsetWidth;
+    card.classList.add('nudge');
+    if (nudges++ < NUDGE_YIPS) sound.play('tick');
+  }, NUDGE_MS);
+}
+
+function hideHiveOffer() {
+  clearInterval(hiveTimer);
+  $('hiveOffer').hidden = true;
+}
+
+function answerHive(yes) {
+  const card = $('hiveOffer');
+  if (card.hidden) return;
+  hideHiveOffer();
+  if (!yes || !game.hive?.offer) return set(G.declineHive(game));
+  set(G.acceptHive(game, Date.now()));
+  persist();
+  hiveOpen = true;
+  rFrame.title = 'Hive Herd';
+  rFrame.style.background = '#8fd46a';
+  rFrame.src = `hive-lab.html?embed=1&level=${G.hiveLevel(game)}&island=${encodeURIComponent(card.dataset.island)}`;
+  gameOpened('hive');
+  rFrame.hidden = false;
+  rFrame.focus();
+}
+$('hiveYes').onclick = () => answerHive(true);
+$('hiveNo').onclick = () => answerHive(false);
+
 // ---- Gust Glider --------------------------------------------------------------------------------
 // When the Cotton Candy Tornado whirls in, a card offers to fly up and
 // catch the crops (Gust Glider, in a frame over the farm, which waits).
@@ -2676,7 +2953,7 @@ let strikeOpen = false;
 
 function showStrike() {
   const n = G.striking(game).length;
-  if (!$('roundupOffer').hidden || !$('lightsOffer').hidden || !$('cannonsOffer').hidden || !$('invadersOffer').hidden || !$('antsOffer').hidden || !$('rescueOffer').hidden || !$('dashOffer').hidden || !$('gumOffer').hidden || !$('chocOffer').hidden || !$('crawlOffer').hidden || !$('bounceOffer').hidden || !$('blocksOffer').hidden || !$('crossOffer').hidden || !$('sodaOffer').hidden || !$('mazeOffer').hidden || !$('pipesOffer').hidden || !$('dragonOffer').hidden || !$('towerOffer').hidden || !$('whackOffer').hidden || !$('songOffer').hidden || !$('lullOffer').hidden || !$('toastOffer').hidden || !$('snackOffer').hidden || !$('glideOffer').hidden || !$('cloudOffer').hidden || !$('pinballOffer').hidden || !$('balloonOffer').hidden || !$('landerOffer').hidden || !$('jarOffer').hidden || !$('donutOffer').hidden || !$('rallyOffer').hidden || !$('lemonOffer').hidden || strikeOpen || roundupOpen || lightsOpen || cannonsOpen || invadersOpen || antsOpen || rescueOpen || dashOpen || gumOpen || chocOpen || crawlOpen || bounceOpen || blocksOpen || crossOpen || sodaOpen || mazeOpen || pipesOpen || dragonOpen || towerOpen || whackOpen || songOpen || matchOpen || lullOpen || toastOpen || snackOpen || glideOpen || cloudOpen || pinballOpen || balloonOpen || landerOpen || jarOpen || donutOpen || rallyOpen || lemonOpen) return; // the badge will do
+  if (!$('roundupOffer').hidden || !$('lightsOffer').hidden || !$('cannonsOffer').hidden || !$('invadersOffer').hidden || !$('antsOffer').hidden || !$('rescueOffer').hidden || !$('dashOffer').hidden || !$('gumOffer').hidden || !$('chocOffer').hidden || !$('crawlOffer').hidden || !$('bounceOffer').hidden || !$('blocksOffer').hidden || !$('crossOffer').hidden || !$('sodaOffer').hidden || !$('mazeOffer').hidden || !$('pipesOffer').hidden || !$('dragonOffer').hidden || !$('towerOffer').hidden || !$('whackOffer').hidden || !$('songOffer').hidden || !$('lullOffer').hidden || !$('toastOffer').hidden || !$('snackOffer').hidden || !$('glideOffer').hidden || !$('cloudOffer').hidden || !$('pinballOffer').hidden || !$('balloonOffer').hidden || !$('landerOffer').hidden || !$('jarOffer').hidden || !$('donutOffer').hidden || !$('rallyOffer').hidden || !$('lemonOffer').hidden || !$('shoveOffer').hidden || !$('surfOffer').hidden || !$('fogOffer').hidden || !$('hiveOffer').hidden || strikeOpen || roundupOpen || lightsOpen || cannonsOpen || invadersOpen || antsOpen || rescueOpen || dashOpen || gumOpen || chocOpen || crawlOpen || bounceOpen || blocksOpen || crossOpen || sodaOpen || mazeOpen || pipesOpen || dragonOpen || towerOpen || whackOpen || songOpen || matchOpen || lullOpen || toastOpen || snackOpen || glideOpen || cloudOpen || pinballOpen || balloonOpen || landerOpen || jarOpen || donutOpen || rallyOpen || lemonOpen || shoveOpen || surfOpen || fogOpen || hiveOpen) return; // the badge will do
   $('strikeSub').textContent = `${n} helpers stopped work. Come and make a deal at the Big Table?`;
   $('strikeOffer').hidden = false;
   const art = $('strikeArt').getContext('2d');
@@ -2690,7 +2967,7 @@ function showStrike() {
 function openTable() {
   $('strikeOffer').hidden = true;
   renderHud();
-  if (!G.striking(game).length || roundupOpen || strikeOpen || lightsOpen || cannonsOpen || invadersOpen || antsOpen || rescueOpen || dashOpen || gumOpen || chocOpen || crawlOpen || bounceOpen || blocksOpen || crossOpen || sodaOpen || mazeOpen || pipesOpen || dragonOpen || towerOpen || whackOpen || songOpen || matchOpen || lullOpen || toastOpen || snackOpen || glideOpen || cloudOpen || pinballOpen || balloonOpen || landerOpen || jarOpen || donutOpen || rallyOpen || lemonOpen) return;
+  if (!G.striking(game).length || roundupOpen || strikeOpen || lightsOpen || cannonsOpen || invadersOpen || antsOpen || rescueOpen || dashOpen || gumOpen || chocOpen || crawlOpen || bounceOpen || blocksOpen || crossOpen || sodaOpen || mazeOpen || pipesOpen || dragonOpen || towerOpen || whackOpen || songOpen || matchOpen || lullOpen || toastOpen || snackOpen || glideOpen || cloudOpen || pinballOpen || balloonOpen || landerOpen || jarOpen || donutOpen || rallyOpen || lemonOpen || shoveOpen || surfOpen || fogOpen || hiveOpen) return;
   persist();
   strikeOpen = true;
   rFrame.title = 'The Big Table';
@@ -2787,6 +3064,30 @@ window.addEventListener('message', (e) => {
     rallyOpen = false;
     closeFrame();
     set(G.finishRally(game, e.data));
+    return;
+  }
+  if (shoveOpen && e.data?.type === 'shove-done') {
+    shoveOpen = false;
+    closeFrame();
+    set(G.finishShove(game, e.data));
+    return;
+  }
+  if (surfOpen && e.data?.type === 'surf-done') {
+    surfOpen = false;
+    closeFrame();
+    set(G.finishSurf(game, e.data));
+    return;
+  }
+  if (fogOpen && e.data?.type === 'fog-done') {
+    fogOpen = false;
+    closeFrame();
+    set(G.finishFog(game, e.data));
+    return;
+  }
+  if (hiveOpen && e.data?.type === 'hive-done') {
+    hiveOpen = false;
+    closeFrame();
+    set(G.finishHive(game, e.data));
     return;
   }
   if (lemonOpen && e.data?.type === 'lemon-done') {

@@ -4,7 +4,7 @@
 // so they carry on growing while the game is closed. Version 1 saves from
 // before M5 load fine: the newer fields (collection, crop pick, sound,
 // brambles, golden crops) just take their defaults.
-import { newGame, makeHelper, TILE, ISLAND_OF, CROP_ORDER, GROW_MS, DISASTERS, PROP_IDS, MOFLIN_COLORS, MOFLIN_PER_COLOR, MOFLIN_ISLANDS, CANNONS_LEVELS, INVADERS_LEVELS, ANTS_LEVELS, RESCUE_LEVELS, DASH_LEVELS, GUM_LEVELS, CHOC_LEVELS, CRAWL_LEVELS, BOUNCE_LEVELS, BLOCKS_LEVELS, CROSS_LEVELS, SODA_LEVELS, MAZE_LEVELS, PIPES_LEVELS, DRAGON_LEVELS, TOWER_LEVELS, WHACK_LEVELS, SONG_LEVELS, LULL_LEVELS, TOAST_LEVELS, SNACK_LEVELS, GLIDE_LEVELS, CLOUD_LEVELS, PINBALL_LEVELS, MATCH_LEVELS, BALLOON_LEVELS, LANDER_LEVELS, JAR_LEVELS, DONUT_LEVELS, RALLY_LEVELS, LEMON_LEVELS, key } from './rules.js';
+import { newGame, makeHelper, TILE, ISLAND_OF, CROP_ORDER, GROW_MS, DISASTERS, PROP_IDS, MOFLIN_COLORS, MOFLIN_PER_COLOR, MOFLIN_ISLANDS, CANNONS_LEVELS, INVADERS_LEVELS, ANTS_LEVELS, RESCUE_LEVELS, DASH_LEVELS, GUM_LEVELS, CHOC_LEVELS, CRAWL_LEVELS, BOUNCE_LEVELS, BLOCKS_LEVELS, CROSS_LEVELS, SODA_LEVELS, MAZE_LEVELS, PIPES_LEVELS, DRAGON_LEVELS, TOWER_LEVELS, WHACK_LEVELS, SONG_LEVELS, LULL_LEVELS, TOAST_LEVELS, SNACK_LEVELS, GLIDE_LEVELS, CLOUD_LEVELS, PINBALL_LEVELS, MATCH_LEVELS, BALLOON_LEVELS, LANDER_LEVELS, JAR_LEVELS, DONUT_LEVELS, RALLY_LEVELS, LEMON_LEVELS, SHOVE_LEVELS, SURF_LEVELS, FOG_LEVELS, HIVE_LEVELS, key } from './rules.js';
 import { ISLANDS, LAYOUT, newFarm, grow } from '../farmgrowth.js';
 import { readFactory } from './factory.js';
 
@@ -69,6 +69,10 @@ export function serialize(s, now) {
     balloon: s.balloon?.played || s.balloon?.level ? { played: s.balloon.played, level: s.balloon.level } : undefined,
     lander: s.lander?.played || s.lander?.level ? { played: s.lander.played, level: s.lander.level } : undefined,
     lemon: s.lemon?.played || s.lemon?.level ? { played: s.lemon.played, level: s.lemon.level } : undefined,
+    shove: s.shove?.played || s.shove?.level ? { played: s.shove.played, level: s.shove.level } : undefined,
+    surf: s.surf?.played || s.surf?.level ? { played: s.surf.played, level: s.surf.level } : undefined,
+    fog: s.fog?.played || s.fog?.level ? { played: s.fog.played, level: s.fog.level } : undefined,
+    hive: s.hive?.played || s.hive?.level ? { played: s.hive.played, level: s.hive.level } : undefined,
     rally: s.rally?.played || s.rally?.level ? { played: s.rally.played, level: s.rally.level } : undefined,
     donut: s.donut?.played || s.donut?.level ? { played: s.donut.played, level: s.donut.level } : undefined,
     jar: s.jar?.played || s.jar?.level ? { played: s.jar.played, level: s.jar.level } : undefined,
@@ -190,7 +194,7 @@ export function deserialize(text) {
       level: Math.min(CRAWL_LEVELS - 1, Math.floor(num(data.crawl.level, 0, 0))),
     };
   }
-  for (const [k, n] of [['bounce', BOUNCE_LEVELS], ['blocks', BLOCKS_LEVELS], ['cross', CROSS_LEVELS], ['soda', SODA_LEVELS], ['maze', MAZE_LEVELS], ['pipes', PIPES_LEVELS], ['dragon', DRAGON_LEVELS], ['tower', TOWER_LEVELS], ['whack', WHACK_LEVELS], ['song', SONG_LEVELS], ['lull', LULL_LEVELS], ['toast', TOAST_LEVELS], ['snack', SNACK_LEVELS], ['glide', GLIDE_LEVELS], ['cloud', CLOUD_LEVELS], ['pinball', PINBALL_LEVELS], ['match', MATCH_LEVELS], ['balloon', BALLOON_LEVELS], ['lander', LANDER_LEVELS], ['jar', JAR_LEVELS], ['donut', DONUT_LEVELS], ['rally', RALLY_LEVELS], ['lemon', LEMON_LEVELS]]) {
+  for (const [k, n] of [['bounce', BOUNCE_LEVELS], ['blocks', BLOCKS_LEVELS], ['cross', CROSS_LEVELS], ['soda', SODA_LEVELS], ['maze', MAZE_LEVELS], ['pipes', PIPES_LEVELS], ['dragon', DRAGON_LEVELS], ['tower', TOWER_LEVELS], ['whack', WHACK_LEVELS], ['song', SONG_LEVELS], ['lull', LULL_LEVELS], ['toast', TOAST_LEVELS], ['snack', SNACK_LEVELS], ['glide', GLIDE_LEVELS], ['cloud', CLOUD_LEVELS], ['pinball', PINBALL_LEVELS], ['match', MATCH_LEVELS], ['balloon', BALLOON_LEVELS], ['lander', LANDER_LEVELS], ['jar', JAR_LEVELS], ['donut', DONUT_LEVELS], ['rally', RALLY_LEVELS], ['lemon', LEMON_LEVELS], ['shove', SHOVE_LEVELS], ['surf', SURF_LEVELS], ['fog', FOG_LEVELS], ['hive', HIVE_LEVELS]]) {
     if (data[k] && typeof data[k] === 'object') {
       s[k] = { ...s[k], played: Math.floor(num(data[k].played, 0, 0)), level: Math.min(n - 1, Math.floor(num(data[k].level, 0, 0))) };
     }
@@ -346,7 +350,7 @@ export function save(s, now, storage = globalThis.localStorage, key = SAVE_KEY) 
 /** Mini games whose progress is { played, level }: both only ever go up. */
 export const MINI_GAMES = Object.freeze(['cannons', 'invaders', 'ants', 'dash', 'gum', 'choc', 'crawl', 'bounce', 'blocks', 'cross', 'soda',
   'maze', 'pipes', 'dragon', 'tower', 'whack', 'song', 'lull', 'toast', 'snack', 'glide', 'cloud', 'pinball', 'match', 'balloon',
-  'lander', 'lemon', 'rally', 'donut', 'jar', 'rescue']);
+  'lander', 'lemon', 'rally', 'donut', 'jar', 'rescue', 'shove', 'surf', 'fog', 'hive']);
 
 const most = (a, b) => Math.max(Number(a) || 0, Number(b) || 0);
 const mostOf = (a = {}, b = {}) => {

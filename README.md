@@ -753,6 +753,45 @@ Live at **https://jackfhebert.github.io/Sprinkle-farm-2/**, published from
   a night stand, an upside-down stand, a giant monster and a Monster Party.
   On the farm, the Lemonade Leak asks "Open a stand!"; yes mops up the
   leak, and a win pays 15 harvests per star.
+- **Syrup Shove** (`shove-lab.html`): a prototype crate-pushing puzzle.
+  A pancake chef walks a kitchen floor (arrow keys, a swipe, or a tap
+  beside the chef). Syrup puddles are too sticky to walk through; push a
+  candy crate into one and it sinks in and plugs it, and the spot is floor
+  again. Plug every puddle. Undo and Start over always work, and stars count
+  steps against the fewest possible. Later levels add butter (crates slide
+  across it), one-way toffee arrows, spare crates, and strong arms (push a
+  whole row of crates). On the farm, the Syrup Spill asks "Plug it!".
+- **Cream Surf** (`surf-lab.html`): a prototype wave-surfing game. A gummy
+  bear rides a wafer board over a rolling whipped-cream wave: hold to press
+  down and speed down the hills, let go to fly off the tops and grab the
+  cherries. You never stop or fall, so every ride reaches the cone at the
+  end; stars count cherries (hung along a good ride, so all can be
+  reached). Later levels: choppy cream, big swells, bubbles that boing you
+  up, wind both ways, low gravity, jelly cream that bounces, sunset and
+  night. On the farm, the Whipped Cream Wave asks "Surf it!".
+- **Lighthouse Steer** (`fog-lab.html`): a prototype foggy boat-steering
+  game. Hold or drag on the sea (or arrow keys) to sail a little boat to the
+  dock through pink cotton candy fog. The lantern clears the fog around the
+  boat, the dock's light blinks through it (an arrow at the edge points to
+  it), and lighthouses light up as you pass and clear the fog around them
+  for good. Rock candy rocks just bonk the boat back; stars count bonks.
+  Each level's sea is the same every try. Later levels: thick fog, a small
+  lantern, currents, whirlpools, drifting marshmallow icebergs, night, fog
+  that rolls back in, and a floating dock. On the farm, the Cotton Candy
+  Fog asks "Set sail!".
+- **Hive Herd** (`hive-lab.html`): a prototype bee-herding game. Move a
+  big flower (drag, the mouse, or arrow keys) and the gummy bees near it
+  follow; lead them into their hive. Bees go round hedges by following the
+  flower's trail, and head in by themselves once near their own hive.
+  Stars count time against a par. Later levels: wild flowers that tempt
+  bees away, wind, coloured bees for coloured hives, sleepy bees (get close
+  to wake them), shy bees, sticky honey, night and a hedge maze. On a tall
+  phone the meadow lies on its side. On the farm, the Gummy Bees ask "Herd
+  them!".
+
+  These four share one page shell (`js/minilab/shell.js`: levels, stars,
+  sound, pause, and the hand-back to the farm); each brings its rules,
+  drawing and controls. A win pays 15 harvests per star.
 - **The Big Table** (`strike-lab.html`): helper strikes, as a haggle,
   Monkey Island style. Pick what to say from a short list of lines (never
   more than 4; some open a smaller list, and you can tap a helper to talk to
@@ -930,6 +969,10 @@ jar-lab.html         Jelly Jar (a falling-capsule puzzle; the farm opens it too)
 donut-lab.html       Donut Defense (a missile-defence game; the farm opens it too)
 rally-lab.html       Cupcake Rally (a bat-and-ball game; the farm opens it too)
 lemon-lab.html       Monster Lemonade (a colour-mixing game; the farm opens it too)
+shove-lab.html       Syrup Shove (a crate-pushing puzzle; the farm opens it too)
+surf-lab.html        Cream Surf (a wave-surfing game; the farm opens it too)
+fog-lab.html         Lighthouse Steer (a foggy boat-steering game; the farm opens it too)
+hive-lab.html        Hive Herd (a bee-herding game; the farm opens it too)
 js/version.js        APP_VERSION, shown on screen
 js/analytics.js      counting plays with GoatCounter (no cookies, no names or
                      saves: page views, devices, bonus games started/won)

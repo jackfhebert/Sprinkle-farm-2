@@ -19,7 +19,7 @@
 // in so tests can control time and chance. Things the UI should react to
 // (sounds, effects) are queued in `state.events`.
 import { ISLANDS, newFarm, grow, currentIsland, progressOf, setLayout, CLASSIC_ISLANDS } from '../farmgrowth.js';
-import { disasterTick, newDisasters, shooPirates, shooUfo, shooAnts, shooRobot, friendlyRobot, shooDino, shooBlob, shooFlood, shooCaterpillars, shooHail, shooQuake, shooSnail, shooVolcano, shooMice, shooBlizzard, shooSneezer, shooGumball, shooPinata, shooStorm, shooBunny, shooMeteor, shooMonster, shooTornado, shooWhale, shooPopcorn, shooBalloons, shooStars, shooJelly, shooDonuts, shooCupcakes, shooLemonade } from './disasters.js';
+import { disasterTick, newDisasters, shooPirates, shooUfo, shooAnts, shooRobot, friendlyRobot, shooDino, shooBlob, shooFlood, shooCaterpillars, shooHail, shooQuake, shooSnail, shooVolcano, shooMice, shooBlizzard, shooSneezer, shooGumball, shooPinata, shooStorm, shooBunny, shooMeteor, shooMonster, shooTornado, shooWhale, shooPopcorn, shooBalloons, shooStars, shooJelly, shooDonuts, shooCupcakes, shooLemonade, shooSyrup, shooCream, shooFog, shooBees } from './disasters.js';
 import { moflinNear, moveMoflins, MOFLIN_MULT } from './moflins.js';
 export * from './moflins.js';
 import { newFactory, offerHarvest, factoryTick } from './factory.js';
@@ -214,6 +214,10 @@ export function newGame() {
     lander: newLander(), // Star Lander (a lander game), offered by the Shooting Star Shower (see "Star Lander" below)
     jar: newJar(), // Jelly Jar (a falling-capsule puzzle), offered by the Grape Jelly Ooze (see "Jelly Jar" below)
     lemon: newLemon(), // Monster Lemonade (a colour-mixing game), offered by the Lemonade Leak (see "Monster Lemonade" below)
+    shove: newShove(), // Syrup Shove, offered by the Syrup Spill (see "Syrup Shove" below)
+    surf: newSurf(), // Cream Surf, offered by the Whipped Cream Wave (see "Cream Surf" below)
+    fog: newFog(), // Lighthouse Steer, offered by the Cotton Candy Fog (see "Lighthouse Steer" below)
+    hive: newHive(), // Hive Herd, offered by the Gummy Bees (see "Hive Herd" below)
     rally: newRally(), // Cupcake Rally (a bat-and-ball game), offered by the Cupcake Rain (see "Cupcake Rally" below)
     donut: newDonut(), // Donut Defense (a missile-defence game), offered by the Donut Drop (see "Donut Defense" below)
     match: newMatch(), // Lolly Match (a match-three game), the storm's other choice (see "Lolly Match" below)
@@ -2564,6 +2568,226 @@ export function finishLemon(s, result) {
     lemon: { ...d, offer: null, playing: null, played: (d.played ?? 0) + 1, level: next },
     disasters: { ...s.disasters, beaten },
     events: [...s.events, { type: 'lemonReward', gold, won, stars: won ? Math.max(1, Math.min(3, result?.stars || 1)) : 0 }],
+  };
+}
+
+// ---- Syrup Shove -----------------------------------------------------------------------------------------
+// When the Syrup Spill comes, a card offers Syrup Shove (shove-lab.html:
+// push candy crates into the syrup puddles to plug them, in a frame over the farm, which waits). Yes ends the
+// disaster; Not now leaves it as usual. A finish pays gold by stars
+// (steps), counts as beating the Syrup Spill, and opens the next
+// level; there's no losing, and leaving costs nothing.
+
+/** How many levels Syrup Shove has. */
+export const SHOVE_LEVELS = 15;
+/** Reward: this many harvests of your current crop per star (1 to 3 for a win). */
+export const SHOVE_PER_STAR = 15;
+
+export function newShove() {
+  return { played: 0, level: 0, offer: null };
+}
+
+/** The level this farm plays next: the first it hasn't finished yet (the last, once all are). */
+export const shoveLevel = (s) => Math.max(0, Math.min(SHOVE_LEVELS - 1, s.shove?.level ?? 0));
+
+export function acceptShove(s, now) {
+  const offer = s.shove?.offer;
+  if (!offer) return s;
+  const s2 = shooSyrup(s);
+  return { ...s2, shove: { ...(s2.shove ?? newShove()), offer: null, playing: { island: offer.island, at: now } } };
+}
+
+export function declineShove(s) {
+  if (!s.shove?.offer) return s;
+  return { ...s, shove: { ...s.shove, offer: null } };
+}
+
+/** Gold for a Syrup Shove finish: scales with the farm (your current crop and Plow). */
+export function shoveReward(s, { won = false, stars = 0 } = {}) {
+  if (!won) return 0;
+  const n = Math.max(1, Math.min(3, Math.floor(stars) || 1));
+  return Math.round(harvestValue(activeCrop(s), s.plowLevel) * SHOVE_PER_STAR * n);
+}
+
+/** Back from Syrup Shove. result: { won, stars, level }. */
+export function finishShove(s, result) {
+  const d = s.shove ?? newShove();
+  const won = result?.won === true;
+  const gold = shoveReward(s, result ?? {});
+  const level = shoveLevel(s);
+  const next = won && (result?.level ?? level) >= level ? Math.min(SHOVE_LEVELS - 1, level + 1) : level;
+  const beaten = won ? { ...s.disasters.beaten, syrup: (s.disasters.beaten.syrup || 0) + 1 } : s.disasters.beaten;
+  return {
+    ...s,
+    gold: s.gold + gold,
+    shove: { ...d, offer: null, playing: null, played: (d.played ?? 0) + 1, level: next },
+    disasters: { ...s.disasters, beaten },
+    events: [...s.events, { type: 'shoveReward', gold, won, stars: won ? Math.max(1, Math.min(3, result?.stars || 1)) : 0 }],
+  };
+}
+
+// ---- Cream Surf ------------------------------------------------------------------------------------------
+// When the Whipped Cream Wave comes, a card offers Cream Surf (surf-lab.html:
+// surf the cream wave and grab cherries, in a frame over the farm, which waits). Yes ends the
+// disaster; Not now leaves it as usual. A finish pays gold by stars
+// (cherries), counts as beating the Whipped Cream Wave, and opens the next
+// level; there's no losing, and leaving costs nothing.
+
+/** How many levels Cream Surf has. */
+export const SURF_LEVELS = 15;
+/** Reward: this many harvests of your current crop per star (1 to 3 for a win). */
+export const SURF_PER_STAR = 15;
+
+export function newSurf() {
+  return { played: 0, level: 0, offer: null };
+}
+
+/** The level this farm plays next: the first it hasn't finished yet (the last, once all are). */
+export const surfLevel = (s) => Math.max(0, Math.min(SURF_LEVELS - 1, s.surf?.level ?? 0));
+
+export function acceptSurf(s, now) {
+  const offer = s.surf?.offer;
+  if (!offer) return s;
+  const s2 = shooCream(s);
+  return { ...s2, surf: { ...(s2.surf ?? newSurf()), offer: null, playing: { island: offer.island, at: now } } };
+}
+
+export function declineSurf(s) {
+  if (!s.surf?.offer) return s;
+  return { ...s, surf: { ...s.surf, offer: null } };
+}
+
+/** Gold for a Cream Surf finish: scales with the farm (your current crop and Plow). */
+export function surfReward(s, { won = false, stars = 0 } = {}) {
+  if (!won) return 0;
+  const n = Math.max(1, Math.min(3, Math.floor(stars) || 1));
+  return Math.round(harvestValue(activeCrop(s), s.plowLevel) * SURF_PER_STAR * n);
+}
+
+/** Back from Cream Surf. result: { won, stars, level }. */
+export function finishSurf(s, result) {
+  const d = s.surf ?? newSurf();
+  const won = result?.won === true;
+  const gold = surfReward(s, result ?? {});
+  const level = surfLevel(s);
+  const next = won && (result?.level ?? level) >= level ? Math.min(SURF_LEVELS - 1, level + 1) : level;
+  const beaten = won ? { ...s.disasters.beaten, cream: (s.disasters.beaten.cream || 0) + 1 } : s.disasters.beaten;
+  return {
+    ...s,
+    gold: s.gold + gold,
+    surf: { ...d, offer: null, playing: null, played: (d.played ?? 0) + 1, level: next },
+    disasters: { ...s.disasters, beaten },
+    events: [...s.events, { type: 'surfReward', gold, won, stars: won ? Math.max(1, Math.min(3, result?.stars || 1)) : 0 }],
+  };
+}
+
+// ---- Lighthouse Steer ------------------------------------------------------------------------------------
+// When the Cotton Candy Fog comes, a card offers Lighthouse Steer (fog-lab.html:
+// steer a boat through the fog to the dock, in a frame over the farm, which waits). Yes ends the
+// disaster; Not now leaves it as usual. A finish pays gold by stars
+// (bonks), counts as beating the Cotton Candy Fog, and opens the next
+// level; there's no losing, and leaving costs nothing.
+
+/** How many levels Lighthouse Steer has. */
+export const FOG_LEVELS = 15;
+/** Reward: this many harvests of your current crop per star (1 to 3 for a win). */
+export const FOG_PER_STAR = 15;
+
+export function newFog() {
+  return { played: 0, level: 0, offer: null };
+}
+
+/** The level this farm plays next: the first it hasn't finished yet (the last, once all are). */
+export const fogLevel = (s) => Math.max(0, Math.min(FOG_LEVELS - 1, s.fog?.level ?? 0));
+
+export function acceptFog(s, now) {
+  const offer = s.fog?.offer;
+  if (!offer) return s;
+  const s2 = shooFog(s);
+  return { ...s2, fog: { ...(s2.fog ?? newFog()), offer: null, playing: { island: offer.island, at: now } } };
+}
+
+export function declineFog(s) {
+  if (!s.fog?.offer) return s;
+  return { ...s, fog: { ...s.fog, offer: null } };
+}
+
+/** Gold for a Lighthouse Steer finish: scales with the farm (your current crop and Plow). */
+export function fogReward(s, { won = false, stars = 0 } = {}) {
+  if (!won) return 0;
+  const n = Math.max(1, Math.min(3, Math.floor(stars) || 1));
+  return Math.round(harvestValue(activeCrop(s), s.plowLevel) * FOG_PER_STAR * n);
+}
+
+/** Back from Lighthouse Steer. result: { won, stars, level }. */
+export function finishFog(s, result) {
+  const d = s.fog ?? newFog();
+  const won = result?.won === true;
+  const gold = fogReward(s, result ?? {});
+  const level = fogLevel(s);
+  const next = won && (result?.level ?? level) >= level ? Math.min(FOG_LEVELS - 1, level + 1) : level;
+  const beaten = won ? { ...s.disasters.beaten, fog: (s.disasters.beaten.fog || 0) + 1 } : s.disasters.beaten;
+  return {
+    ...s,
+    gold: s.gold + gold,
+    fog: { ...d, offer: null, playing: null, played: (d.played ?? 0) + 1, level: next },
+    disasters: { ...s.disasters, beaten },
+    events: [...s.events, { type: 'fogReward', gold, won, stars: won ? Math.max(1, Math.min(3, result?.stars || 1)) : 0 }],
+  };
+}
+
+// ---- Hive Herd -------------------------------------------------------------------------------------------
+// When the Gummy Bees comes, a card offers Hive Herd (hive-lab.html:
+// lead the gummy bees home to their hive, in a frame over the farm, which waits). Yes ends the
+// disaster; Not now leaves it as usual. A finish pays gold by stars
+// (time), counts as beating the Gummy Bees, and opens the next
+// level; there's no losing, and leaving costs nothing.
+
+/** How many levels Hive Herd has. */
+export const HIVE_LEVELS = 15;
+/** Reward: this many harvests of your current crop per star (1 to 3 for a win). */
+export const HIVE_PER_STAR = 15;
+
+export function newHive() {
+  return { played: 0, level: 0, offer: null };
+}
+
+/** The level this farm plays next: the first it hasn't finished yet (the last, once all are). */
+export const hiveLevel = (s) => Math.max(0, Math.min(HIVE_LEVELS - 1, s.hive?.level ?? 0));
+
+export function acceptHive(s, now) {
+  const offer = s.hive?.offer;
+  if (!offer) return s;
+  const s2 = shooBees(s, now);
+  return { ...s2, hive: { ...(s2.hive ?? newHive()), offer: null, playing: { island: offer.island, at: now } } };
+}
+
+export function declineHive(s) {
+  if (!s.hive?.offer) return s;
+  return { ...s, hive: { ...s.hive, offer: null } };
+}
+
+/** Gold for a Hive Herd finish: scales with the farm (your current crop and Plow). */
+export function hiveReward(s, { won = false, stars = 0 } = {}) {
+  if (!won) return 0;
+  const n = Math.max(1, Math.min(3, Math.floor(stars) || 1));
+  return Math.round(harvestValue(activeCrop(s), s.plowLevel) * HIVE_PER_STAR * n);
+}
+
+/** Back from Hive Herd. result: { won, stars, level }. */
+export function finishHive(s, result) {
+  const d = s.hive ?? newHive();
+  const won = result?.won === true;
+  const gold = hiveReward(s, result ?? {});
+  const level = hiveLevel(s);
+  const next = won && (result?.level ?? level) >= level ? Math.min(HIVE_LEVELS - 1, level + 1) : level;
+  const beaten = won ? { ...s.disasters.beaten, bees: (s.disasters.beaten.bees || 0) + 1 } : s.disasters.beaten;
+  return {
+    ...s,
+    gold: s.gold + gold,
+    hive: { ...d, offer: null, playing: null, played: (d.played ?? 0) + 1, level: next },
+    disasters: { ...s.disasters, beaten },
+    events: [...s.events, { type: 'hiveReward', gold, won, stars: won ? Math.max(1, Math.min(3, result?.stars || 1)) : 0 }],
   };
 }
 

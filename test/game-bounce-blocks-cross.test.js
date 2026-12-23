@@ -16,6 +16,10 @@ import { LEVELS as BALLOON } from '../js/balloonlab/round.js';
 import { LEVELS as LANDER } from '../js/landerlab/round.js';
 import { LEVELS as JAR } from '../js/jarlab/round.js';
 import { LEVELS as LEMON } from '../js/lemonlab/round.js';
+import { LEVELS as SHOVE } from '../js/shovelab/round.js';
+import { LEVELS as SURF } from '../js/surflab/round.js';
+import { LEVELS as FOG } from '../js/foglab/round.js';
+import { LEVELS as HIVE } from '../js/hivelab/round.js';
 import { LEVELS as RALLY } from '../js/rallylab/round.js';
 import { LEVELS as DONUT } from '../js/donutlab/round.js';
 import { LEVELS as GLIDE } from '../js/glidelab/round.js';
@@ -53,6 +57,10 @@ const GAMES = [
   { name: 'Donut Defense', key: 'donut', kind: 'donuts', N: G.DONUT_LEVELS, levels: DONUT, PER: G.DONUT_PER_STAR, accept: G.acceptDonut, decline: G.declineDonut, finish: G.finishDonut, level: G.donutLevel },
   { name: 'Cupcake Rally', key: 'rally', kind: 'cupcakes', N: G.RALLY_LEVELS, levels: RALLY, PER: G.RALLY_PER_STAR, accept: G.acceptRally, decline: G.declineRally, finish: G.finishRally, level: G.rallyLevel },
   { name: 'Monster Lemonade', key: 'lemon', kind: 'lemonade', N: G.LEMON_LEVELS, levels: LEMON, PER: G.LEMON_PER_STAR, accept: G.acceptLemon, decline: G.declineLemon, finish: G.finishLemon, level: G.lemonLevel },
+  { name: 'Syrup Shove', key: 'shove', kind: 'syrup', N: G.SHOVE_LEVELS, levels: SHOVE, PER: G.SHOVE_PER_STAR, accept: G.acceptShove, decline: G.declineShove, finish: G.finishShove, level: G.shoveLevel },
+  { name: 'Cream Surf', key: 'surf', kind: 'cream', N: G.SURF_LEVELS, levels: SURF, PER: G.SURF_PER_STAR, accept: G.acceptSurf, decline: G.declineSurf, finish: G.finishSurf, level: G.surfLevel },
+  { name: 'Lighthouse Steer', key: 'fog', kind: 'fog', N: G.FOG_LEVELS, levels: FOG, PER: G.FOG_PER_STAR, accept: G.acceptFog, decline: G.declineFog, finish: G.finishFog, level: G.fogLevel },
+  { name: 'Hive Herd', key: 'hive', kind: 'bees', N: G.HIVE_LEVELS, levels: HIVE, PER: G.HIVE_PER_STAR, accept: G.acceptHive, decline: G.declineHive, finish: G.finishHive, level: G.hiveLevel },
   { name: 'Jelly Jar', key: 'jar', kind: 'jelly', N: G.JAR_LEVELS, levels: JAR, PER: G.JAR_PER_STAR, accept: G.acceptJar, decline: G.declineJar, finish: G.finishJar, level: G.jarLevel },
   { name: 'Gust Glider', key: 'glide', kind: 'tornado', N: G.GLIDE_LEVELS, levels: GLIDE, PER: G.GLIDE_PER_STAR, accept: G.acceptGlide, decline: G.declineGlide, finish: G.finishGlide, level: G.glideLevel },
   { name: 'Snack Toss', key: 'snack', kind: 'monster', N: G.SNACK_LEVELS, levels: SNACK, PER: G.SNACK_PER_STAR, accept: G.acceptSnack, decline: G.declineSnack, finish: G.finishSnack, level: G.snackLevel },
