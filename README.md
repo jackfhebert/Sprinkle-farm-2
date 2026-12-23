@@ -242,6 +242,11 @@ Live at **https://jackfhebert.github.io/Sprinkle-farm-2/**, published from
   and candy rocks land on some of the grass (often on the best inside
   corners, never all of them), where nothing can be built. On a phone
   held upright the board is turned on its side.
+  Unfinished ants are half-drawn sketches that keep stopping to draw in
+  a bit more of themselves. On level 76, The King Ant, a King Ant twice
+  the Queen's size strolls about: towers can hit him but he never pops,
+  he never takes candy, and once a lap he wanders off the path for a
+  coffee that perks him right back up. Stop all the other ants to win.
   On the farm, the Sugar Ants disaster asks "Build towers?". Yes sends
   the ants off the farm (dropping the crops they carry) and opens Sugar
   Ants over the farm, which waits, at that farm's level; "Not now" leaves

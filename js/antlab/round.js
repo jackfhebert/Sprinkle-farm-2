@@ -63,7 +63,7 @@ export const BLOWN_SECS = 4;        // after a gust, an ant can't be blown back 
 export const WAVE_TOUGHER = 0.15;   // each wave's ants have this much more hp than the last
 export const ROCKS = Object.freeze([2, 2, 3, 3, 4, 4, 5, 5, 6, 3, 3, 3, 4, 4, // rocks per level
   3, 3, 4, 4, 4, 3, 3, 4, 4, 4, 4, 4, 5, 4, 4, 3, 4, 4, 4, 4, 4, 5, 2, 4, 4, 4, 4, 5, 4, 5, 4, 4, 4, 5, 4, 5,
-  4, 4, 3, 3, 4, 4, 4, 4, 3, 2, 3, 4, 3, 4, 4, 4, 4, 3, 3, 4, 4, 4, 4, 4, 5]);
+  4, 4, 3, 3, 4, 4, 4, 4, 3, 2, 3, 4, 3, 4, 4, 4, 4, 3, 3, 4, 4, 4, 4, 4, 5, 3]);
 export const CORNER_SHARE = 0.35;   // at most this share of the inside corners get a rock
 export const CHEW_SECS = 3.5;       // a fire ant's bite takes this long
 export const CHEW_REST = 1.5;       // and then it walks on for a bit
@@ -77,6 +77,10 @@ export const SNEAKY_SEEN = 0.55;    // sneaky ants are only spotted this close (
 export const RAIN_PUSH = 40;        // a shower washes the ants this far back (px)
 export const BURROW = 4, BURROW_UNDER = 1.5; // digger ants: under for this long in every few seconds
 export const ARMOUR = 0.4;          // lollipops do this much to a candy beetle
+export const COFFEE_AT = 0.45;      // the King Ant leaves the path this far along it for a coffee...
+export const COFFEE_OFF = 2.6;      // ...this many tiles off it...
+export const COFFEE_SIP = 3;        // ...sips it this long, and it fills him right back up
+export const DOODLE_EVERY = 3.2, DOODLE_STOP = 0.9; // unfinished ants stop this long, every so often, to draw in a bit more of themselves
 
 /** The ants. hp, speed (px/s), sugar for popping it, candies it can carry, size. */
 export const ANTS = Object.freeze({
@@ -95,6 +99,10 @@ export const ANTS = Object.freeze({
   hopper: { name: 'Hopper ant', hp: 8, speed: 54, sugar: 3, carry: 1, r: 11, hop: true },
   beetle: { name: 'Candy beetle', hp: 34, speed: 26, sugar: 7, carry: 1, r: 16, armour: true },
   king: { name: 'Giant Ant', hp: 900, speed: 19, sugar: 120, carry: 5, r: 32, boss: true },
+  unfinished: { name: 'Unfinished ant', hp: 8, speed: 52, sugar: 3, carry: 1, r: 12, doodle: true },
+  // The King Ant: twice the Queen's size and unstoppable. He never takes
+  // candy; he just strolls about, wandering off the path for coffee.
+  emperor: { name: 'King Ant', hp: 300, speed: 24, sugar: 0, carry: 0, r: 48, boss: true, unstoppable: true },
 });
 
 /**
@@ -540,7 +548,7 @@ export const LEVELS = Object.freeze([
       w(['leaf', 8, 0.9], ['digger', 8, 0.8]),
       w(['sneaky', 12, 0.6], ['hopper', 10, 0.6]),
       w(['beetle', 6, 1.3], ['tiny', 30, 0.15]),
-      w(['leaf', 12, 0.6], ['sneaky', 12, 0.5]),
+      w(['leaf', 12, 0.6], ['sneaky', 12, 0.5], ['unfinished', 10, 0.6]),
       w(['digger', 16, 0.5], ['hopper', 14, 0.45]),
       w(['beetle', 10, 0.9], ['leaf', 10, 0.6], ['tiny', 30, 0.12]),
       w(['queen', 1, 2, 0], ['sneaky', 16, 0.4], ['queen', 1, 2, 1], ['digger', 14, 0.45]),
@@ -625,7 +633,7 @@ export const LEVELS = Object.freeze([
       w(['soldier', 6, 1.2], ['worker', 12, 0.5]),
       w(['worker', 22, 0.35]),
       w(['soldier', 10, 0.8], ['runner', 14, 0.35]),
-      w(['runner', 26, 0.25], ['leaf', 8, 0.7]),
+      w(['runner', 26, 0.25], ['leaf', 8, 0.7], ['unfinished', 10, 0.6]),
       w(['queen', 1, 2], ['soldier', 12, 0.6]),
     ],
   },
@@ -846,7 +854,7 @@ export const LEVELS = Object.freeze([
       w(['tiny', 24, 0.15], ['worker', 10, 0.5]),
       w(['flyer', 10, 0.7], ['leaf', 8, 0.7]),
       w(['fire', 6, 1.1], ['digger', 10, 0.6]),
-      w(['jelly', 10, 0.8], ['sneaky', 10, 0.5]),
+      w(['jelly', 10, 0.8], ['sneaky', 10, 0.5], ['unfinished', 10, 0.6]),
       w(['beetle', 8, 1], ['hopper', 12, 0.45]),
       w(['flyer', 14, 0.4], ['tiny', 30, 0.12], ['fire', 8, 0.8]),
       w(['jelly', 12, 0.6], ['beetle', 8, 0.9], ['sneaky', 14, 0.4]),
@@ -957,7 +965,7 @@ export const LEVELS = Object.freeze([
       w(['soldier', 6, 1.2], ['sneaky', 10, 0.6]),
       w(['worker', 22, 0.35]),
       w(['soldier', 10, 0.8], ['runner', 14, 0.35]),
-      w(['sneaky', 20, 0.4], ['leaf', 8, 0.7]),
+      w(['sneaky', 20, 0.4], ['leaf', 8, 0.7], ['unfinished', 10, 0.6]),
       w(['queen', 1, 2], ['soldier', 12, 0.6]),
     ],
   },
@@ -1160,7 +1168,7 @@ export const LEVELS = Object.freeze([
       w(['soldier', 8, 1], ['worker', 14, 0.45]),
       w(['leaf', 10, 0.6], ['runner', 16, 0.35]),
       w(['beetle', 6, 1.1], ['worker', 20, 0.3]),
-      w(['hopper', 14, 0.45], ['soldier', 10, 0.6]),
+      w(['hopper', 14, 0.45], ['soldier', 10, 0.6], ['unfinished', 12, 0.5]),
       w(['queen', 1, 2, 0], ['runner', 24, 0.25], ['queen', 1, 2, 2], ['queen', 1, 2, 3]),
     ],
   },
@@ -1218,7 +1226,7 @@ export const LEVELS = Object.freeze([
       w(['tiny', 24, 0.15], ['worker', 10, 0.5]),
       w(['flyer', 10, 0.7], ['sneaky', 8, 0.7]),
       w(['fire', 6, 1.1], ['digger', 10, 0.6]),
-      w(['jelly', 10, 0.8], ['sneaky', 10, 0.5]),
+      w(['jelly', 10, 0.8], ['sneaky', 10, 0.5], ['unfinished', 12, 0.5]),
       w(['beetle', 8, 1], ['hopper', 12, 0.45]),
       w(['flyer', 14, 0.4], ['tiny', 30, 0.12], ['fire', 8, 0.8]),
       w(['jelly', 12, 0.6], ['beetle', 8, 0.9], ['sneaky', 14, 0.4]),
@@ -1240,6 +1248,19 @@ export const LEVELS = Object.freeze([
       w(['sneaky', 18, 0.4], ['hopper', 14, 0.4]),
       w(['queen', 1, 2, 0], ['flyer', 16, 0.35], ['queen', 1, 2, 1], ['beetle', 8, 0.8]),
       w(['king', 1, 2, 0], ['tiny', 40, 0.1], ['king', 1, 2, 1], ['queen', 1, 2, 2]),
+    ],
+  },  // ---- The King Ant: he can't be stopped, and he doesn't need to be. ----
+  {
+    name: 'The King Ant', only: ['lollipop', 'fizzer', 'caramel', 'fan', 'cannon', 'spinner'], sugar: 90, tough: 4,
+    path: [[0, 2], [5, 2], [5, 7], [10, 7], [10, 2], [15, 2]],
+    waves: [
+      w(['worker', 14, 0.6]),
+      w(['emperor', 1, 1], ['runner', 16, 0.4]),
+      w(['soldier', 8, 1], ['leaf', 10, 0.6]),
+      w(['worker', 24, 0.3], ['tiny', 20, 0.15]),
+      w(['beetle', 6, 1.1], ['runner', 16, 0.35]),
+      w(['hopper', 14, 0.45], ['unfinished', 12, 0.5]),
+      w(['queen', 1, 2], ['soldier', 12, 0.6]),
     ],
   },
 ]);
@@ -1444,7 +1465,16 @@ export function pointAt(s, d, route = 0) {
   const k = seg[i] === seg[i - 1] ? 0 : (d - seg[i - 1]) / (seg[i] - seg[i - 1]);
   return { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k, dx: Math.sign(b.x - a.x), dy: Math.sign(b.y - a.y) };
 }
-export const antAt = (s, a) => pointAt(s, a.d, a.route ?? 0);
+export const antAt = (s, a) => (a.trip ? tripAt(a) : pointAt(s, a.d, a.route ?? 0));
+/** Where the King Ant is on his coffee trip (k: 0 on the path, 1 at the coffee). */
+function tripAt(a) {
+  const { from, to, k, phase } = a.trip;
+  const len = Math.hypot(to.x - from.x, to.y - from.y) || 1;
+  const way = phase === 'back' ? -1 : 1; // facing where he's walking (dir is 1 on a trip)
+  return { x: from.x + (to.x - from.x) * k, y: from.y + (to.y - from.y) * k, dx: ((to.x - from.x) / len) * way, dy: ((to.y - from.y) / len) * way };
+}
+/** Is this an unstoppable ant (the King Ant)? */
+export const unstoppable = (a) => Boolean(ANTS[a.kind].unstoppable);
 /** How long the route an ant is on is. */
 export const routeLength = (s, a) => (s.path.routes[a.route ?? 0] ?? s.path.routes[0]).length;
 
@@ -1579,7 +1609,8 @@ function tick(s, h) {
   moveShots(s, h);
   for (const a of s.ants) { a.hit = Math.max(0, a.hit - h); a.blown = Math.max(0, a.blown - h); }
   // Wave over?
-  if (s.phase === 'wave' && !s.queue.length && !s.ants.length) {
+  // (the King Ant never goes home: the wave is over without him)
+  if (s.phase === 'wave' && !s.queue.length && !s.ants.some((a) => !unstoppable(a))) {
     if (s.wave >= s.waves) {
       end(s, 'won', 'done');
     } else {
@@ -1611,6 +1642,13 @@ function moveAnts(s, h) {
     // The Queen is too grand to get very stuck.
     a.slow = grand(a) ? Math.max(slow, 0.75) : slow;
     if (a.bites && chew(s, a, p, under, h)) continue;
+    // An unfinished ant stops now and then to draw in a bit more of itself.
+    if (unstoppable(a) && kingTrip(s, a, h, L)) continue;
+    if (ANTS[a.kind].doodle) {
+      a.sketch = (a.sketch ?? (a.id % 7) * 0.4) + h;
+      a.doodling = a.sketch % DOODLE_EVERY > DOODLE_EVERY - DOODLE_STOP;
+      if (a.doodling) continue;
+    }
     const L0 = s.level;
     const v = ANTS[a.kind].speed * a.slow * (a.carry ? L0.carry ?? CARRY_SLOW : 1) * (L0.speed ?? 1) * ((a.dir > 0 ? L0.out : L0.home) ?? 1);
     a.d += a.dir * v * h;
@@ -1624,6 +1662,11 @@ function moveAnts(s, h) {
         a.carry = n;
         s.events.push({ type: 'grab', id: a.id, n, left: s.candies });
       }
+    } else if (a.dir < 0 && a.d <= 0 && unstoppable(a)) {
+      // The King Ant pops home and straight back out for another stroll.
+      a.d = 0;
+      a.dir = 1;
+      a.coffeeLap = false;
     } else if (a.dir < 0 && a.d <= 0) {
       // Home.
       s.ants = s.ants.filter((o) => o !== a);
@@ -1634,6 +1677,43 @@ function moveAnts(s, h) {
       }
     }
   }
+}
+
+/**
+ * The King Ant's coffee break: once a lap, partway out, he wanders off the
+ * path onto the grass, sips a coffee (which fills him right back up), and
+ * strolls back to the path with his cup. True while he's off the path.
+ */
+function kingTrip(s, a, h, L) {
+  if (!a.trip) {
+    if (a.coffeeLap || a.dir < 0 || a.d < L * COFFEE_AT) return false;
+    a.coffeeLap = true;
+    const from = pointAt(s, a.d, a.route ?? 0);
+    const ahead = pointAt(s, Math.min(L, a.d + 4), a.route ?? 0);
+    const len = Math.hypot(ahead.x - from.x, ahead.y - from.y) || 1;
+    const nx = -(ahead.y - from.y) / len, ny = (ahead.x - from.x) / len;
+    const W = s.cols * TILE, H = s.rows * TILE, off = COFFEE_OFF * TILE, edge = TILE * 0.8;
+    const spots = [1, -1].map((side) => ({ x: from.x + nx * off * side, y: from.y + ny * off * side }))
+      .map((p) => ({ x: Math.max(edge, Math.min(W - edge, p.x)), y: Math.max(edge, Math.min(H - edge, p.y)) }));
+    const to = spots.reduce((p, q) => (Math.hypot(q.x - from.x, q.y - from.y) > Math.hypot(p.x - from.x, p.y - from.y) ? q : p));
+    a.trip = { from, to, k: 0, phase: 'go', sip: 0 };
+    s.events.push({ type: 'coffeeTrip', id: a.id });
+  }
+  const tr = a.trip;
+  const dist = Math.max(1, Math.hypot(tr.to.x - tr.from.x, tr.to.y - tr.from.y));
+  const step = (ANTS[a.kind].speed * (s.level.speed ?? 1) * h) / dist;
+  if (tr.phase === 'go') {
+    tr.k = Math.min(1, tr.k + step);
+    if (tr.k >= 1) tr.phase = 'sip';
+  } else if (tr.phase === 'sip') {
+    tr.sip += h;
+    a.hp = Math.min(a.max, a.hp + (a.max / COFFEE_SIP) * h);
+    if (tr.sip >= COFFEE_SIP) { tr.phase = 'back'; a.coffee = true; a.hp = a.max; s.events.push({ type: 'coffee', id: a.id }); }
+  } else {
+    tr.k = Math.max(0, tr.k - step);
+    if (tr.k <= 0) a.trip = null;
+  }
+  return Boolean(a.trip);
 }
 
 /** The Queen and the Giant Ant: too grand to get very stuck or blown far. */
@@ -1723,7 +1803,10 @@ function fireTower(s, t, h) {
   // underground first); then whoever is closest to getting home.
   const chewing = near.filter((a) => a.chew);
   const under = deep ? near.filter((a) => isUnder(s, a)) : [];
-  const pool = under.length ? under : chewing.length ? chewing : near;
+  // Towers only bother the King Ant when nobody else is about.
+  const others = near.filter((a) => !unstoppable(a));
+  const busy = others.length ? others : near;
+  const pool = under.length ? under : chewing.length ? chewing : busy;
   const target = pool.reduce((a, b) => (progress(s, b) > progress(s, a) ? b : a));
   const p = antAt(s, target);
   t.aim = Math.atan2(p.y - t.y, p.x - t.x);
@@ -1787,6 +1870,9 @@ function moveShots(s, h) {
   }
 }
 
+/** Hit an ant for dmg (also used by the tests). */
+export function hurtAnt(s, a, dmg) { hurt(s, a, dmg); }
+
 function hurt(s, a, dmg) {
   if (!s.ants.includes(a) || dmg <= 0) return;
   if (a.shield > 0) {
@@ -1799,6 +1885,8 @@ function hurt(s, a, dmg) {
   }
   a.hp -= dmg;
   a.hit = 0.15;
+  // The King Ant takes the hits, but never goes down (a coffee perks him up).
+  if (unstoppable(a)) { a.hp = Math.max(1, a.hp); return; }
   if (a.hp > 0) return;
   const p = antAt(s, a);
   s.ants = s.ants.filter((o) => o !== a);

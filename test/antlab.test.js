@@ -596,8 +596,8 @@ function place(s, kind, d, route = 0) {
   return a;
 }
 
-test('seventy-five levels, and a fair player wins every new one', () => {
-  assert.equal(R.LEVELS.length, 75);
+test('seventy-six levels, and a fair player wins every new one', () => {
+  assert.equal(R.LEVELS.length, 76);
   for (let i = 14; i < R.LEVELS.length; i++) {
     const L = R.LEVELS[i];
     assert.ok(L.name.length < 24, L.name);
@@ -953,4 +953,44 @@ test('honey pot: ants popped near it give more sugar', () => {
     assert.equal(s.sugar - before, R.ANTS.worker.sugar * (honey ? 2 : 1));
     assert.equal(ev.some((e) => e.type === 'honey'), honey);
   }
+});
+
+test('unfinished ants stop now and then to draw themselves in, and the next-wave line names every ant', () => {
+  const s = R.newRound(byName('Ant Parade'));
+  const a = place(s, 'unfinished', 100);
+  let stops = 0, last = a.d;
+  for (let k = 0; k < 60 * 8; k++) {
+    R.step(s, 1 / 60);
+    R.takeEvents(s);
+    if (!s.ants.includes(a)) break;
+    if (a.doodling && a.d === last) stops++;
+    last = a.d;
+  }
+  assert.ok(stops > 30, `stood still drawing for ${stops} frames`);
+  assert.ok(a.d > 100, 'and walked on in between');
+  for (const kind of Object.keys(R.ANTS)) assert.ok(R.ANTS[kind].name, kind);
+});
+
+test('the King Ant: twice the Queen, never popped, wanders off for coffee, and the level is won without him', () => {
+  assert.equal(R.ANTS.emperor.r, R.ANTS.queen.r * 2);
+  const i = byName('The King Ant');
+  assert.ok(i >= 70, 'a high level');
+  const s = robot(i, 2);
+  assert.equal(s.phase, 'won');
+  const king = s.ants.find((a) => a.kind === 'emperor');
+  assert.ok(king, 'he is still strolling about at the end');
+  assert.ok(king.hp >= 1);
+  assert.equal(king.carry, 0, 'he never takes candy');
+  // Hurting him hard: he takes it, but never goes down.
+  const t = R.newRound(i);
+  const k = place(t, 'emperor', 50);
+  for (let n = 0; n < 20; n++) R.hurtAnt(t, k, 1e6);
+  assert.ok(t.ants.includes(k));
+  assert.equal(k.hp, 1);
+  // A coffee trip: off the path, then back with a cup, all better.
+  k.d = R.routeLength(t, k) * 0.5;
+  let off = 0;
+  for (let n = 0; n < 60 * 30 && !k.coffee; n++) { R.step(t, 1 / 60); R.takeEvents(t); if (k.trip) off++; }
+  assert.ok(off > 0 && k.coffee, 'went for coffee');
+  assert.equal(k.hp, k.max, 'coffee perks him right up');
 });

@@ -17,6 +17,7 @@ const rgba = (hex, a) => {
 export const ANT_COLOR = {
   worker: CANDY.chocolate, runner: CANDY.cherry, soldier: CANDY.grape, queen: CANDY.strawberry, fire: CANDY.tangerine, flyer: CANDY.sky, jelly: CANDY.lime, bean: CANDY.bubblegum,
   tiny: CANDY.caramel, leaf: CANDY.chocolate, digger: EARTH.soil, sneaky: CANDY.blueberry, hopper: CANDY.lime, beetle: CANDY.blueberry, king: CANDY.berryRed,
+  unfinished: CANDY.grape, emperor: CANDY.chocolate,
 };
 /** How each place looks: two tile colours (a checker), and the edge. */
 const THEMES = {
@@ -47,6 +48,12 @@ export function drawAnt(ctx, x, y, a, r, kind, t, opts = {}) {
   ctx.translate(x, y);
   ctx.rotate(a);
   ctx.scale(k, k);
+  if (kind === 'unfinished') {
+    unfinishedAnt(ctx, c, a, t, x, opts);
+    ctx.restore();
+    carried(ctx, x, y, a, k, opts);
+    return;
+  }
   // Six legs, stepping.
   ctx.strokeStyle = shade(c, 0.35);
   ctx.lineWidth = 1.8;
@@ -144,7 +151,7 @@ export function drawAnt(ctx, x, y, a, r, kind, t, opts = {}) {
     ctx.strokeStyle = shade(EARTH.leaf, 0.3); ctx.lineWidth = 0.9; ctx.beginPath(); ctx.moveTo(-L * 0.8, 0); ctx.lineTo(L * 0.5, 0); ctx.stroke();
     ctx.restore();
   }
-  if (kind === 'queen' || kind === 'king') {
+  if (kind === 'queen' || kind === 'king' || kind === 'emperor') {
     // A little gold crown on her head.
     ctx.save();
     ctx.translate(8.5, 0);
@@ -156,10 +163,110 @@ export function drawAnt(ctx, x, y, a, r, kind, t, opts = {}) {
     ctx.restore();
   }
   ctx.restore();
-  // Candies carried on its back (drawn upright, over the body).
+  carried(ctx, x, y, a, k, opts);
+  if (opts.coffee) coffeeMug(ctx, x + Math.cos(a) * 16 * k, y + Math.sin(a) * 16 * k - (opts.sipping ? 12 : 6) * k, 5 * k, t, opts.sipping);
+}
+
+/** The King Ant's coffee: a cream mug, steaming (more while he sips). */
+function coffeeMug(ctx, x, y, u, t, sipping) {
+  shadow(ctx, x + u * 0.3, y + u * 1.3, u * 1.1, u * 0.4, 0.18);
+  // Handle, then the mug, then the coffee on top.
+  ctx.strokeStyle = shade(CANDY.cream, 0.35); ctx.lineWidth = u * 0.35;
+  ctx.beginPath(); ctx.arc(x + u * 1.05, y + u * 0.1, u * 0.5, -1.3, 1.3); ctx.stroke();
+  rrect(ctx, x - u, y - u, u * 2, u * 2.1, u * 0.45);
+  ctx.fillStyle = CANDY.cream; ctx.fill(); outline(ctx, CANDY.cream, u * 0.18);
+  ctx.fillStyle = 'rgba(255,255,255,0.7)'; ctx.fillRect(x - u * 0.7, y - u * 0.6, u * 0.3, u * 1.1);
+  ctx.beginPath(); ctx.ellipse(x, y - u * 0.8, u * 0.8, u * 0.28, 0, 0, TAU);
+  ctx.fillStyle = CANDY.chocolate; ctx.fill();
+  // Steam.
+  ctx.strokeStyle = 'rgba(255,255,255,0.75)'; ctx.lineWidth = u * 0.22; ctx.lineCap = 'round';
+  for (let i = 0; i < (sipping ? 3 : 2); i++) {
+    const sx = x - u * 0.4 + i * u * 0.45, rise = ((t * 0.9 + i * 0.37) % 1);
+    ctx.globalAlpha = 1 - rise;
+    ctx.beginPath(); ctx.moveTo(sx, y - u * 1.2 - rise * u * 1.5);
+    ctx.quadraticCurveTo(sx + u * 0.4 * Math.sin(t * 4 + i), y - u * 1.9 - rise * u * 1.5, sx, y - u * 2.6 - rise * u * 1.5);
+    ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+}
+
+/** Candies carried on an ant's back (drawn upright, over the body). */
+function carried(ctx, x, y, a, k, opts) {
   for (let i = 0; i < (opts.carry ?? 0); i++) {
     const cx = x - Math.cos(a) * (9 - i * 6) * k, cy = y - Math.sin(a) * (9 - i * 6) * k - 6 * k;
     gumdrop(ctx, cx, cy, 6 * k, CANDY_COLORS[(opts.id + i) % CANDY_COLORS.length]);
+  }
+}
+
+/**
+ * An unfinished ant: a pencil sketch only partly coloured in. Its front is
+ * done (head, a bit of colour, one antenna, legs down one side); its back is
+ * still a dashed outline on plain paper with a few pencil scribbles, and the
+ * other legs and antenna are only dotted in. Now and then it stops and a
+ * little pencil pops out to draw in a bit more (opts.doodling).
+ */
+function unfinishedAnt(ctx, c, a, t, x, opts) {
+  const pencil = shade(CANDY.licorice, 0);
+  ctx.lineCap = 'round';
+  // Legs down one side, stepping; the other side only dotted in.
+  for (let i = 0; i < 3; i++) {
+    const sw = Math.sin(t * 16 + i * 2.1) * 3;
+    ctx.strokeStyle = shade(c, 0.35); ctx.lineWidth = 1.8; ctx.setLineDash([]);
+    ctx.beginPath(); ctx.moveTo(-1 + (i - 1) * 4, 0); ctx.lineTo(-1 + (i - 1) * 6 + sw, 11); ctx.stroke();
+    ctx.strokeStyle = rgba(pencil, 0.45); ctx.lineWidth = 1; ctx.setLineDash([1.5, 2]);
+    ctx.beginPath(); ctx.moveTo(-1 + (i - 1) * 4, 0); ctx.lineTo(-1 + (i - 1) * 6, -10); ctx.stroke();
+  }
+  // The back end: plain paper, a dashed outline and some scribbles.
+  ctx.beginPath(); ctx.ellipse(-10, 0, 8.5, 7, 0, 0, TAU);
+  ctx.fillStyle = CANDY.cream; ctx.fill();
+  ctx.strokeStyle = rgba(pencil, 0.7); ctx.lineWidth = 1.1; ctx.setLineDash([2.5, 2]); ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.strokeStyle = rgba(c, 0.55); ctx.lineWidth = 1;
+  ctx.beginPath();
+  for (let i = 0; i < 4; i++) { ctx.moveTo(-6 - i * 2.2, -3.5 + i * 0.4); ctx.lineTo(-4 - i * 2.2, 2.5 + i * 0.3); }
+  ctx.stroke();
+  // The middle: coloured in, but only half way (with a wobbly edge).
+  ball(ctx, 0, 0, 4.6, CANDY.cream, { glossy: false, line: 1 });
+  ctx.save();
+  ctx.beginPath(); ctx.arc(0, 0, 4.6, 0, TAU); ctx.clip();
+  ctx.fillStyle = c;
+  ctx.beginPath(); ctx.moveTo(0.5, -5); ctx.lineTo(-0.8, -2); ctx.lineTo(0.6, 0.5); ctx.lineTo(-0.6, 3); ctx.lineTo(0.5, 5); ctx.lineTo(5, 5); ctx.lineTo(5, -5); ctx.closePath(); ctx.fill();
+  ctx.restore();
+  // The head: all done.
+  ball(ctx, 8.5, 0, 6.2, c, { line: 1.3 });
+  // One antenna; the other is only dotted in.
+  const wig = Math.sin(t * 6) * 1.5;
+  ctx.strokeStyle = shade(c, 0.35); ctx.lineWidth = 1.3;
+  ctx.beginPath(); ctx.moveTo(12, 2.5); ctx.quadraticCurveTo(17, 5 + wig, 19, 8 + wig); ctx.stroke();
+  ball(ctx, 19, 8 + wig, 1.4, CANDY.lemon, { glossy: false, line: 0.6 });
+  ctx.strokeStyle = rgba(pencil, 0.45); ctx.lineWidth = 1; ctx.setLineDash([1.5, 2]);
+  ctx.beginPath(); ctx.moveTo(12, -2.5); ctx.quadraticCurveTo(17, -5, 19, -8); ctx.stroke();
+  ctx.setLineDash([]);
+  // Its face looks up at you: one eye drawn, the other just a circle.
+  ctx.save();
+  ctx.translate(9.5, 0);
+  ctx.rotate(-a);
+  if (opts.hit > 0) {
+    ctx.strokeStyle = CANDY.licorice; ctx.lineWidth = 0.9;
+    for (const dx of [-2.2, 2.2]) { ctx.beginPath(); ctx.arc(dx, -1, 1.3, 0, 4.6); ctx.stroke(); }
+  } else {
+    eyes(ctx, 2.2, -1, 2.2, 1.6, t + x * 0.01);
+    ctx.fillStyle = '#ffffff'; ctx.strokeStyle = rgba(pencil, 0.6); ctx.lineWidth = 0.8;
+    ctx.beginPath(); ctx.arc(-2.2, -1, 1.7, 0, TAU); ctx.fill(); ctx.stroke();
+  }
+  ctx.restore();
+  if (opts.doodling) {
+    // A little pencil, busily drawing in a bit more.
+    const bob = Math.sin(t * 22) * 1.5;
+    ctx.save();
+    ctx.translate(-10 + bob, -9);
+    ctx.rotate(-a + 0.6);
+    ctx.fillStyle = CANDY.lemon; ctx.fillRect(-2, -12, 4, 9); outline(ctx, CANDY.lemon, 0.6);
+    ctx.fillStyle = CANDY.strawberry; ctx.fillRect(-2, -15, 4, 3);
+    ctx.beginPath(); ctx.moveTo(-2, -3); ctx.lineTo(2, -3); ctx.lineTo(0, 1); ctx.closePath();
+    ctx.fillStyle = CANDY.peanut; ctx.fill();
+    ctx.fillStyle = CANDY.licorice; ctx.beginPath(); ctx.arc(0, 0.4, 0.7, 0, TAU); ctx.fill();
+    ctx.restore();
   }
 }
 
@@ -480,7 +587,7 @@ export function createScene() {
           return { y: p.y, draw: () => {
             const r = R.ANTS[a.kind].r;
             const wob = Math.sin(t * 9 + a.wob * 6) * 1.2;
-            drawAnt(ctx, p.x + (a.dir > 0 ? -1 : 1) * p.dy * wob, p.y + (a.dir > 0 ? 1 : -1) * p.dx * wob, ang, r, a.kind, a.chew ? t : t + a.wob * 3, { carry: a.carry, hit: a.hit / 0.15, id: a.id, chew: !!a.chew, shield: a.shield });
+            drawAnt(ctx, p.x + (a.dir > 0 ? -1 : 1) * p.dy * wob, p.y + (a.dir > 0 ? 1 : -1) * p.dx * wob, ang, r, a.kind, a.chew ? t : t + a.wob * 3, { carry: a.carry, hit: a.hit / 0.15, id: a.id, chew: !!a.chew, shield: a.shield, doodling: a.doodling, coffee: a.coffee || a.trip?.phase === 'sip', sipping: a.trip?.phase === 'sip' });
             if (a.slow < 1) { ctx.fillStyle = rgba(CANDY.caramel, 0.6); ctx.beginPath(); ctx.ellipse(p.x, p.y + r * 0.6, r * 1.1, r * 0.4, 0, 0, TAU); ctx.fill(); }
             if (a.hp < a.max) hpBar(ctx, p.x, p.y - r - 12 - (R.ANTS[a.kind].fly ? 16 * r / 11 : 0), r * 2.2, a.hp / a.max);
           } };

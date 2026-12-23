@@ -176,6 +176,32 @@ const BLURBS = [
   'Every kind of ant!',
   'The Giant Ant!',
   'The biggest picnic of all!',
+  'Sneaky ants in the snow!',
+  'Beetles on the beach!',
+  'Flying ants in the kitchen!',
+  'Jelly ants on the belt!',
+  'Diggers under the blanket!',
+  'Night, and a swap!',
+  'Build on the right only!',
+  'Two baskets at night!',
+  'Cheap towers, rich ants, rain!',
+  'Upgrade only, at night!',
+  'Only cannons!',
+  'Only fizzers!',
+  'Just four towers!',
+  'No upgrades at all!',
+  'Only caramel and spinners!',
+  'A big storm!',
+  'Zoomy snow!',
+  'A long, long belt!',
+  'Five anthills, one trail!',
+  'Surprise anthills!',
+  'A Queen party!',
+  'Fire ants in the kitchen!',
+  'Two Giant Ants!',
+  'Everything, at night!',
+  'The giant party!',
+  'The King Ant! He just wants coffee.',
 ];
 const NEW_ANT_TIPS = {
   tiny: 'Tiny ants! So many, so fast. Fizzers splash lots at once!',
@@ -185,6 +211,8 @@ const NEW_ANT_TIPS = {
   hopper: 'Hopper ants jump right over caramel!',
   beetle: 'Candy beetles! Lollipops bounce off their shells. Try fizzers!',
   king: 'The Giant Ant! 👑 Pop it before it gets the candy!',
+  unfinished: 'Unfinished ants! ✏️ They stop to draw themselves in.',
+  emperor: 'The King Ant! ☕ He can\'t be stopped, but he only wants coffee. Stop the others!',
 };
 function showLevels() {
   paused = playing && !endAt && $('end').hidden;
@@ -204,7 +232,7 @@ function showLevels() {
     b.type = 'button';
     b.disabled = !unlocked(i);
     const best = progress.best[i] ?? 0;
-    b.innerHTML = `<b>${i + 1}. ${L.name}</b><span>${b.disabled ? '🔒 Beat the one before' : BLURBS[i]}</span><div class="stars">${'★'.repeat(best)}${'☆'.repeat(3 - best)}</div>`;
+    b.innerHTML = `<b>${i + 1}. ${L.name}</b><span>${b.disabled ? '🔒 Beat the one before' : BLURBS[i] ?? ''}</span><div class="stars">${'★'.repeat(best)}${'☆'.repeat(3 - best)}</div>`;
     b.onclick = () => start(i);
     return b;
   }));
@@ -267,7 +295,12 @@ function pick(kind) {
   hud();
 }
 
-const NAMES = { worker: 'worker', runner: 'speedy', soldier: 'big', queen: 'QUEEN', fire: 'fire', flyer: 'flying', jelly: 'jelly' };
+const NAMES = {
+  worker: 'worker', runner: 'speedy', soldier: 'big', queen: 'QUEEN', fire: 'fire', flyer: 'flying', jelly: 'jelly', bean: 'jelly bean',
+  tiny: 'tiny', leaf: 'leaf', digger: 'digger', sneaky: 'sneaky', hopper: 'hopper', beetle: 'beetle', king: 'GIANT', unfinished: 'unfinished',
+};
+/** What the next-wave line calls an ant (any new kind falls back to its own name). */
+const antWord = (kind) => NAMES[kind] ?? R.ANTS[kind]?.name.toLowerCase() ?? 'ant';
 function hud() {
   const s = round;
   $('candies').textContent = s.candies;
@@ -276,7 +309,7 @@ function hud() {
   if (s.level.most) $('towersLeft').textContent = R.towersLeft(s);
   $('lvlName').textContent = `${s.levelIndex + 1}. ${s.level.name}`;
   $('waveLine').textContent = s.phase === 'wave' ? `Wave ${s.wave} of ${s.waves}` : s.wave < s.waves ? `Wave ${s.wave + 1} of ${s.waves} next` : `Wave ${s.wave} of ${s.waves}`;
-  $('nextLine').textContent = s.phase === 'build' ? R.nextWave(s).map((g) => `${g.count} ${NAMES[g.kind]}`).join(' · ') : '';
+  $('nextLine').textContent = s.phase === 'build' ? R.nextWave(s).map((g) => `${g.count} ${antWord(g.kind)}`).join(' · ') : '';
   $('waveBtn').disabled = !R.canSendWave(s);
   $('waveBtn').textContent = s.phase === 'wave' ? 'Here they come!' : s.wave === 0 ? 'Send the ants!' : 'Next wave!';
   for (const b of $('towers').children) {
