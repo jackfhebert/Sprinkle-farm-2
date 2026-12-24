@@ -12,9 +12,9 @@
 import { CANDY, EARTH, SPRINKLES } from '../art/palette.js';
 import { ball, oval, outline, shade, sparkle, rrect, hash, sprinkle, poly } from '../art/kit.js';
 import { eyes, smile } from '../art/disasters.js';
-import { drawHelper } from '../art/characters.js';
+import { drawHelper, drawFarmer } from '../art/characters.js';
 import { drawMallet } from '../towerlab/scene.js';
-import { HOLE, MALLET, upPos } from './round.js';
+import { HOLE, MALLET, upPos, DRUM_WAIT } from './round.js';
 
 const TAU = Math.PI * 2;
 const rgba = (hex, a) => {
@@ -210,7 +210,7 @@ export function createScene() {
       const L = s.level;
       const top = pad.top ?? 0, bottom = pad.bottom ?? 0;
       const avail = Math.max(60, H - top - bottom);
-      const bw = s.width + 0.6, bh = s.height + (L.shh ? 1.4 : 1.1);
+      const bw = s.width + 0.6, bh = s.height + (L.shh ? 1.4 : 1.1) + (L.drum ? 0.6 : 0);
       const u = Math.max(20, Math.min((W - 24) / bw, avail / bh));
       const ox = (W - s.width * u) / 2;
       const oy = top + (avail - bh * u) / 2 + 0.9 * u;
@@ -219,10 +219,15 @@ export function createScene() {
       drawGarden(ctx, s, W, H, { X, Y, u, t });
       if (L.belt) drawBelts(ctx, s, { X, Y, u, t });
       for (const tr of s.trails) drawTrail(ctx, s, tr, { X, Y, u, t });
+      if (L.team) drawLooks(ctx, s, { X, Y, u, t });
       // holes, back to front, each with what's popping out of it
       const order = [...s.holes].sort((a, b) => a.y - b.y || a.x - b.x);
       for (const h of order) {
         const hx = X(h.x), hy = Y(h.y);
+        if (L.team && s.team[h.id].gold) {
+          ctx.fillStyle = rgba(CANDY.lemon, 0.45 + 0.15 * Math.sin(t * 3 + h.id));
+          ctx.beginPath(); ctx.ellipse(hx, hy, u * 0.56, u * 0.24, 0, 0, TAU); ctx.fill();
+        }
         drawHoleBack(ctx, hx, hy, u);
         const occupants = [];
         for (const up of s.ups) if (up.hole === h.id) occupants.push(up);
@@ -236,6 +241,7 @@ export function createScene() {
           const sl = s.sleepers[h.id];
           drawPinata(ctx, hx, hy + u * 0.32, u, { t, sleepy: sl.wake <= 0, woke: sl.wake > 0 });
         }
+        if (L.team && s.team[h.id].k > 0) drawPinata(ctx, hx, hy + (1 - s.team[h.id].k) * u * 1.15 + u * 0.05, u, { t: t + h.id * 0.7, kind: 'you', dizzy: s.team[h.id].dizzy > 0 });
         if (L.you && s.you.hole === h.id) drawPinata(ctx, hx, hy + (1 - s.you.k) * u * 1.15 + u * 0.05, u, { t, kind: 'you', dizzy: s.you.dizzy > 0 });
         ctx.restore();
         drawHoleFront(ctx, hx, hy, u);
@@ -263,6 +269,14 @@ export function createScene() {
         }
       }
       if (L.you) drawGiantMallet(ctx, s, { X, Y, u, t });
+      if (L.team) {
+        for (const p of s.team) if (p.dizzy > 0) {
+          const h = s.holes[p.hole];
+          for (let k = 0; k < 3; k++) { const a = t * 4 + (k * TAU) / 3; drawStar(ctx, X(h.x) + Math.cos(a) * u * 0.32, Y(h.y) - u * 0.25 + Math.sin(a) * u * 0.08, u * 0.07, CANDY.lemon); }
+        }
+        if (s.drum) drawTeamDrum(ctx, s, { X, Y, u, t });
+        for (const b of [...s.boppers].sort((a, c) => a.y - c.y)) drawBopper(ctx, s, b, { X, Y, u, t });
+      }
       drawFx(ctx, fx, { X, Y, u, t });
       if (winAt >= 0) drawWin(ctx, s, { X, Y, u, t }, time - winAt);
       // your lollipop mallet follows the mouse
@@ -435,4 +449,65 @@ function drawWin(ctx, s, m, k) {
     sprinkle(ctx, X(x), Y(y), u * 0.2, i + tt * 6, SPRINKLES[i % SPRINKLES.length]);
   }
   for (let i = 0; i < 8; i++) sparkle(ctx, X(hash(i, 7) * s.width), Y(hash(i, 8) * s.height), u * 0.2, k * 4 + i, CANDY.lemon);
+}
+
+// ---- Peekaboo Team ---------------------------------------------------------------------------------------------
+
+/** Where each farmer is looking: a soft see-through wedge on the grass. */
+function drawLooks(ctx, s, m) {
+  const { X, Y, u } = m;
+  const L = s.level;
+  for (const b of s.boppers) {
+    if (b.phase === 'nap') continue;
+    const chasing = b.target >= 0;
+    ctx.fillStyle = rgba(chasing ? CANDY.cherry : CANDY.lemon, chasing ? 0.22 : 0.18);
+    ctx.beginPath();
+    ctx.moveTo(X(b.x), Y(b.y));
+    ctx.arc(X(b.x), Y(b.y), L.sees * u, b.face - L.cone, b.face + L.cone);
+    ctx.closePath();
+    ctx.fill();
+  }
+}
+
+function drawBopper(ctx, s, b, m) {
+  const { X, Y, u, t } = m;
+  const x = X(b.x), y = Y(b.y);
+  const walking = b.phase === 'walk';
+  const dir = Math.cos(b.face) < 0 ? -1 : 1;
+  drawFarmer(ctx, x, y, u / 55, b.phase === 'nap' ? 0 : t, { dir, hop: walking ? Math.abs(Math.sin(t * 9 + b.id)) * 0.18 : 0 });
+  // The foam lollipop mallet: up high while swinging, else on the shoulder.
+  const k = b.phase === 'swing' ? Math.min(1, b.t / s.level.wind) : 0;
+  if (b.phase === 'swing') {
+    const h = s.holes[b.target];
+    drawMallet(ctx, X(h.x) + u * 0.1, Y(h.y) - u * (1.3 - k * 0.2), u * 0.9, Math.PI * (0.9 + 0.2 * k));
+    ctx.fillStyle = rgba(CANDY.licorice, 0.12 + 0.25 * k);
+    ctx.beginPath(); ctx.ellipse(X(h.x), Y(h.y), u * (0.25 + 0.2 * k), u * (0.1 + 0.06 * k), 0, 0, TAU); ctx.fill();
+  } else drawMallet(ctx, x + dir * u * 0.28, y - u * 0.75, u * 0.6, dir * 0.5);
+  if (b.phase === 'nap') {
+    ctx.fillStyle = rgba(CANDY.blueberry, 0.8);
+    ctx.font = `800 ${Math.round(u * 0.3)}px "Baloo 2", system-ui, sans-serif`;
+    ctx.textAlign = 'center';
+    for (let i = 0; i < 2; i++) { const z = (t * 0.6 + i * 0.5) % 1; ctx.fillText('z', x + u * 0.3 + z * u * 0.25, y - u * 1.1 - z * u * 0.5); }
+  }
+  if (b.target >= 0 && b.phase === 'walk') {
+    ctx.fillStyle = CANDY.cherry;
+    ctx.font = `800 ${Math.round(u * 0.36)}px "Baloo 2", system-ui, sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.fillText('!', x, y - u * 1.2);
+  }
+}
+
+function drawTeamDrum(ctx, s, m) {
+  const { X, Y, u, t } = m;
+  const d = s.drum;
+  const shake = d.bang > 0 ? Math.sin(t * 60) * u * 0.04 : 0;
+  ctx.save();
+  if (d.wait > 0) ctx.globalAlpha = 0.55;
+  drawDrum(ctx, X(d.x) + shake, Y(d.y) + u * 0.3, u * 0.8, t);
+  ctx.restore();
+  if (d.wait > 0) {
+    ctx.strokeStyle = rgba('#ffffff', 0.9);
+    ctx.lineWidth = Math.max(2, u * 0.05);
+    ctx.beginPath(); ctx.arc(X(d.x), Y(d.y), u * 0.42, -Math.PI / 2, -Math.PI / 2 + TAU * (1 - d.wait / DRUM_WAIT)); ctx.stroke();
+  }
 }

@@ -20,9 +20,10 @@ const untilUp = (s) => {
   return { u, p: W.upPos(s, u) };
 };
 
-test('fifteen levels: ten plain, then five strange ones', () => {
-  assert.equal(W.LEVELS.length, 15);
-  const odd = W.LEVELS.slice(10);
+test('fifteen levels: ten plain, then five strange ones (then fifteen of Peekaboo Team)', () => {
+  assert.equal(W.LEVELS.length, 30);
+  assert.ok(W.LEVELS.slice(15).every((L) => L.team) && W.LEVELS.slice(0, 15).every((L) => !L.team));
+  const odd = W.LEVELS.slice(10, 15);
   assert.ok(odd[0].you && odd[1].shh && odd[2].belt && odd[3].grow && odd[4].whole);
   assert.ok(W.LEVELS.slice(0, 10).every((L) => !L.you && !L.shh && !L.belt && !L.grow && !L.whole));
   for (const L of W.LEVELS) assert.ok(L.say.length < 70, L.name);

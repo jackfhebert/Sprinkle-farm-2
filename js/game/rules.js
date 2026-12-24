@@ -2244,7 +2244,7 @@ export function finishTower(s, result) {
 // piñata, and opens the next level; leaving costs nothing.
 
 /** How many levels Piñata Bop has. */
-export const WHACK_LEVELS = 15;
+export const WHACK_LEVELS = 30;
 /** Reward: this many harvests of your current crop per star (1 to 3 for a win). */
 export const WHACK_PER_STAR = 15;
 

@@ -558,6 +558,11 @@ Live at **https://jackfhebert.github.io/Sprinkle-farm-2/**, published from
   the farm, the Runaway Piñata asks "Bop them?". Yes sends it off with the
   crops it bumped given back, and opens it over the farm at that farm's
   next level; a win pays 15 harvests per star.
+  Levels 16 to 30 are Peekaboo Team: now you're the piñatas. Tap a hole
+  to pop that piñata up for candy (tap again to hide) while a farmer with
+  a foam lollipop mallet walks about. It only sees piñatas in front of it,
+  and a bonk just makes one dizzy for a moment. Later levels add a drum
+  that calls the farmers over, golden holes, naps and more farmers.
 - **Storm Song** (`song-lab.html`): a prototype copy-the-tune game. The
   Lollipop Lightning Storm's clouds each sing their own note in their own
   colour. The storm sings a tune, lighting its clouds one by one; click

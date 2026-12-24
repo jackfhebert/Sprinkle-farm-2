@@ -84,6 +84,7 @@ const HINTS = {
   you: 'Click a hole to pop up there. Click your hole to duck!',
   shh: 'Bop the drums. Shh, don\'t bop the sleepers!',
   whole: 'Bop the nose! Paws and tails just giggle.',
+  team: 'Tap a hole to pop up for candy. Tap again to hide!',
 };
 function start(i = level) {
   if (i !== level) tries = 0;
@@ -97,16 +98,17 @@ function start(i = level) {
   $('intro').hidden = true;
   $('end').hidden = true;
   const L = round.level;
-  $('hint').textContent = HINTS[['you', 'shh', 'whole'].find((k) => L[k]) ?? 'plain'];
+  $('hint').textContent = HINTS[['you', 'shh', 'whole', 'team'].find((k) => L[k]) ?? 'plain'];
   $('hint').classList.remove('fade');
   setTimeout(() => $('hint').classList.add('fade'), 6000);
-  document.body.classList.toggle('bop', !L.you && !document.body.classList.contains('touch'));
-  $('barBall').textContent = L.you ? '🪅' : L.whole ? '👃' : '🍭';
+  document.body.classList.toggle('bop', !L.you && !L.team && !document.body.classList.contains('touch'));
+  $('barBall').textContent = L.you || L.team ? '🪅' : L.whole ? '👃' : '🍭';
   status(L.say, 3600);
   hud();
 }
 
-const BLURBS = ['Bop your first piñatas.', 'More holes!', 'Quick ones.', 'Not the helpers!', 'Two at once.', 'Three bops each.', 'Peekaboo!', 'Golden ones!', 'Follow the trail.', 'Everybody!', 'You\'re the piñata!', 'Shh! Drums only.', 'On a conveyor belt.', 'The mallet grows!', 'One giant piñata.'];
+const BLURBS = ['Bop your first piñatas.', 'More holes!', 'Quick ones.', 'Not the helpers!', 'Two at once.', 'Three bops each.', 'Peekaboo!', 'Golden ones!', 'Follow the trail.', 'Everybody!', 'You\'re the piñata!', 'Shh! Drums only.', 'On a conveyor belt.', 'The mallet grows!', 'One giant piñata.',
+  'Now you\'re the piñatas!', 'Hide and seek.', 'A golden hole.', 'Nine piñatas.', 'Bang the drum!', 'A sleepy farmer.', 'Two farmers.', 'It looks round a lot.', 'Wide eyes.', 'A speedy farmer.', 'Gold rush!', 'Quick swings.', 'Nap time.', 'Three farmers!', 'The big party!'];
 function showLevels() {
   paused = true;
   const going = round.phase !== 'done' && round.t > 0;
@@ -120,7 +122,14 @@ function showLevels() {
   }
   $('startBtn').hidden = !going;
   $('startBtn').textContent = 'Keep bopping';
-  const buttons = G.LEVELS.map((L, i) => {
+  const buttons = G.LEVELS.flatMap((L, i) => {
+    const out = [];
+    if (L.team && !G.LEVELS[i - 1]?.team) {
+      const h = document.createElement('div');
+      h.className = 'lvhead';
+      h.innerHTML = 'Peekaboo Team: now you\'re the piñatas! 🪅<small>Pop up for candy where the farmer isn\'t looking, and hide before the bop</small>';
+      out.push(h);
+    }
     const b = document.createElement('button');
     b.className = 'lv';
     b.type = 'button';
@@ -128,7 +137,8 @@ function showLevels() {
     const best = progress.best[i] ?? 0;
     b.innerHTML = `<b>${i + 1}. ${L.name}</b><span>${b.disabled ? '🔒 Finish the one before' : BLURBS[i]}</span><div class="stars">${'★'.repeat(best)}${'☆'.repeat(3 - best)}</div>`;
     b.onclick = () => start(i);
-    return b;
+    out.push(b);
+    return out;
   });
   $('levels').replaceChildren(...buttons);
   $('end').hidden = true;
@@ -170,7 +180,8 @@ function hud() {
   const stars = G.starsNow(s);
   $('hearts').innerHTML = '⭐'.repeat(stars) + `<i>${'⭐'.repeat(3 - stars)}</i>`;
   $('lvlName').textContent = `${s.index + 1}. ${L.name}`;
-  if (L.you) $('sub').textContent = `Candy ${s.candy} of ${L.goal} · ${s.bonks ? plural(s.bonks, 'bonk', 'bonks') : 'No bonks yet!'}`;
+  if (L.team) $('sub').textContent = `Candy ${s.candy} of ${L.goal} · ${s.bonks ? plural(s.bonks, 'bonk', 'bonks') : 'No bonks yet!'}`;
+  else if (L.you) $('sub').textContent = `Candy ${s.candy} of ${L.goal} · ${s.bonks ? plural(s.bonks, 'bonk', 'bonks') : 'No bonks yet!'}`;
   else if (L.whole) $('sub').textContent = `Noses ${s.noses} of ${L.noses} · ${s.misses ? plural(s.misses, 'miss', 'misses') : 'No misses yet!'}`;
   else $('sub').textContent = s.misses ? plural(s.misses, 'miss', 'misses') : 'No misses yet!';
   const k = G.progress(s);
@@ -183,17 +194,24 @@ function hud() {
 function handle(e) {
   scene.onEvent(e, round);
   if (e.type === 'swing') sound.play('step');
-  if (e.type === 'bop') { sound.play(e.kind === 'gold' ? 'golden' : e.kind === 'candy' ? 'harvest' : 'pop'); if (e.kind === 'gold') status('Golden! Five candies!', 1200); }
+  if (e.type === 'bop' && e.quiet) { if (e.kind === 'gold' || round.candy % 3 === 0) sound.play('tick'); }
+  else if (e.type === 'bop') { sound.play(e.kind === 'gold' ? 'golden' : e.kind === 'candy' ? 'harvest' : 'pop'); if (e.kind === 'gold') status('Golden! Five candies!', 1200); }
   if (e.type === 'crack') sound.play('crunch');
   if (e.type === 'oops') { sound.play('yip'); status(['Oops! That\'s a helper!', 'Not the helpers!', 'Ow! Sorry!'][round.misses % 3], 1100); }
   if (e.type === 'giggle') { sound.play('giggle'); status(e.kind === 'tail' ? 'Hee hee, that\'s its tail!' : 'Hee hee, a paw!', 1000); }
   if (e.type === 'nose') { sound.play('boom'); status(`Boop! Nose ${e.noses} of ${round.level.noses}`, 1100); }
-  if (e.type === 'wake') { sound.play('yip'); status(e.why === 'bop' ? 'Oops, you woke one up!' : 'The drums woke one up!', 1200); }
+  if (e.type === 'wake' && e.why === 'nap') status('The farmer woke up!', 1100);
+  else if (e.type === 'wake') { sound.play('yip'); status(e.why === 'bop' ? 'Oops, you woke one up!' : 'The drums woke one up!', 1200); }
   if (e.type === 'pop') sound.play(e.kind === 'whole' ? 'rustle' : 'plant');
   if (e.type === 'duck') sound.play('sneak');
-  if (e.type === 'aim') sound.play('whistle');
+  if (e.type === 'aim' && !round.level.team) sound.play('whistle');
   if (e.type === 'slam') sound.play('boom');
   if (e.type === 'bonk') status(['Bonk!', 'Boing!', 'Oof!'][round.bonks % 3], 900);
+  if (e.type === 'spotted') sound.play('whistle');
+  if (e.type === 'huh') status(['Huh? Where did it go?', 'Hmm, nobody here!', 'Huh?'][Math.floor(Math.random() * 3)], 900);
+  if (e.type === 'drum') { sound.play('boom'); status('Bang! The farmer goes to look', 1200); }
+  if (e.type === 'nap') { sound.play('sneak'); status('Zzz… the farmer is napping. Pop up!', 1400); }
+  if (e.type === 'dizzy') status('Still dizzy! Wait a moment', 900);
   if (e.type === 'done') finish(e);
 }
 const flush = () => { for (const e of G.takeEvents(round)) handle(e); };
@@ -209,10 +227,11 @@ function finish(r) {
   setTimeout(() => sound.play('fanfare'), 1800);
   const L = round.level;
   const perfect = r.stars === 3 ? ' Perfect!' : '';
-  $('endTitle').textContent = L.you ? `Candy grabbed!${perfect}` : L.whole ? `Boop boop!${perfect}` : `All bopped!${perfect}`;
+  $('endTitle').textContent = L.you || L.team ? `Candy grabbed!${perfect}` : L.whole ? `Boop boop!${perfect}` : `All bopped!${perfect}`;
   $('endStars').innerHTML = `${'★'.repeat(r.stars)}<i>${'★'.repeat(3 - r.stars)}</i>`;
   let line;
-  if (L.you) line = `You grabbed ${r.candy} candies.` + (r.bonks ? ` ${plural(r.bonks, 'bonk', 'bonks')}: fewer bonks, more stars.` : ' Not one bonk!');
+  if (L.team) line = `The piñatas grabbed ${r.candy} candies!` + (r.bonks ? ` ${plural(r.bonks, 'bonk', 'bonks')}: hide in time for more stars.` : ' Not one bonk!');
+  else if (L.you) line = `You grabbed ${r.candy} candies.` + (r.bonks ? ` ${plural(r.bonks, 'bonk', 'bonks')}: fewer bonks, more stars.` : ' Not one bonk!');
   else if (L.whole) line = 'The giant piñata giggled and ran away!' + (r.misses ? ` ${plural(r.misses, 'miss', 'misses')}.` : ' Not one miss!');
   else line = `${plural(r.candy, 'candy', 'candies')} out of the piñatas!` + (r.misses ? ` ${plural(r.misses, 'miss', 'misses')}: fewer misses, more stars.` : ' Not one miss!');
   if (embedded) line += ' Your farm gets a reward!';
@@ -244,6 +263,8 @@ window.addEventListener('keydown', (e) => {
     status(paused ? 'Paused. Press P to go on' : 'Go!', paused ? 0 : 900);
   } else if (e.key === 'r' || e.key === 'R') start(level);
   else if (e.key === 'Escape') showLevels();
+  else if (round.level.team && playing() && e.key >= '1' && e.key <= '9') { G.togglePinata(round, Number(e.key) - 1); flush(); hud(); }
+  else if (round.level.team && playing() && (e.key === 'd' || e.key === 'D')) { G.bangDrum(round); flush(); }
   else return;
   e.preventDefault();
 });
