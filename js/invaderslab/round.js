@@ -110,7 +110,35 @@ export const LEVELS = Object.freeze([
     wave: { amp: 40, len: 240, sway: 0 },
     mandala: { rings: [[10, 150, 0.3], [6, 92, -0.42]] },
   },
+  // ---- Saucer Landing (16 to 30): now you're the gumdrops! ----
+  // land: you pick saucers to dive and steer them down past the farmer (a
+  // robot) to land on the ground. goal: landings to win; divers: how many can
+  // dive at once; dive: how fast they sink; walk, reload, miss: the farmer's
+  // speed (of 1), seconds between shots and how far off he aims (px); par:
+  // seconds for 3 stars.
+  ...[
+    { name: 'Your Turn, Gumdrops!', say: 'Tap a saucer to dive! Steer it to the ground', goal: 4, divers: 1, dive: 120, walk: 0.55, reload: 0.8, miss: 70, bomb: 2.2, bombs: 1 , par: 35 },
+    { name: 'Dive Dive Dive', say: 'Land five saucers!', goal: 5, divers: 1, dive: 125, walk: 0.6, reload: 0.75, miss: 60, bomb: 2, bombs: 1 , par: 40 },
+    { name: 'Cloud Cover', say: 'Hide behind the clouds on the way down', goal: 5, divers: 1, dive: 125, walk: 0.65, reload: 0.6, miss: 45, bomb: 2, bombs: 1 , par: 50 },
+    { name: 'Two at Once', say: 'Two saucers can dive at once!', goal: 6, divers: 2, dive: 125, walk: 0.65, reload: 0.65, miss: 50, bomb: 1.8, bombs: 2 , par: 30 },
+    { name: 'Bean Drop', say: 'Jelly beans make the farmer dizzy!', goal: 6, divers: 2, dive: 125, walk: 0.7, reload: 0.6, miss: 45, bomb: 0.9, bombs: 3 , par: 30 },
+    { name: 'Quick Farmer', say: 'This farmer runs fast!', goal: 6, divers: 2, dive: 130, walk: 0.9, reload: 0.6, miss: 45, bomb: 1.6, bombs: 2 , par: 30 },
+    { name: 'Thin Cover', say: 'The clouds are thin and nibbled', goal: 6, divers: 2, dive: 130, walk: 0.75, reload: 0.55, miss: 40, bomb: 1.6, bombs: 2, clouds: 3, nibbled: true , par: 28 },
+    { name: 'Sharp Shooter', say: 'He aims well. Zig and zag!', goal: 6, divers: 2, dive: 130, walk: 0.75, reload: 0.55, miss: 22, bomb: 1.5, bombs: 2 , par: 45 },
+    { name: 'Three Divers', say: 'Three at once!', goal: 7, divers: 3, dive: 130, walk: 0.8, reload: 0.5, miss: 35, bomb: 1.5, bombs: 2 , par: 28 },
+    { name: 'Wiggly Shots', say: 'His shots wiggle! Watch out', goal: 7, divers: 2, dive: 130, walk: 0.75, reload: 0.55, miss: 30, bomb: 1.6, bombs: 2, wave: { amp: 40, len: 230, sway: 16 }, trippy: true , par: 55 },
+    { name: 'Mirror Dive', say: 'The fleet glides the other way to him', goal: 7, divers: 2, dive: 135, walk: 0.8, reload: 0.5, miss: 30, bomb: 1.5, bombs: 2, mirror: true, trippy: true , par: 35 },
+    { name: 'Busy Blaster', say: 'He fires fast!', goal: 7, divers: 2, dive: 135, walk: 0.8, reload: 0.35, miss: 35, bomb: 1.4, bombs: 3 , par: 45 },
+    { name: 'Speedy Saucers', say: 'Your saucers dive faster', goal: 8, divers: 3, dive: 175, walk: 0.85, reload: 0.45, miss: 28, bomb: 1.4, bombs: 3 , par: 28 },
+    { name: 'Bean Storm', say: 'Lots of jelly beans!', goal: 8, divers: 3, dive: 140, walk: 0.9, reload: 0.4, miss: 28, bomb: 0.7, bombs: 5 , par: 30 },
+    { name: 'The Big Landing', say: 'Everything! Land ten saucers', goal: 10, divers: 3, dive: 145, walk: 0.9, reload: 0.4, miss: 26, bomb: 1.1, bombs: 4, clouds: 3 , par: 40 },
+  ].map((o) => ({ rows: 4, cols: 9, step: 0.7, fall: 200, top: 96, land: true, par: 60, ...o })),
 ]);
+/** Is this level played as the gumdrops? */
+export const isLanding = (s) => Boolean(s?.level?.land);
+export const DIZZY_SECS = 3;            // a bonked saucer sits dizzy in the fleet this long
+export const STEER_SPEED = 300;         // how fast you can steer a diving saucer sideways
+export const STUN_SECS = 1.4;           // a jelly bean on the farmer: no shooting for this long
 /** How the fleet moves: in rows (marching, or mirroring), a mandala, or lava blobs. */
 export const modeOf = (L) => (L.mandala ? 'mandala' : L.lava ? 'lava' : 'grid');
 
@@ -196,6 +224,7 @@ export function newRound(rng = Math.random, levelIndex = 0, opts = {}) {
     stats: { popped: 0, mother: 0, hits: 0 },
     why: null,
     events: [],
+    landed: 0, ctrl: null, steer: { x: null, dir: 0 }, aimErr: 0, aimT: 0,
   };
 }
 
@@ -234,6 +263,7 @@ export function saucerAt(s, sc, ahead = 0) {
 }
 /** A saucer's size, for hits (lava blobs and split saucers differ). */
 export function saucerR(s, sc) {
+  if (sc.dive) return SAUCER_R;
   if (sc.free) return LAVA_R[sc.size];
   if (s.level.split) return sc.size > 1 ? 24 : 17;
   return SAUCER_R;
@@ -258,7 +288,7 @@ export function setDir(s, dir) {
   if (dir) s.farmer.target = null;
 }
 
-export const canFire = (s) => s.phase === 'play' && s.farmer.cooldown <= 0
+export const canFire = (s) => s.phase === 'play' && s.farmer.cooldown <= 0 && !(s.farmer.stun > 0)
   && s.shots.length < (s.power?.kind === 'rapid' ? 3 : 1);
 
 /** Where a shot fired from x will be when it has gone d up (it wiggles on a wavy level, bouncing off the walls). */
@@ -279,7 +309,7 @@ export function fire(s) {
   const f = s.farmer;
   const spread = s.power?.kind === 'triple' ? [-150, 0, 150] : [0];
   for (const vx of spread) s.shots.push({ id: nextId++, x: f.x, y: MUZZLE_Y, vx, vy: -SHOT_SPEED, x0: f.x, d: 0 });
-  f.cooldown = s.power?.kind === 'rapid' ? 0.12 : COOLDOWN;
+  f.cooldown = s.power?.kind === 'rapid' ? 0.12 : s.level.reload ?? COOLDOWN;
   s.events.push({ type: 'fire', x: f.x, y: MUZZLE_Y, n: spread.length });
   return true;
 }
@@ -310,10 +340,11 @@ export function step(s, dt, rng = Math.random) {
 function moveFarmer(s, h) {
   const f = s.farmer;
   let v = 0;
-  if (f.dir) v = f.dir * FARMER_SPEED;
+  const top = FARMER_SPEED * (s.level.walk ?? 1);
+  if (f.dir) v = f.dir * top;
   else if (f.target != null) {
     const d = f.target - f.x;
-    v = Math.abs(d) < 2 ? 0 : Math.sign(d) * Math.min(FARMER_SPEED, Math.abs(d) * 12);
+    v = Math.abs(d) < 2 ? 0 : Math.sign(d) * Math.min(top, Math.abs(d) * 12);
   }
   f.x = Math.max(FARMER_HALF, Math.min(s.W - FARMER_HALF, f.x + v * h));
   f.moving = v;
@@ -321,6 +352,7 @@ function moveFarmer(s, h) {
 
 function tick(s, h, rng) {
   const f = s.farmer;
+  if (s.level.land) landTick(s, h, rng);
   moveFarmer(s, h);
   f.cooldown = Math.max(0, f.cooldown - h);
   f.invuln = Math.max(0, f.invuln - h);
@@ -353,6 +385,7 @@ function tick(s, h, rng) {
   moveShots(s, h, rng);
   moveBombs(s, h);
   if (s.phase !== 'play') return;
+  if (s.level.land) return;
   moveMother(s, h, rng);
   moveDrops(s, h);
   if (!aliveSaucers(s).length) end(s, 'won', 'cleared');
@@ -369,7 +402,7 @@ function march(s, h) {
   const minC = Math.min(...alive.map((sc) => sc.col)), maxC = Math.max(...alive.map((sc) => sc.col));
   const nx = fl.x + fl.dir * STEP_X;
   if (nx + minC * CELL_X < MARGIN || nx + maxC * CELL_X > s.W - MARGIN) {
-    fl.y += DROP;
+    if (!s.level.land) fl.y += DROP;
     fl.dir *= -1;
     s.events.push({ type: 'descend', y: fl.y });
   } else {
@@ -381,6 +414,7 @@ function march(s, h) {
 
 /** Low saucers beam up any cotton candy they reach; if they reach the farmer, they've landed. */
 function fleetReach(s) {
+  if (s.level.land) return; // (divers land on purpose)
   const alive = aliveSaucers(s);
   if (!alive.length) return;
   let lowest = -Infinity;
@@ -451,7 +485,8 @@ function dropBombs(s, h, rng) {
   s.bombTimer -= h;
   if (s.bombTimer > 0 || s.bombs.length >= s.level.bombs) return;
   s.bombTimer = s.level.bomb * (0.6 + rng() * 0.8);
-  const alive = aliveSaucers(s);
+  const alive = aliveSaucers(s).filter((sc) => !sc.dive && !(sc.dizzy > 0));
+  if (!alive.length) return;
   if (modeOf(s.level) !== 'grid') {
     // Any saucer with nothing just below it can drop one.
     const pos = new Map(alive.map((sc) => [sc, saucerAt(s, sc)]));
@@ -511,9 +546,10 @@ function moveShots(s, h, rng = Math.random) {
     const gone = () => { s.shots = s.shots.filter((o) => o !== sh); };
     if (sh.y < -20 || sh.x < -20 || sh.x > s.W + 20) { gone(); continue; }
     // A saucer?
-    const hit = aliveSaucers(s).find((sc) => { const p = saucerAt(s, sc), r = saucerR(s, sc); return Math.abs(p.x - sh.x) < r + 2 && Math.abs(p.y - sh.y) < r - 2; });
+    const hit = aliveSaucers(s).filter((sc) => !(sc.dizzy > 0)).find((sc) => { const p = saucerAt(s, sc), r = saucerR(s, sc); return Math.abs(p.x - sh.x) < r + 2 && Math.abs(p.y - sh.y) < r - 2; });
     if (hit) {
       gone();
+      if (s.level.land) { bonkSaucer(s, hit); continue; }
       hit.hp -= 1;
       const p = saucerAt(s, hit);
       if (hit.hp > 0) { s.events.push({ type: 'bonk', x: p.x, y: p.y, id: hit.id }); continue; }
@@ -577,6 +613,7 @@ function moveBombs(s, h) {
     if (hitShield(s, b.x, b.y, 4)) { gone(); continue; }
     if (b.y >= FARMER_TOP && b.y <= GROUND && Math.abs(b.x - f.x) < FARMER_HALF) {
       gone();
+      if (s.level.land) { f.stun = STUN_SECS; s.events.push({ type: 'farmerDizzy', x: f.x }); continue; }
       if (f.invuln > 0) continue;
       if (s.power?.kind === 'bubble') {
         s.power = null;
@@ -641,6 +678,11 @@ function end(s, phase, why) {
 
 export function summary(s) {
   const won = s.phase === 'won';
+  if (s.level.land) {
+    const par = s.level.par ?? 60, time = Math.round(s.landT ?? 0);
+    return { won, why: s.why, land: true, landed: s.landed, goal: s.level.goal, time, par, bonks: s.stats.hits, level: s.levelIndex, score: s.landed, popped: 0, total: 0,
+      stars: won ? ((s.landT ?? 0) <= par ? 3 : (s.landT ?? 0) <= par * 1.6 ? 2 : 1) : 0 };
+  }
   return {
     won,
     why: s.why,
@@ -704,4 +746,127 @@ export function autoplay(s) {
     return;
   }
   setTarget(s, best.x);
+}
+
+// ---- Saucer Landing: playing as the gumdrops -----------------------------------------------------
+
+/** Saucers diving now. */
+export const divers = (s) => s.saucers.filter((sc) => sc.alive && sc.dive);
+/** Can this saucer dive now? (in the fleet, not dizzy, and room for another diver) */
+export const canDive = (s, sc) => Boolean(s.level.land && s.phase === 'play' && sc?.alive && !sc.dive && !(sc.dizzy > 0) && divers(s).length < (s.level.divers ?? 1));
+
+/** Send a saucer diving (it's the one you steer now). */
+export function dive(s, sc) {
+  if (!canDive(s, sc)) return false;
+  const p = saucerAt(s, sc);
+  Object.assign(sc, { dive: true, free: true, x: p.x, y: p.y, vx: 0, vy: s.level.dive ?? 120 });
+  s.ctrl = sc.id;
+  s.steer = { x: null, dir: 0 };
+  s.events.push({ type: 'dive', x: p.x, y: p.y, id: sc.id });
+  return true;
+}
+/** The saucer in the fleet nearest to (x, y) that can dive (for taps), or null. */
+export function saucerNear(s, x, y, reach = 46) {
+  let best = null, bd = reach;
+  for (const sc of s.saucers) {
+    if (!canDive(s, sc)) continue;
+    const p = saucerAt(s, sc), d = Math.hypot(p.x - x, p.y - y);
+    if (d < bd) { bd = d; best = sc; }
+  }
+  return best;
+}
+/** Steer the diving saucer you control: towards x (a finger or the mouse), or by keys (-1, 0, 1). */
+export function steerTo(s, x) { s.steer = { x: x == null ? null : Math.max(SAUCER_R, Math.min(s.W - SAUCER_R, x)), dir: 0 }; }
+export function steerDir(s, dir) { s.steer = { x: null, dir: Math.sign(dir) }; }
+
+function bonkSaucer(s, sc) {
+  const p = saucerAt(s, sc);
+  s.stats.hits += 1;
+  if (sc.dive) {
+    // Bonk! Back up to its place in the fleet, dizzy.
+    Object.assign(sc, { dive: false, free: false, vx: 0, vy: 0 });
+    if (s.ctrl === sc.id) s.ctrl = divers(s)[0]?.id ?? null;
+  }
+  sc.dizzy = DIZZY_SECS;
+  s.events.push({ type: 'saucerBonk', x: p.x, y: p.y, id: sc.id });
+}
+
+function landTick(s, h, rng) {
+  s.landT = (s.landT ?? 0) + h;
+  const f = s.farmer;
+  f.stun = Math.max(0, (f.stun ?? 0) - h);
+  for (const sc of s.saucers) if (sc.dizzy > 0) sc.dizzy = Math.max(0, sc.dizzy - h);
+  for (const sc of divers(s)) {
+    if (sc.id === s.ctrl) {
+      const st = s.steer;
+      let v = 0;
+      if (st.dir) v = st.dir * STEER_SPEED;
+      else if (st.x != null) { const d = st.x - sc.x; v = Math.abs(d) < 2 ? 0 : Math.sign(d) * Math.min(STEER_SPEED, Math.abs(d) * 8); }
+      sc.vx = v;
+    } else sc.vx *= 0.9;
+    sc.x = Math.max(SAUCER_R, Math.min(s.W - SAUCER_R, sc.x + sc.vx * h));
+    sc.y += sc.vy * h;
+    if (sc.y >= GROUND - 16) {
+      // Landed! It plants a gumdrop flag and zips back up to the fleet.
+      s.landed += 1;
+      s.events.push({ type: 'land', x: sc.x, landed: s.landed, goal: s.level.goal, id: sc.id });
+      Object.assign(sc, { dive: false, free: false, vx: 0, vy: 0, dizzy: 0.8 });
+      if (s.ctrl === sc.id) s.ctrl = divers(s)[0]?.id ?? null;
+      if (s.landed >= s.level.goal) { end(s, 'won', 'landed'); return; }
+    }
+  }
+  farmerBot(s, h, rng);
+}
+
+/**
+ * The farmer, a robot: dodges jelly beans, and goes for the lowest diving
+ * saucer (or else the fleet), aiming a little off (the level's miss).
+ */
+function farmerBot(s, h, rng) {
+  const f = s.farmer;
+  s.aimT -= h;
+  if (s.aimT <= 0) { s.aimT = 0.7; s.aimErr = (rng() * 2 - 1) * (s.level.miss ?? 40); }
+  const danger = s.bombs.filter((b) => b.y > FARMER_TOP - 170 && b.y < GROUND && Math.abs(b.x - f.x) < FARMER_HALF + 22);
+  if (danger.length && !(f.stun > 0)) {
+    const b = danger.reduce((a, c) => (c.y > a.y ? c : a));
+    const go = [b.x - 70, b.x + 70].filter((x) => x > FARMER_HALF && x < s.W - FARMER_HALF).sort((a, c) => Math.abs(a - f.x) - Math.abs(c - f.x))[0];
+    setTarget(s, go);
+    return;
+  }
+  const ds = divers(s);
+  let goal = null;
+  if (ds.length) {
+    const sc = ds.reduce((a, c) => (c.y > a.y ? c : a));
+    const tt = Math.max(0, MUZZLE_Y - sc.y) / (SHOT_SPEED + sc.vy);
+    let x = sc.x + sc.vx * tt;
+    if (s.level.wave) x -= s.level.wave.amp * Math.sin(((MUZZLE_Y - sc.y) / s.level.wave.len) * Math.PI * 2);
+    goal = x + s.aimErr;
+  } else {
+    const fleet = aliveSaucers(s).filter((sc) => !(sc.dizzy > 0));
+    if (fleet.length) {
+      const best = fleet.map((sc) => aimFor(s, sc)).reduce((a, c) => (Math.abs(c.x - f.x) < Math.abs(a.x - f.x) ? c : a));
+      goal = best.x + s.aimErr * 0.5;
+    }
+  }
+  if (goal == null) return;
+  setTarget(s, goal);
+  if (Math.abs(goal - f.x) < 16) fire(s);
+}
+
+/**
+ * A robot gumdrop player (for the tests): dives the saucer furthest from
+ * the farmer, and steers away from him and his shots.
+ */
+export function autoLand(s) {
+  if (!s.level.land || s.phase !== 'play') return;
+  const f = s.farmer;
+  const ready = s.saucers.filter((sc) => canDive(s, sc));
+  if (ready.length) dive(s, ready.reduce((a, c) => (Math.abs(saucerAt(s, c).x - f.x) > Math.abs(saucerAt(s, a).x - f.x) ? c : a)));
+  const sc = s.saucers.find((o) => o.id === s.ctrl && o.dive);
+  if (!sc) return;
+  // Head for whichever side is further from the farmer, dodging shots close above.
+  let x = f.x < s.W / 2 ? s.W - 60 : 60;
+  const shot = s.shots.find((o) => o.y > sc.y - 10 && o.y < sc.y + 140 && Math.abs(o.x - sc.x) < 40);
+  if (shot) x = sc.x + (shot.x < sc.x ? 120 : -120);
+  steerTo(s, x);
 }

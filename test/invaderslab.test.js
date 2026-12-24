@@ -21,7 +21,7 @@ const playing = (li = 0, rng = seeded()) => { const s = R.newRound(rng, li); run
 const calm = (s) => { s.bombTimer = 1e9; s.motherTimer = 1e9; return s; };
 
 test('a new round: a full fleet in rows, three hearts and four clouds', () => {
-  assert.equal(R.LEVELS.length, 15);
+  assert.equal(R.LEVELS.length, 30);
   for (const [i, L] of R.LEVELS.entries()) {
     const s = R.newRound(seeded(), i);
     if (R.modeOf(L) === 'grid') assert.equal(s.saucers.length, L.rows * L.cols);
@@ -304,6 +304,7 @@ const byName = (name) => R.LEVELS.findIndex((L) => L.name === name);
 test('the robot player wins every level, on a wide screen and a phone', () => {
   for (const width of [R.WORLD_W, R.NARROW_W]) {
     for (const [i, L] of R.LEVELS.entries()) {
+      if (L.land) continue; // (Saucer Landing: see invaderland.test.js)
       let wins = 0;
       for (let k = 1; k <= 6; k++) {
         const rng = seeded(k * 101);

@@ -65,6 +65,8 @@ body.embedded .lab{display:none}
 @media (max-width:560px){.hud{padding:8px;gap:6px}.left{flex-direction:column;gap:2px;padding:6px 10px;border-radius:16px}.hearts{font-size:14px;letter-spacing:0}.score{font-size:17px;min-width:0;text-align:center}.score small{display:none}.mid{padding:6px 10px;border-radius:16px;gap:2px}.mid .lvl{font-size:15px;white-space:nowrap}.mid .sub{font-size:12px;white-space:nowrap}.power{font-size:11px;white-space:nowrap}.right{gap:4px;flex-wrap:wrap;justify-content:flex-end;max-width:84px}.round{width:38px;height:38px}.round svg{width:18px;height:18px}.status{top:84px;font-size:14px}}
 @media (prefers-reduced-motion:reduce){.panel{animation:none}}
 canvas{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.lvhead{grid-column:1/-1;margin:10px 0 2px;padding:8px 12px;border-radius:14px;background:#4b2a6b;color:#fff3d6;font:800 18px/1.2 "Baloo 2",system-ui,sans-serif;text-align:center}
+.lvhead small{display:block;font:700 13px/1.3 Nunito,system-ui,sans-serif;color:#e8d6ff}
 </style>
 </head>
 <body>
@@ -73,7 +75,7 @@ canvas{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 <div class="hud">
   <div class="left glass">
     <div class="hearts" id="hearts" title="Three jelly bean splats and you're out"></div>
-    <div class="score"><small>SCORE</small><span id="score">0</span></div>
+    <div class="score"><small id="scoreWord">SCORE</small><span id="score">0</span></div>
   </div>
   <div class="mid glass">
     <div class="lvl" id="lvlName">Sprinkle Skies</div>

@@ -198,6 +198,7 @@ export function createScene() {
   const flash = {};   // saucer id → bonk time
   let shake = 0;
   const view = { k: 1, ox: 0, oy: 0 };
+  let landed = []; // little gumdrop flags planted on the ground (Saucer Landing)
   let farmerAction = 0;
   let hitTime = 0;
   const trails = new Map(); // shot id -> recent points (rainbow trails)
@@ -214,7 +215,7 @@ export function createScene() {
 
   return {
     view,
-    reset() { fx.length = 0; shake = 0; hitTime = 0; trails.clear(); },
+    reset() { fx.length = 0; shake = 0; hitTime = 0; trails.clear(); landed = []; },
     onEvent(e, s) {
       switch (e.type) {
         case 'fire': farmerAction = 1; fx.push({ kind: 'ring', x: e.x, y: e.y, life: 0, max: 0.2, color: CANDY.cream, r: 10 }); break;
@@ -246,6 +247,14 @@ export function createScene() {
           break;
         case 'bubblePop': confetti(e.x, R.GROUND - 30, 16, [CANDY.bubblegum, '#ffffff'], 150); text(e.x, R.GROUND - 80, 'Pop!', CANDY.bubblegum, 24); break;
         case 'powerUp': text(e.x, R.GROUND - 90, R.POWER_NAMES[e.kind], POWER_LOOK[e.kind], 22); confetti(e.x, R.GROUND - 40, 14, [POWER_LOOK[e.kind], '#ffffff']); break;
+        case 'dive': fx.push({ kind: 'ring', x: e.x, y: e.y, life: 0, max: 0.3, color: '#ffffff', r: 26 }); break;
+        case 'land':
+          landed.push({ x: e.x, t: 0 });
+          confetti(e.x, R.GROUND - 10, 18, [CANDY.lemon, CANDY.mint, CANDY.bubblegum, ...SPRINKLES.slice(0, 3)], 200);
+          text(e.x, R.GROUND - 60, e.landed >= e.goal ? 'Landed! 🎉' : `Landed! ${e.landed}/${e.goal}`, CANDY.lemon, 22);
+          break;
+        case 'saucerBonk': flash[e.id] = 0.0001; confetti(e.x, e.y, 8, [CANDY.cream, CANDY.lemon], 100); text(e.x, e.y - 18, 'Bonk!', CANDY.cream, 18); break;
+        case 'farmerDizzy': confetti(e.x, R.GROUND - 40, 12, BEAN_COLORS, 140); text(e.x, R.GROUND - 80, 'Sticky!', CANDY.bubblegum, 22); break;
         case 'win':
           for (let i = 0; i < 6; i++) confetti(120 + i * 130, 200 + (i % 2) * 80, 18, SPRINKLES, 220);
           break;
@@ -266,6 +275,8 @@ export function createScene() {
     },
     /** Screen point → world x (for pointer steering). */
     toWorldX(px) { return (px - view.ox) / view.k; },
+    /** Screen point → world y (for tapping a saucer). */
+    toWorldY(py) { return (py - view.oy) / view.k; },
 
     draw(ctx, s, W, H, now) {
       const t = now / 1000;
@@ -334,6 +345,23 @@ export function createScene() {
         const bob = Math.sin(t * 3 + sc.col * 0.7 + sc.row) * 1.5;
         const fl = flash[sc.id];
         const r = R.saucerR(s, sc);
+        if (sc.dive) {
+          // A diving saucer: tipped the way it's going, with a sparkly trail; yours glows.
+          const mine = sc.id === s.ctrl;
+          ctx.fillStyle = rgba(CANDY.lemon, mine ? 0.35 + 0.12 * Math.sin(t * 8) : 0.15);
+          ctx.beginPath(); ctx.arc(p.x, p.y, r * 1.6, 0, TAU); ctx.fill();
+          for (let k = 1; k <= 4; k++) sparkle(ctx, p.x - sc.vx * 0.03 * k, p.y - k * 13, 5 - k, t * 6 + k, k % 2 ? '#ffffff' : CANDY.lemon);
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          ctx.rotate(Math.max(-0.4, Math.min(0.4, sc.vx / 700)));
+          drawSaucer(ctx, 0, 0, r, sc.kind, t, s.fleet.frame, { hit: fl ? 1 - fl * 2 : 0 });
+          ctx.restore();
+          if (mine) {
+            ctx.strokeStyle = rgba('#ffffff', 0.9); ctx.lineWidth = 2.5;
+            ctx.beginPath(); ctx.arc(p.x, p.y, r * 1.45, 0, TAU); ctx.stroke();
+          }
+          continue;
+        }
         if (sc.free) { drawLavaBlob(ctx, p.x, p.y, r, t, t * 0.25 + sc.id * 0.9, sc.id); continue; }
         if (L.trippy) {
           // A soft glow, drifting through the rainbow.
@@ -341,6 +369,23 @@ export function createScene() {
           ctx.beginPath(); ctx.arc(p.x, p.y + bob, r * 1.45, 0, TAU); ctx.fill();
         }
         drawSaucer(ctx, p.x, p.y + bob, r, sc.kind, t, s.fleet.frame, { hit: fl ? 1 - fl * 2 : 0, hurt: sc.max === 2 && sc.hp < 2 });
+        if (L.land && sc.dizzy > 0) {
+          // Dizzy: little stars spinning round it.
+          for (let k = 0; k < 3; k++) { const a = t * 5 + (k * TAU) / 3; sparkle(ctx, p.x + Math.cos(a) * r, p.y - r * 0.8 + Math.sin(a) * 5, 4, t * 4 + k, CANDY.lemon); }
+        } else if (L.land && R.canDive(s, sc)) {
+          // Ready to dive: a soft twinkle underneath.
+          ctx.fillStyle = rgba('#ffffff', 0.18 + 0.12 * Math.sin(t * 4 + sc.id));
+          ctx.beginPath(); ctx.arc(p.x, p.y + r * 0.9, r * 0.5, 0, TAU); ctx.fill();
+        }
+      }
+      // Gumdrop flags where saucers landed.
+      if (L.land) for (const g of landed) {
+        const fy = R.GROUND - 4;
+        ctx.strokeStyle = shade(CANDY.cream, -0.35); ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(g.x, fy); ctx.lineTo(g.x, fy - 30); ctx.stroke();
+        ctx.fillStyle = CANDY.bubblegum;
+        ctx.beginPath(); ctx.moveTo(g.x, fy - 30); ctx.lineTo(g.x + 16, fy - 25 + Math.sin(t * 4 + g.x) * 2); ctx.lineTo(g.x, fy - 19); ctx.closePath(); ctx.fill();
+        ball(ctx, g.x, fy - 2, 6, CANDY.mint, { line: 1.2 });
       }
       if (s.mother) drawMother(ctx, s.mother.x, s.mother.y, 1, t);
       // Jelly beans and sprinkle shots.

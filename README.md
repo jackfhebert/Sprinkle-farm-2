@@ -194,6 +194,11 @@ Live at **https://jackfhebert.github.io/Sprinkle-farm-2/**, published from
   Invaders over the farm, which waits, at that farm's level; "Not now"
   leaves the disaster as usual. A win pays 15 harvests of your current
   crop per star and opens the next level; losing costs nothing.
+  Levels 16 to 30 are Saucer Landing: now you're the gumdrops. Tap a
+  saucer to send it diving, then steer it past a robot farmer's sprinkle
+  shots to land on the farm. A bonk just sends it back up, dizzy, and a
+  jelly bean makes the farmer sticky for a moment. Land them all to win;
+  stars for how fast.
 - **Sugar Ants** (`ants-lab.html`): a prototype tower defense game. The
   ants march from their hill along a crumb path to your candy basket, grab
   a candy and carry it home; pop one on the way back and the candy rolls

@@ -116,6 +116,7 @@ const BLURBS = [
   'A spinning mandala.',
   'Blobs that split.',
   'Everything, far out!',
+  'Now you\'re the gumdrops!', 'Land five.', 'Hide in the clouds.', 'Two dive at once.', 'Sticky jelly beans.', 'A fast farmer.', 'Thin clouds.', 'He aims well.', 'Three at once!', 'Wiggly shots.', 'The fleet mirrors him.', 'He fires fast.', 'Speedy saucers.', 'Bean storm!', 'Land ten!',
 ];
 function showLevels() {
   paused = playing && !endAt && $('end').hidden;
@@ -129,7 +130,14 @@ function showLevels() {
   }
   $('startBtn').hidden = !paused;
   $('startBtn').textContent = 'Keep going';
-  $('levels').replaceChildren(...R.LEVELS.map((L, i) => {
+  $('levels').replaceChildren(...R.LEVELS.flatMap((L, i) => {
+    const out = [];
+    if (L.land && !R.LEVELS[i - 1]?.land) {
+      const h = document.createElement('div');
+      h.className = 'lvhead';
+      h.innerHTML = 'Saucer Landing: now you\'re the gumdrops! 🛸<small>Tap a saucer to dive, steer it past the farmer, and land on the farm</small>';
+      out.push(h);
+    }
     const b = document.createElement('button');
     b.className = 'lv';
     b.type = 'button';
@@ -137,7 +145,8 @@ function showLevels() {
     const best = progress.best[i] ?? 0;
     b.innerHTML = `<b>${i + 1}. ${L.name}</b><span>${b.disabled ? '🔒 Beat the one before' : BLURBS[i]}</span><div class="stars">${'★'.repeat(best)}${'☆'.repeat(3 - best)}</div>`;
     b.onclick = () => start(i);
-    return b;
+    out.push(b);
+    return out;
   }));
   $('end').hidden = true;
   $('intro').hidden = false;
@@ -171,6 +180,20 @@ function status(text, ms = 2200) {
 
 function hud() {
   const s = round;
+  if (R.isLanding(s)) {
+    const g = s.level.goal;
+    $('hearts').innerHTML = `${'🛸'.repeat(s.landed)}<i>${'🛸'.repeat(Math.max(0, g - s.landed))}</i>`;
+    $('hearts').title = 'Saucers landed';
+    $('score').textContent = `${Math.floor(s.landT ?? 0)}s`;
+    $('scoreWord').textContent = 'TIME';
+    $('lvlName').textContent = `${s.levelIndex + 1}. ${s.level.name}`;
+    const n = g - s.landed;
+    $('leftLine').textContent = n ? `${n} to land` : 'All landed!';
+    $('power').hidden = true;
+    return;
+  }
+  $('scoreWord').textContent = 'SCORE';
+  $('hearts').title = 'Three jelly bean splats and you\'re out';
   const lives = Math.max(0, s.farmer.lives);
   $('hearts').innerHTML = `${'❤️'.repeat(lives)}<i>${'❤️'.repeat(R.START_LIVES - lives)}</i>`;
   $('score').textContent = s.score;
@@ -193,6 +216,10 @@ function handle(e) {
   if (e.type === 'split' && !told.split) { told.split = true; status('It split in two!', 1600); }
   if (e.type === 'merge') status('Two blobs merged!', 1400);
   if (e.type === 'descend' && R.aliveSaucers(round).length && Math.max(...R.aliveSaucers(round).map((sc) => R.saucerAt(round, sc).y)) > R.SHIELD_Y - 40) status('They\'re getting close!', 1500);
+  if (e.type === 'dive') sound.play('whistle');
+  if (e.type === 'land') { sound.play('golden'); if (e.landed < e.goal) status(`Landed! ${e.goal - e.landed} more to go`, 1400); }
+  if (e.type === 'saucerBonk') { sound.play('crunch'); if (!told.bonk) { told.bonk = true; status('Bonk! It went back up, dizzy. Send another!', 2200); } }
+  if (e.type === 'farmerDizzy') { sound.play('giggle'); status('A sticky jelly bean! The farmer can\'t shoot', 1500); }
   if (e.type === 'win' || e.type === 'lose') finish(e);
 }
 
@@ -204,6 +231,16 @@ function finish(e) {
     if (sum.won) progress.best[level] = Math.max(progress.best[level] ?? 0, sum.stars);
     if (sum.score > (progress.high ?? 0)) { progress.high = sum.score; best = sum.score > 0; }
     saveProgress();
+  }
+  if (sum.land) {
+    $('endTitle').textContent = sum.stars === 3 ? 'Super landing!' : 'All landed!';
+    $('endLine').textContent = `Every gumdrop landed on the farm in ${sum.time} seconds!${sum.stars < 3 ? ` Land in ${sum.par}s for 3 stars.` : ''}${embedded ? ' Your farm gets a reward!' : ''}`;
+    $('endStars').innerHTML = `${'★'.repeat(sum.stars)}<i>${'★'.repeat(3 - sum.stars)}</i>`;
+    $('nextBtn').hidden = embedded || level >= R.LEVELS.length - 1;
+    $('againBtn').textContent = 'Play again';
+    endAt = performance.now() + 1800;
+    status('You did it!', 1800);
+    return;
   }
   const TITLES = { cleared: 'All popped!', landed: 'They landed!', hearts: 'Splat!' };
   const LINES = {
@@ -228,14 +265,29 @@ function finish(e) {
 let holding = false;
 let keyFire = false;
 const keys = { left: false, right: false };
+// Saucer Landing: tap (or click) a saucer to dive it, then hold and slide
+// (or just move the mouse) to steer it. Keys: Space dives, arrows steer, Tab swaps.
+function bestDiver(s) {
+  const ready = s.saucers.filter((sc) => R.canDive(s, sc));
+  if (!ready.length) return null;
+  return ready.reduce((a, c) => (Math.abs(R.saucerAt(s, c).x - s.farmer.x) > Math.abs(R.saucerAt(s, a).x - s.farmer.x) ? c : a));
+}
 canvas.addEventListener('pointerdown', (e) => {
   if (!playing) return;
   canvas.setPointerCapture?.(e.pointerId);
   holding = true;
+  if (R.isLanding(round)) {
+    const sc = R.saucerNear(round, scene.toWorldX(e.clientX), scene.toWorldY(e.clientY));
+    if (sc) R.dive(round, sc);
+    else if (!round.ctrl) { const b = bestDiver(round); if (b && scene.toWorldY(e.clientY) < R.SHIELD_Y) R.dive(round, b); }
+    R.steerTo(round, scene.toWorldX(e.clientX));
+    return;
+  }
   R.setTarget(round, scene.toWorldX(e.clientX));
 });
 canvas.addEventListener('pointermove', (e) => {
   if (!playing) return;
+  if (R.isLanding(round)) { if (holding || e.pointerType === 'mouse') R.steerTo(round, scene.toWorldX(e.clientX)); return; }
   // A mouse steers just by moving; a finger only while it's down.
   if (holding || e.pointerType === 'mouse') R.setTarget(round, scene.toWorldX(e.clientX));
 });
@@ -243,9 +295,24 @@ const letGo = () => { holding = false; };
 canvas.addEventListener('pointerup', letGo);
 canvas.addEventListener('pointercancel', letGo);
 
-function keyDir() { R.setDir(round, (keys.right ? 1 : 0) - (keys.left ? 1 : 0)); }
+function keyDir() {
+  const d = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
+  if (R.isLanding(round)) R.steerDir(round, d); else R.setDir(round, d);
+}
 window.addEventListener('keydown', (e) => {
   if (!playing || !$('intro').hidden) return;
+  if (R.isLanding(round) && (e.key === ' ' || e.key === 'ArrowDown' || e.key === 's' || e.key === 'Enter')) {
+    const b = bestDiver(round);
+    if (b && !e.repeat) R.dive(round, b);
+    e.preventDefault();
+    return;
+  }
+  if (R.isLanding(round) && e.key === 'Tab') {
+    const ds = R.divers(round);
+    if (ds.length > 1) round.ctrl = ds[(ds.findIndex((d) => d.id === round.ctrl) + 1) % ds.length].id;
+    e.preventDefault();
+    return;
+  }
   if (e.key === 'ArrowLeft' || e.key === 'a') keys.left = true;
   else if (e.key === 'ArrowRight' || e.key === 'd') keys.right = true;
   else if (e.key === ' ' || e.key === 'ArrowUp' || e.key === 'Enter') keyFire = true;
@@ -270,8 +337,8 @@ function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
   if (playing && !paused && document.visibilityState === 'visible') {
-    if (demo) R.autoplay(round);
-    else if (holding || keyFire) R.fire(round);
+    if (demo) (R.isLanding(round) ? R.autoLand : R.autoplay)(round);
+    else if ((holding || keyFire) && !R.isLanding(round)) R.fire(round);
     R.step(round, dt);
     for (const e of R.takeEvents(round)) handle(e);
     if (now - hudAt > 100) { hudAt = now; hud(); }
@@ -292,5 +359,9 @@ requestAnimationFrame(frame);
 document.addEventListener('visibilitychange', () => { last = performance.now(); });
 
 // For screenshots and trying things out.
-window.invaders = { get round() { return round; }, start, R, scene };
+window.invaders = {
+  get round() { return round; }, start, R, scene, hud,
+  /** Jump ahead with the robot player, without drawing. */
+  skip(secs) { for (let i = 0; i < secs * 60 && round.phase === 'play'; i++) { (R.isLanding(round) ? R.autoLand : R.autoplay)(round); R.step(round, 1 / 60); for (const e of R.takeEvents(round)) handle(e); } hud(); },
+};
 installTouchText();
