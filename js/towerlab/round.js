@@ -71,7 +71,32 @@ export const LEVELS = [
   { name: 'You Are the Gumball', floors: 5, speed: 2.3, ball: true, laps: 3, climbers: 4, say: 'You\'re the gumball! Roll to the jar. Don\'t bonk anyone!' },
   { name: 'Melting Tower', floors: 9, every: 2.8, speed: 2.2, melt: 0.3, ladderRoll: 0.15, say: 'The tower is melting! Keep climbing!' },
   { name: 'Inside the Machine', every: 1.5, speed: 2, globe: true, bouncy: 0.4, say: 'Inside the gumball machine! Hop up to the crank.' },
+  // ---- Gumball Roller (16 to 30): now you roll the gumballs! ----
+  // roll: a robot climber heads for the crank; you tap the machine (or Space)
+  // to roll a gumball (ammo of them, one back every `every` seconds), pick
+  // which kind, and tap ladders to make them chutes the gumballs roll down
+  // (chutes at a time). A gumball bonk sends the climber down a floor.
+  // goal: bonks to win; dodge: how often the climber jumps a gumball.
+  ...[
+    { name: 'Roll Them Down', floors: 4, goal: 3, ammo: 3, every: 2, dodge: 0.05, chutes: 0, say: 'You roll the gumballs now! Tap the machine' },
+    { name: 'Ladder Chutes', floors: 4, goal: 4, ammo: 3, every: 2, dodge: 0.35, chutes: 1, say: 'Tap a ladder: gumballs roll down it!' },
+    { name: 'Jumpy Climber', floors: 5, goal: 4, ammo: 3, every: 1.8, dodge: 0.55, chutes: 1, say: 'This climber jumps well. Roll two close together!' },
+    { name: 'Pick a Size', floors: 5, goal: 5, ammo: 3, every: 1.8, dodge: 0.5, chutes: 1, kinds: ['ball', 'big', 'little'], say: 'Pick big slow ones or little fast ones' },
+    { name: 'Two Chutes', floors: 5, goal: 5, ammo: 4, every: 1.8, dodge: 0.55, chutes: 2, say: 'Two ladder chutes now!' },
+    { name: 'Boing Boing', floors: 5, goal: 5, ammo: 3, every: 1.8, dodge: 0.6, chutes: 1, kinds: ['ball', 'bouncy'], say: 'Bouncy gumballs are hard to jump!' },
+    { name: 'Belt Ride', floors: 5, goal: 5, ammo: 3, every: 1.7, dodge: 0.6, chutes: 1, belts: [1, 3], say: 'Taffy belts carry the climber along' },
+    { name: 'Lollipop Lift', floors: 5, goal: 5, ammo: 3, every: 1.7, dodge: 0.6, chutes: 1, lifts: [2], say: 'The climber rides a lift. Time it!' },
+    { name: 'Mallet Trouble', floors: 5, goal: 5, ammo: 4, every: 1.6, dodge: 0.6, chutes: 2, mallets: 2, say: 'Mallets smash gumballs! Wait till it\'s gone' },
+    { name: 'Sticky Syrup', floors: 6, goal: 6, ammo: 4, every: 1.6, dodge: 0.65, chutes: 2, syrup: 4, kinds: ['ball', 'little'], say: 'Syrup slows the climber down' },
+    { name: 'Tall Tower', floors: 7, goal: 6, ammo: 4, every: 1.6, dodge: 0.65, chutes: 2, kinds: ['ball', 'big', 'little'], say: 'A tall tower! Plenty of time' },
+    { name: 'Speedy Climber', floors: 6, goal: 6, ammo: 4, every: 1.5, dodge: 0.65, chutes: 2, quick: 1.3, say: 'A speedy climber!' },
+    { name: 'Gumball Party', floors: 6, goal: 7, ammo: 5, every: 1.4, dodge: 0.7, chutes: 2, kinds: ['ball', 'big', 'little', 'bouncy'], say: 'Every kind of gumball!' },
+    { name: 'Three Chutes', floors: 7, goal: 7, ammo: 5, every: 1.4, dodge: 0.75, chutes: 3, broken: 2, mallets: 1, say: 'Three chutes, and broken ladders' },
+    { name: 'The Big Roll', floors: 7, goal: 8, ammo: 5, every: 1.4, dodge: 0.75, chutes: 3, quick: 1.2, belts: [2, 5], lifts: [3], mallets: 1, kinds: ['ball', 'big', 'little', 'bouncy'], say: 'The biggest tower! Everything at once' },
+  ].map((o) => ({ roll: true, speed: 2.3, sprinkles: 0, kinds: ['ball'], ...o, dodge: Math.min(0.97, o.dodge + 0.4), every: o.every * 1.5 })),
 ];
+/** Is this level played as the gumball roller? */
+export const isRoll = (s) => Boolean(s?.level?.roll);
 
 /** A small seeded random number maker (0..1), so a level can be made again. */
 export function rng(seed) {
@@ -147,6 +172,7 @@ export function newRound(index, tries = 1, opts = {}) {
   } else {
     s.me = newBody(s, s.startX, s.segs[0]);
   }
+  if (L.roll) Object.assign(s, { ammo: L.ammo, reload: 0, pick: 0, ups: 0, rolled: 0, chuteOrder: [] });
   s.topY = Math.max(...s.segs.map((p) => Math.max(p.y0, p.y1)));
   return s;
 }
@@ -526,7 +552,7 @@ function stepBall(s, g, dt, ctl) {
     for (const L of s.ladders) {
       if (L.broken || L.gone || L.top !== p.id) continue;
       const cross = (ox - L.x) * (g.x - L.x) <= 0;
-      if (ctl ? ctl.dy < 0 && Math.abs(g.x - L.x) < 0.35 : cross && !g.seen.includes(L.id) && (g.seen.push(L.id), s.rand() < (s.level.ladderRoll || 0))) {
+      if (ctl ? ctl.dy < 0 && Math.abs(g.x - L.x) < 0.35 : cross && !g.seen.includes(L.id) && (g.seen.push(L.id), L.chute || s.rand() < (s.level.ladderRoll || 0))) {
         g.state = 'lad';
         g.lad = L.id;
         g.x = L.x;
@@ -605,11 +631,18 @@ export function step(s, dt) {
   else {
     const me = s.me;
     const wasStand = me.state === 'stand';
-    stepBody(s, me, inp, dt, true);
+    if (L.roll) {
+      // The climber is a robot (a little quicker on some levels).
+      const ai = aiInput(s, me, { dodge: dodgeNow(s) });
+      Object.assign(inp, ai);
+      stepBody(s, me, inp, dt * (L.quick ?? 1), true);
+    } else stepBody(s, me, inp, dt, true);
     if (inp.jump && wasStand && me.state === 'air') s.jumpQ = 0;
     if (s.mallet > 0) { s.mallet -= dt; if (s.mallet <= 0) { s.mallet = 0; ev(s, { type: 'malletEnd' }); } }
     s.spawnT -= dt;
-    if (s.spawnT <= 0 && s.balls.length < (L.max ?? 8)) { spawn(s); s.spawnT = L.every * (0.7 + 0.6 * s.rand()); }
+    if (L.roll) {
+      if (s.ammo < L.ammo) { s.reload += dt; if (s.reload >= L.every) { s.reload = 0; s.ammo++; } }
+    } else if (s.spawnT <= 0 && s.balls.length < (L.max ?? 8)) { spawn(s); s.spawnT = L.every * (0.7 + 0.6 * s.rand()); }
     for (const g of s.balls) stepBall(s, g, dt, null);
     meet(s, me);
     pickups(s, me);
@@ -624,7 +657,17 @@ export function step(s, dt) {
       if (g.y < -2 || (L.melt && g.y < s.meltY)) { if (g.y < -2) ev(s, { type: 'jar' }); return false; }
       return true;
     });
-    if (me.state === 'stand' && me.on.kind === 'seg' && me.on.id === s.crank.seg && Math.abs(me.x - s.crank.x) < 0.7) finish(s);
+    if (me.state === 'stand' && me.on.kind === 'seg' && me.on.id === s.crank.seg && Math.abs(me.x - s.crank.x) < 0.7) {
+      if (!L.roll) finish(s);
+      else {
+        // Up at the crank! It turns it once (no harm done), then starts again from the bottom.
+        s.ups++;
+        ev(s, { type: 'climbed', x: me.x, y: me.y, ups: s.ups });
+        me.cp = { x: s.startX, y: 0, on: s.floors[0].id, up: 1 };
+        toCheckpoint(s, me);
+        me.safe = SAFE;
+      }
+    }
   }
 }
 
@@ -658,9 +701,17 @@ function meet(s, me) {
 function bonk(s, me, x, y) {
   s.bonks++;
   ev(s, { type: 'bonk', x, y, bonks: s.bonks });
+  if (s.level.roll) {
+    // Down a floor (from the highest it got to).
+    const f = Math.max(0, (s.segs[me.cp.on].floor ?? 0) - 1);
+    const p = s.floors[f];
+    const cx = Math.max(p.x0 + 0.8, Math.min(p.x1 - 0.8, me.x));
+    me.cp = { x: cx, y: segY(p, cx), on: p.id, up: 1 };
+  }
   toCheckpoint(s, me);
   me.dizzy = DIZZY;
   me.safe = SAFE;
+  if (s.level.roll && s.bonks >= s.level.goal) finish(s);
   // No bonking straight away again: gumballs right by where you come back go poof.
   s.balls = s.balls.filter((g) => {
     if (Math.hypot(g.x - me.x, g.y - me.y) > 2.5) return true;
@@ -751,12 +802,13 @@ function finish(s) {
 }
 
 /** Stars by bonks: none 3, one or two 2, more 1. */
-export const starsNow = (s) => (s.bonks === 0 ? 3 : s.bonks <= 2 ? 2 : 1);
+export const starsNow = (s) => (s.level.roll ? (s.ups === 0 ? 3 : s.ups === 1 ? 2 : 1) : s.bonks === 0 ? 3 : s.bonks <= 2 ? 2 : 1);
 
 /** How far along (0..1), for the HUD. */
 export function progress(s) {
   if (s.phase === 'done') return 1;
   if (s.level.ball) return Math.min(1, s.laps / (s.level.laps ?? 3));
+  if (s.level.roll) return Math.min(1, s.bonks / s.level.goal);
   const goal = segY(s.segs[s.crank.seg], s.crank.x);
   return Math.max(0, Math.min(1, s.me.y / goal));
 }
@@ -947,4 +999,89 @@ export function autoplay(s) {
   const inp = aiInput(s, s.me, { always: true });
   s.inp = { dx: inp.dx, dy: inp.dy };
   if (inp.jump) s.jumpQ = 0.05;
+}
+
+// ---- Gumball Roller: rolling the gumballs ------------------------------------------------------------------------
+
+/** Most of your gumballs on the tower at once. */
+export const ROLL_MAX = 6;
+/** How often the climber jumps a gumball now: each trip to the top tires it a little. */
+export const dodgeNow = (s) => Math.max(0.15, s.level.dodge - 0.18 * (s.ups ?? 0));
+
+/** Roll a gumball of the picked kind out of the machine (if one's ready). */
+export function rollBall(s) {
+  const L = s.level;
+  if (!L.roll || s.phase === 'done' || s.ammo <= 0) return false;
+  if (s.balls.length >= ROLL_MAX) { ev(s, { type: 'full' }); return false; }
+  s.ammo--;
+  s.rolled++;
+  const kind = L.kinds[s.pick] ?? 'ball';
+  const g = newBall(s, kind, s.machine.x + s.machine.dir * 0.9, s.machine.seg);
+  g.color = s.rolled % 6;
+  s.balls.push(g);
+  ev(s, { type: 'spawn', kind, mine: true });
+  return true;
+}
+/** Pick which kind of gumball to roll next. */
+export function pickKind(s, i) {
+  if (!s.level.roll || i < 0 || i >= s.level.kinds.length) return false;
+  s.pick = i;
+  return true;
+}
+/** The ladder at (x, y), if there's one there. */
+export function ladderAt(s, x, y) {
+  let best = null, bd = 0.8;
+  for (const l of s.ladders) {
+    if (l.broken || l.gone) continue;
+    const yb = segY(s.segs[l.bot], l.x), yt = segY(s.segs[l.top], l.x);
+    if (y < yb - 0.4 || y > yt + 0.6) continue;
+    const d = Math.abs(x - l.x);
+    if (d < bd) { bd = d; best = l; }
+  }
+  return best;
+}
+/** Make a ladder a chute (gumballs always roll down it), or not; only so many at once. */
+export function toggleChute(s, id) {
+  const L = s.level;
+  const l = s.ladders[id];
+  if (!L.roll || !l || !L.chutes) return false;
+  if (l.chute) {
+    l.chute = false;
+    s.chuteOrder = s.chuteOrder.filter((k) => k !== id);
+  } else {
+    l.chute = true;
+    s.chuteOrder.push(id);
+    while (s.chuteOrder.length > L.chutes) s.ladders[s.chuteOrder.shift()].chute = false;
+  }
+  ev(s, { type: 'chute', id, on: l.chute, x: l.x, y: segY(s.segs[l.top], l.x) });
+  return true;
+}
+/** Tap: the machine rolls a gumball; a ladder becomes a chute. */
+export function tapRoll(s, x, y) {
+  if (!s.level.roll) return false;
+  if (Math.hypot(x - s.machine.x, y - (s.machine.y + 0.8)) < 1.4) return rollBall(s);
+  const l = ladderAt(s, x, y);
+  return l ? toggleChute(s, l.id) : rollBall(s);
+}
+
+/**
+ * A robot roller (for the tests): makes a chute of the ladder just above
+ * the climber, and rolls gumballs a moment apart, picking little ones when
+ * the climber is near the top.
+ */
+export function autoRoll(s) {
+  const L = s.level;
+  if (!L.roll || s.phase === 'done') return;
+  const me = s.me;
+  const f = s.segs[me.cp.on].floor ?? 0;
+  if (L.chutes) {
+    const want = s.ladders.find((l) => !l.broken && s.segs[l.bot].floor === f && !l.chute);
+    if (want && !s.ladders.some((l) => l.chute && s.segs[l.bot].floor === f)) toggleChute(s, want.id);
+  }
+  s.botT = (s.botT ?? 0) - (s.lastDt || 1 / 60);
+  if (s.botT > 0 || s.ammo <= 0) return;
+  const little = L.kinds.indexOf('little'), bouncy = L.kinds.indexOf('bouncy');
+  pickKind(s, f >= L.floors - 3 && little >= 0 ? little : bouncy >= 0 && s.rolled % 2 ? bouncy : 0);
+  rollBall(s);
+  s.botT = 0.6;
 }

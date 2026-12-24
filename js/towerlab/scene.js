@@ -184,7 +184,7 @@ export function createScene() {
       const top = pad.top ?? 0, bottom = pad.bottom ?? 0;
       const avail = Math.max(60, Hs - top - bottom);
       const worldTop = L.globe ? GLOBE.cy + GLOBE.R + 0.4 : s.topY + 3;
-      const viewH = Math.min(worldTop + 0.8, 16.5);
+      const viewH = L.roll ? worldTop + 0.8 : Math.min(worldTop + 0.8, 16.5); // (the roller sees the whole tower)
       const u = Math.max(4, Math.min(avail / viewH, (Ws - 16) / (W + 1.4)));
       const focus = s.me ? s.me.y : s.you.wait > 0 ? s.topY : s.you.y;
       const want = Math.max(-0.6, Math.min(worldTop - avail / u, focus - (avail / u) * 0.4));
@@ -201,7 +201,12 @@ export function createScene() {
       else drawFrame(ctx, s, m);
       for (const l of s.lifts) drawLift(ctx, s, l, m);
       for (const p of s.segs) if (!p.gone) drawSeg(ctx, s, p, m);
-      for (const l of s.ladders) if (!l.gone) drawLadder(ctx, s, l, m);
+      for (const l of s.ladders) if (!l.gone) { if (l.chute) drawChute(ctx, s, l, m); drawLadder(ctx, s, l, m); }
+      if (L.roll && s.ammo > 0 && s.phase !== 'done') {
+        // Ready to roll: the machine glows.
+        ctx.fillStyle = rgba(CANDY.lemon, 0.25 + 0.12 * Math.sin(t * 5));
+        ctx.beginPath(); ctx.arc(X(s.machine.x), Y(s.machine.y + 1), u * 1.35, 0, TAU); ctx.fill();
+      }
       if (!L.globe) drawMachine(ctx, X(s.machine.x), Y(s.machine.y), u, t, { dir: s.machine.dir });
       else drawSpout(ctx, s, m);
       const crankSeg = s.segs[s.crank.seg];
@@ -524,4 +529,23 @@ function drawShower(ctx, s, m, k, Hs) {
     ball(ctx, X(x), py, u * 0.28, GUM[i % GUM.length], { line: 1 });
   }
   for (let i = 0; i < 10; i++) sparkle(ctx, X(hash(i, 31) * W), Y(s.topY + 2 - hash(i, 32) * 8), u * 0.3, k * 4 + i, [CANDY.lemon, CANDY.bubblegum, CANDY.mint][i % 3]);
+}
+
+/** A ladder made a chute: a glowing slide behind it, with arrows rolling down. */
+function drawChute(ctx, s, l, m) {
+  const { X, Y, u, t } = m;
+  const yb = Y(segY(s.segs[l.bot], l.x)), yt = Y(segY(s.segs[l.top], l.x) + 0.2);
+  const x = X(l.x);
+  ctx.fillStyle = rgba(CANDY.lemon, 0.35);
+  rrect(ctx, x - u * 0.55, yt, u * 1.1, yb - yt, u * 0.4);
+  ctx.fill();
+  ctx.strokeStyle = rgba(CANDY.tangerine, 0.9);
+  ctx.lineWidth = Math.max(2, u * 0.08);
+  ctx.lineCap = 'round';
+  const n = Math.max(2, Math.floor((yb - yt) / (u * 0.7)));
+  for (let i = 0; i < n; i++) {
+    const k = ((i + t * 1.5) % n) / n;
+    const y = yt + u * 0.3 + k * (yb - yt - u * 0.6);
+    ctx.beginPath(); ctx.moveTo(x - u * 0.22, y - u * 0.12); ctx.lineTo(x, y + u * 0.08); ctx.lineTo(x + u * 0.22, y - u * 0.12); ctx.stroke();
+  }
 }

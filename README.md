@@ -542,6 +542,11 @@ Live at **https://jackfhebert.github.io/Sprinkle-farm-2/**, published from
   the Giant Gumball asks "Climb the tower?". Yes sends it rolling off with
   the crops it squashed given back, and opens it over the farm at that
   farm's next level; a win pays 15 harvests per star.
+  Levels 16 to 30 are Gumball Roller: now you roll the gumballs. Tap
+  Roll (or Space) to send one out of the machine, pick big, little or
+  bouncy ones, and tap ladders to make chutes the gumballs roll down. A
+  robot climber heads for the crank; a bonk sends it down a floor. If it
+  reaches the crank it just starts again (a bit tired), so there's no losing.
 - **Piñata Bop** (`whack-lab.html`): a prototype whack-a-mole game. The
   Runaway Piñata has gone underground, and little piñatas pop up out of
   the holes in the candy garden: click one while it's up to bop it and out

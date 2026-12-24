@@ -14,16 +14,17 @@ const run = (s, secs, robot = false) => {
 /** A level with no gumballs (unless said), to try things on. */
 const quiet = (extra = {}) => T.newRound(0, 1, { level: { name: 'Test', floors: 4, every: 999, speed: 2, ...extra } });
 
-test('fifteen levels: ten plain, then five strange ones', () => {
-  assert.equal(T.LEVELS.length, 15);
-  const odd = T.LEVELS.slice(10);
+test('fifteen levels: ten plain, then five strange ones (then fifteen of Gumball Roller)', () => {
+  assert.equal(T.LEVELS.length, 30);
+  assert.ok(T.LEVELS.slice(15).every((L) => L.roll) && T.LEVELS.slice(0, 15).every((L) => !L.roll));
+  const odd = T.LEVELS.slice(10, 15);
   assert.ok(odd[0].build && odd[1].flip && odd[2].ball && odd[3].melt && odd[4].globe);
   assert.ok(T.LEVELS.slice(0, 10).every((L) => !L.build && !L.flip && !L.ball && !L.melt && !L.globe));
   for (const L of T.LEVELS) assert.ok(L.say.length < 70, L.name);
 });
 
 test('the robot climbs every level to the crank', () => {
-  for (let i = 0; i < T.LEVELS.length; i++) {
+  for (let i = 0; i < 15; i++) {
     for (const tries of [1, 2, 3]) {
       const s = T.newRound(i, tries, { seed: 100 * tries + i });
       const done = run(s, 300, true).find((e) => e.type === 'done');

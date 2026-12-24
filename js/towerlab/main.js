@@ -68,7 +68,7 @@ function resize() {
 }
 window.addEventListener('resize', resize);
 resize();
-const pad = () => ({ top: W < 560 ? 76 : 84, bottom: document.body.classList.contains('touch') ? 86 : 8 });
+const pad = () => ({ top: W < 560 ? 76 : 84, bottom: document.body.classList.contains('roll') ? 90 : document.body.classList.contains('touch') ? 86 : 8 });
 
 // ---- The round --------------------------------------------------------------------------------------
 
@@ -89,6 +89,7 @@ const HINTS = {
   ball: 'Left and right: faster or slower. Space to hop!',
   melt: 'Quick, up the ladders!',
   globe: 'Space to jump up onto the next ledge!',
+  roll: 'Tap Roll (or Space) to roll a gumball. Tap a ladder to make a chute!',
 };
 function start(i = level) {
   if (i !== level) tries = 0;
@@ -103,17 +104,34 @@ function start(i = level) {
   $('intro').hidden = true;
   $('end').hidden = true;
   const L = round.level;
-  $('hint').textContent = HINTS[['build', 'flip', 'ball', 'melt', 'globe'].find((k) => L[k]) ?? 'plain'];
+  $('hint').textContent = HINTS[['build', 'flip', 'ball', 'melt', 'globe', 'roll'].find((k) => L[k]) ?? 'plain'];
   $('hint').classList.remove('fade');
   setTimeout(() => $('hint').classList.add('fade'), 6000);
   document.body.classList.toggle('build', !!L.build);
-  $('barBall').textContent = L.ball ? '🔴' : '👨‍🌾';
+  document.body.classList.toggle('roll', !!L.roll);
+  if (L.roll) showKinds();
+  $('barBall').textContent = L.ball || L.roll ? '🔴' : '👨‍🌾';
   $('barBall').parentElement.querySelector('.flag').textContent = L.ball ? '🫙' : '🍬';
   status(L.say, 3600);
   hud();
 }
 
-const BLURBS = ['Learn to climb.', 'Jump the gumballs!', 'Some ladders are broken.', 'Lollipop mallets!', 'Taffy belts.', 'Ride the lifts.', 'Boing boing!', 'Sticky syrup.', 'Big and little.', 'All of it!', 'Build ladders.', 'Up is down!', 'You\'re the gumball!', 'It\'s melting!', 'Inside the machine!'];
+const KIND_LOOK = { ball: ['🔴', 'Gumball'], big: ['🟣', 'Big'], little: ['🟡', 'Little'], bouncy: ['🟢', 'Bouncy'] };
+/** The roll bar: a button for each kind of gumball, and the Roll button. */
+function showKinds() {
+  const L = round.level;
+  $('kinds').replaceChildren(...L.kinds.map((k, i) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'kind';
+    b.innerHTML = `<span>${KIND_LOOK[k][0]}</span>${KIND_LOOK[k][1]}`;
+    b.onpointerdown = (e) => { e.preventDefault(); G.pickKind(round, i); hud(); };
+    return b;
+  }));
+  $('kinds').hidden = L.kinds.length < 2;
+}
+const BLURBS = ['Learn to climb.', 'Jump the gumballs!', 'Some ladders are broken.', 'Lollipop mallets!', 'Taffy belts.', 'Ride the lifts.', 'Boing boing!', 'Sticky syrup.', 'Big and little.', 'All of it!', 'Build ladders.', 'Up is down!', 'You\'re the gumball!', 'It\'s melting!', 'Inside the machine!',
+  'Now you roll them!', 'Ladder chutes.', 'A jumpy climber.', 'Big and little.', 'Two chutes.', 'Boing boing!', 'Taffy belts.', 'A lift.', 'Mallet trouble.', 'Sticky syrup.', 'A tall tower.', 'A speedy climber.', 'Every kind!', 'Three chutes.', 'The big roll!'];
 function showLevels() {
   paused = true;
   for (const k in keys) keys[k] = false;
@@ -128,7 +146,14 @@ function showLevels() {
   }
   $('startBtn').hidden = !going;
   $('startBtn').textContent = 'Keep climbing';
-  const buttons = G.LEVELS.map((L, i) => {
+  const buttons = G.LEVELS.flatMap((L, i) => {
+    const out = [];
+    if (L.roll && !G.LEVELS[i - 1]?.roll) {
+      const h = document.createElement('div');
+      h.className = 'lvhead';
+      h.innerHTML = 'Gumball Roller: now you roll the gumballs! 🔴<small>Bonk the climber down before it reaches the crank. Tap ladders to make chutes</small>';
+      out.push(h);
+    }
     const b = document.createElement('button');
     b.className = 'lv';
     b.type = 'button';
@@ -136,7 +161,8 @@ function showLevels() {
     const best = progress.best[i] ?? 0;
     b.innerHTML = `<b>${i + 1}. ${L.name}</b><span>${b.disabled ? '🔒 Finish the one before' : BLURBS[i]}</span><div class="stars">${'★'.repeat(best)}${'☆'.repeat(3 - best)}</div>`;
     b.onclick = () => start(i);
-    return b;
+    out.push(b);
+    return out;
   });
   $('levels').replaceChildren(...buttons);
   $('end').hidden = true;
@@ -178,7 +204,12 @@ function hud() {
   $('hearts').innerHTML = '⭐'.repeat(stars) + `<i>${'⭐'.repeat(3 - stars)}</i>`;
   $('lvlName').textContent = `${s.index + 1}. ${L.name}`;
   const bonks = s.bonks ? `${s.bonks} ${s.bonks === 1 ? 'bonk' : 'bonks'}` : 'No bonks yet!';
-  if (L.ball) $('sub').textContent = `Jar ${s.laps} of ${L.laps ?? 3} · ${bonks}`;
+  if (L.roll) {
+    $('sub').textContent = `Bonks ${s.bonks} of ${L.goal}${s.ups ? ` · Got up ${s.ups}×` : ''}`;
+    $('rollBtn').innerHTML = `Roll! <small>${'●'.repeat(s.ammo)}<i>${'●'.repeat(L.ammo - s.ammo)}</i></small>`;
+    $('rollBtn').disabled = s.ammo <= 0;
+    [...$('kinds').children].forEach((b, i) => b.classList.toggle('on', i === s.pick));
+  } else if (L.ball) $('sub').textContent = `Jar ${s.laps} of ${L.laps ?? 3} · ${bonks}`;
   else if (L.build) $('sub').textContent = `${s.kit} ${s.kit === 1 ? 'ladder' : 'ladders'} to build · ${bonks}`;
   else if (s.mallet > 0) $('sub').textContent = `Mallet! ${Math.ceil(s.mallet)}s`;
   else $('sub').textContent = bonks;
@@ -192,7 +223,8 @@ function hud() {
 function handle(e) {
   scene.onEvent(e, round);
   if (e.type === 'jump') sound.play('step');
-  if (e.type === 'bonk') { sound.play('boom'); status(round.level.ball ? ['Oops! Sorry!', 'Bonk! Sorry!', 'Whoops!'][round.bonks % 3] : ['Bonk!', 'Oof!', 'Boing!'][round.bonks % 3], 900); }
+  if (e.type === 'bonk' && round.level.roll) { sound.play('boom'); status(round.bonks >= round.level.goal ? 'Bonk! That\'s enough!' : ['Bonk! Down a floor!', 'Boing! Down it goes!', 'Got it!'][round.bonks % 3], 1000); }
+  else if (e.type === 'bonk') { sound.play('boom'); status(round.level.ball ? ['Oops! Sorry!', 'Bonk! Sorry!', 'Whoops!'][round.bonks % 3] : ['Bonk!', 'Oof!', 'Boing!'][round.bonks % 3], 900); }
   if (e.type === 'puff') { sound.play('wind'); status('The cloud puffed you up!', 1200); }
   if (e.type === 'hop') sound.play('pop');
   if (e.type === 'sprinkle') sound.play('plant');
@@ -207,8 +239,13 @@ function handle(e) {
   if (e.type === 'lap') { sound.play('golden'); status(`Into the jar! ${e.laps} of ${round.level.laps ?? 3}`, 1400); }
   if (e.type === 'wave') sound.play('giggle');
   if (e.type === 'whoops') status('Whoops!', 900);
+  if (e.type === 'spawn' && e.mine) sound.play('pop');
+  if (e.type === 'chute') { sound.play('plow'); if (!told.chute) { told.chute = true; status('A chute! Gumballs roll down that ladder', 1600); } }
+  if (e.type === 'climbed') { sound.play('giggle'); status('The climber reached the crank! Back to the bottom', 1800); }
+  if (e.type === 'full') status('Lots of gumballs out already!', 900);
   if (e.type === 'done') finish(e);
 }
+let told = {};
 const flush = () => { for (const e of G.takeEvents(round)) handle(e); };
 
 function finish(r) {
@@ -222,6 +259,15 @@ function finish(r) {
   setTimeout(() => sound.play('golden'), 700);
   setTimeout(() => sound.play('fanfare'), 1800);
   const L = round.level;
+  if (L.roll) {
+    $('endTitle').textContent = r.stars === 3 ? 'Bonk bonk! Perfect!' : 'Bonk bonk!';
+    $('endStars').innerHTML = `${'★'.repeat(r.stars)}<i>${'★'.repeat(3 - r.stars)}</i>`;
+    $('endLine').textContent = `The climber gave up and went for a snack!${round.ups ? ` It reached the crank ${round.ups}×: bonk it sooner for more stars.` : ' It never reached the crank!'}${embedded ? ' Your farm gets a reward!' : ''}`;
+    $('againBtn').hidden = embedded;
+    $('nextBtn').hidden = embedded || level >= G.LEVELS.length - 1;
+    endAt = performance.now() + 2400;
+    return;
+  }
   $('endTitle').textContent = L.ball ? (r.stars === 3 ? 'Into the jar! Perfect!' : 'Into the jar!') : r.stars === 3 ? 'Switched off! Perfect!' : 'Switched off!';
   $('endStars').innerHTML = `${'★'.repeat(r.stars)}<i>${'★'.repeat(3 - r.stars)}</i>`;
   let line = L.ball ? 'Three gumballs home in the jar!' : L.globe ? 'You turned the crank from inside, and out it all poured!' : 'You turned the crank and the machine stopped!';
@@ -255,7 +301,9 @@ window.addEventListener('keydown', (e) => {
     } else if ((e.key === 'r' || e.key === 'R') && !$('againBtn').hidden) $('againBtn').click();
     return;
   }
-  if (KEYMAP[e.key]) { keys[KEYMAP[e.key]] = true; syncMove(); }
+  if (round.level.roll && playing() && (e.key === ' ' || e.key === 'Enter')) { if (!e.repeat) { G.rollBall(round); flush(); hud(); } }
+  else if (round.level.roll && playing() && e.key >= '1' && e.key <= '4') { G.pickKind(round, Number(e.key) - 1); hud(); }
+  else if (KEYMAP[e.key]) { keys[KEYMAP[e.key]] = true; syncMove(); }
   else if (e.key === ' ') { if (!e.repeat) doJump(); }
   else if (e.key === 'p' || e.key === 'P') {
     if (round.phase === 'done') return;
@@ -275,12 +323,15 @@ window.addEventListener('blur', () => { for (const k in keys) keys[k] = false; s
 
 canvas.addEventListener('pointerdown', (e) => {
   if (e.pointerType !== 'mouse') document.body.classList.add('touch');
+  if (playing() && round.level.roll) { const q = scene.toWorld(e.clientX, e.clientY); G.tapRoll(round, q.x, q.y); flush(); hud(); return; }
   if (!playing() || !round.level.build) return;
   const p = scene.toWorld(e.clientX, e.clientY);
   G.placeLadder(round, p.x, p.y);
   flush();
   hud();
 });
+
+$('rollBtn').addEventListener('pointerdown', (e) => { e.preventDefault(); if (playing()) { G.rollBall(round); flush(); hud(); } });
 
 // On-screen buttons (touch): hold to walk or climb, tap to jump.
 for (const b of document.querySelectorAll('.pad button')) {
@@ -305,7 +356,7 @@ function frame(now) {
   last = now;
   const running = !paused && document.visibilityState === 'visible' && $('intro').hidden;
   if (running && round.phase !== 'done') {
-    if (demo) G.autoplay(round);
+    if (demo) (round.level.roll ? G.autoRoll : G.autoplay)(round);
     G.step(round, dt);
     flush();
     if (now - hudAt > 200) { hudAt = now; hud(); }
@@ -336,6 +387,6 @@ window.tower = {
   get round() { return round; },
   set demo(on) { demo = on; },
   /** Jump ahead with the robot player, without drawing. */
-  skip(secs) { for (let i = 0; i < secs * 60 && round.phase !== 'done'; i++) { G.autoplay(round); G.step(round, 1 / 60); flush(); } hud(); },
+  skip(secs) { for (let i = 0; i < secs * 60 && round.phase !== 'done'; i++) { (round.level.roll ? G.autoRoll : G.autoplay)(round); G.step(round, 1 / 60); flush(); } hud(); },
 };
 installTouchText();
