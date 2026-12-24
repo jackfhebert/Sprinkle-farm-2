@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { GAME_LIST, starsFrom } from '../js/gamelist.js';
+import { GAME_LIST, starsFrom, starsByLevel, levelHref } from '../js/gamelist.js';
 
 const root = new URL('../', import.meta.url);
 const read = (f) => fs.readFileSync(new URL(f, root), 'utf8');
@@ -60,4 +60,31 @@ test('search text: games.html has every card written in, and the sitemap lists e
   for (const f of ['', 'play.html', 'games.html', ...GAME_LIST.map((g) => g.file)]) {
     assert.ok(map.includes(`<loc>https://sprinkle.farm/${f}</loc>`), `sitemap: ${f || 'home'}`);
   }
+});
+
+test('stars per level: one entry a level, clamped, and safe on junk', () => {
+  assert.deepEqual(starsByLevel(JSON.stringify({ best: [3, 2, null, 9, -1] }), 6), [3, 2, 0, 3, 0, 0]);
+  assert.deepEqual(starsByLevel(null, 3), [0, 0, 0]);
+  assert.deepEqual(starsByLevel('not json', 2), [0, 0]);
+  assert.deepEqual(starsByLevel('{"best":5}', 2), [0, 0]);
+});
+
+test('a level link opens that level, with every level open', () => {
+  const g = GAME_LIST.find((q) => q.levels);
+  assert.equal(levelHref(g, 4), `${g.file}?level=4&play&all`);
+  assert.equal(levelHref(g, -2), `${g.file}?level=0&play&all`);
+});
+
+test('every game with levels starts at ?level=, plays straight away with ?play, and opens every level with ?all', () => {
+  for (const g of GAME_LIST.filter((q) => q.levels)) {
+    const dir = read(g.file).match(/src="js\/([a-z]+)\/main\.js"/)[1];
+    let src = read(`js/${dir}/main.js`);
+    if (src.includes("from '../minilab/shell.js'")) src = read('js/minilab/shell.js');
+    for (const bit of ["get('level')", "has('play')", "has('all')"]) assert.ok(src.includes(bit), `${g.name}: ${bit}`);
+  }
+});
+
+test('games.html offers a level picker for every game with levels', () => {
+  const page = read('games.html');
+  assert.ok(page.includes('levelPicker(g)') && page.includes('levelHref'));
 });

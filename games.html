@@ -23,9 +23,24 @@ header{text-align:center;margin-bottom:22px}
 h1{font:800 clamp(34px,6vw,52px)/1.05 "Baloo 2",system-ui,sans-serif;margin:0 0 8px}
 header p{color:var(--soft);margin:0 auto;max-width:52ch}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px;list-style:none;margin:0;padding:0}
-.grid a{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;align-items:center;height:100%;padding:14px 16px;border-radius:20px;background:var(--card);border:2px solid var(--edge);color:inherit;text-decoration:none;box-shadow:0 4px 0 var(--edge);transition:transform .12s}
-.grid a:hover{transform:translateY(-2px)}
-.grid a:focus-visible{outline:3px solid var(--pink);outline-offset:3px}
+.grid>li{display:flex;flex-direction:column;gap:8px}
+.grid>li:has(.levels[open]){grid-column:1/-1}
+.grid>li:has(.levels[open])>a{flex:none}
+.grid>li>a{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;align-items:center;flex:1;padding:14px 16px;border-radius:20px;background:var(--card);border:2px solid var(--edge);color:inherit;text-decoration:none;box-shadow:0 4px 0 var(--edge);transition:transform .12s}
+.grid>li>a:hover{transform:translateY(-2px)}
+.grid a:focus-visible,.levels summary:focus-visible{outline:3px solid var(--pink);outline-offset:3px}
+.levels{border-radius:16px;background:var(--card);border:2px solid var(--edge)}
+.levels summary{cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:44px;padding:6px 14px;font:800 17px/1.1 "Baloo 2",system-ui,sans-serif;color:#d9466f}
+.levels summary::-webkit-details-marker{display:none}
+.levels summary::after{content:"▾";font-size:16px}
+.levels[open] summary::after{content:"▴"}
+.lvgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:6px;padding:0 10px 10px}
+.lvgrid a{display:grid;justify-items:center;align-content:start;gap:1px;min-height:64px;padding:6px 4px;border-radius:12px;background:var(--bg);border:2px solid var(--edge);color:inherit;text-decoration:none;text-align:center}
+.lvgrid a:hover{border-color:var(--pink)}
+.lvgrid b{font:800 20px/1 "Baloo 2",system-ui,sans-serif}
+.lvgrid .st{font-size:12px;letter-spacing:1px;color:#f5a623}
+.lvgrid .st i{font-style:normal;color:var(--edge)}
+.lvgrid .nm{font-size:11px;line-height:1.15;color:var(--soft);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .icon{grid-row:span 5;font-size:42px;line-height:1}
 .name{font:800 21px/1.15 "Baloo 2",system-ui,sans-serif}
 .what{font-size:15px}
@@ -49,7 +64,7 @@ small{display:block;text-align:center;margin-top:24px;color:var(--soft)}
 <main>
   <header>
     <h1>Mini games</h1>
-    <p>Free, kid-safe browser games: candy takes on the classics, from Tetris and Pac-Man to Snake, Breakout and Pinball. On the farm, each disaster brings its own game. Here you can play any of them, any time. Your stars are kept in each game.</p>
+    <p>Free, kid-safe browser games: candy takes on the classics, from Tetris and Pac-Man to Snake, Breakout and Pinball. On the farm, each disaster brings its own game. Here you can play any of them, any time, and pick any level. Your stars are kept in each game.</p>
   </header>
   <ul class="grid" id="games">
     <!-- cards:start -->
@@ -108,7 +123,7 @@ small{display:block;text-align:center;margin-top:24px;color:var(--soft)}
 </main>
 <script type="module">
 import { APP_VERSION } from './js/version.js';
-import { GAME_LIST, starsFrom } from './js/gamelist.js';
+import { GAME_LIST, starsFrom, starsByLevel, levelHref } from './js/gamelist.js';
 document.getElementById('ver').textContent = APP_VERSION;
 const read = (key) => { try { return localStorage.getItem(key); } catch { return null; } };
 const items = GAME_LIST.map((g) => {
@@ -129,8 +144,60 @@ const items = GAME_LIST.map((g) => {
     el.append(of);
   }
   li.append(a);
+  if (g.levels) li.append(levelPicker(g));
   return li;
 });
+
+/** "Pick a level": every level, open to play, with its best stars (names load when it opens). */
+function levelPicker(g) {
+  const box = document.createElement('details');
+  box.className = 'levels';
+  const sum = document.createElement('summary');
+  sum.textContent = 'Pick a level';
+  const grid = document.createElement('div');
+  grid.className = 'lvgrid';
+  const best = starsByLevel(read(g.save), g.levels);
+  const names = [];
+  best.forEach((n, i) => {
+    const a = document.createElement('a');
+    a.href = levelHref(g, i);
+    const num = document.createElement('b');
+    num.textContent = i + 1;
+    const st = document.createElement('span');
+    st.className = 'st';
+    st.textContent = '★'.repeat(n);
+    const off = document.createElement('i');
+    off.textContent = '★'.repeat(3 - n);
+    st.append(off);
+    st.setAttribute('aria-label', `${n} of 3 stars`);
+    const nm = document.createElement('span');
+    nm.className = 'nm';
+    names.push([nm, a]);
+    a.append(num, st, nm);
+    a.setAttribute('aria-label', `Level ${i + 1}, ${n} of 3 stars`);
+    grid.append(a);
+  });
+  box.append(sum, grid);
+  let named = false;
+  box.addEventListener('toggle', async () => {
+    if (!box.open || named) return;
+    named = true;
+    try {
+      const page = await (await fetch(g.file)).text();
+      const dir = page.match(/src="js\/([a-z]+)\/main\.js"/)?.[1];
+      if (!dir) return;
+      const { LEVELS } = await import(`./js/${dir}/round.js`);
+      names.forEach(([nm, a], i) => {
+        const name = LEVELS[i]?.name;
+        if (!name) return;
+        nm.textContent = name;
+        a.title = name;
+        a.setAttribute('aria-label', `Level ${i + 1}, ${name}, ${a.getAttribute('aria-label').split(', ').pop()}`);
+      });
+    } catch { /* numbers are enough */ }
+  });
+  return box;
+}
 document.getElementById('games').replaceChildren(...items);
 </script>
 <script type="module" src="js/analytics.js"></script>

@@ -61,6 +61,17 @@ const escHtml = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').re
  */
 export const cardHtml = (g) => `<li><a href="${g.file}"><span class="icon" aria-hidden="true">${g.icon}</span><b class="name">${escHtml(g.name)}</b><span class="what">${escHtml(g.what)}</span>${g.like ? `<span class="like">Like ${escHtml(g.like)}</span>` : ''}<span class="from">On the farm: ${escHtml(g.from)}</span></a></li>`;
 
+/** Best stars on each level (0 to 3), from a game's saved progress (JSON text, or null). */
+export function starsByLevel(text, levels) {
+  let best = [];
+  try { best = JSON.parse(text || '{}')?.best; } catch { best = []; }
+  if (!Array.isArray(best)) best = [];
+  return Array.from({ length: Math.max(0, levels | 0) }, (_, i) => Math.max(0, Math.min(3, Math.floor(Number(best[i])) || 0)));
+}
+
+/** A link straight into one level of a game (every level open, so nobody has to start over). */
+export const levelHref = (g, i) => `${g.file}?level=${Math.max(0, i | 0)}&play&all`;
+
 /** Stars won so far in a game, from its saved progress (JSON text, or null). */
 export function starsFrom(text, levels) {
   try {

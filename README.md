@@ -943,7 +943,8 @@ request.
 
 ```
 index.html           landing page
-games.html           mini game picker (linked from the landing page; list in js/gamelist.js)
+games.html           mini game picker (linked from the landing page; list in js/gamelist.js). Each game has a
+                     "Pick a level" list: every level open, with its best stars, so nobody has to start over
 robots.txt, sitemap.xml  for search engines (sprinkle.farm)
 play.html            the game
 v1.html              the original v1, rebuilt
