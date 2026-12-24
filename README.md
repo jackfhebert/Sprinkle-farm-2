@@ -486,6 +486,11 @@ Live at **https://jackfhebert.github.io/Sprinkle-farm-2/**, published from
   new crumbs, slippery butter you can't turn on, and all of them at once). On the farm, the Candy Mice ask "Find crumbs?". Yes sends the
   mice off (dropping what they grabbed) and opens it over the farm at that
   farm's next level; a win pays 15 harvests per star.
+  Levels 16 to 30 are Kitten Chase: now you're the kittens. You steer
+  one kitten (tap another kitten, or press Tab, to swap) and the others
+  help by themselves, while a clever mouse eats crumbs and runs. Cuddle
+  it 3 times to win; if it eats every crumb they come back, so there's
+  no losing. Stars for how many crumbs you saved.
 - **Cocoa Pipes** (`pipe-lab.html`): a prototype pipe-connecting game. The
   Sprinkle Blizzard froze the crops: lay candy pipes so warm cocoa runs
   from the kettle to every frozen crop. The cocoa pours when a countdown

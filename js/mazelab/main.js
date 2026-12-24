@@ -92,13 +92,19 @@ function start(i = level) {
   result = null;
   $('intro').hidden = true;
   $('end').hidden = true;
-  $('hint').textContent = touchy() ? 'Swipe to run!' : 'Press an arrow key to run!';
+  const chase = G.isChase(round);
+  $('hint').textContent = chase ? (touchy() ? 'Swipe to steer your kitten. Tap a kitten to swap!' : 'Arrow keys steer your kitten. Tab swaps kittens!') : touchy() ? 'Swipe to run!' : 'Press an arrow key to run!';
+  $('foodWord').textContent = chase ? 'SAVED' : 'CRUMBS';
+  $('foodStat').title = chase ? 'Crumbs saved from the mouse' : 'Crumbs left';
+  $('lifeWord').textContent = chase ? 'CUDDLES' : 'LIVES';
+  $('lifeStat').title = chase ? 'Cuddles to go' : 'Lives left';
   $('hint').classList.remove('fade');
   status(round.level.say, 3000);
   hud();
 }
 
-const BLURBS = ['One kitten.', 'Two kittens.', 'Mouse holes.', 'Three kittens.', 'One-way doors.', 'A big kitchen.', 'Lots of holes.', 'Four kittens!', 'Twisty!', 'Everything!', 'Jelly doors!', 'The cheese runs!', 'Messy kittens!', 'Slippery butter!', 'All wobbly!'];
+const BLURBS = ['One kitten.', 'Two kittens.', 'Mouse holes.', 'Three kittens.', 'One-way doors.', 'A big kitchen.', 'Lots of holes.', 'Four kittens!', 'Twisty!', 'Everything!', 'Jelly doors!', 'The cheese runs!', 'Messy kittens!', 'Slippery butter!', 'All wobbly!',
+  'Now you\'re the kitten!', 'Two kittens to steer.', 'It hops through holes!', 'Three kittens!', 'One-way doors.', 'A big kitchen.', 'Lots of holes.', 'Four kittens!', 'Twisty, with cheese.', 'The big pantry.', 'Jelly doors!', 'Lots of cheese!', 'Crumb patrol.', 'Slippery butter!', 'Everything!'];
 function showLevels() {
   paused = true;
   if (embedded) {
@@ -113,7 +119,14 @@ function showLevels() {
   const going = round.phase !== 'done' && round.t > 0;
   $('startBtn').hidden = !going;
   $('startBtn').textContent = 'Keep running';
-  const buttons = G.LEVELS.map((L, i) => {
+  const buttons = G.LEVELS.flatMap((L, i) => {
+    const out = [];
+    if (L.chase && !G.LEVELS[i - 1]?.chase) {
+      const h = document.createElement('div');
+      h.className = 'lvhead';
+      h.innerHTML = 'Kitten Chase: now you\'re the kittens! 🐱<small>Steer a kitten, swap kittens, and catch the mouse for a cuddle</small>';
+      out.push(h);
+    }
     const b = document.createElement('button');
     b.className = 'lv';
     b.type = 'button';
@@ -121,7 +134,8 @@ function showLevels() {
     const best = progress.best[i] ?? 0;
     b.innerHTML = `<b>${i + 1}. ${L.name}</b><span>${b.disabled ? '🔒 Finish the one before' : BLURBS[i]}</span><div class="stars">${'★'.repeat(best)}${'☆'.repeat(3 - best)}</div>`;
     b.onclick = () => start(i);
-    return b;
+    out.push(b);
+    return out;
   });
   $('levels').replaceChildren(...buttons);
   $('end').hidden = true;
@@ -157,6 +171,16 @@ function status(text, ms = 2200) {
 
 function hud() {
   const s = round;
+  if (G.isChase(s)) {
+    $('vegNum').textContent = `${Math.max(0, s.total - s.eaten)}`;
+    const left = s.level.cuddles - s.cuddles;
+    $('hearts').innerHTML = '🤗'.repeat(Math.max(0, left)) + `<i>${'🤗'.repeat(Math.max(0, s.cuddles))}</i>`;
+    $('lvlName').textContent = `${s.index + 1}. ${s.level.name}`;
+    const k = Math.min(1, s.eaten / s.total);
+    $('barFill').style.width = `${k * 100}%`;
+    $('barBall').style.left = `${k * 100}%`;
+    return;
+  }
   $('vegNum').textContent = `${G.foodLeft(s)}`;
   $('hearts').innerHTML = '❤️'.repeat(Math.max(0, s.lives)) + `<i>${'❤️'.repeat(G.LIVES - Math.max(0, s.lives))}</i>`;
   $('lvlName').textContent = `${s.index + 1}. ${s.level.name}`;
@@ -173,15 +197,19 @@ function handle(e) {
   scene.onEvent(e, round);
   if (e.type === 'go') $('hint').classList.add('fade');
   if (e.type === 'crumb') { if (crumbN++ % 2 === 0) sound.play('tick'); if (e.left > 0 && e.left % 20 === 0) status(`${e.left} crumbs to go!`, 1500); if (e.left === 5) status('Five more crumbs!', 1500); }
-  if (e.type === 'cheese') { sound.play('crystal'); status('Cheese! The kittens are dizzy. Boop them!', 2200); }
+  if (e.type === 'cheese') { sound.play('crystal'); status(G.isChase(round) ? 'The mouse got the cheese! Keep away while you\'re dizzy' : 'Cheese! The kittens are dizzy. Boop them!', 2200); }
   if (e.type === 'dizzyEnd') status('The kittens woke up!', 1500);
   if (e.type === 'hole') sound.play('pop');
   if (e.type === 'spill') { sound.play('tick'); if (!spillSaid) { spillSaid = true; status('Messy kitten! It dropped a crumb.', 1800); } }
-  if (e.type === 'boop') { sound.play('whistle'); status(e.n > 1 ? `Boop! That's ${e.n}` : 'Boop! Back to the basket, kitty!', 1500); }
+  if (e.type === 'boop' && G.isChase(round)) { sound.play('whistle'); status(e.mine ? 'Boop! The cheesy mouse sent your kitten home. Tab to swap!' : 'Boop! A kitten went back to the basket', 1800); }
+  else if (e.type === 'boop') { sound.play('whistle'); status(e.n > 1 ? `Boop! That's ${e.n}` : 'Boop! Back to the basket, kitty!', 1500); }
   if (e.type === 'ouch') {
     sound.play('giggle');
     if (e.lives > 0) status(`A kitten caught you for a cuddle! ${e.lives} ${e.lives === 1 ? 'try' : 'tries'} left`, 2600);
   }
+  if (e.type === 'cuddle') { sound.play('giggle'); status(e.n >= e.of ? 'Got it! Cuddles all round!' : `Cuddle! ${e.of - e.n} more to go`, 1800); }
+  if (e.type === 'refill') status('The mouse ate every crumb, so we baked more! Catch it!', 2400);
+  if (e.type === 'pick') sound.play('tick');
   if (e.type === 'done') finish(e);
   hud();
 }
@@ -197,6 +225,17 @@ function finish(r) {
     setTimeout(() => sound.play('golden'), 900);
     setTimeout(() => sound.play('fanfare'), 2100);
   } else sound.play('giggle');
+  if (r.chase) {
+    setTimeout(() => sound.play('golden'), 900);
+    setTimeout(() => sound.play('fanfare'), 2100);
+    $('endTitle').textContent = r.stars === 3 ? 'Super kittens!' : 'Got the mouse!';
+    $('endStars').innerHTML = `${'★'.repeat(r.stars)}<i>${'★'.repeat(3 - r.stars)}</i>`;
+    $('endLine').textContent = `${r.cuddles} cuddles! The mouse ate ${r.eaten} crumbs.${r.stars < 3 ? ' Catch it faster for 3 stars.' : ''}${embedded ? ' Your farm gets a reward!' : ''}`;
+    $('againBtn').hidden = embedded;
+    $('nextBtn').hidden = embedded || level >= G.LEVELS.length - 1;
+    endAt = performance.now() + 3000;
+    return;
+  }
   $('endTitle').textContent = r.won ? (r.stars === 3 ? 'All crumbs! Perfect!' : 'All crumbs!') : 'Out of tries!';
   $('endStars').innerHTML = `${'★'.repeat(r.stars)}<i>${'★'.repeat(3 - r.stars)}</i>`;
   let line = r.won ? 'The mouse is full of crumbs, so it leaves our candy alone!' : `The mouse ate ${r.eaten} of ${r.total}. Try again!`;
@@ -212,7 +251,7 @@ function finish(r) {
 
 function steer(d) {
   if (paused || demo) return;
-  G.steer(round, d);
+  if (G.isChase(round)) G.steerKitten(round, d); else G.steer(round, d);
   flush();
 }
 
@@ -230,6 +269,8 @@ window.addEventListener('keydown', (e) => {
     return;
   }
   if (KEY[e.key]) steer(KEY[e.key]);
+  else if (G.isChase(round) && (e.key === 'Tab' || e.key === 'k' || e.key === 'K')) { G.pickKitten(round); flush(); }
+  else if (G.isChase(round) && e.key >= '1' && e.key <= '9') { G.pickKitten(round, Number(e.key) - 1); flush(); }
   else if (e.key === ' ' || e.key === 'p' || e.key === 'P') {
     if (round.phase === 'done') return;
     paused = !paused;
@@ -257,10 +298,16 @@ canvas.addEventListener('pointermove', (e) => {
 });
 canvas.addEventListener('pointerup', (e) => {
   if (!swipe || e.pointerId !== swipe.id) return;
-  if (!swipe.moved && e.pointerType !== 'mouse' && !swipe.done) {
+  if (!swipe.moved && !swipe.done && (e.pointerType !== 'mouse' || G.isChase(round))) {
     // A tap: go towards it, along whichever way is further.
     const { u, ox, oy } = scene.view;
-    const h = G.posOf(round.mouse);
+    if (G.isChase(round)) {
+      // Tap a kitten to steer it.
+      const near = round.cats.find((c) => { const p = G.posOf(c); return Math.hypot(e.clientX - (ox + (p.x + 0.5) * u), e.clientY - (oy + (p.y + 0.5) * u)) < u * 0.8; });
+      if (near) { G.pickKitten(round, near.i); flush(); swipe = null; return; }
+    }
+    if (e.pointerType === 'mouse') { swipe = null; return; } // (a click only picks a kitten)
+    const h = G.posOf(G.isChase(round) ? round.cats[round.pick] : round.mouse);
     const dx = e.clientX - (ox + (h.x + 0.5) * u), dy = e.clientY - (oy + (h.y + 0.5) * u);
     if (Math.hypot(dx, dy) > u * 0.6) steer(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : dy > 0 ? 'down' : 'up');
   }
@@ -278,7 +325,7 @@ function frame(now) {
   last = now;
   const running = !paused && document.visibilityState === 'visible';
   if (running && round.phase !== 'done') {
-    if (demo) G.autoplay(round);
+    if (demo) (G.isChase(round) ? G.autoKitten : G.autoplay)(round);
     G.step(round, dt);
     flush();
   }
@@ -308,6 +355,6 @@ window.maze = {
   get round() { return round; },
   set demo(on) { demo = on; },
   /** Jump ahead with the robot player, without drawing. */
-  skip(secs) { for (let i = 0; i < secs * 60 && round.phase !== 'done'; i++) { G.autoplay(round); G.step(round, 1 / 60); flush(); } hud(); },
+  skip(secs) { for (let i = 0; i < secs * 60 && round.phase !== 'done'; i++) { (G.isChase(round) ? G.autoKitten : G.autoplay)(round); G.step(round, 1 / 60); flush(); } hud(); },
 };
 installTouchText();

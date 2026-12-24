@@ -43,7 +43,7 @@ const ARROW = { '>': 'right', '<': 'left', '^': 'up', v: 'down' };
  * Rule benders: blink (jelly doors swap every this many seconds), runaway
  * (cheese rolls away), messy (kittens spill up to this many crumbs).
  */
-export const LEVELS = Object.freeze([
+const MAZES = [
   {
     name: 'Little Cupboard', say: 'Arrow keys to run. Eat all the crumbs!', speed: 2.3, smart: 0.4, dizzy: 8, release: 5,
     map: [
@@ -302,7 +302,37 @@ export const LEVELS = Object.freeze([
       '###################',
     ],
   },
-]);
+];
+
+// ---- Kitten Chase (levels 16 to 30): now you're the kittens! ---------------------------------
+// Each uses one of the mazes above (base). You steer one kitten (tap another to
+// swap); the others help by themselves. A clever mouse eats crumbs and runs from
+// you: cuddle it `cuddles` times to win. If it eats every crumb they come back
+// (nothing is lost); stars for how many crumbs you saved. mouse: its speed; sees:
+// how far off it notices a kitten (cells); paw: your kitten's speed; speed and
+// smart: the helper kittens'.
+export const CHASE_SAFE = 1.6;       // after a cuddle the mouse is back at its spot, and can't be cuddled for this long
+const chase = (base, o) => ({ ...MAZES[base], chase: true, base, runaway: false, messy: 0, cuddles: 3, release: 1, dizzy: 5, ...o });
+const CHASES = [
+  chase(0, { name: 'Kitty\'s Turn', say: 'You\'re the kitten now! Catch the mouse for a cuddle', mouse: 2.6, sees: 2.5, paw: 4.2, speed: 2.3, smart: 0.4, cuddles: 2 }),
+  chase(1, { name: 'Two Kittens', say: 'Tap a kitten to steer it. Corner the mouse!', mouse: 3.2, sees: 3.5, paw: 4.2, speed: 2.5, smart: 0.5 }),
+  chase(2, { name: 'Hole Trouble', say: 'The mouse hops through holes. Kittens can\'t!', mouse: 3.0, sees: 3.5, paw: 4.3, speed: 2.6, smart: 0.5 }),
+  chase(3, { name: 'Team Kittens', say: 'Three kittens! Trap it between you', mouse: 3.4, sees: 4, paw: 4.3, speed: 2.7, smart: 0.55 }),
+  chase(4, { name: 'Door Dash', say: 'One-way doors! Use them to cut it off', mouse: 3.5, sees: 4, paw: 4.4, speed: 2.8, smart: 0.55 }),
+  chase(5, { name: 'Big Chase', say: 'A big kitchen to hunt in', mouse: 3.6, sees: 4.5, paw: 4.4, speed: 2.8, smart: 0.6 }),
+  chase(6, { name: 'Hop and Pop', say: 'Lots of holes! Watch where it pops out', mouse: 3.6, sees: 4.5, paw: 4.5, speed: 2.9, smart: 0.6 }),
+  chase(7, { name: 'Four Paws', say: 'Four kittens to steer!', mouse: 3.7, sees: 5, paw: 4.5, speed: 2.9, smart: 0.6 }),
+  chase(8, { name: 'Twisty Chase', say: 'A twisty cupboard. Cheese makes you dizzy!', mouse: 3.7, sees: 5, paw: 4.5, speed: 3, smart: 0.6 }),
+  chase(9, { name: 'Pantry Chase', say: 'The big pantry. Go go go!', mouse: 3.8, sees: 5.5, paw: 4.6, speed: 3, smart: 0.65 }),
+  chase(10, { name: 'Jelly Chase', say: 'Jelly doors open and shut!', mouse: 3.8, sees: 5.5, paw: 4.6, speed: 3, smart: 0.65 }),
+  chase(11, { name: 'Cheesy Mouse', say: 'Lots of cheese. Keep it off the cheese!', mouse: 3.8, sees: 5.5, paw: 4.6, speed: 3, smart: 0.65, runaway: false }),
+  chase(12, { name: 'Crumb Patrol', say: 'Four kittens, lots of crumbs', mouse: 3.9, sees: 6, paw: 4.7, speed: 3.1, smart: 0.65 }),
+  chase(13, { name: 'Slippy Chase', say: 'Butter! Everyone slides', mouse: 3.9, sees: 6, paw: 4.7, speed: 3.1, smart: 0.65 }),
+  chase(14, { name: 'Wobbly Chase', say: 'Everything at once. The great chase!', mouse: 4.0, sees: 6, paw: 4.8, speed: 3.1, smart: 0.7 }),
+];
+export const LEVELS = Object.freeze([...MAZES, ...CHASES]);
+/** Is this level played as the kittens? */
+export const isChase = (s) => Boolean(s?.level?.chase);
 
 /** A seeded random (kittens wander the same way each time you play a level). */
 export function rng(seed) {
@@ -351,6 +381,13 @@ export function newRound(index, tries = 1) {
     lives: LIVES, phase: 'ready', ouchT: 0, t: 0, dizzy: 0, boops: 0, eaten: 0,
     events: [], result: null,
   };
+  if (level.chase) {
+    s.pick = 0;          // the kitten you steer
+    s.cuddles = 0;
+    s.safe = 0;
+    s.crumbs0 = [...m.food].filter(([, f]) => f === 'crumb').map(([k]) => k);
+    s.refills = 0;
+  }
   reset(s);
   return s;
 }
@@ -507,9 +544,10 @@ function rollWay(s, r) {
   return pick[Math.floor(s.rand() * pick.length)];
 }
 
+const mouseSpeed = (s) => s.level.mouse ?? MOUSE_SPEED;
 function moveMouse(s, dt) {
   const m = s.mouse;
-  let go = MOUSE_SPEED * dt;
+  let go = mouseSpeed(s) * dt;
   for (let n = 0; n < 4 && go > 0; n++) {
     if (!m.dir) {
       // Standing in a cell: start off the way wanted, if it's open.
@@ -537,6 +575,7 @@ const d2 = (ax, ay, bx, by) => (ax - bx) ** 2 + (ay - by) ** 2;
 
 /** Pick a kitten's way at a cell. */
 function choose(s, c) {
+  if (s.level.chase && c.i === s.pick && c.state === 'chase') return mine(s, c);
   const opts = Object.keys(DIRS).filter((d) => canGo(s, c.x, c.y, d, c));
   if (!opts.length) return null;
   const fwd = c.dir && c.state !== 'leave' ? opts.filter((d) => d !== OPP[c.dir]) : opts;
@@ -562,6 +601,13 @@ function choose(s, c) {
   return best;
 }
 
+/** Your kitten: the way you asked if it's open, else straight on, else stop. */
+function mine(s, c) {
+  if (s.kWant && canGo(s, c.x, c.y, s.kWant, c)) return s.kWant;
+  if (c.dir && canGo(s, c.x, c.y, c.dir, c)) return c.dir;
+  return null;
+}
+
 /** A messy kitten drops a crumb now and then (up to the level's limit). */
 function spill(s, c) {
   if (!s.level.messy || s.spilled >= s.level.messy || c.state !== 'chase') return;
@@ -579,7 +625,8 @@ function moveCat(s, c, dt) {
     if (s.clock >= c.leaveAt) c.state = 'leave';
     else return;
   }
-  const speed = s.level.speed * (s.dizzy > 0 && !c.booped ? 0.6 : 1) * (c.state === 'leave' ? 0.7 : 1);
+  const mineNow = s.level.chase && c.i === s.pick && c.state === 'chase';
+  const speed = (mineNow ? s.level.paw : s.level.speed) * (s.dizzy > 0 && !c.booped ? 0.6 : 1) * (c.state === 'leave' ? 0.7 : 1);
   let go = speed * dt;
   for (let n = 0; n < 4 && go > 0; n++) {
     if (!c.dir) {
@@ -602,6 +649,7 @@ function moveCat(s, c, dt) {
 
 export function step(s, dt) {
   if (s.phase === 'done' || s.phase === 'ready') return;
+  if (s.level.chase) return chaseStep(s, dt);
   s.t += dt;
   if (s.phase === 'ouch') {
     s.ouchT -= dt;
@@ -700,7 +748,7 @@ export function autoplay(s) {
     if (c.dir) p.push({ x: c.x + DIRS[c.dir][0], y: c.y + DIRS[c.dir][1], d: 0 });
     return p;
   }), true);
-  const ratio = MOUSE_SPEED / s.level.speed;
+  const ratio = mouseSpeed(s) / (s.level.chase ? s.level.paw : s.level.speed);
   const room = (k, d) => (catDist.has(k) ? catDist.get(k) * ratio - d : 99);
   s.assume = doorSwapIn(s) < 1 ? 'shut' : null;
   const first = new Map();
@@ -734,4 +782,117 @@ export function autoplay(s) {
     }
   }
   if (dir && (s.want !== dir || s.phase === 'ready')) steer(s, dir);
+}
+
+// ---- Kitten Chase: playing as the kittens ------------------------------------------------------
+
+/** Steer your kitten (it turns as soon as it can; straight away to turn round). */
+export function steerKitten(s, dir) {
+  if (!DIRS[dir] || !s.level.chase || s.phase === 'done') return false;
+  if (s.phase === 'ready') { s.phase = 'play'; s.events.push({ type: 'go' }); }
+  s.kWant = dir;
+  const c = s.cats[s.pick];
+  if (c && c.state === 'chase') {
+    if (c.dir && dir === OPP[c.dir]) {
+      c.x += DIRS[c.dir][0]; c.y += DIRS[c.dir][1];
+      c.k = 1 - c.k;
+      c.dir = dir;
+    } else if (!c.dir && canGo(s, c.x, c.y, dir, c)) c.dir = dir;
+  }
+  return true;
+}
+
+/** Swap to another kitten (by number), or the next one. */
+export function pickKitten(s, i = (s.pick + 1) % s.cats.length) {
+  if (!s.level.chase || !s.cats[i] || i === s.pick) return false;
+  s.pick = i;
+  s.kWant = s.cats[i].dir;
+  s.events.push({ type: 'pick', i });
+  return true;
+}
+
+/** Stars: how many crumbs you saved (refilled crumbs count as eaten again). */
+export const chaseStars = (eaten, total) => (eaten <= total * 0.6 ? 3 : eaten <= total ? 2 : 1);
+
+function chaseStep(s, dt) {
+  s.t += dt;
+  s.clock += dt;
+  s.safe = Math.max(0, s.safe - dt);
+  if (s.dizzy > 0) {
+    s.dizzy = Math.max(0, s.dizzy - dt);
+    if (s.dizzy === 0) s.events.push({ type: 'dizzyEnd' });
+  }
+  mouseThink(s);
+  moveMouse(s, dt);
+  if (foodLeft(s) === 0) {
+    // All gone! The crumbs come back (the mouse keeps nibbling).
+    for (const k of s.crumbs0) s.food.set(k, 'crumb');
+    s.refills++;
+    s.events.push({ type: 'refill' });
+  }
+  for (const c of s.cats) moveCat(s, c, dt);
+  const mp = posOf(s.mouse);
+  for (const c of s.cats) {
+    if (c.state === 'wait') continue;
+    const cp = posOf(c);
+    if (d2(mp.x, mp.y, cp.x, cp.y) > CATCH * CATCH) continue;
+    if (s.dizzy > 0 && !c.booped) {
+      // The mouse had cheese: it boops the kitten back to the basket.
+      s.boops++;
+      s.events.push({ type: 'boop', x: cp.x, y: cp.y, n: s.boops, mine: c.i === s.pick });
+      Object.assign(c, { x: c.home.x, y: c.home.y, dir: null, k: 0, state: 'wait', leaveAt: s.clock + HOME_WAIT, booped: true });
+    } else if (!s.safe && s.dizzy <= 0) {
+      s.cuddles++;
+      s.events.push({ type: 'cuddle', x: mp.x, y: mp.y, n: s.cuddles, of: s.level.cuddles, mine: c.i === s.pick });
+      if (s.cuddles >= s.level.cuddles) return chaseDone(s);
+      s.mouse = { x: s.start.x, y: s.start.y, dir: null, k: 0, face: 'left' };
+      s.want = null;
+      s.bot = null;
+      s.safe = CHASE_SAFE;
+      return;
+    }
+  }
+}
+
+function chaseDone(s) {
+  s.phase = 'done';
+  const total = s.total;
+  s.result = { won: true, chase: true, cuddles: s.cuddles, eaten: s.eaten, total, saved: Math.max(0, total - s.eaten), stars: chaseStars(s.eaten, total), boops: s.boops, secs: s.t };
+  s.events.push({ type: 'done', ...s.result });
+}
+
+/** The mouse's brain: the robot mouse, but it only notices kittens within `sees` cells. */
+function mouseThink(s) {
+  const sees = s.level.sees ?? 99;
+  const mp = posOf(s.mouse);
+  const hidden = s.cats.filter((c) => c.state !== 'wait' && d2(c.x, c.y, mp.x, mp.y) > sees * sees);
+  const keep = hidden.map((c) => [c, c.state]);
+  for (const c of hidden) c.state = 'wait'; // (out of sight, out of mind)
+  autoplay(s);
+  for (const [c, st] of keep) c.state = st;
+}
+
+/**
+ * A robot kitten player (for the tests): steer your kitten along the
+ * shortest way to the mouse, and swap to whichever kitten is closest.
+ */
+export function autoKitten(s) {
+  if (!s.level.chase || s.phase === 'done') return;
+  const mp = s.mouse;
+  const dist = distances(s, [{ x: mp.x, y: mp.y }, ...(mp.dir ? [{ x: mp.x + DIRS[mp.dir][0], y: mp.y + DIRS[mp.dir][1] }] : [])], true);
+  const at = (c) => dist.get(c.y * s.w + c.x) ?? 999;
+  const out = s.cats.filter((c) => c.state === 'chase');
+  if (!out.length) { if (s.phase === 'ready') steerKitten(s, 'up'); return; }
+  const best = out.reduce((a, b) => (at(b) < at(a) ? b : a));
+  if (best.i !== s.pick && at(best) + 2 < at(s.cats[s.pick]) ) pickKitten(s, best.i);
+  const c = s.cats[s.pick];
+  if (c.state !== 'chase') return;
+  const here = c.dir && c.k > 0.5 ? { x: c.x + DIRS[c.dir][0], y: c.y + DIRS[c.dir][1] } : { x: c.x, y: c.y };
+  let dir = null, bd = Infinity;
+  for (const d of Object.keys(DIRS)) {
+    if (!canGo(s, here.x, here.y, d, c)) continue;
+    const v = dist.get((here.y + DIRS[d][1]) * s.w + here.x + DIRS[d][0]) ?? 999;
+    if (v < bd) { bd = v; dir = d; }
+  }
+  if (dir && (dir !== s.kWant || s.phase === 'ready')) steerKitten(s, dir);
 }

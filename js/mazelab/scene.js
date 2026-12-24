@@ -157,7 +157,9 @@ export function createScene() {
       }
       if (e.type === 'spill') fx.push({ x: e.x + 0.5, y: e.y + 0.5, life: 0.5, max: 0.5, kind: 'ring' });
       if (e.type === 'hole') fx.push({ x: e.x + 0.5, y: e.y + 0.5, life: 0.4, max: 0.4, kind: 'ring' });
-      if (e.type === 'ouch') hugAt = time;
+      if (e.type === 'ouch' || e.type === 'cuddle') hugAt = time;
+      if (e.type === 'cuddle') for (let i = 0; i < 8; i++) fx.push({ x: e.x + 0.5, y: e.y + 0.5, vx: Math.cos(i * 0.8) * 2.6, vy: Math.sin(i * 0.8) * 2.6, life: 0.8, max: 0.8, kind: 'star', c: CANDY.strawberry });
+      if (e.type === 'pick') fx.push({ x: 0, y: 0, cat: e.i, life: 0.4, max: 0.4, kind: 'pick' });
       if (e.type === 'done' && e.won) winAt = time;
     },
     update(dt) {
@@ -276,9 +278,16 @@ export function createScene() {
         ctx.restore();
       }
       // Kittens.
-      const hugging = s.phase === 'ouch';
+      const hugging = s.phase === 'ouch' || (s.level.chase && time - hugAt < 1.2);
       for (const c of s.cats) {
         const p = posOf(c);
+        // Kitten Chase: a glowing ring round the kitten you steer.
+        if (s.level.chase && c.i === s.pick) {
+          ctx.fillStyle = rgba(CANDY.lemon, 0.35 + 0.15 * Math.sin(t * 5));
+          ctx.beginPath(); ctx.arc(X(p.x), Y(p.y), u * 0.62, 0, TAU); ctx.fill();
+          ctx.strokeStyle = rgba('#ffffff', 0.95); ctx.lineWidth = Math.max(2, u * 0.07);
+          ctx.beginPath(); ctx.arc(X(p.x), Y(p.y), u * (0.6 + 0.05 * Math.sin(t * 5)), 0, TAU); ctx.stroke();
+        }
         const dizzy = s.dizzy > 0 && !c.booped && c.state !== 'wait';
         const blink = dizzy && s.dizzy < 1.5 && Math.floor(time * 8) % 2 === 0;
         drawKitten(ctx, X(p.x), Y(p.y), u, c.i, t, { dizzy: dizzy && !blink, hug: hugging && time - hugAt < 2 });
@@ -286,10 +295,10 @@ export function createScene() {
       // The mouse.
       const mp = posOf(s.mouse);
       const dir = s.mouse.dir ?? s.want ?? s.mouse.face;
-      if (!hugging || Math.floor(time * 6) % 2 === 0) {
+      if ((!hugging || Math.floor(time * 6) % 2 === 0) && !(s.safe > 0 && Math.floor(time * 8) % 2 === 0)) {
         drawMouse(ctx, X(mp.x), Y(mp.y), u, ANGLE[dir] ?? Math.PI, t, { moving: !!s.mouse.dir, happy: winAt >= 0 });
       }
-      if (s.phase === 'ready') {
+      if (s.phase === 'ready' && !s.level.chase) {
         ctx.strokeStyle = rgba('#ffffff', 0.9);
         ctx.lineWidth = Math.max(2, u * 0.07);
         ctx.beginPath(); ctx.arc(X(mp.x), Y(mp.y), u * (0.62 + 0.06 * Math.sin(t * 5)), 0, TAU); ctx.stroke();
@@ -298,7 +307,7 @@ export function createScene() {
       for (const p of fx) {
         const k = p.life / p.max;
         ctx.globalAlpha = Math.min(1, k * 2);
-        if (p.kind === 'star') sparkle(ctx, ox + p.x * u, oy + p.y * u, u * 0.2, time * 5, p.c);
+        if (p.kind === 'pick') { /* (the ring shows it) */ } else if (p.kind === 'star') sparkle(ctx, ox + p.x * u, oy + p.y * u, u * 0.2, time * 5, p.c);
         else {
           ctx.strokeStyle = p.kind === 'ring' ? CANDY.grape : CANDY.cream;
           ctx.lineWidth = Math.max(1.5, u * 0.05);

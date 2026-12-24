@@ -36,8 +36,9 @@ const room = (rows, extra = {}) => {
   return s;
 };
 
-test('fifteen levels, each a closed maze with one mouse, a basket, a door and holes in pairs', () => {
-  assert.equal(M.LEVELS.length, 15);
+test('fifteen levels (then fifteen of Kitten Chase), each a closed maze with one mouse, a basket, a door and holes in pairs', () => {
+  assert.equal(M.LEVELS.filter((L) => !L.chase).length, 15);
+  assert.equal(M.LEVELS.length, 30);
   for (const L of M.LEVELS) {
     const w = L.map[0].length;
     for (const row of L.map) assert.equal(row.length, w, `${L.name}: ${row}`);
@@ -78,7 +79,7 @@ test('one-way doors sit in straight corridors that run their way', () => {
 
 test('a robot player clears every level, and most of its tries', () => {
   let wins = 0, runs = 0;
-  for (let i = 0; i < M.LEVELS.length; i++) {
+  for (let i = 0; i < 15; i++) {
     let won = false;
     for (const tries of [1, 2, 3, 4]) {
       const s = M.newRound(i, tries);

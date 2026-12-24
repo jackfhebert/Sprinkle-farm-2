@@ -2020,7 +2020,7 @@ export function finishSoda(s, result) {
 // opens the next level; running out of tries or leaving costs nothing.
 
 /** How many levels Mouse Maze has. */
-export const MAZE_LEVELS = 15;
+export const MAZE_LEVELS = 30;
 /** Reward: this many harvests of your current crop per star (1 to 3 for a win). */
 export const MAZE_PER_STAR = 15;
 
