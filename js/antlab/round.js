@@ -1050,7 +1050,7 @@ export const LEVELS = Object.freeze([
   },
   // ---- More puzzles. ----
   {
-    name: 'Only Cannons', only: ['cannon'], sugar: 70, tough: 2.4,
+    name: 'Only Cannons', more: 1.4, only: ['cannon'], sugar: 70, tough: 2.4,
     path: [[0, 2], [7, 2], [7, 7], [15, 7]],
     waves: [
       w(['worker', 10, 1]),
@@ -1062,7 +1062,7 @@ export const LEVELS = Object.freeze([
     ],
   },
   {
-    name: 'Only Fizzers', only: ['fizzer'], sugar: 60, tough: 1.1,
+    name: 'Only Fizzers', dig: 1, more: 1.7, only: ['fizzer'], sugar: 60, tough: 2.4,
     path: [[0, 8], [3, 8], [3, 2], [7, 2], [7, 8], [11, 8], [11, 2], [15, 2]],
     waves: [
       w(['worker', 14, 0.6]),
@@ -1075,7 +1075,7 @@ export const LEVELS = Object.freeze([
     ],
   },
   {
-    name: 'Just Four Towers', only: ['lollipop', 'fizzer', 'caramel', 'fan', 'cannon'], most: 4, sugar: 70, tough: 4.8,
+    name: 'Just Four Towers', dig: 1, more: 1.15, only: ['lollipop', 'fizzer', 'caramel', 'fan', 'cannon'], most: 4, sugar: 70, tough: 4.8,
     path: [[0, 4], [5, 4], [5, 1], [10, 1], [10, 7], [5, 7], [5, 5], [15, 5]],
     waves: [
       w(['worker', 10, 0.9]),
@@ -1088,10 +1088,10 @@ export const LEVELS = Object.freeze([
     ],
   },
   {
-    name: 'No Upgrades', only: ['lollipop', 'fizzer', 'caramel', 'spinner', 'cannon'], top: 1, sugar: 70, tough: 1.3,
+    name: 'No Upgrades', more: 1.5, only: ['lollipop', 'fizzer', 'caramel', 'spinner', 'cannon'], top: 1, sugar: 70, tough: 1.8,
     paths: [
-      [[0, 1], [8, 1], [8, 5], [15, 5]],
-      [[0, 9], [8, 9], [8, 5], [15, 5]],
+      [[0,  1],  [8,  1],  [8,  3],  [15,  3]],
+      [[0,  9],  [8,  9],  [8,  7],  [15,  7]],
     ],
     waves: [
       w(['worker', 14, 0.6]),
@@ -1104,7 +1104,7 @@ export const LEVELS = Object.freeze([
     ],
   },
   {
-    name: 'Spin and Stick', only: ['caramel', 'spinner'], sugar: 60, tough: 0.9,
+    name: 'Spin and Stick', dig: 1, more: 1.8, only: ['caramel', 'spinner'], sugar: 60, tough: 2.1,
     path: [[0, 5], [3, 5], [3, 2], [6, 2], [6, 8], [9, 8], [9, 2], [12, 2], [12, 8], [15, 8]],
     waves: [
       w(['worker', 14, 0.6]),
@@ -1118,7 +1118,7 @@ export const LEVELS = Object.freeze([
   },
   // ---- Weird ones. ----
   {
-    name: 'Stormy Day', only: ['lollipop', 'fizzer', 'fan', 'honey'], theme: 'rain', sugar: 64, tough: 1.1, rain: 3.5, speed: 1.3,
+    name: 'Stormy Day', dig: 0, smart: false, more: 1.8, only: ['lollipop', 'fizzer', 'fan', 'honey'], theme: 'rain', sugar: 64, tough: 2.4, rain: 3.5, speed: 1.3,
     paths: [
       [[0, 1], [6, 1], [6, 5], [15, 5]],
       [[0, 9], [6, 9], [6, 5], [15, 5]],
@@ -1134,7 +1134,7 @@ export const LEVELS = Object.freeze([
     ],
   },
   {
-    name: 'Zoomy Snow', only: ['lollipop', 'caramel', 'fan', 'spinner'], theme: 'snow', sugar: 64, tough: 2.4, speed: 1.5,
+    name: 'Zoomy Snow', dig: 1, more: 1.8, only: ['lollipop', 'caramel', 'fan', 'spinner'], theme: 'snow', sugar: 64, tough: 2.4, speed: 1.5,
     path: [[0, 1], [3, 1], [3, 8], [7, 8], [7, 1], [11, 1], [11, 8], [15, 8]],
     waves: [
       w(['worker', 12, 0.8]),
@@ -1147,7 +1147,7 @@ export const LEVELS = Object.freeze([
     ],
   },
   {
-    name: 'The Long Belt', only: ['lollipop', 'fizzer', 'fan', 'jawbreaker'], most: 7, theme: 'belt', sugar: 64, tough: 2, out: 1.8, home: 0.6,
+    name: 'The Long Belt', more: 1.8, only: ['lollipop', 'fizzer', 'fan', 'jawbreaker'], most: 7, theme: 'belt', sugar: 64, tough: 3.8, out: 1.8, home: 0.6,
     path: [[0, 1], [14, 1], [14, 4], [1, 4], [1, 7], [15, 7]],
     waves: [
       w(['worker', 12, 0.8]),
@@ -1160,7 +1160,7 @@ export const LEVELS = Object.freeze([
     ],
   },
   {
-    name: 'Five Anthills', only: ['lollipop', 'fizzer', 'caramel', 'cannon', 'spinner'], most: 10, sugar: 90, tough: 1.0,
+    name: 'Five Anthills', smart: true, more: 1.7, only: ['lollipop', 'fizzer', 'caramel', 'cannon', 'spinner'], most: 10, sugar: 90, tough: 1.5,
     paths: [
       [[0, 1], [4, 1], [4, 5], [9, 5], [9, 1], [13, 1], [13, 8], [15, 8]],
       [[0, 3], [4, 3], [4, 5], [9, 5], [9, 1], [13, 1], [13, 8], [15, 8]],
@@ -1179,7 +1179,7 @@ export const LEVELS = Object.freeze([
     ],
   },
   {
-    name: 'Surprise Party', only: ['lollipop', 'fizzer', 'caramel', 'jawbreaker'], sugar: 90, tough: 0.5,
+    name: 'Surprise Party', more: 1.2, only: ['lollipop', 'fizzer', 'caramel', 'jawbreaker'], sugar: 90, tough: 0.5,
     path: [[0, 5], [15, 5]],
     surprise: [
       { wave: 2, early: true, path: [[0, 1], [8, 1], [8, 5], [15, 5]] },
@@ -1198,10 +1198,10 @@ export const LEVELS = Object.freeze([
   },
   // ---- The grand finale. ----
   {
-    name: 'Queen Party', only: ['lollipop', 'fizzer', 'caramel', 'cannon', 'honey'], sugar: 80, tough: 0.8,
+    name: 'Queen Party', smart: true, more: 1.6, only: ['lollipop', 'fizzer', 'caramel', 'cannon', 'honey'], sugar: 80, tough: 1.1,
     paths: [
-      [[0, 2], [8, 2], [8, 5], [15, 5]],
-      [[0, 8], [8, 8], [8, 5], [15, 5]],
+      [[0,  2],  [8,  2],  [8,  4],  [15,  4]],
+      [[0,  8],  [12,  8],  [12,  9],  [15,  9]],
     ],
     waves: [
       w(['worker', 14, 0.6]),
@@ -1213,7 +1213,7 @@ export const LEVELS = Object.freeze([
     ],
   },
   {
-    name: 'Fire Ant Kitchen', only: ['lollipop', 'fizzer', 'fan', 'spinner', 'jawbreaker'], theme: 'kitchen', sugar: 80, tough: 1.3,
+    name: 'Fire Ant Kitchen', dig: 1, more: 1.8, only: ['lollipop', 'fizzer', 'fan', 'spinner', 'jawbreaker'], theme: 'kitchen', sugar: 80, tough: 1.75,
     path: [[0, 2], [5, 2], [5, 7], [10, 7], [10, 2], [15, 2]],
     waves: [
       w(['fire', 6, 1.4], ['worker', 10, 0.6]),
@@ -1226,7 +1226,7 @@ export const LEVELS = Object.freeze([
     ],
   },
   {
-    name: 'Two Giants', only: ['lollipop', 'caramel', 'fan', 'cannon', 'spinner'], sugar: 84, tough: 0.8,
+    name: 'Two Giants', dig: 1, smart: true, more: 1.4, only: ['lollipop', 'caramel', 'fan', 'cannon', 'spinner'], sugar: 84, tough: 1.1,
     paths: [
       [[0, 1], [5, 1], [5, 4], [15, 4]],
       [[0, 8], [10, 8], [10, 4], [15, 4]],
@@ -1241,10 +1241,10 @@ export const LEVELS = Object.freeze([
     ],
   },
   {
-    name: 'Everything at Night', only: ['lollipop', 'fizzer', 'cannon', 'spinner', 'licorice', 'lantern'], theme: 'night', sugar: 84, tough: 1.3, night: true,
+    name: 'Everything at Night', dig: 0, more: 1.4, only: ['lollipop', 'fizzer', 'cannon', 'spinner', 'licorice', 'lantern'], theme: 'night', sugar: 84, tough: 1.3, night: true,
     paths: [
-      [[0, 1], [7, 1], [7, 5], [15, 5]],
-      [[0, 9], [11, 9], [11, 5], [15, 5]],
+      [[0,  1],  [7,  1],  [7,  3],  [15,  3]],
+      [[0,  9],  [11,  9],  [11,  7],  [15,  7]],
     ],
     waves: [
       w(['tiny', 24, 0.15], ['worker', 10, 0.5]),
@@ -1258,7 +1258,7 @@ export const LEVELS = Object.freeze([
     ],
   },
   {
-    name: 'The Giant Party', only: ['lollipop', 'fizzer', 'caramel', 'fan', 'cannon', 'licorice', 'honey'], theme: 'blanket', sugar: 110, tough: 0.5, rain: 8, dig: 1,
+    name: 'The Giant Party', more: 1.6, only: ['lollipop', 'fizzer', 'caramel', 'fan', 'cannon', 'licorice', 'honey'], theme: 'blanket', sugar: 110, tough: 1.35, rain: 8, dig: 2,
     paths: [
       [[0, 2], [6, 2], [6, 5], [15, 5]],
       [[0, 8], [9, 8], [9, 5], [15, 5]],
@@ -1275,7 +1275,7 @@ export const LEVELS = Object.freeze([
     ],
   },  // ---- The King Ant: he can't be stopped, and he doesn't need to be. ----
   {
-    name: 'The King Ant', only: ['lollipop', 'fizzer', 'caramel', 'fan', 'cannon', 'spinner'], sugar: 90, tough: 4,
+    name: 'The King Ant', dig: 1, more: 1.25, only: ['lollipop', 'fizzer', 'caramel', 'fan', 'cannon', 'spinner'], sugar: 90, tough: 4,
     path: [[0, 2], [5, 2], [5, 7], [10, 7], [10, 2], [15, 2]],
     waves: [
       w(['worker', 14, 0.6]),
@@ -1687,7 +1687,11 @@ export function sendWave(s) {
   const groups = s.level.waves[s.wave];
   let at = 0;
   s.queue = [];
-  for (const [kind, count, gap, route] of groups) {
+  // (more: a harder level sends more of each ant, closer together; never more bosses)
+  const more = s.level.more ?? 1;
+  for (const [kind, count0, gap0, route] of groups) {
+    const boss = kind === 'queen' || ANTS[kind].boss;
+    const count = boss ? count0 : Math.round(count0 * more), gap = boss ? gap0 : gap0 / more;
     for (let i = 0; i < count; i++) { s.queue.push({ kind, at, route }); at += gap; }
     at += 1;
   }
@@ -1703,7 +1707,8 @@ export function nextWave(s) {
   const groups = s.level.waves[s.wave];
   if (!groups) return [];
   const by = {};
-  for (const [kind, count] of groups) by[kind] = (by[kind] ?? 0) + count;
+  const more = s.level.more ?? 1;
+  for (const [kind, count] of groups) by[kind] = (by[kind] ?? 0) + (kind === 'queen' || ANTS[kind].boss ? count : Math.round(count * more));
   return Object.entries(by).map(([kind, count]) => ({ kind, count }));
 }
 

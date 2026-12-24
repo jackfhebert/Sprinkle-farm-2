@@ -996,3 +996,17 @@ test('the King Ant: twice the Queen, never popped, wanders off for coffee, and t
   assert.ok(off > 0 && k.coffee, 'went for coffee');
   assert.equal(k.hp, k.max, 'coffee perks him right up');
 });
+
+test('levels 61 to 76 are harder: more ants a wave (never more bosses), and some have two baskets', () => {
+  const i = R.LEVELS.findIndex((L) => L.name === 'The King Ant');
+  const L = R.LEVELS[i];
+  assert.ok(L.more > 1);
+  const s = R.newRound(i);
+  s.wave = 1; // the wave with the King Ant
+  const by = Object.fromEntries(R.nextWave(s).map((g) => [g.kind, g.count]));
+  assert.equal(by.emperor, 1, 'still just one King Ant');
+  assert.equal(by.runner, Math.round(16 * L.more));
+  for (let k = 60; k < 76; k++) assert.ok(R.LEVELS[k].more > 1, R.LEVELS[k].name);
+  const twoBaskets = R.LEVELS.slice(60, 76).filter((Q, k) => R.newRound(60 + k).baskets.length > 1);
+  assert.ok(twoBaskets.length >= 3, 'three late levels with two baskets');
+});
