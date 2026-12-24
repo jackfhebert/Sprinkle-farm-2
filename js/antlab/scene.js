@@ -458,6 +458,7 @@ export function createScene() {
     view,
     hover: null,     // { c, r } under the mouse
     picked: null,    // tower kind being placed
+    digging: false,  // Ant Raid: tapping the path digs a tunnel
     selected: null,  // a tower on the board
     reset() { fx.length = 0; shake = 0; this.hover = null; this.selected = null; },
     onEvent(e) {
@@ -513,6 +514,21 @@ export function createScene() {
           text(e.x, e.y - 50, 'Switcheroo!', CANDY.cream, 24);
           shake = 0.4;
           break;
+        case 'dizzy':
+          confetti(e.x, e.y, 10, [CANDY.lemon, '#ffffff', CANDY.sky], 110);
+          fx.push({ kind: 'ring', x: e.x, y: e.y, life: 0, max: 0.4, color: CANDY.lemon, r: 20 });
+          text(e.x, e.y - 16, 'Dizzy! Home!', CANDY.lemon, 15);
+          break;
+        case 'dropped': text(e.x, e.y - 34, 'Dropped it!', CANDY.cream, 14); break;
+        case 'home': {
+          confetti(e.x ?? 60, e.y ?? 60, 14, SPRINKLES, 140);
+          break;
+        }
+        case 'tunnel':
+          confetti(e.x, e.y, 22, [EARTH.soil, EARTH.soilLight, EARTH.soilDark], 160);
+          text(e.x, e.y - 30, 'Tunnel!', CANDY.cream, 22);
+          shake = 0.25;
+          break;
         case 'win': for (let i = 0; i < 8; i++) confetti(80 + i * 100, 120 + (i % 3) * 120, 16, SPRINKLES, 200); break;
         default: break;
       }
@@ -551,6 +567,7 @@ export function createScene() {
       ctx.translate(view.ox + (Math.random() - 0.5) * sh, view.oy + (Math.random() - 0.5) * sh);
       ctx.scale(k, k);
       board(ctx, s, t);
+      if (s.level.raid) raidMarks(ctx, s, t, this);
       // Caramel puddles under everything.
       for (const tw of s.towers) {
         if (tw.kind !== 'caramel') continue;
@@ -838,6 +855,43 @@ function anthill(ctx, x, y, t, s, pile = true) {
   tube(ctx, () => { ctx.beginPath(); ctx.moveTo(x + 18, y - 4); ctx.lineTo(x + 18, y - 40); }, CANDY.cream, 2);
   ctx.beginPath(); ctx.moveTo(x + 18, y - 40); ctx.lineTo(x + 34, y - 34 + Math.sin(t * 4) * 2); ctx.lineTo(x + 18, y - 28); ctx.closePath();
   ctx.fillStyle = CANDY.cherry; ctx.fill(); outline(ctx, CANDY.cherry, 1);
+}
+
+/**
+ * Ant Raid marks: the tunnels you dug (loose earth along the path between
+ * two holes), the path your ants will take (bright moving dots), and where a
+ * tunnel would go.
+ */
+function raidMarks(ctx, s, t, scene) {
+  const T = R.TILE;
+  for (const tn of s.digs ?? []) {
+    ctx.save();
+    ctx.setLineDash([5, 9]); ctx.lineCap = 'round';
+    ctx.strokeStyle = rgba(EARTH.soilDark, 0.55); ctx.lineWidth = T * 0.42;
+    ctx.beginPath();
+    for (let d = tn.a; d <= tn.b; d += 8) { const p = R.pointAt(s, d, tn.route); d === tn.a ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y); }
+    ctx.stroke();
+    ctx.restore();
+    for (const h of [tn.from, tn.to]) hole(ctx, h.x, h.y);
+  }
+  if (s.phase !== 'won') {
+    const rt = s.path.routes[s.pick];
+    const pulse = 0.55 + 0.25 * Math.sin(t * 4);
+    ctx.save(); ctx.globalAlpha = pulse;
+    for (let d = 20; d < rt.length - 20; d += 34) {
+      const p = R.pointAt(s, (d + t * 50) % rt.length, s.pick);
+      ball(ctx, p.x, p.y, 4.2, CANDY.bubblegum, { glossy: false, line: 0.8 });
+    }
+    ctx.restore();
+    const h = rt.points[0];
+    ctx.fillStyle = rgba(CANDY.bubblegum, 0.25 + 0.15 * Math.sin(t * 4));
+    ctx.beginPath(); ctx.arc(h.x, h.y, 40, 0, TAU); ctx.fill();
+  }
+  const hv = scene.hover;
+  if (scene.digging && hv && s.path.keys.has(`${hv.c},${hv.r}`)) {
+    const x = (hv.c + 0.5) * T, y = (hv.r + 0.5) * T;
+    ctx.save(); ctx.globalAlpha = 0.6 + 0.2 * Math.sin(t * 6); hole(ctx, x, y); ctx.restore();
+  }
 }
 
 /** A tunnel hole in the path. */

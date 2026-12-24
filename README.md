@@ -247,6 +247,14 @@ Live at **https://jackfhebert.github.io/Sprinkle-farm-2/**, published from
   the Queen's size strolls about: towers can hit him but he never pops,
   he never takes candy, and once a lap he wanders off the path for a
   coffee that perks him right back up. Stop all the other ants to win.
+  Levels 77 to 91 are the Ant Raid: now you're the ants. The towers are
+  already built; tap an insect in the dock to send it (each costs crumbs,
+  which come back when it gets home or gets bonked home dizzy), tap a path
+  to send ants that way, and tap Dig, then the path, to dig a tunnel where
+  towers can't see your ants (only licorice reaches them). Fire ants chew
+  towers up for extra crumbs. Bring the candy home to win; every bonk makes
+  the colony a little braver (tougher), so any plan wins in the end, and
+  a quick raid gets 3 stars.
   On the farm, the Sugar Ants disaster asks "Build towers?". Yes sends
   the ants off the farm (dropping the crops they carry) and opens Sugar
   Ants over the farm, which waits, at that farm's level; "Not now" leaves

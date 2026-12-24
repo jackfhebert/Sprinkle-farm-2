@@ -42,9 +42,9 @@ test('every level: a path from the anthill to the basket, on the board, in strai
         assert.ok(s.baskets.some((b) => b.x === end.x && b.y === end.y), L.name);
       }
       assert.equal(s.candies, R.CANDIES);
-      assert.equal(s.phase, 'build');
+      assert.equal(s.phase, L.raid ? 'plan' : 'build');
       // Plenty of grass to build on.
-      if (!L.noBuild) assert.ok(bestSpots(s).filter((p) => p.n > 0).length >= (L.zone ? 10 : 20), L.name);
+      if (!L.noBuild && !L.raid) assert.ok(bestSpots(s).filter((p) => p.n > 0).length >= (L.zone ? 10 : 20), L.name);
     }
   }
 });
@@ -68,7 +68,8 @@ test('rocks: on the grass, never on every inside corner, and nothing builds on t
     for (let seed = 1; seed <= 20; seed++) {
       const s = R.newRound(i, { seed, tall: seed % 2 === 0 });
       // (Upgrade Only: a tower already built moves a rock away)
-      assert.ok(s.rockList.length <= R.ROCKS[i] && s.rockList.length >= R.ROCKS[i] - (L.prebuilt?.length ?? 0), `${L.name} seed ${seed}`);
+      const want = R.ROCKS[i] ?? R.ROCKS.at(-1);
+      assert.ok(s.rockList.length <= want && s.rockList.length >= want - (L.prebuilt ?? L.towers ?? []).length, `${L.name} seed ${seed}`);
       const cs = corners(s);
       let onCorner = 0;
       for (const [c, r] of s.rockList) {
@@ -596,9 +597,10 @@ function place(s, kind, d, route = 0) {
   return a;
 }
 
-test('seventy-six levels, and a fair player wins every new one', () => {
-  assert.equal(R.LEVELS.length, 76);
-  for (let i = 14; i < R.LEVELS.length; i++) {
+test('seventy-six tower levels (then the Ant Raid), and a fair player wins every new one', () => {
+  assert.equal(R.LEVELS.filter((L) => !L.raid).length, 76);
+  assert.equal(R.LEVELS.findIndex((L) => L.raid), 76, 'the raid starts after The King Ant');
+  for (let i = 14; i < 76; i++) {
     const L = R.LEVELS[i];
     assert.ok(L.name.length < 24, L.name);
     const s = robot(i, 3);

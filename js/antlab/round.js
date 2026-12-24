@@ -148,6 +148,30 @@ export const topLevel = (s) => Math.min(MAX_LEVEL, s?.level?.top ?? MAX_LEVEL);
 export const upgradeCost = (t, s) => (t.level >= topLevel(s) ? null : TOWERS[t.kind].cost * (t.level + 1));
 export const sellValue = (t) => Math.floor(t.spent * SELL_BACK);
 
+// ---- Ant Raid (you're the ants) ----------------------------------------------------------------
+/** Crumbs to send each insect, and what it's good at (for the dock). */
+export const RAID = Object.freeze({
+  tiny: { cost: 2, say: 'Cheap and quick' },
+  worker: { cost: 3, say: 'Carries a candy' },
+  runner: { cost: 5, say: 'Super fast' },
+  soldier: { cost: 6, say: 'Tough, carries 2', carry: 2 },
+  leaf: { cost: 3, say: 'Its leaf blocks hits' },
+  fire: { cost: 5, say: 'Chews up towers!' },
+  digger: { cost: 4, say: 'Pops underground' },
+  flyer: { cost: 4, say: 'Flies over the grass' },
+  beetle: { cost: 7, say: 'Hard shell, carries 2', carry: 2 },
+  sneaky: { cost: 4, say: 'Hard to spot' },
+  jelly: { cost: 5, say: 'Splits in two' },
+});
+export const RAID_GAP = 0.45;        // seconds between ants leaving the anthill
+export const RAID_HOME_CRUMBS = 1;   // the colony grows: crumbs for each candy brought home
+export const RAID_EATEN_CRUMBS = 3;  // and for each tower chewed right up
+export const RAID_BRAVE = 0.1;       // each bonk makes the colony braver: every ant this much tougher
+export const RAID_BRAVE_MAX = 40;    // (up to this many times as tough)
+export const TUNNEL_HALF = 2.5;      // a dug tunnel reaches this many tiles either side of the tap
+/** Is this level played as the ants? */
+export const isRaid = (s) => Boolean(s?.level?.raid);
+
 // ---- Levels -------------------------------------------------------------------------------------
 // path: waypoints (col, row), the anthill at the first, the basket at the
 // last; straight runs between them. Or paths: several routes like that,
@@ -1263,6 +1287,106 @@ export const LEVELS = Object.freeze([
       w(['queen', 1, 2], ['soldier', 12, 0.6]),
     ],
   },
+  // ---- Ant Raid: now you're the ants! Send insects, pick the path, dig tunnels. ----
+  // raid: true. towers: [kind, col, row, level] already built. insects: what you can
+  // send. crumbs: what the colony starts with (an ant's crumbs come back when it gets
+  // home, or gets bonked home dizzy). goal: candies to bring home. tunnels: how many
+  // you can dig. par: seconds for 3 stars.
+  {
+    name: 'Your Turn, Ants!', raid: true, insects: ['worker', 'runner'], crumbs: 12, goal: 5, tunnels: 0, par: 100, tough: 1, speed: 1.5, waves: [],
+    path: [[0, 2], [5, 2], [5, 7], [10, 7], [10, 2], [15, 2]],
+    towers: [['lollipop', 3, 4, 1], ['caramel', 8, 5, 1], ['lollipop', 12, 4, 1]],
+  },
+  {
+    name: 'Pick a Path', raid: true, insects: ['worker', 'runner', 'soldier'], crumbs: 14, goal: 6, tunnels: 0, par: 85, tough: 3, speed: 1.5, waves: [],
+    paths: [
+      [[0, 1], [5, 1], [5, 4], [15, 4]],
+      [[0, 8], [10, 8], [10, 4], [15, 4]],
+    ],
+    towers: [['lollipop', 3, 2, 2], ['lollipop', 6, 2, 2], ['fizzer', 7, 3, 1], ['caramel', 4, 7, 1], ['lollipop', 13, 6, 1]],
+  },
+  {
+    name: 'Dig Under', raid: true, insects: ['worker', 'soldier'], crumbs: 15, goal: 6, tunnels: 1, par: 135, tough: 3, speed: 1.5, waves: [],
+    path: [[0, 2], [7, 2], [7, 7], [15, 7]],
+    towers: [['lollipop', 6, 5, 2], ['fizzer', 8, 5, 2], ['lollipop', 8, 8, 2], ['spinner', 6, 8, 2]],
+  },
+  {
+    name: 'Fire Ants Chew', raid: true, insects: ['worker', 'fire'], crumbs: 16, goal: 6, tunnels: 0, par: 120, tough: 3, speed: 1.5, waves: [],
+    path: [[0, 2], [5, 2], [5, 7], [10, 7], [10, 2], [15, 2]],
+    towers: [['lollipop', 4, 3, 1], ['fizzer', 6, 5, 1], ['lollipop', 9, 6, 1], ['fizzer', 11, 3, 1], ['lollipop', 13, 3, 1]],
+  },
+  {
+    name: 'Leafy Cover', raid: true, insects: ['worker', 'leaf'], crumbs: 16, goal: 6, tunnels: 1, par: 205, tough: 4, speed: 1.5, waves: [],
+    paths: [
+      [[0, 5], [4, 5], [4, 1], [12, 1], [12, 5], [15, 5]],
+      [[0, 5], [4, 5], [4, 8], [12, 8], [12, 5], [15, 5]],
+    ],
+    towers: [['lollipop', 6, 2, 2], ['lollipop', 10, 2, 2], ['lollipop', 6, 7, 2], ['lollipop', 10, 7, 2], ['lollipop', 14, 4, 1]],
+  },
+  {
+    name: 'Flying Visit', raid: true, insects: ['worker', 'flyer'], crumbs: 15, goal: 6, tunnels: 0, par: 180, tough: 3, speed: 1.5, waves: [],
+    path: [[0, 1], [14, 1], [14, 4], [1, 4], [1, 7], [15, 7]],
+    towers: [['caramel', 7, 2, 1], ['caramel', 7, 5, 1], ['spinner', 4, 2, 1], ['spinner', 10, 5, 1], ['lollipop', 8, 3, 1], ['lollipop', 12, 8, 1]],
+  },
+  {
+    name: 'Beetle Bash', raid: true, insects: ['worker', 'beetle'], crumbs: 24, goal: 6, tunnels: 0, par: 90, tough: 4, speed: 1.8, waves: [],
+    path: [[0, 7], [4, 7], [4, 2], [11, 2], [11, 7], [15, 7]],
+    towers: [['lollipop', 3, 4, 1], ['lollipop', 6, 3, 1], ['lollipop', 9, 3, 1], ['lollipop', 12, 5, 1], ['lollipop', 5, 1, 1], ['lollipop', 10, 1, 1]],
+  },
+  {
+    name: 'Which Way?', raid: true, insects: ['worker', 'runner', 'soldier', 'leaf'], crumbs: 18, goal: 8, tunnels: 1, par: 85, tough: 2, speed: 1.5, waves: [],
+    paths: [
+      [[0, 5], [3, 5], [3, 1], [13, 1], [13, 5], [15, 5]],
+      [[0, 5], [15, 5]],
+      [[0, 5], [3, 5], [3, 8], [13, 8], [13, 5], [15, 5]],
+    ],
+    towers: [['lollipop', 6, 4, 2], ['fizzer', 9, 6, 2], ['lollipop', 11, 4, 2], ['cannon', 8, 3, 1], ['caramel', 8, 2, 1], ['lollipop', 8, 7, 1]],
+  },
+  {
+    name: 'Dig Dig Dig', raid: true, insects: ['worker', 'digger'], crumbs: 18, goal: 6, tunnels: 1, par: 295, tough: 4, speed: 1.5, waves: [],
+    path: [[0, 2], [5, 2], [5, 7], [10, 7], [10, 2], [15, 2]],
+    towers: [['lollipop', 4, 4, 2], ['lollipop', 8, 5, 2], ['fizzer', 12, 4, 1], ['lollipop', 11, 6, 2], ['licorice', 7, 3, 1]],
+  },
+  {
+    name: 'Night Raid', raid: true, insects: ['worker', 'sneaky'], crumbs: 18, goal: 6, tunnels: 1, par: 60, tough: 1, speed: 1.5, waves: [], theme: 'night', night: true,
+    path: [[0, 2], [5, 2], [5, 7], [10, 7], [10, 2], [15, 2]],
+    towers: [['lollipop', 3, 4, 2], ['lollipop', 8, 5, 2], ['lollipop', 12, 4, 2], ['lollipop', 7, 3, 2], ['fizzer', 4, 1, 1], ['lantern', 8, 8, 1]],
+  },
+  {
+    name: 'Jawbreaker Road', raid: true, insects: ['tiny', 'worker', 'soldier'], crumbs: 16, goal: 6, tunnels: 0, par: 85, tough: 1.5, speed: 1.5, waves: [],
+    path: [[0, 4], [6, 4], [6, 1], [12, 1], [12, 6], [15, 6]],
+    towers: [['jawbreaker', 3, 4, 1], ['jawbreaker', 6, 2, 1], ['jawbreaker', 9, 1, 1], ['jawbreaker', 12, 4, 1], ['lollipop', 8, 2, 1], ['fizzer', 10, 3, 1]],
+  },
+  {
+    name: 'Burrow Town', raid: true, insects: ['worker', 'leaf', 'digger'], crumbs: 24, goal: 6, tunnels: 3, par: 115, tough: 3, speed: 2.2, waves: [],
+    path: [[0, 1], [15, 1], [15, 4], [0, 4], [0, 8], [15, 8]],
+    towers: [['lollipop', 4, 2, 1], ['lollipop', 11, 2, 1], ['fizzer', 8, 3, 2], ['lollipop', 4, 6, 1], ['lollipop', 11, 6, 1], ['cannon', 8, 6, 1]],
+  },
+  {
+    name: 'Jelly Rush', raid: true, insects: ['worker', 'jelly'], crumbs: 18, goal: 8, tunnels: 1, par: 90, tough: 2, speed: 1.5, waves: [],
+    paths: [
+      [[0, 1], [5, 1], [5, 4], [15, 4]],
+      [[0, 8], [10, 8], [10, 4], [15, 4]],
+    ],
+    towers: [['lollipop', 3, 2, 1], ['spinner', 6, 3, 1], ['lollipop', 8, 7, 1], ['fizzer', 12, 3, 1], ['lollipop', 12, 5, 1]],
+  },
+  {
+    name: 'Sugar Fort', raid: true, insects: ['worker', 'soldier', 'fire', 'leaf', 'beetle', 'flyer'], crumbs: 22, goal: 8, tunnels: 2, par: 90, tough: 3, speed: 1.5, waves: [],
+    paths: [
+      [[0, 2], [7, 2], [7, 5], [15, 5]],
+      [[0, 8], [7, 8], [7, 5], [15, 5]],
+    ],
+    towers: [['lollipop', 9, 4, 2], ['fizzer', 11, 6, 2], ['cannon', 13, 3, 1], ['caramel', 10, 6, 1], ['spinner', 5, 4, 1], ['lollipop', 4, 6, 2], ['licorice', 13, 6, 1], ['lollipop', 9, 6, 2]],
+  },
+  {
+    name: 'The Great Raid', raid: true, insects: ['tiny', 'worker', 'runner', 'soldier', 'fire', 'leaf', 'digger', 'flyer', 'beetle', 'sneaky', 'jelly'], crumbs: 26, goal: 10, tunnels: 3, par: 40, tough: 2, speed: 1.5, waves: [],
+    paths: [
+      [[0, 5], [3, 5], [3, 1], [13, 1], [13, 5], [15, 5]],
+      [[0, 5], [15, 5]],
+      [[0, 5], [3, 5], [3, 8], [13, 8], [13, 5], [15, 5]],
+    ],
+    towers: [['lollipop', 6, 4, 2], ['cannon', 8, 3, 1], ['fizzer', 9, 6, 2], ['lollipop', 11, 4, 2], ['licorice', 10, 3, 1], ['lollipop', 8, 2, 1], ['spinner', 6, 0, 1], ['caramel', 8, 7, 1], ['fan', 6, 9, 1], ['lollipop', 14, 4, 1]],
+  },
 ]);
 
 // ---- A new round -------------------------------------------------------------------------------
@@ -1375,7 +1499,7 @@ export function newRound(levelIndex = 0, opts = {}) {
   const rockList = placeRocks(levelIndex, routes.map((rt) => rt.cells), keys, cols, rows, rand);
   // Flying ants: a straight line through the air from each anthill to the basket.
   const basketAt = first.points[first.points.length - 1];
-  if (base.waves.some((g) => g.some(([kind]) => ANTS[kind]?.fly))) for (const h of hills) routes.push(lineRoute([h, basketAt], { air: true }));
+  if (base.waves.some((g) => g.some(([kind]) => ANTS[kind]?.fly)) || (base.insects ?? []).some((k) => ANTS[k]?.fly)) for (const h of hills) routes.push(lineRoute([h, basketAt], { air: true }));
   const s = {
     levelIndex, level: base, tall, cols, rows,
     W: cols * TILE, H: rows * TILE,
@@ -1411,14 +1535,30 @@ export function newRound(levelIndex = 0, opts = {}) {
     events: [],
   };
   s.baskets = basketsOf(s);
-  // Upgrade Only: the towers are there already.
-  for (const [kind, c0, r0] of base.prebuilt ?? []) {
+  // Upgrade Only (and every Ant Raid): the towers are there already.
+  for (const [kind, c0, r0, lv = 1] of base.prebuilt ?? base.towers ?? []) {
     let c = flipX ? COLS - 1 - c0 : c0, r = flipY ? ROWS - 1 - r0 : r0;
     if (tall) [c, r] = [r, c];
-    if (s.path.keys.has(`${c},${r}`)) continue;
+    if (s.path.keys.has(`${c},${r}`) !== (kind === 'jawbreaker')) continue;
     s.rocks.delete(`${c},${r}`);
     s.rockList = s.rockList.filter(([rc, rr]) => rc !== c || rr !== r);
-    s.towers.push({ id: nextId++, kind, c, r, x: (c + 0.5) * TILE, y: (r + 0.5) * TILE, level: 1, spent: TOWERS[kind].cost, cool: 0.2, aim: 0 });
+    let spent = 0;
+    for (let k = 1; k <= lv; k++) spent += TOWERS[kind].cost * k;
+    const t = { id: nextId++, kind, c, r, x: (c + 0.5) * TILE, y: (r + 0.5) * TILE, level: lv, spent, cool: 0.2, aim: 0 };
+    if (kind === 'jawbreaker') t.uses = towerStats(kind, lv).uses;
+    s.towers.push(t);
+  }
+  if (base.raid) {
+    s.phase = 'plan';          // plan | raid | won (nothing fires until the first ant goes)
+    s.crumbs = base.crumbs;
+    s.goal = base.goal ?? CANDIES;
+    s.tunnelsLeft = base.tunnels ?? 0;
+    s.digs = [];               // tunnels you dug: { route, a, b (distances), from, to (points) }
+    s.pick = 0;                // the route your ants take
+    s.raidT = 0;               // seconds since the first ant went
+    s.lastOut = -1;
+    s.stats.sent = 0;
+    s.stats.dizzy = 0;
   }
   return s;
 }
@@ -1435,7 +1575,7 @@ function basketsOf(s) {
 }
 
 /** Night and Day: is it night (for this wave, or the next one while building)? */
-export const isNight = (s) => Boolean(s.level.night) && (s.phase === 'wave' ? s.wave : s.wave + 1) % 2 === 0;
+export const isNight = (s) => Boolean(s.level.night) && (s.level.raid || (s.phase === 'wave' ? s.wave : s.wave + 1) % 2 === 0);
 /** One Side Only: can towers go on this tile's side? (the left half, as the level is drawn) */
 export function inZone(s, c, r) {
   if (!s.level.zone) return true;
@@ -1572,7 +1712,7 @@ export function nextWave(s) {
 export function step(s, dt) {
   s.time += dt;
   let left = dt;
-  while (left > 0 && s.phase === 'wave') {
+  while (left > 0 && (s.phase === 'wave' || s.phase === 'raid')) {
     const h = Math.min(1 / 60, left);
     left -= h;
     tick(s, h);
@@ -1585,18 +1725,23 @@ function newAnt(s, kind, route, d = 0) {
 }
 
 /** An ant's hp on this level and wave: later waves and levels are tougher. */
-export const antHp = (s, kind) => Math.round(ANTS[kind].hp * s.level.tough * (1 + WAVE_TOUGHER * Math.max(0, s.wave - 1)));
+export const antHp = (s, kind) => Math.round(ANTS[kind].hp * s.level.tough * (1 + WAVE_TOUGHER * Math.max(0, s.wave - 1)) * braveOf(s));
+/** Ant Raid: how much braver (tougher) the colony has got from its bonks. */
+export const braveOf = (s) => (s.level.raid ? Math.min(RAID_BRAVE_MAX, 1 + RAID_BRAVE * (s.stats?.dizzy ?? 0)) : 1);
 
 function tick(s, h) {
   s.waveT += h;
+  if (s.level.raid) s.raidT += h;
   // Out of the anthill.
   while (s.queue.length && s.queue[0].at <= s.waveT) {
-    const { kind, route: given } = s.queue.shift();
+    const { kind, route: given, cost } = s.queue.shift();
     // Take turns down the routes (unless the wave says which); clever ants
     // pick a quieter route; flying ants take the air.
     const route = ANTS[kind].fly ? airRoute(s) : given ?? chooseRoute(s);
     s.spawned += 1;
-    s.ants.push(newAnt(s, kind, route));
+    const ant = newAnt(s, kind, route);
+    if (cost) ant.cost = cost;
+    s.ants.push(ant);
     s.events.push({ type: 'spawn', kind, route });
   }
   if (s.level.rain) {
@@ -1605,11 +1750,12 @@ function tick(s, h) {
   }
   moveAnts(s, h);
   for (const t of [...s.towers]) fireTower(s, t, h);
-  if (s.phase !== 'wave') return;
+  if (s.phase !== 'wave' && s.phase !== 'raid') return;
   moveShots(s, h);
   for (const a of s.ants) { a.hit = Math.max(0, a.hit - h); a.blown = Math.max(0, a.blown - h); }
   // Wave over?
   // (the King Ant never goes home: the wave is over without him)
+  if (s.level.raid) return;
   if (s.phase === 'wave' && !s.queue.length && !s.ants.some((a) => !unstoppable(a))) {
     if (s.wave >= s.waves) {
       end(s, 'won', 'done');
@@ -1656,7 +1802,7 @@ function moveAnts(s, h) {
       // At the basket: grab what it can carry (if any are left), and head home.
       a.d = L;
       a.dir = -1;
-      const n = Math.min(ANTS[a.kind].carry, s.candies);
+      const n = Math.min((s.level.raid ? RAID[a.kind]?.carry : null) ?? ANTS[a.kind].carry, s.candies);
       if (n > 0) {
         s.candies -= n;
         a.carry = n;
@@ -1670,6 +1816,7 @@ function moveAnts(s, h) {
     } else if (a.dir < 0 && a.d <= 0) {
       // Home.
       s.ants = s.ants.filter((o) => o !== a);
+      if (s.level.raid) { raidHome(s, a); if (s.phase === 'won') return; continue; }
       if (a.carry) {
         s.stolen += a.carry;
         s.events.push({ type: 'stolen', n: a.carry, stolen: s.stolen });
@@ -1891,6 +2038,7 @@ function hurt(s, a, dmg) {
   const p = antAt(s, a);
   s.ants = s.ants.filter((o) => o !== a);
   stopChew(s, a);
+  if (s.level.raid) return dizzy(s, a, p);
   remember(s, a);
   const sweet = honeyAt(s, p.x, p.y);
   const sugar = Math.round(ANTS[a.kind].sugar * (s.level.rich ?? 1) * sweet);
@@ -1970,7 +2118,8 @@ function bite(s, t) {
   } else {
     s.towers = s.towers.filter((o) => o !== t);
     s.stats.eaten += 1;
-    s.events.push({ type: 'eaten', kind: t.kind, x: t.x, y: t.y });
+    if (s.level.raid) s.crumbs += RAID_EATEN_CRUMBS;
+    s.events.push({ type: 'eaten', kind: t.kind, x: t.x, y: t.y, crumbs: s.level.raid ? RAID_EATEN_CRUMBS : 0 });
   }
 }
 
@@ -1981,6 +2130,7 @@ const clever = (s) => Boolean(s.level.smart || s.level.dig);
 /** Is this ant in a tunnel (can't be hit)? */
 export function isUnder(s, a) {
   if (ANTS[a.kind]?.burrow && burrowed(s, a)) return true;
+  if (s.digs?.length && s.digs.some((t) => t.route === (a.route ?? 0) && a.d > t.a && a.d < t.b)) return true;
   const u = s.path.routes[a.route ?? 0]?.under;
   return Boolean(u) && a.d > u[0] + 2 && a.d < u[1] - 2;
 }
@@ -2109,6 +2259,16 @@ function end(s, phase, why) {
 
 export function summary(s) {
   const won = s.phase === 'won';
+  if (s.level.raid) {
+    const par = s.level.par ?? 60;
+    const time = Math.round(s.raidT);
+    return {
+      won, why: s.why, raid: true, home: s.stolen, goal: s.goal, time, par, dizzy: s.stats.dizzy, eaten: s.stats.eaten, level: s.levelIndex,
+      // Stars: 3 for a quick raid, 2 for a steady one, 1 for getting there.
+      stars: won ? (s.raidT <= par ? 3 : s.raidT <= par * 1.6 ? 2 : 1) : 0,
+      kept: 0, stolen: s.stolen, popped: 0, waves: 0,
+    };
+  }
   return {
     won,
     why: s.why,
@@ -2173,5 +2333,156 @@ export function autoBuild(s) {
   for (const t of [...s.towers].sort((a, b) => a.level - b.level)) {
     const cost = upgradeCost(t, s);
     if (cost != null && s.sugar >= cost + (mix.length && towersLeft(s) > 0 ? 5 : 0)) upgrade(s, t);
+  }
+}
+
+// ---- Ant Raid: playing as the ants -----------------------------------------------------------------
+
+/** The routes you can send ants down (on the ground), by route number. */
+export const raidRoutes = (s) => s.path.routes.map((rt, i) => (rt.air || rt.under ? -1 : i)).filter((i) => i >= 0);
+/** Which insects this level lets you send. */
+export const insectKinds = (s) => (s.level.raid ? s.level.insects ?? ['worker'] : []);
+export const canSend = (s, kind) => isRaid(s) && insectKinds(s).includes(kind) && s.phase !== 'won' && s.crumbs >= RAID[kind].cost;
+
+/** Send one insect down the picked path (flyers take the air from its anthill). */
+export function sendAnt(s, kind) {
+  if (!canSend(s, kind)) return false;
+  const cost = RAID[kind].cost;
+  s.crumbs -= cost;
+  let route = s.pick;
+  if (ANTS[kind].fly) {
+    const h = s.path.routes[s.pick].points[0];
+    const air = s.path.routes.findIndex((rt) => rt.air && rt.points[0].x === h.x && rt.points[0].y === h.y);
+    if (air >= 0) route = air;
+  }
+  if (s.phase === 'plan') { s.phase = 'raid'; s.waveT = 0; s.events.push({ type: 'go' }); }
+  const at = Math.max(s.waveT, s.lastOut + RAID_GAP);
+  s.lastOut = at;
+  s.queue.push({ kind, at, route, cost });
+  s.stats.sent += 1;
+  s.events.push({ type: 'send', kind, route, crumbs: s.crumbs });
+  return true;
+}
+
+/** Pick the path your ants take next. */
+export function pickPath(s, r) {
+  if (!isRaid(s) || !raidRoutes(s).includes(r) || s.pick === r) return false;
+  s.pick = r;
+  s.events.push({ type: 'path', route: r });
+  return true;
+}
+
+/** The ground routes that go through this tile. */
+export const routesOnCell = (s, c, r) => raidRoutes(s).filter((i) => s.path.routes[i].cells.some(([x, y]) => x === c && y === r));
+
+/**
+ * Dig a tunnel on the path at this tile: every route through it goes
+ * underground for a few tiles either side, where towers can't see your ants
+ * (only a licorice root reaches down there). Not by the anthill or the basket.
+ */
+export function digTunnel(s, c, r) {
+  if (!isRaid(s) || s.tunnelsLeft < 1 || s.phase === 'won') return false;
+  const on = routesOnCell(s, c, r);
+  if (!on.length || !onPathSpot(s, c, r)) return false;
+  const spans = [];
+  for (const ri of on) {
+    const rt = s.path.routes[ri];
+    const i = rt.cells.findIndex(([x, y]) => x === c && y === r);
+    const a = Math.max(TILE * 1.2, (i - TUNNEL_HALF) * TILE), b = Math.min(rt.length - TILE * 1.2, (i + TUNNEL_HALF) * TILE);
+    if (b - a < TILE * 2) continue;
+    if (s.digs.some((t) => t.route === ri && t.a < b && t.b > a)) return false; // a tunnel's there already
+    spans.push({ route: ri, a, b });
+  }
+  if (!spans.length) return false;
+  for (const sp of spans) s.digs.push({ ...sp, from: pointAt(s, sp.a, sp.route), to: pointAt(s, sp.b, sp.route) });
+  s.tunnelsLeft -= 1;
+  s.stats.dug += 1;
+  const x = (c + 0.5) * TILE, y = (r + 0.5) * TILE;
+  s.events.push({ type: 'tunnel', x, y, left: s.tunnelsLeft });
+  return true;
+}
+
+/** An ant got home: its crumbs come back, and any candy it carried counts. */
+function raidHome(s, a) {
+  s.crumbs += a.cost ?? 0;
+  if (!a.carry) return;
+  s.stolen += a.carry;
+  s.crumbs += RAID_HOME_CRUMBS * a.carry;
+  const h = (s.path.routes[a.route ?? 0] ?? s.path.routes[0]).points[0];
+  s.events.push({ type: 'home', n: a.carry, home: s.stolen, goal: s.goal, x: h.x, y: h.y - 20 });
+  if (s.stolen >= s.goal) end(s, 'won', 'home');
+}
+
+/** Bonked! The ant rolls home dizzy (its crumbs come back, the candy rolls back to the basket). */
+function dizzy(s, a, p) {
+  s.crumbs += a.cost ?? 0;
+  s.stats.dizzy += 1;
+  s.events.push({ type: 'dizzy', kind: a.kind, x: p.x, y: p.y });
+  if (a.carry) {
+    s.candies += a.carry;
+    s.events.push({ type: 'dropped', n: a.carry, x: p.x, y: p.y, left: s.candies });
+  }
+  const n = ANTS[a.kind].split ?? 0;
+  if (n) {
+    const L = routeLength(s, a);
+    for (let k = 0; k < n; k++) {
+      const b = newAnt(s, 'bean', a.route ?? 0, Math.max(0, Math.min(L - 1, a.d + (k - (n - 1) / 2) * 16)));
+      b.dir = a.dir;
+      s.ants.push(b);
+    }
+    s.events.push({ type: 'split', x: p.x, y: p.y, n });
+  }
+}
+
+/** How dangerous a route is: tower damage it walks through (tunnels count for nothing). */
+export function routeDanger(s, ri) {
+  const rt = s.path.routes[ri];
+  let sum = 0;
+  for (let d = 0; d < rt.length; d += TILE / 2) {
+    if (s.digs.some((t) => t.route === ri && d > t.a && d < t.b)) continue;
+    sum += spotDanger(s, pointAt(s, d, ri));
+  }
+  return sum;
+}
+function spotDanger(s, p) {
+  let k = 0;
+  for (const t of s.towers) {
+    const st = towerStats(t.kind, t.level);
+    if (Math.hypot(t.x - p.x, t.y - p.y) > reach(s, t, st.range)) continue;
+    k += st.every ? st.dmg / st.every : t.kind === 'caramel' ? 1 : t.kind === 'jawbreaker' ? 2 : 0.3;
+  }
+  return k;
+}
+
+/**
+ * A robot raider (for the tests, and the robot button): picks the safest
+ * path, digs its tunnels under the worst spots, sends fire ants while there
+ * are towers to chew, and otherwise the toughest ants it can afford.
+ */
+export function autoRaid(s) {
+  if (!isRaid(s) || s.phase === 'won') return;
+  const routes = raidRoutes(s);
+  const best = routes.reduce((a, b) => (routeDanger(s, b) < routeDanger(s, a) ? b : a));
+  pickPath(s, best);
+  while (s.tunnelsLeft > 0) {
+    const rt = s.path.routes[s.pick];
+    let top = null;
+    for (const [c, r] of rt.cells) {
+      if (!onPathSpot(s, c, r)) continue;
+      const k = spotDanger(s, { x: (c + 0.5) * TILE, y: (r + 0.5) * TILE });
+      if (k > 0 && (!top || k > top.k) && !s.digs.some((t) => t.route === s.pick && Math.abs((t.a + t.b) / 2 - rt.cells.findIndex(([x, y]) => x === c && y === r) * TILE) < TILE * 5)) top = { c, r, k };
+    }
+    if (!top || !digTunnel(s, top.c, top.r)) break;
+  }
+  const kinds = insectKinds(s);
+  const chewable = s.towers.some((t) => t.kind !== 'jawbreaker' && s.path.routes[s.pick].cells.some(([c, r]) => Math.abs(c - t.c) + Math.abs(r - t.r) === 1));
+  const firesOut = s.ants.filter((a) => a.kind === 'fire').length + s.queue.filter((q) => q.kind === 'fire').length;
+  const order = ['beetle', 'leaf', 'soldier', 'jelly', 'sneaky', 'digger', 'flyer', 'worker', 'runner', 'tiny'].filter((k) => kinds.includes(k));
+  if (kinds.includes('tiny') && s.towers.some((t) => t.kind === 'jawbreaker')) order.unshift('tiny');
+  for (let n = 0; n < 40; n++) {
+    let kind = null;
+    if (kinds.includes('fire') && chewable && firesOut + n < 2 && canSend(s, 'fire')) kind = 'fire';
+    else kind = order.find((k) => canSend(s, k));
+    if (!kind || !sendAnt(s, kind)) break;
   }
 }
