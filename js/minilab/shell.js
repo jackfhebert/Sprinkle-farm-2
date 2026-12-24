@@ -1,5 +1,5 @@
 // The page shell the newer mini games share (Syrup Shove, Cream Surf,
-// Lighthouse Steer, Hive Herd): progress and stars, sound, sizing, the
+// Lighthouse Steer, Hive Herd, Fair Race): progress and stars, sound, sizing, the
 // levels panel, the end panel, the farm hand-off when embedded, pause and
 // the loop. Each game brings its own rules (round.js), drawing (scene.js)
 // and controls; this file only knows the shape they share:

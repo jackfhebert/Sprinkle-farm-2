@@ -191,6 +191,7 @@ export function newGame() {
     brambleTimer: BRAMBLE_ARRIVAL_TICKS[0], // ticks until a bramble may sprout
     roundup: newRoundup(), // Fox Round-Up offers (see "Fox Round-Up" below)
     lightson: newLightsOn(), // Lights On! offers (see "Lights On!" below)
+    race: newRace(), // the Farm Fair's kart race, Fair Race (see "The Farm Fair" below)
     cannons: newCannons(), // Candy Cannons, offered by the Candy Pirates (see "Candy Cannons" below)
     invaders: newInvaders(), // Gumdrop Invaders, offered by the Gumdrop UFO (see "Gumdrop Invaders" below)
     ants: newAnts(), // Sugar Ants (tower defense), offered by the Sugar Ants (see "Sugar Ants" below)
@@ -824,6 +825,7 @@ export function tick(s, now, rng = Math.random) {
   const roundup = countSwarm(s, spawned, now, rng, events);
   let burglars = spawned.burglars;
   const lightson = countBurglar(s, spawned, now, rng, events, roundup);
+  const race = fairTick({ ...s, roundup, lightson }, now, events);
   const raiders = () => [...foxes, ...burglars];
   const blasted = new Set();
   const asleep = helpersAsleep(now);
@@ -940,7 +942,7 @@ export function tick(s, now, rng = Math.random) {
   return disasterTick({
     ...s, tiles, gold: st.gold + fac.gold, harvested, collection, helpers: st.helpers, factory: fac.f, moflins: mf.moflins,
     foxes: foxesOut, burglars: burglarsOut,
-    brambleTimer: br.timer, clock: s.clock + 1, events, roundup, lightson, strikes: st.strikes, asleep,
+    brambleTimer: br.timer, clock: s.clock + 1, events, roundup, lightson, race, strikes: st.strikes, asleep,
   }, now, rng);
 }
 
@@ -2512,6 +2514,75 @@ export function finishJar(s, result) {
     jar: { ...d, offer: null, playing: null, played: (d.played ?? 0) + 1, level: next },
     disasters: { ...s.disasters, beaten },
     events: [...s.events, { type: 'jarReward', gold, won, stars: won ? Math.max(1, Math.min(3, result?.stars || 1)) : 0 }],
+  };
+}
+
+// ---- The Farm Fair (Fair Race) -----------------------------------------------------------------------
+// Not a disaster: once the farm reaches its second island, every so often
+// the Farm Fair comes to town and a card asks "Join the race?" (Fair Race,
+// race-lab.html: a candy kart race, in a frame over the farm, which waits).
+// It only turns up when nothing else is going on (no disaster, no other
+// offer). A finish pays gold by stars (your place) and opens the next
+// level; Not now just means the fair comes back later.
+
+/** How many levels Fair Race has. */
+export const RACE_LEVELS = 15;
+/** Reward: this many harvests of your current crop per star (1 to 3). */
+export const RACE_PER_STAR = 15;
+/** The first fair comes this long after the farm can have one (or after the page opens). */
+export const FAIR_FIRST_MS = 4 * 60 * 1000;
+/** ...and then this long after each race (or Not now). */
+export const FAIR_EVERY_MS = 20 * 60 * 1000;
+
+export function newRace() {
+  return { played: 0, level: 0, offer: null, nextAt: null };
+}
+
+/** The level this farm races next: the first it hasn't finished yet (the last, once all are). */
+export const raceLevel = (s) => Math.max(0, Math.min(RACE_LEVELS - 1, s.race?.level ?? 0));
+
+/** The fair comes once the farm has reached its second island (like Round-Ups). */
+export const fairUnlocked = (s) => roundupUnlocked(s);
+
+/** Is it time for the Farm Fair? Returns the race state (and adds a 'fair' event when it comes). */
+export function fairTick(s, now, events) {
+  const r = s.race ?? newRace();
+  if (!fairUnlocked(s) || r.offer || r.playing) return r;
+  if (r.nextAt == null) return { ...r, nextAt: now + FAIR_FIRST_MS };
+  if (now < r.nextAt || s.disaster || s.roundup?.offer || s.lightson?.offer) return r;
+  events.push({ type: 'fair' });
+  return { ...r, offer: { at: now } };
+}
+
+export function acceptRace(s, now) {
+  if (!s.race?.offer) return s;
+  return { ...s, race: { ...s.race, offer: null, playing: { at: now } } };
+}
+
+export function declineRace(s, now) {
+  if (!s.race?.offer) return s;
+  return { ...s, race: { ...s.race, offer: null, nextAt: now + FAIR_EVERY_MS } };
+}
+
+/** Gold for a Fair Race finish: scales with the farm (your current crop and Plow). */
+export function raceReward(s, { won = false, stars = 0 } = {}) {
+  if (!won) return 0;
+  const n = Math.max(1, Math.min(3, Math.floor(stars) || 1));
+  return Math.round(harvestValue(activeCrop(s), s.plowLevel) * RACE_PER_STAR * n);
+}
+
+/** Back from Fair Race. result: { won, stars, level }. */
+export function finishRace(s, result, now) {
+  const d = s.race ?? newRace();
+  const won = result?.won === true;
+  const gold = raceReward(s, result ?? {});
+  const level = raceLevel(s);
+  const next = won && (result?.level ?? level) >= level ? Math.min(RACE_LEVELS - 1, level + 1) : level;
+  return {
+    ...s,
+    gold: s.gold + gold,
+    race: { ...d, offer: null, playing: null, played: (d.played ?? 0) + 1, level: next, nextAt: now + FAIR_EVERY_MS },
+    events: [...s.events, { type: 'raceReward', gold, won, stars: won ? Math.max(1, Math.min(3, result?.stars || 1)) : 0 }],
   };
 }
 

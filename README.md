@@ -789,7 +789,20 @@ Live at **https://jackfhebert.github.io/Sprinkle-farm-2/**, published from
   phone the meadow lies on its side. On the farm, the Gummy Bees ask "Herd
   them!".
 
-  These four share one page shell (`js/minilab/shell.js`: levels, stars,
+- **Fair Race** (`race-lab.html`): a prototype kart racing game. Candy karts
+  driven by a bear, a bunny, a frog, a pig and a cat race round a fairground
+  track seen from above. Your kart goes by itself and follows the road when
+  you let go; hold or drag where you want to go (or the arrow keys) to grab
+  prize boxes and zoom over sprinkle pads. A prize is a sprinkle boost, a
+  gumball that bumps the kart ahead (it spins and giggles), or a syrup
+  puddle to drop behind; press Use it! (or Space). Nobody can get lost (the
+  grass nudges you back) and every racer finishes; stars come from your
+  place. Later levels add syrup, gumdrop bumpers, jelly ramps, an ice cream
+  road, a wafer-bridge shortcut, a figure-of-eight, a night race and a
+  three-lap Grand Prix. On the farm it isn't a disaster: once you reach the
+  second island, the Farm Fair comes every so often and asks "Race!".
+
+  These five share one page shell (`js/minilab/shell.js`: levels, stars,
   sound, pause, and the hand-back to the farm); each brings its rules,
   drawing and controls. A win pays 15 harvests per star.
 - **The Big Table** (`strike-lab.html`): helper strikes, as a haggle,
@@ -973,6 +986,7 @@ shove-lab.html       Syrup Shove (a crate-pushing puzzle; the farm opens it too)
 surf-lab.html        Cream Surf (a wave-surfing game; the farm opens it too)
 fog-lab.html         Lighthouse Steer (a foggy boat-steering game; the farm opens it too)
 hive-lab.html        Hive Herd (a bee-herding game; the farm opens it too)
+race-lab.html        Fair Race (a kart racing game; the Farm Fair opens it)
 js/version.js        APP_VERSION, shown on screen
 js/analytics.js      counting plays with GoatCounter (no cookies, no names or
                      saves: page views, devices, bonus games started/won)

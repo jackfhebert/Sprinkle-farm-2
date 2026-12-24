@@ -33,6 +33,7 @@ import { CANDY } from '../art/palette.js';
 import { drawSurfer, drawCherry } from '../surflab/scene.js';
 import { drawBoat, drawLighthouse } from '../foglab/scene.js';
 import { drawBee, drawFlower, drawHive } from '../hivelab/scene.js';
+import { drawKart } from '../racelab/scene.js';
 import { drawCupcake, drawBear as drawRallyBear, drawTray, TRAYS } from '../rallylab/scene.js';
 import { drawDonut, drawTower, ICINGS } from '../donutlab/scene.js';
 import { drawGlider, drawTwister, drawCrop as drawGlideCrop } from '../glidelab/scene.js';
@@ -217,7 +218,7 @@ factoryPanel.refresh();
 let readyCount = 0;
 let tickN = 0;
 setInterval(() => {
-  if (document.hidden || roundupOpen || strikeOpen || lightsOpen || cannonsOpen || invadersOpen || antsOpen || rescueOpen || dashOpen || gumOpen || chocOpen || crawlOpen || bounceOpen || blocksOpen || crossOpen || sodaOpen || mazeOpen || pipesOpen || dragonOpen || towerOpen || whackOpen || songOpen || matchOpen || lullOpen || toastOpen || snackOpen || glideOpen || cloudOpen || pinballOpen || balloonOpen || landerOpen || jarOpen || donutOpen || rallyOpen || lemonOpen || shoveOpen || surfOpen || fogOpen || hiveOpen) return; // the farm waits while a bonus game is open over it
+  if (document.hidden || roundupOpen || strikeOpen || lightsOpen || cannonsOpen || invadersOpen || antsOpen || rescueOpen || dashOpen || gumOpen || chocOpen || crawlOpen || bounceOpen || blocksOpen || crossOpen || sodaOpen || mazeOpen || pipesOpen || dragonOpen || towerOpen || whackOpen || songOpen || matchOpen || lullOpen || toastOpen || snackOpen || glideOpen || cloudOpen || pinballOpen || balloonOpen || landerOpen || jarOpen || donutOpen || rallyOpen || lemonOpen || shoveOpen || surfOpen || fogOpen || hiveOpen || raceOpen) return; // the farm waits while a bonus game is open over it
   set(G.tick(game, Date.now()));
   factoryPanel.ticked();
   // A tiny twinkle when crops become ready (rate-limited in the sound module).
@@ -499,6 +500,18 @@ function handleEvent(e) {
         sound.play('fanfare');
       } else {
         showBanner('The bees buzzed off on their own', 'Nothing lost. Try again next time!');
+      }
+      break;
+    case 'fair':
+      showRaceOffer();
+      break;
+    case 'raceReward':
+      if (e.won) {
+        showBanner(e.stars === 3 ? 'You won the race!' : 'What a race!', `${'★'.repeat(e.stars)} · +${fmt(e.gold)} gold`);
+        burstConfetti(ui.confetti, W, H, now, reduced ? 40 : 120);
+        sound.play('fanfare');
+      } else {
+        showBanner('The fair packed up for now', 'Nothing lost. It comes back soon!');
       }
       break;
     case 'lemon':
@@ -2543,6 +2556,58 @@ function answerHive(yes) {
 $('hiveYes').onclick = () => answerHive(true);
 $('hiveNo').onclick = () => answerHive(false);
 
+// ---- The Farm Fair (Fair Race) ------------------------------------------------------------------------
+// Every so often (not a disaster) the Farm Fair comes and a card offers Fair
+// Race, a candy kart race (in a frame over the farm, which waits). "Not now"
+// just means the fair comes back later.
+
+let raceOpen = false;
+let raceTimer = 0;
+
+function showRaceOffer() {
+  $('raceSub').textContent = 'There\'s a candy kart race at the fair. Want to join in?';
+  $('raceOffer').hidden = false;
+  const art = $('raceArt').getContext('2d');
+  if (art) {
+    art.clearRect(0, 0, 168, 120);
+    drawKart(art, 122, 42, 21, 0.15, 'mint', 'bunny', 1);
+    drawKart(art, 66, 84, 24, 0.15, 'pink', 'bear', 0, { boost: 1 });
+  }
+  let nudges = 0;
+  clearInterval(raceTimer);
+  raceTimer = setInterval(() => {
+    const card = $('raceOffer');
+    if (card.hidden) return clearInterval(raceTimer);
+    card.classList.remove('nudge');
+    void card.offsetWidth;
+    card.classList.add('nudge');
+    if (nudges++ < NUDGE_YIPS) sound.play('tick');
+  }, NUDGE_MS);
+}
+
+function hideRaceOffer() {
+  clearInterval(raceTimer);
+  $('raceOffer').hidden = true;
+}
+
+function answerRace(yes) {
+  const card = $('raceOffer');
+  if (card.hidden) return;
+  hideRaceOffer();
+  if (!yes || !game.race?.offer) return set(G.declineRace(game, Date.now()));
+  set(G.acceptRace(game, Date.now()));
+  persist();
+  raceOpen = true;
+  rFrame.title = 'Fair Race';
+  rFrame.style.background = '#8fd46a';
+  rFrame.src = `race-lab.html?embed=1&level=${G.raceLevel(game)}`;
+  gameOpened('race');
+  rFrame.hidden = false;
+  rFrame.focus();
+}
+$('raceYes').onclick = () => answerRace(true);
+$('raceNo').onclick = () => answerRace(false);
+
 // ---- Gust Glider --------------------------------------------------------------------------------
 // When the Cotton Candy Tornado whirls in, a card offers to fly up and
 // catch the crops (Gust Glider, in a frame over the farm, which waits).
@@ -2953,7 +3018,7 @@ let strikeOpen = false;
 
 function showStrike() {
   const n = G.striking(game).length;
-  if (!$('roundupOffer').hidden || !$('lightsOffer').hidden || !$('cannonsOffer').hidden || !$('invadersOffer').hidden || !$('antsOffer').hidden || !$('rescueOffer').hidden || !$('dashOffer').hidden || !$('gumOffer').hidden || !$('chocOffer').hidden || !$('crawlOffer').hidden || !$('bounceOffer').hidden || !$('blocksOffer').hidden || !$('crossOffer').hidden || !$('sodaOffer').hidden || !$('mazeOffer').hidden || !$('pipesOffer').hidden || !$('dragonOffer').hidden || !$('towerOffer').hidden || !$('whackOffer').hidden || !$('songOffer').hidden || !$('lullOffer').hidden || !$('toastOffer').hidden || !$('snackOffer').hidden || !$('glideOffer').hidden || !$('cloudOffer').hidden || !$('pinballOffer').hidden || !$('balloonOffer').hidden || !$('landerOffer').hidden || !$('jarOffer').hidden || !$('donutOffer').hidden || !$('rallyOffer').hidden || !$('lemonOffer').hidden || !$('shoveOffer').hidden || !$('surfOffer').hidden || !$('fogOffer').hidden || !$('hiveOffer').hidden || strikeOpen || roundupOpen || lightsOpen || cannonsOpen || invadersOpen || antsOpen || rescueOpen || dashOpen || gumOpen || chocOpen || crawlOpen || bounceOpen || blocksOpen || crossOpen || sodaOpen || mazeOpen || pipesOpen || dragonOpen || towerOpen || whackOpen || songOpen || matchOpen || lullOpen || toastOpen || snackOpen || glideOpen || cloudOpen || pinballOpen || balloonOpen || landerOpen || jarOpen || donutOpen || rallyOpen || lemonOpen || shoveOpen || surfOpen || fogOpen || hiveOpen) return; // the badge will do
+  if (!$('roundupOffer').hidden || !$('lightsOffer').hidden || !$('cannonsOffer').hidden || !$('invadersOffer').hidden || !$('antsOffer').hidden || !$('rescueOffer').hidden || !$('dashOffer').hidden || !$('gumOffer').hidden || !$('chocOffer').hidden || !$('crawlOffer').hidden || !$('bounceOffer').hidden || !$('blocksOffer').hidden || !$('crossOffer').hidden || !$('sodaOffer').hidden || !$('mazeOffer').hidden || !$('pipesOffer').hidden || !$('dragonOffer').hidden || !$('towerOffer').hidden || !$('whackOffer').hidden || !$('songOffer').hidden || !$('lullOffer').hidden || !$('toastOffer').hidden || !$('snackOffer').hidden || !$('glideOffer').hidden || !$('cloudOffer').hidden || !$('pinballOffer').hidden || !$('balloonOffer').hidden || !$('landerOffer').hidden || !$('jarOffer').hidden || !$('donutOffer').hidden || !$('rallyOffer').hidden || !$('lemonOffer').hidden || !$('shoveOffer').hidden || !$('surfOffer').hidden || !$('fogOffer').hidden || !$('hiveOffer').hidden || !$('raceOffer').hidden || strikeOpen || roundupOpen || lightsOpen || cannonsOpen || invadersOpen || antsOpen || rescueOpen || dashOpen || gumOpen || chocOpen || crawlOpen || bounceOpen || blocksOpen || crossOpen || sodaOpen || mazeOpen || pipesOpen || dragonOpen || towerOpen || whackOpen || songOpen || matchOpen || lullOpen || toastOpen || snackOpen || glideOpen || cloudOpen || pinballOpen || balloonOpen || landerOpen || jarOpen || donutOpen || rallyOpen || lemonOpen || shoveOpen || surfOpen || fogOpen || hiveOpen || raceOpen) return; // the badge will do
   $('strikeSub').textContent = `${n} helpers stopped work. Come and make a deal at the Big Table?`;
   $('strikeOffer').hidden = false;
   const art = $('strikeArt').getContext('2d');
@@ -2967,7 +3032,7 @@ function showStrike() {
 function openTable() {
   $('strikeOffer').hidden = true;
   renderHud();
-  if (!G.striking(game).length || roundupOpen || strikeOpen || lightsOpen || cannonsOpen || invadersOpen || antsOpen || rescueOpen || dashOpen || gumOpen || chocOpen || crawlOpen || bounceOpen || blocksOpen || crossOpen || sodaOpen || mazeOpen || pipesOpen || dragonOpen || towerOpen || whackOpen || songOpen || matchOpen || lullOpen || toastOpen || snackOpen || glideOpen || cloudOpen || pinballOpen || balloonOpen || landerOpen || jarOpen || donutOpen || rallyOpen || lemonOpen || shoveOpen || surfOpen || fogOpen || hiveOpen) return;
+  if (!G.striking(game).length || roundupOpen || strikeOpen || lightsOpen || cannonsOpen || invadersOpen || antsOpen || rescueOpen || dashOpen || gumOpen || chocOpen || crawlOpen || bounceOpen || blocksOpen || crossOpen || sodaOpen || mazeOpen || pipesOpen || dragonOpen || towerOpen || whackOpen || songOpen || matchOpen || lullOpen || toastOpen || snackOpen || glideOpen || cloudOpen || pinballOpen || balloonOpen || landerOpen || jarOpen || donutOpen || rallyOpen || lemonOpen || shoveOpen || surfOpen || fogOpen || hiveOpen || raceOpen) return;
   persist();
   strikeOpen = true;
   rFrame.title = 'The Big Table';
@@ -3082,6 +3147,12 @@ window.addEventListener('message', (e) => {
     fogOpen = false;
     closeFrame();
     set(G.finishFog(game, e.data));
+    return;
+  }
+  if (raceOpen && e.data?.type === 'race-done') {
+    raceOpen = false;
+    closeFrame();
+    set(G.finishRace(game, e.data, Date.now()));
     return;
   }
   if (hiveOpen && e.data?.type === 'hive-done') {
