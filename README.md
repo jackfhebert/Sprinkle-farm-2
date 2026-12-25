@@ -295,6 +295,8 @@ Live at **https://jackfhebert.github.io/Sprinkle-farm-2/**, published from
   they got popped; steer them with gates, crumbs and silly signs), The Siege
   (ladders, battering rams and catapults), and The Horde (one giant anthill,
   and a last wave that never stops until all the candy is gone).
+  Level 112, Into the Anthill, is a one-off platformer: you're the farmer,
+  sneaking past ants as big as you to get all 10 candies back.
   On the farm, the Sugar Ants disaster asks "Build towers?". Yes sends
   the ants off the farm (dropping the crops they carry) and opens Sugar
   Ants over the farm, which waits, at that farm's level; "Not now" leaves

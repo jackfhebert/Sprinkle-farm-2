@@ -23,7 +23,7 @@ function antsBusy() {
 }
 
 test('Sugar Ants has as many levels as the farm thinks it has', () => {
-  assert.equal(G.ANTS_LEVELS, LEVELS.length);
+  assert.equal(G.ANTS_LEVELS, LEVELS.length + 1); // (the last is Into the Anthill)
 });
 
 test('the Sugar Ants come with an offer to build towers; other disasters don\'t', () => {

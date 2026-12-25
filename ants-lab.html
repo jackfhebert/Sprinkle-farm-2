@@ -103,6 +103,15 @@ canvas{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
   .spin.flip { width: 66px; height: 66px; font: 800 26px/1 "Baloo 2",system-ui,sans-serif; } .spin small { display: block; font-size: 13px; line-height: 1; }
   .spin.ring0 { background: #c9f5e2; } .spin.ring1 { background: #ffe0b0; }
   #spinL { left: 14px; } #spinR { right: 14px; }
+  /* Into the Anthill: walk with one thumb, jump, pogo and duck with the other. */
+  #nestPad { position: absolute; inset: auto 0 max(14px, env(safe-area-inset-bottom)) 0; display: flex; justify-content: space-between; align-items: flex-end; padding: 0 14px; pointer-events: none; }
+  #nestPad div { display: flex; gap: 10px; align-items: flex-end; }
+  #nestPad button { pointer-events: auto; touch-action: none; user-select: none; -webkit-user-select: none; width: 64px; height: 64px; border: 0; border-radius: 50%; display: grid; place-items: center; background: rgba(255,244,230,.88); box-shadow: 0 4px 0 rgba(60,30,40,.35); }
+  #nestPad button svg { width: 32px; height: 32px; fill: none; stroke: #7a3b55; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+  #nestPad button.on { transform: translateY(3px); box-shadow: none; background: #ffe9b0; }
+  #nestPad .jump { width: 78px; height: 78px; background: rgba(255,159,194,.95); }
+  @media (max-width: 420px) { #nestPad { padding: 0 8px; } #nestPad div { gap: 7px; } #nestPad button { width: 58px; height: 58px; } #nestPad .jump { width: 70px; height: 70px; } }
+  body.nest .fast { display: none; }
 </style>
 </head>
 <body>
@@ -146,6 +155,17 @@ canvas{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
   <button id="sellBtn" type="button">Sell</button>
 </div>
 
+<div id="nestPad" hidden>
+  <div class="walk">
+    <button type="button" data-key="left" aria-label="Walk left"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <button type="button" data-key="right" aria-label="Walk right"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+  </div>
+  <div>
+    <button type="button" data-key="down" aria-label="Duck, tiptoe, hide, or climb down"><svg viewBox="0 0 24 24"><path d="M12 4v10M7 10l5 5 5-5M6 20h12"/></svg></button>
+    <button type="button" data-key="pogo" aria-label="Pogo stick on or off"><svg viewBox="0 0 24 24"><path d="M7 3h10M12 3v9M9 12h6M12 12l-3 2 6 2-6 2 6 2-3 2"/></svg></button>
+    <button type="button" class="jump" data-key="up" aria-label="Jump, or climb up"><svg viewBox="0 0 24 24"><path d="M12 20V10M7 14l5-5 5 5M6 4h12"/></svg></button>
+  </div>
+</div>
 <div class="dock glass" id="dock">
   <div class="towers" id="towers"></div>
   <div class="towers" id="insects" hidden></div>

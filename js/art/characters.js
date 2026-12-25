@@ -127,7 +127,7 @@ function hand(ctx, x, y, r = 3.4) {
 
 /**
  * The farmer: straw hat and pipe are required (the kids said so).
- * opts: { hop: 0..1 hop height, dir: 1 right / -1 left, action: 0..1 tool swing }
+ * opts: { hop: 0..1 hop height, dir: 1 right / -1 left, action: 0..1 tool swing, step: radians through a stride }
  */
 export function drawFarmer(ctx, x, y, s, t, opts = {}) {
   const hop = (opts.hop || 0) * 10;
@@ -138,10 +138,13 @@ export function drawFarmer(ctx, x, y, s, t, opts = {}) {
   const denim = C.overalls;
 
   // Legs and boots.
-  limb(ctx, -5, -16, -5, -5, 7.5, 6.5, denim);
-  limb(ctx, 5, -16, 5, -5, 7.5, 6.5, denim);
-  boot(ctx, -5.2, -1, C.boot);
-  boot(ctx, 5.2, -1, C.boot);
+  // (opts.step: how far through a stride, in radians, when he's running)
+  const stride = opts.step == null ? 0 : Math.sin(opts.step);
+  for (const d of [-1, 1]) {
+    const out = d * stride * 7, up = Math.max(0, d * Math.cos(opts.step ?? Math.PI / 2)) * 5;
+    limb(ctx, d * 5 * (opts.step == null ? 1 : 0.6), -16, d * 5 * (opts.step == null ? 1 : 0.4) + out, -5 - up, 7.5, 6.5, denim);
+    boot(ctx, d * 5.2 * (opts.step == null ? 1 : 0.4) + out, -1 - up, C.boot);
+  }
 
   // Back arm.
   limb(ctx, -11, -30, -14.5, -19, 6.5, 5.5, C.shirt);

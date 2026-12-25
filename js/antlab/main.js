@@ -4,6 +4,8 @@ import { createScene, drawTower, drawAnt } from './scene.js';
 import { FOLD_SECS, snail, standingAnt } from './under.js';
 import { catapult, ram } from './bigboard.js';
 import { antWord, callOut } from './names.js';
+import * as N from './nest.js';
+import { createNestPage } from './nestpage.js';
 import { createSound } from '../game/sound.js';
 import { APP_VERSION } from '../version.js';
 import { installTouchText } from '../touchtext.js';
@@ -84,12 +86,15 @@ const pad = () => ({ top: innerWidth <= 560 ? 130 : $('dock').offsetHeight > 90 
 
 // ---- The round ----------------------------------------------------------------------------------------
 
-let level = Math.max(0, Math.min(R.LEVELS.length - 1, Number(params.get('level')) || 0));
+// The last level is a one-off: the farmer sneaks into the anthill (nest.js).
+const NEST = R.LEVELS.length, COUNT = NEST + 1;
+const nameOf = (i) => (i === NEST ? N.NAME : R.LEVELS[i].name);
+let level = Math.max(0, Math.min(COUNT - 1, Number(params.get('level')) || 0));
 // A phone held upright gets the board turned on its side.
 const tall = () => H > W * 1.1;
 // Every game gets its own layout (mirrored or not, rocks somewhere new).
 const seed = () => Math.floor(Math.random() * 1e9);
-let round = R.newRound(level, { tall: tall(), seed: seed() });
+let round = R.newRound(level === NEST ? 0 : level, { tall: tall(), seed: seed() });
 let playing = false;
 let paused = false;
 let fast = false;
@@ -101,6 +106,8 @@ function start(i = level) {
   calling = null;
   seen = {};
   level = i;
+  if (level === NEST) { startNest(); return; }
+  if (nest.on) nest.stop();
   round = R.newRound(level, { tall: tall(), seed: seed() });
   scene.reset();
   scene.picked = null;
@@ -114,6 +121,26 @@ function start(i = level) {
   setMode();
   hud();
   status(startTip(round), 4000);
+}
+
+const nest = createNestPage({ $, status, sound, onWin: nestWon, save: (what) => { progress.nest = what; saveProgress(); } });
+function startNest() {
+  playing = true; paused = false; endAt = 0; result = null;
+  $('intro').hidden = $('end').hidden = true;
+  closePop();
+  document.body.classList.remove('raid');
+  $('candyStat').title = 'Candies you have found'; $('sugarStat').title = 'Sugar cubes you have picked up';
+  nest.start(progress.nest, NEST + 1);
+}
+function nestWon(sum) {
+  result = { won: true, why: 'out', stars: sum.stars, kept: N.CANDIES, level };
+  if (!embedded) { progress.best[level] = Math.max(progress.best[level] ?? 0, sum.stars); saveProgress(); }
+  $('endTitle').textContent = 'You got it ALL back!';
+  $('endLine').textContent = `Whoosh, out of the top of the anthill with all ${N.CANDIES} candies in ${clock(sum.secs)}! ${sum.caught ? `The ants caught you ${sum.caught === 1 ? 'once' : `${sum.caught} times`}.` : 'And nobody ever caught you!'}${sum.stars < 3 ? ` For 3 stars, get caught ${N.STAR_CAUGHT[0]} times at most.` : ''} You found ${sum.cubes} of ${sum.allCubes} sugar cubes.${embedded ? ' Your farm gets a reward!' : ''}`;
+  $('endStars').innerHTML = `${'★'.repeat(sum.stars)}<i>${'★'.repeat(3 - sum.stars)}</i>`;
+  $('nextBtn').hidden = true;
+  $('againBtn').textContent = 'Play again';
+  endAt = performance.now() + 500;
 }
 
 /** Tower levels show the tower dock; Ant Raid levels show the insects and the Dig button. */
@@ -287,6 +314,7 @@ const BLURBS = [
   'They remember. So you have to be sneaky!',
   'Rams, ladders and catapults against your fort!',
   'The biggest anthill in the world. So. Many. Ants.',
+  'Ants as big as you! Get all the candy back.',
 ];
 const RAID_TIPS = {
   'Your Turn, Ants!': 'Now you\'re the ants! 🐜 Tap an ant below to send it for the candy',
@@ -311,15 +339,21 @@ function showLevels() {
   if (embedded) {
     $('levels').hidden = true;
     $('startBtn').hidden = false;
-    $('startBtn').textContent = playing ? 'Back to the ants' : `Let's go! (${R.LEVELS[level].name})`;
+    $('startBtn').textContent = playing ? 'Back to the ants' : `Let's go! (${nameOf(level)})`;
     $('end').hidden = true;
     $('intro').hidden = false;
     return;
   }
   $('startBtn').hidden = !paused;
   $('startBtn').textContent = 'Keep going';
-  $('levels').replaceChildren(...R.LEVELS.flatMap((L, i) => {
+  $('levels').replaceChildren(...[...R.LEVELS, { name: N.NAME, oneOff: true }].flatMap((L, i) => {
     const out = [];
+    if (L.oneOff) {
+      const h = document.createElement('div');
+      h.className = 'lvhead';
+      h.innerHTML = 'Down the hole 🕳️<small>You\'re the farmer now! Run, jump, hide and sneak the candy back</small>';
+      out.push(h);
+    }
     if (L.raid && !R.LEVELS[i - 1]?.raid) {
       const h = document.createElement('div');
       h.className = 'lvhead';
@@ -378,7 +412,7 @@ if (embedded) {
 $('helpBtn').onclick = () => { if ($('end').hidden) showLevels(); $('helpBtn').blur(); };
 $('againBtn').onclick = () => start(level);
 $('nextBtn').onclick = () => start(level + 1);
-$('restartBtn').onclick = () => { start(level); $('restartBtn').blur(); };
+$('restartBtn').onclick = () => { if (nest.on) nest.goBack(); else start(level); $('restartBtn').blur(); };
 
 // ---- HUD ----------------------------------------------------------------------------------------------------
 
@@ -474,6 +508,7 @@ function pick(kind) {
 
 const clock = (secs) => `${Math.floor(secs / 60)}:${String(Math.floor(secs % 60)).padStart(2, '0')}`;
 function hud() {
+  if (nest.on) return; // (it does its own)
   const s = round;
   if (R.isRaid(s)) { $('spinL').hidden = $('spinR').hidden = true; return raidHud(s); }
   $('candies').textContent = s.candies;
@@ -669,7 +704,7 @@ function finish(e) {
     $('endLine').textContent = `Your ants carried ${sum.home} candies home in ${clock(sum.time)}.${sum.stars < 3 ? ` For 3 stars, do it in ${clock(sum.par)}!` : ''}${sum.eaten ? ` They ate ${sum.eaten} tower${sum.eaten > 1 ? 's' : ''} too!` : ''}`;
     if (embedded) $('endLine').textContent += ' Your farm gets a reward!';
     $('endStars').innerHTML = `${'★'.repeat(sum.stars)}<i>${'★'.repeat(3 - sum.stars)}</i>`;
-    $('nextBtn').hidden = embedded || level >= R.LEVELS.length - 1;
+    $('nextBtn').hidden = embedded || level >= COUNT - 1;
     $('againBtn').textContent = 'Play again';
     endAt = performance.now() + 1800;
     status('You did it!', 1800);
@@ -685,7 +720,7 @@ function finish(e) {
     : `The ants carried every candy home. Try more towers near the basket, and upgrade them!`;
   if (embedded) $('endLine').textContent += sum.won ? ' Your farm gets a reward!' : ' Nothing is lost on the farm.';
   $('endStars').innerHTML = sum.won ? `${'★'.repeat(sum.stars)}<i>${'★'.repeat(3 - sum.stars)}</i>` : '';
-  $('nextBtn').hidden = embedded || !sum.won || level >= R.LEVELS.length - 1;
+  $('nextBtn').hidden = embedded || !sum.won || level >= COUNT - 1;
   $('againBtn').textContent = sum.won ? 'Play again' : 'Try again';
   const folds = sum.won && round.level.finale; // (there's something to watch first)
   const flies = sum.won && round.level.rocket;
@@ -733,9 +768,10 @@ for (const [id, way] of [['spinL', -1], ['spinR', 1]]) {
   $(id).addEventListener('click', () => { if (playing && R.flipRing(round, way < 0 ? 0 : 1)) { flush(); hud(); } $(id).blur(); });
   for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) $(id).addEventListener(ev, () => { scene.turning = 0; });
 }
-window.addEventListener('keyup', (e) => { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') scene.turning = 0; });
+window.addEventListener('keyup', (e) => { if (nest.on) nest.key(e, false); if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') scene.turning = 0; });
 
 function tap(e) {
+  if (nest.on) return;
   if (!playing || scene.tipping || round.phase === 'won' || round.phase === 'lost') return;
   const [c, r] = scene.toCell(e.clientX, e.clientY);
   scene.hover = { c, r };
@@ -854,6 +890,7 @@ $('fastBtn').onclick = () => { fast = !fast; $('fastBtn').classList.toggle('on',
 
 window.addEventListener('keydown', (e) => {
   if (!playing || !$('intro').hidden) return;
+  if (nest.on) { if ($('end').hidden && !e.metaKey && !e.ctrlKey && nest.key(e, true)) e.preventDefault(); return; }
   if (R.isRaid(round)) {
     const kinds = R.insectKinds(round);
     if (e.key >= '1' && e.key <= '9' && kinds[Number(e.key) - 1]) send(kinds[Number(e.key) - 1]);
@@ -882,6 +919,13 @@ let hudAt = 0;
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
+  if (nest.on) {
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    nest.frame(ctx, W, H, now, dt, paused || document.visibilityState !== 'visible');
+    if (endAt && now >= endAt) { endAt = 0; $('end').hidden = false; }
+    requestAnimationFrame(frame);
+    return;
+  }
   if (playing && !paused && document.visibilityState === 'visible') {
     if (round.rings && scene.selected && round.phase === 'wave') placePop(); // (it's riding along)
     R.step(round, dt * (fast ? 2 : 1));
@@ -907,5 +951,5 @@ requestAnimationFrame(frame);
 document.addEventListener('visibilitychange', () => { last = performance.now(); });
 
 // For screenshots and trying things out.
-window.ants = { get round() { return round; }, start, R, scene, flush, hud };
+window.ants = { get round() { return round; }, start, R, scene, flush, hud, nest };
 installTouchText();
