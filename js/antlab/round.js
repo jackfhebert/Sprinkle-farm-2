@@ -1616,7 +1616,7 @@ export const LEVELS = Object.freeze([
   },
   // ---- Round worlds. size: how many tiles around and across; the edges join up. ----
   {
-    name: 'Gumball Moon', theme: 'night', open: true, look: 'moon', globe: 'ball', size: [22, 7], sugar: 140, tough: 0.85, rich: 1.3,
+    name: 'Gumball Moon', theme: 'night', open: true, look: 'moon', globe: 'ball', size: [22, 7], sugar: 140, tough: 2.1, rich: 1.3,
     only: ['wafer', 'lollipop', 'fizzer', 'caramel', 'cannon', 'spinner', 'fan'],
     paths: [[[0, 3], [11, 3]], [[2, 6], [11, 6], [11, 3]], [[20, 0], [11, 0], [11, 3]]],
     things: [[2, 1], [3, 5], [7, 2], [8, 5], [14, 1], [15, 4], [19, 2], [20, 5]],
@@ -1634,7 +1634,7 @@ export const LEVELS = Object.freeze([
     ],
   },
   {
-    name: 'The Donut', theme: 'night', open: true, look: 'donut', globe: 'donut', size: [22, 8], sugar: 130, tough: 0.95, rich: 1.3,
+    name: 'The Donut', theme: 'night', open: true, look: 'donut', globe: 'donut', size: [22, 8], sugar: 130, tough: 1.8, rich: 1.3,
     only: ['wafer', 'lollipop', 'fizzer', 'caramel', 'cannon', 'spinner', 'fan'],
     paths: [[[0, 1], [11, 1], [11, 2]], [[0, 5], [11, 5], [11, 2]]],
     things: [[3, 0], [4, 3], [7, 1], [8, 5], [14, 0], [15, 3], [18, 1], [19, 6], [11, 6], [5, 7]],
@@ -1653,7 +1653,7 @@ export const LEVELS = Object.freeze([
   },
   // rings: towers ride them (orbit.js). ways: each anthill's way in, [lane, from, to] in degrees.
   {
-    name: 'Candy Rings', theme: 'night', rings: true, size: [10, 10], sugar: 100, tough: 4, speed: 1.4,
+    name: 'Candy Rings', theme: 'night', rings: true, size: [10, 10], sugar: 100, tough: 5.5, speed: 1.4,
     only: ['lollipop', 'fizzer', 'caramel', 'fan', 'cannon', 'spinner'],
     path: [[0, 0], [9, 0]],
     ways: [[[2, -150, 30], [1, 30, -170], [0, -170, -270]], [[2, -30, -210], [1, -210, -10], [0, -10, 90]]],
