@@ -8,6 +8,8 @@ import { CANDY, EARTH, SPRINKLES } from '../art/palette.js';
 import { ball, oval, outline, shade, mix, sparkle, hash, shadow, sprinkle, gloss, tube, rrect, poly } from '../art/kit.js';
 import { eyes } from '../art/disasters.js';
 import { drawRound } from './roundworld.js';
+import { drawRings } from './ringworld.js';
+import { seat } from './orbit.js';
 import { PITCH_MAX } from './globe.js';
 import { drawUnder, pickCell, FOLD_SECS, TIP_SECS } from './under.js';
 
@@ -512,7 +514,7 @@ export function createScene() {
         case 'build': confetti(e.x, e.y, 10, [CANDY.cookie, CANDY.cream, ...SPRINKLES.slice(0, 3)]); break;
         case 'upgrade': confetti(e.x, e.y - 10, 14, [CANDY.gold, CANDY.lemon, '#ffffff']); text(e.x, e.y - 34, `Level ${e.level}!`, CANDY.gold); break;
         case 'sell': text(e.x, e.y - 20, `+${e.sugar}`, CANDY.cream); confetti(e.x, e.y, 8, [CANDY.cookie]); break;
-        case 'shoot': recoil[`${e.x},${e.y}`] = 0.3; break;
+        case 'shoot': recoil[`${e.x},${e.y}`] = 0.3; if (s?.rings && e.id) recoil[e.id] = 0.3; break;
         case 'pop': {
           const c = ANT_COLOR[e.kind];
           const big = e.kind === 'queen' || e.kind === 'king';
@@ -625,18 +627,29 @@ export function createScene() {
     },
     /** Screen point → board tile. */
     toCell(px, py) {
+      if (this.orbit) { // the nearest place on a ring (or the tower standing there)
+        const s = this.orbit, v = this.tiltView;
+        let best = [-1, -1], near = Math.max(24, 32 * v.k);
+        s.rings.forEach((o, q) => { for (let i = 0; i < o.n; i++) {
+          const g = seat(s, q, i), p = v.project(g.x, g.y, R.towerOn(s, i, q) && !this.picked ? 18 : 2), d = Math.hypot(px - p.x, py - p.y);
+          if (d < near) { near = d; best = [i, q]; }
+        } });
+        return best;
+      }
       if (this.under) return pickCell(this.under, this.tiltView, px, py, Boolean(this.picked));
       return R.cellAt((px - view.ox) / view.k, (py - view.oy) / view.k);
     },
     /** A board point → screen (for placing the tower panel). */
     toScreen(x, y) {
-      if (this.under) return this.tiltView.project(x, y);
+      if (this.under || this.orbit) return this.tiltView.project(x, y);
       return { x: view.ox + x * view.k, y: view.oy + y * view.k };
     },
 
     draw(ctx, s, W, H, now, pad = { top: 70, bottom: 110 }) {
       const t = now / 1000;
       this.under = s.open ? s : null;
+      this.orbit = s.rings ? s : null;
+      if (s.rings) { drawRings(ctx, s, W, H, t, pad, this, recoil, fx, shake * 10); return; }
       if (s.globe) { this.aimAt(s); drawRound(ctx, s, W, H, t, pad, this, recoil, fx, shake * 10); return; }
       if (s.open) { drawUnder(ctx, s, W, H, t, pad, this, recoil, fx, this.tip, shake * 10); return; }
       const k = Math.min((W - 16) / s.W, (H - pad.top - pad.bottom) / s.H);

@@ -58,7 +58,7 @@ let seenFire = false; // said "Fire ants!" yet this game?
 let seen = {};       // other first-time tips this game
 const SOUND_FOR = {
   build: 'plant', upgrade: 'unlock', sell: 'buy', pop: 'pop', fizz: 'splash', gust: 'rustle',
-  puff: 'plow', gravity: 'whistle', send: 'tick', go: 'whistle', home: 'harvest', dizzy: 'pop', tunnel: 'plow', path: 'tick',
+  flip: 'rustle', puff: 'plow', gravity: 'whistle', send: 'tick', go: 'whistle', home: 'harvest', dizzy: 'pop', tunnel: 'plow', path: 'tick',
   grab: 'yip', stolen: 'sneak', chomp: 'crunch', eaten: 'crunch', dig: 'plow', newHill: 'plow', bumped: 'buy', saved: 'harvest', wave: 'whistle', waveDone: 'ready', win: 'fanfare', lose: 'sneak',
 };
 
@@ -137,6 +137,7 @@ function startTip(s) {
   if (s.level.noBuild) return 'Tap a tower to upgrade it';
   if (s.level.melt) return 'Rain melts lollipops! ☂️ An umbrella keeps the towers next to it dry';
   if (s.ride) return 'You can build on the giant snail! 🐌 Pick a tower, then tap a saddle';
+  if (s.rings) return 'Towers ride the rings! 🪐 They turn while the ants walk. Tap ↻ to turn a ring the other way!';
   if (s.globe === 'ball') return 'It\'s round! Drag to spin it. 🌕 Ants go whichever way is shorter, so make one way longer!';
   if (s.globe === 'donut') return 'A giant donut! 🍩 Drag to spin it. Ants love the short way, around the hole!';
   if (s.level.rocket) return 'The ants built a rocket! 🚀 Your candy is the fuel. When it puffs, they all rush along!';
@@ -265,6 +266,7 @@ const BLURBS = [
   'Hold on tight! The gravity keeps going off.',
   'A round world! Ants come both ways round.',
   'Around the outside, or through the hole?',
+  'Your towers ride the rings, round and round!',
 ];
 const RAID_TIPS = {
   'Your Turn, Ants!': 'Now you\'re the ants! 🐜 Tap an ant below to send it for the candy',
@@ -453,7 +455,11 @@ function hud() {
   $('candies').textContent = s.candies;
   $('sugar').textContent = s.sugar;
   $('capStat').hidden = !s.level.most;
-  for (const id of ['spinL', 'spinR']) { $(id).hidden = !s.globe; $(id).style.bottom = `${$('dock').offsetHeight + 24}px`; }
+  for (const id of ['spinL', 'spinR']) { $(id).hidden = !s.globe && !s.rings; $(id).style.bottom = `${$('dock').offsetHeight + 24}px`; }
+  for (const [id, q, plain, name] of [['spinL', 0, '◀', 'Inner'], ['spinR', 1, '▶', 'Outer']]) {
+    const say = s.rings ? `${s.rings[q].speed > 0 ? '↻' : '↺'}<small>${name}</small>` : plain;
+    if ($(id).dataset.say !== say) { $(id).dataset.say = say; $(id).innerHTML = say; $(id).className = s.rings ? `spin flip ring${q}` : 'spin'; $(id).setAttribute('aria-label', s.rings ? `Turn the ${name.toLowerCase()} ring the other way` : q ? 'Spin right' : 'Spin left'); }
+  }
   if (s.level.most) $('towersLeft').textContent = R.towersLeft(s);
   $('lvlName').textContent = `${s.levelIndex + 1}. ${s.level.name}`;
   $('waveLine').textContent = s.level.rocket ? `Countdown: ${s.waves - Math.max(0, s.wave - (s.phase === 'wave' ? 1 : 0))}` : s.phase === 'wave' ? `Wave ${s.wave} of ${s.waves}` : s.wave < s.waves ? `Wave ${s.wave + 1} of ${s.waves} next` : `Wave ${s.wave} of ${s.waves}`;
@@ -620,7 +626,7 @@ function finish(e) {
     status('You did it!', 1800);
     return;
   }
-  $('endTitle').textContent = sum.won && round.level.finale ? 'Home again!' : sum.won && round.level.rocket ? '3, 2, 1...' : sum.won && round.level.lift ? 'You\'re in space!' : sum.won && round.globe === 'ball' ? 'Moon saved!' : sum.won && round.globe ? 'Donut saved!' : sum.won ? (sum.stolen ? 'Saved!' : 'Every candy saved!') : 'They got the lot!';
+  $('endTitle').textContent = sum.won && round.level.finale ? 'Home again!' : sum.won && round.level.rocket ? '3, 2, 1...' : sum.won && round.level.lift ? 'You\'re in space!' : sum.won && round.globe === 'ball' ? 'Moon saved!' : sum.won && round.globe ? 'Donut saved!' : sum.won && round.rings ? 'Rings saved!' : sum.won ? (sum.stolen ? 'Saved!' : 'Every candy saved!') : 'They got the lot!';
   $('endLine').textContent = sum.won
     ? round.level.finale ? `The world folded flat again, and you're home! You kept ${sum.kept} of ${R.CANDIES} candies, and finished the Underneath!`
     : round.level.rocket ? `You kept ${sum.kept} of ${R.CANDIES} candies! But the rocket had just enough fuel. It took off, and it took your picnic with it!`
@@ -672,7 +678,8 @@ const letGo = (e) => {
 canvas.addEventListener('pointerup', letGo);
 canvas.addEventListener('pointercancel', letGo);
 for (const [id, way] of [['spinL', -1], ['spinR', 1]]) {
-  $(id).addEventListener('pointerdown', () => { scene.turning = way; closePop(); });
+  $(id).addEventListener('pointerdown', () => { if (round.globe) scene.turning = way; closePop(); });
+  $(id).addEventListener('click', () => { if (playing && R.flipRing(round, way < 0 ? 0 : 1)) { flush(); hud(); } $(id).blur(); });
   for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) $(id).addEventListener(ev, () => { scene.turning = 0; });
 }
 window.addEventListener('keyup', (e) => { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') scene.turning = 0; });
@@ -690,6 +697,7 @@ function tap(e) {
     return;
   }
   closePop();
+  if (round.rings && c < 0) { if (scene.picked) status('Tap a glowing spot on a ring', 1600); return; }
   if (!scene.picked) {
     if (c >= 0 && r >= 0 && c < round.cols && r < round.rows) status('Pick a tower below first', 1600);
     return;
@@ -783,6 +791,7 @@ function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
   if (playing && !paused && document.visibilityState === 'visible') {
+    if (round.rings && scene.selected && round.phase === 'wave') placePop(); // (it's riding along)
     R.step(round, dt * (fast ? 2 : 1));
     flush();
     if (now - hudAt > 120) { hudAt = now; hud(); }

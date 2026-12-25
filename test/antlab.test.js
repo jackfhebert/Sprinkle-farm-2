@@ -44,7 +44,7 @@ test('every level: a path from the anthill to the basket, on the board, in strai
       assert.equal(s.candies, R.CANDIES);
       assert.equal(s.phase, L.raid ? 'plan' : 'build');
       // Plenty of grass to build on.
-      if (!L.noBuild && !L.raid) assert.ok(bestSpots(s).filter((p) => p.n > 0).length >= (L.fall ? 8 : L.zone ? 10 : 20), L.name);
+      if (!L.noBuild && !L.raid && !L.rings) assert.ok(bestSpots(s).filter((p) => p.n > 0).length >= (L.fall ? 8 : L.zone ? 10 : 20), L.name);
     }
   }
 });
@@ -65,6 +65,7 @@ test('rocks: on the grass, never on every inside corner, and nothing builds on t
   };
   let blockedSome = 0;
   for (const [i, L] of R.LEVELS.entries()) {
+    if (L.rings) continue; // (no ground to put them on)
     for (let seed = 1; seed <= 20; seed++) {
       const s = R.newRound(i, { seed, tall: seed % 2 === 0 });
       // (Upgrade Only: a tower already built moves a rock away)

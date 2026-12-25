@@ -209,7 +209,7 @@ function marks(ctx, s, v) {
 }
 
 /** Deep space: stars that slide past as you turn, and home, very small. */
-function space(ctx, W, H, t, v) {
+export function space(ctx, W, H, t, v) {
   const g = ctx.createLinearGradient(0, 0, 0, H);
   g.addColorStop(0, mix(CANDY.blackberry, CANDY.licorice, 0.45)); g.addColorStop(0.55, CANDY.blackberry); g.addColorStop(1, mix(CANDY.grape, CANDY.blackberry, 0.55));
   ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);

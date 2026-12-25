@@ -82,6 +82,7 @@
 // phone held upright the level is turned on its side (tall: ROWS x COLS).
 
 import { delta, gap, tileAt, widthAt, wrapX, wrapY } from './globe.js';
+import { SPAN, newRings, seat, turnRings, wayIn } from './orbit.js';
 export { gap };
 
 export const TILE = 56;
@@ -1650,6 +1651,25 @@ export const LEVELS = Object.freeze([
       w(['queen', 1, 3, 0], ['queen', 1, 3, 1], ['worker', 20, 0.3, 0], ['runner', 18, 0.3, 1]),
     ],
   },
+  // rings: towers ride them (orbit.js). ways: each anthill's way in, [lane, from, to] in degrees.
+  {
+    name: 'Candy Rings', theme: 'night', rings: true, size: [10, 10], sugar: 100, tough: 4, speed: 1.4,
+    only: ['lollipop', 'fizzer', 'caramel', 'fan', 'cannon', 'spinner'],
+    path: [[0, 0], [9, 0]],
+    ways: [[[2, -150, 30], [1, 30, -170], [0, -170, -270]], [[2, -30, -210], [1, -210, -10], [0, -10, 90]]],
+    waves: [
+      w(['worker', 10, 0.8, 0]),
+      w(['worker', 16, 0.5, 0]),
+      w(['runner', 14, 0.5, 1]),
+      w(['tiny', 24, 0.25, 0], ['worker', 10, 0.5, 1]),
+      w(['soldier', 8, 0.8, 0], ['runner', 12, 0.4, 1]),
+      w(['leaf', 14, 0.5, 1], ['worker', 14, 0.4, 0]),
+      w(['jelly', 14, 0.55, 0], ['snail', 2, 3, 1]),
+      w(['beetle', 8, 0.8, 1], ['tiny', 34, 0.15, 0]),
+      w(['soldier', 12, 0.6, 0], ['runner', 24, 0.3, 1]),
+      w(['queen', 1, 3, 0], ['queen', 1, 3, 1], ['worker', 34, 0.22]),
+    ],
+  },
 ]);
 
 // ---- A new round -------------------------------------------------------------------------------
@@ -1802,6 +1822,7 @@ export function newRound(levelIndex = 0, opts = {}) {
   };
   s.baskets = basketsOf(s);
   if (base.fall) fallDown(s);
+  if (base.rings) ringUp(s);
   const turned = ([c, r]) => { c = flipX ? COLS - 1 - c : c; r = flipY ? ROWS - 1 - r : r; return tall ? [r, c] : [c, r]; };
   if (base.puddles) s.puddles = new Set(base.puddles.map((p) => turned(p).join()));
   if (base.grow) { s.grow = new Set(base.grow.map((p) => turned(p).join())); s.shrink = new Set(base.shrink.map((p) => turned(p).join())); }
@@ -1901,6 +1922,34 @@ function fallDown(s) {
     s.floats.push({ kind, c, r, w: wide, h: deep });
     for (let x = c; x < c + wide; x++) for (let y = r; y < r + deep; y++) s.floatKeys.add(`${x},${y}`);
   }
+}
+/** Candy Rings: the lanes go round, and the towers ride the rings between them. */
+function ringUp(s) {
+  s.W = s.H = SPAN * 2;
+  s.rings = newRings();
+  s.path.routes = s.level.ways.map((legs) => lineRoute(wayIn(s, legs)));
+  s.path.keys = new Set(); s.path.cells = [];
+  const [first] = s.path.routes;
+  Object.assign(s.path, { points: first.points, seg: first.seg, length: first.length });
+  s.hills = s.path.routes.map((rt) => rt.points[0]);
+  s.hill = s.hills[0];
+  s.basket = first.points[first.points.length - 1];
+  s.baskets = [s.basket];
+  s.rockList = []; s.rocks = new Set();
+  s.danger = s.path.routes.map(() => 0);
+}
+/** Candy Rings: turn a ring the other way. */
+export function flipRing(s, q) {
+  const o = s.rings?.[q];
+  if (!o || s.phase === 'won' || s.phase === 'lost') return false;
+  o.speed = -o.speed;
+  s.events.push({ type: 'flip', ring: q });
+  return true;
+}
+/** Candy Rings: the ways in that this wave (or the next) uses. */
+export function ringWays(s) {
+  const groups = s.level.waves[s.phase === 'wave' || s.wave >= s.waves ? s.wave - 1 : s.wave] ?? [];
+  return s.path.routes.map((_, i) => i).filter((i) => groups.some((g) => (g[3] ?? i) === i));
 }
 /** The wind in this wave (or the next, while you build): { force, turns }. */
 export function windOf(s) {
@@ -2290,6 +2339,7 @@ export const isRock = (s, c, r) => Boolean(s.rocks?.has(`${c},${r}`));
 
 /** Can a tower go on this tile? (grass, on the board, no rock, free; a jawbreaker goes on the path instead.) */
 export function canBuildHere(s, c, r, kind) {
+  if (s.rings) return Boolean(s.rings[r]) && c >= 0 && c < s.rings[r].n && !towerOn(s, c, r);
   if (c >= RIDE) return Boolean(s.ride) && c < RIDE + 2 && r === 0 && !towerOn(s, c, r) && kind !== 'wafer';
   if (c < 0 || r < 0 || c >= s.cols || r >= s.rows) return false;
   if (s.floatKeys && !s.floatKeys.has(`${c},${r}`)) return false;
@@ -2316,6 +2366,7 @@ export function build(s, kind, c, r) {
   const t = { id: nextId++, kind, c, r, x: (c + 0.5) * TILE, y: (r + 0.5) * TILE, level: 1, spent: TOWERS[kind].cost, cool: 0.2, aim: 0 };
   if (kind === 'jawbreaker') t.uses = towerStats(kind, 1).uses;
   if (c >= RIDE) Object.assign(t, ridePoint(s, c - RIDE));
+  if (s.rings) Object.assign(t, seat(s, r, c));
   s.towers.push(t);
   if (s.open) flow(s);
   s.stats.built += 1;
@@ -2429,6 +2480,7 @@ function tick(s, h) {
   if (s.level.floaty && floating(s) !== Boolean(s.adrift)) { s.adrift = !s.adrift; s.events.push({ type: 'gravity', on: !s.adrift }); }
   if (s.level.melt) melt(s, h);
   if (s.ride) snailTown(s, h);
+  if (s.rings) turnRings(s, h);
   moveAnts(s, h);
   for (const t of [...s.towers]) fireTower(s, t, h);
   if (s.phase !== 'wave' && s.phase !== 'raid') return;
@@ -2674,7 +2726,7 @@ function fireTower(s, t, h) {
   t.aim = Math.atan2(way.dy, way.dx);
   if (t.kind === 'lollipop' || t.kind === 'cannon') {
     s.shots.push({ id: nextId++, kind: t.kind, x: t.x, y: t.y - 10, target: target.id, dmg: st.dmg, speed: t.kind === 'cannon' ? 300 : 430 });
-    s.events.push({ type: 'shoot', kind: t.kind, x: t.x, y: t.y });
+    s.events.push({ type: 'shoot', kind: t.kind, x: t.x, y: t.y, id: t.id });
   } else if (t.kind === 'licorice') {
     // A root pops up right under the ant (even in a tunnel).
     hurt(s, target, st.dmg);
@@ -3020,6 +3072,8 @@ export function summary(s) {
 
 /** Grass tiles where towers can go, best first (the most path within a tower's reach). */
 export function bestSpots(s, range = 100) {
+  // (on the rings everywhere's as good, sooner or later: spread them out, and share them between the rings)
+  if (s.rings) return s.rings.flatMap((o, r) => Array.from({ length: o.n }, (_, c) => ({ c, r, n: 40 - ((c * 5) % o.n) - r }))).filter((p) => canBuildHere(s, p.c, p.r)).sort((a, b) => b.n - a.n);
   const spots = [];
   for (let c = 0; c < s.cols; c++) for (let r = 0; r < s.rows; r++) {
     if (!canBuildHere(s, c, r)) continue;
