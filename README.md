@@ -279,6 +279,9 @@ Live at **https://jackfhebert.github.io/Sprinkle-farm-2/**, published from
   tiny, and tiny ants squeeze through gaps between towers.
   The Pop-Up Cake, the last one: guard a basket on top of a three-layer cake
   with an anthill at each corner. Win, and the world folds flat again.
+  Levels 99 and 100 are the way to space: The Sugar Rocket test-fires and
+  hurries the ants along, and in Lift-Off the gravity keeps going off, so
+  ants float over your walls (but every hit knocks them back).
   On the farm, the Sugar Ants disaster asks "Build towers?". Yes sends
   the ants off the farm (dropping the crops they carry) and opens Sugar
   Ants over the farm, which waits, at that farm's level; "Not now" leaves

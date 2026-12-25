@@ -58,7 +58,7 @@ let seenFire = false; // said "Fire ants!" yet this game?
 let seen = {};       // other first-time tips this game
 const SOUND_FOR = {
   build: 'plant', upgrade: 'unlock', sell: 'buy', pop: 'pop', fizz: 'splash', gust: 'rustle',
-  send: 'tick', go: 'whistle', home: 'harvest', dizzy: 'pop', tunnel: 'plow', path: 'tick',
+  puff: 'plow', gravity: 'whistle', send: 'tick', go: 'whistle', home: 'harvest', dizzy: 'pop', tunnel: 'plow', path: 'tick',
   grab: 'yip', stolen: 'sneak', chomp: 'crunch', eaten: 'crunch', dig: 'plow', newHill: 'plow', bumped: 'buy', saved: 'harvest', wave: 'whistle', waveDone: 'ready', win: 'fanfare', lose: 'sneak',
 };
 
@@ -137,6 +137,8 @@ function startTip(s) {
   if (s.level.noBuild) return 'Tap a tower to upgrade it';
   if (s.level.melt) return 'Rain melts lollipops! ☂️ An umbrella keeps the towers next to it dry';
   if (s.ride) return 'You can build on the giant snail! 🐌 Pick a tower, then tap a saddle';
+  if (s.level.rocket) return 'The ants built a rocket! 🚀 Your candy is the fuel. When it puffs, they all rush along!';
+  if (s.level.floaty) return 'We\'re flying! 🚀 When the gravity goes off, ants float over your walls. Hits push them back!';
   if (s.grow) return 'Pink makes things BIG, blue makes them tiny. Towers too! Tiny ants slip through little gaps';
   if (s.heights) return 'The candy is on top of the cake! 🎂 Ants use the stairs. Towers higher up see further';
   if (s.level.fall) return 'Everything\'s falling! Build on the furniture. The dots show where ants will float';
@@ -256,7 +258,9 @@ const BLURBS = [
   'Slow snails, slippery slime, and one big ride.',
   'Down, down, down, on falling furniture!',
   'Pink makes things big. Blue makes them tiny!',
-  'The last one! A basket on top of a cake.',
+  'A basket on top of a cake!',
+  'What are the ants building?',
+  'Hold on tight! The gravity keeps going off.',
 ];
 const RAID_TIPS = {
   'Your Turn, Ants!': 'Now you\'re the ants! 🐜 Tap an ant below to send it for the candy',
@@ -312,6 +316,12 @@ function showLevels() {
       const h = document.createElement('div');
       h.className = 'lvhead';
       h.innerHTML = 'The Underneath 🫖<small>There\'s another world under the picnic, and it has no paths</small>';
+      out.push(h);
+    }
+    if (L.rocket) {
+      const h = document.createElement('div');
+      h.className = 'lvhead';
+      h.innerHTML = 'The way to space 🚀<small>The ants have been building something behind the barn</small>';
       out.push(h);
     }
     const b = document.createElement('button');
@@ -435,7 +445,7 @@ function hud() {
   $('capStat').hidden = !s.level.most;
   if (s.level.most) $('towersLeft').textContent = R.towersLeft(s);
   $('lvlName').textContent = `${s.levelIndex + 1}. ${s.level.name}`;
-  $('waveLine').textContent = s.phase === 'wave' ? `Wave ${s.wave} of ${s.waves}` : s.wave < s.waves ? `Wave ${s.wave + 1} of ${s.waves} next` : `Wave ${s.wave} of ${s.waves}`;
+  $('waveLine').textContent = s.level.rocket ? `Countdown: ${s.waves - Math.max(0, s.wave - (s.phase === 'wave' ? 1 : 0))}` : s.phase === 'wave' ? `Wave ${s.wave} of ${s.waves}` : s.wave < s.waves ? `Wave ${s.wave + 1} of ${s.waves} next` : `Wave ${s.wave} of ${s.waves}`;
   $('nextLine').textContent = s.phase === 'build' ? R.nextWave(s).map((g) => `${g.count} ${antWord(g.kind)}`).join(' · ') + windWord(s) : '';
   $('waveBtn').disabled = !R.canSendWave(s) || scene.tipping;
   $('waveBtn').textContent = scene.tipping ? (scene.folding ? 'Home!' : 'Whoaaa!') : s.phase === 'wave' ? 'Here they come!' : s.wave === 0 ? 'Send the ants!' : 'Next wave!';
@@ -538,6 +548,8 @@ function handle(e) {
   }
   if (e.type === 'size' && !seen[`size${e.size}`]) { seen[`size${e.size}`] = true; status(e.size > 0 ? 'Whoa, that ant got BIG! Big ants are slow and tough' : 'That ant went tiny! Tiny ants are quick, but pop easily', 3000); }
   if (e.type === 'spawn' && e.kind === 'hopper' && round.heights && !seen.hopper) { seen.hopper = true; status('Hopper ants! They jump straight up the cake!', 3600); }
+  if (e.type === 'puff' && !seen.puff) { seen.puff = true; status('Whoosh! A test-fire! It hurries all the ants along', 2800); }
+  if (e.type === 'gravity' && !seen[`gravity${e.on}`]) { seen[`gravity${e.on}`] = true; status(e.on ? 'Gravity\'s back! Down they come' : 'No gravity! They float right over your towers. Keep hitting them!', 3000); }
   if (e.type === 'melted' && e.gone) status('A lollipop washed away and left a gap!', 2000);
   if (e.type === 'waveDone' && round.level.winds) { const w = R.windOf(round); status(w.turns ? 'Next, the wind keeps changing its mind!' : w.force ? `Next, the wind blows ${w.force > 0 ? 'right →' : 'left ←'}. Move your towers for free!` : 'Wave done!', 4000); return; }
   if (e.type === 'waveDone' && round.open && e.wave === 1 && !round.level.tip) { status('Wave done! Put wafer walls near your towers, so ants stay close for longer', 4500); return; }
@@ -597,9 +609,11 @@ function finish(e) {
     status('You did it!', 1800);
     return;
   }
-  $('endTitle').textContent = sum.won && round.level.finale ? 'Home again!' : sum.won ? (sum.stolen ? 'Saved!' : 'Every candy saved!') : 'They got the lot!';
+  $('endTitle').textContent = sum.won && round.level.finale ? 'Home again!' : sum.won && round.level.rocket ? '3, 2, 1...' : sum.won && round.level.lift ? 'You\'re in space!' : sum.won ? (sum.stolen ? 'Saved!' : 'Every candy saved!') : 'They got the lot!';
   $('endLine').textContent = sum.won
     ? round.level.finale ? `The world folded flat again, and you're home! You kept ${sum.kept} of ${R.CANDIES} candies, and finished the Underneath!`
+    : round.level.rocket ? `You kept ${sum.kept} of ${R.CANDIES} candies! But the rocket had just enough fuel. It took off, and it took your picnic with it!`
+    : round.level.lift ? `All 100 levels! You kept ${sum.kept} of ${R.CANDIES} candies, and that pink thing is getting very close...`
     : `The ants gave up and went home. You kept ${sum.kept} of ${R.CANDIES} candies and popped ${sum.popped} ants.`
     : `The ants carried every candy home. Try more towers near the basket, and upgrade them!`;
   if (embedded) $('endLine').textContent += sum.won ? ' Your farm gets a reward!' : ' Nothing is lost on the farm.';
@@ -607,8 +621,9 @@ function finish(e) {
   $('nextBtn').hidden = embedded || !sum.won || level >= R.LEVELS.length - 1;
   $('againBtn').textContent = sum.won ? 'Play again' : 'Try again';
   const folds = sum.won && round.level.finale; // (there's something to watch first)
-  endAt = performance.now() + (folds ? FOLD_SECS * 1000 + 1500 : 1800);
-  status(folds ? 'You did it! And now everything is folding flat...' : sum.won ? 'You did it!' : 'Oh no!', folds ? 4500 : 1800);
+  const flies = sum.won && round.level.rocket;
+  endAt = performance.now() + (flies ? 3600 : folds ? FOLD_SECS * 1000 + 1500 : 1800);
+  status(flies ? 'You did it! But... is it taking off?' : folds ? 'You did it! And now everything is folding flat...' : sum.won ? 'You did it!' : 'Oh no!', folds ? 4500 : 1800);
 }
 
 // ---- Input ---------------------------------------------------------------------------------------------------------

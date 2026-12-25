@@ -67,6 +67,12 @@
 // and a tower sees further the higher up it is. Win that one, and the world
 // folds flat again.
 //
+// Levels 99 and 100 are the way to space. The Sugar Rocket (puff): the ants have
+// built a rocket on the anthill, and every few seconds it test-fires and hurries
+// them all along the path. Lift-Off (floaty): it's flying, with the picnic on
+// top, and the gravity keeps going off. Ants float right over towers then, but
+// slowly, and every hit knocks a floating ant back.
+//
 // Every game the layout changes a little: the level may be mirrored (left
 // to right, top to bottom), and candy rocks land on some of the grass, where
 // nothing can be built. Rocks like the inside corners of the path (the best
@@ -165,6 +171,8 @@ export const BIG_HP = 1.9, BIG_SPEED = 0.75, SMALL_HP = 0.5, SMALL_SPEED = 1.45;
 export const BIG_REACH = 1.3, BIG_DMG = 1.4, SMALL_REACH = 0.8, SMALL_EVERY = 0.55; // ...and to a tower (small ones are quick)
 export const HIGH_REACH = 0.1;       // the Pop-Up Cake: a tower sees this much further for each layer up
 export const STAIR_SLOW = 0.7;       // ants on the stairs
+export const PUFF_PUSH = 50;         // The Sugar Rocket: a test-fire hurries every ant this far along (px)
+export const FLOAT_SPEED = 0.55, FLOAT_KNOCK = 13, KNOCK_REST = 0.5; // Lift-Off: ants with no gravity go this much slower, and a hit knocks them this far back (but only so often, so nobody's stuck up there)
 export const WALL_COST = 7;          // open ground: ants would sooner walk this many tiles than chew through a tower
 export const SHELL_CRACK = 1.5;      // a gumball does this much more to an armoured beetle
 
@@ -1564,6 +1572,44 @@ export const LEVELS = Object.freeze([
       w(['queen', 1, 3, 0], ['queen', 1, 3, 1], ['queen', 1, 3, 2], ['queen', 1, 3, 3], ['worker', 32, 0.25]),
     ],
   },
+  // ---- The way to space. ----
+  // rocket: it's on the anthill. puff: a test-fire every so many seconds.
+  {
+    name: 'The Sugar Rocket', theme: 'night', rocket: true, puff: 7, sugar: 100, tough: 2.2,
+    only: ['lollipop', 'fizzer', 'caramel', 'fan', 'cannon', 'spinner'],
+    path: [[0, 8], [4, 8], [4, 2], [8, 2], [8, 7], [12, 7], [12, 3], [15, 3]],
+    waves: [
+      w(['worker', 16, 0.5]),
+      w(['runner', 14, 0.4], ['worker', 10, 0.4]),
+      w(['soldier', 8, 0.9], ['tiny', 20, 0.18]),
+      w(['leaf', 14, 0.5], ['runner', 12, 0.35]),
+      w(['jelly', 14, 0.6]),
+      w(['beetle', 8, 0.9], ['worker', 20, 0.3]),
+      w(['tiny', 50, 0.12]),
+      w(['soldier', 14, 0.6], ['hopper', 14, 0.4]),
+      w(['queen', 1, 2], ['runner', 26, 0.25]),
+      w(['queen', 2, 5], ['beetle', 8, 0.7], ['worker', 30, 0.22]),
+    ],
+  },
+  // floaty: the gravity goes off every so many seconds, for so long.
+  {
+    name: 'Lift-Off', theme: 'night', open: true, look: 'lift', lift: true, floaty: { every: 15, lasts: 6 }, sugar: 105, tough: 2.3,
+    only: ['wafer', 'lollipop', 'fizzer', 'caramel', 'cannon', 'spinner', 'fan'],
+    path: [[0, 5], [15, 4]],
+    things: [[3, 2], [4, 7], [7, 4], [9, 1], [9, 8], [12, 6]],
+    waves: [
+      w(['worker', 14, 0.6]),
+      w(['worker', 14, 0.45], ['runner', 8, 0.5]),
+      w(['tiny', 34, 0.17]),
+      w(['soldier', 10, 0.8], ['runner', 12, 0.4]),
+      w(['leaf', 14, 0.5], ['worker', 18, 0.35]),
+      w(['snail', 2, 3], ['hopper', 14, 0.45]),
+      w(['jelly', 14, 0.6], ['tiny', 30, 0.14]),
+      w(['beetle', 10, 0.8], ['runner', 20, 0.3]),
+      w(['soldier', 16, 0.5], ['tiny', 40, 0.12]),
+      w(['queen', 1, 3], ['snail', 2, 3], ['queen', 1, 3], ['worker', 34, 0.22]),
+    ],
+  },
 ]);
 
 // ---- A new round -------------------------------------------------------------------------------
@@ -1901,6 +1947,14 @@ export const dry = (s, t) => t.kind === 'umbrella' || s.towers.some((u) => u.kin
 /** Is it raining (Melting Rain)? */
 export const raining = (s) => Boolean(s.level.melt) && s.phase === 'wave' && s.waveT % s.level.melt.every > s.level.melt.every - s.level.melt.lasts;
 
+/** Lift-Off: is the gravity off? */
+export const floating = (s) => Boolean(s.level.floaty) && s.phase === 'wave' && s.waveT % s.level.floaty.every > s.level.floaty.every - s.level.floaty.lasts;
+/** The Sugar Rocket test-fires: every ant on the ground is hurried along. */
+function puff(s) {
+  for (const a of s.ants) if (!isUnder(s, a) && !isAir(s, a) && !a.trip) a.d = Math.max(0, Math.min(routeLength(s, a), a.d + a.dir * PUFF_PUSH));
+  s.events.push({ type: 'puff', x: s.hill.x, y: s.hill.y });
+}
+
 /** Melting Rain: every lollipop out in it melts. */
 function melt(s, h) {
   const wet = raining(s);
@@ -2056,19 +2110,19 @@ const roams = (s, a) => Boolean(s.open) && !ANTS[a.kind].fly;
 const cellOf = (s, a) => { const [c, r] = cellAt(a.x, a.y); return [Math.max(0, Math.min(s.cols - 1, c)), Math.max(0, Math.min(s.rows - 1, r))]; };
 
 /** How this ant gets about: hopping, squeezing or just walking. */
-const footwork = (a) => (ANTS[a.kind].hop ? 'hop' : a.size < 0 ? 'small' : 'walk');
+const footwork = (s, a) => (ANTS[a.kind].hop || floating(s) ? 'hop' : a.size < 0 ? 'small' : 'walk');
 
 /** Walk an ant len px across open ground. True when it gets where it was going. */
 function roam(s, a, len) {
   const f = flow(s)[a.dir > 0 ? 'out' : 'home'];
-  const hops = ANTS[a.kind].hop;
+  const hops = ANTS[a.kind].hop || floating(s);
   for (let k = 0; k < 12 && len > 0; k++) {
     const [c, r] = cellOf(s, a);
     // (something was just built in its way: think again)
     if (a.to && !hops && towerOn(s, a.to.c, a.to.r)) a.to = null;
     if (!a.to) {
       const i = r * s.cols + c;
-      let mode = footwork(a);
+      let mode = footwork(s, a);
       let next = downhill(s, f[mode], mode, c, r, a.id);
       if (!next) { mode = 'chew'; next = downhill(s, f.chew, mode, c, r, a.id); }
       if (f.walk[i] === 0) return true;
@@ -2102,6 +2156,8 @@ function roam(s, a, len) {
   return false;
 }
 
+/** Big or hard-shelled: hard to push about. */
+const heavy = (a) => grand(a) || Boolean(ANTS[a.kind].snail || ANTS[a.kind].armour);
 /** Push an ant back the way it came (rain, or a fan), never through a tower or a rock. */
 function shove(s, a, len) {
   if (!roams(s, a)) { a.d = Math.max(0, Math.min(routeLength(s, a), a.d - a.dir * len)); return; }
@@ -2110,7 +2166,7 @@ function shove(s, a, len) {
     const k = Math.min(6, len);
     const x = a.x - (a.hx ?? 0) * k, y = a.y - (a.hy ?? 0) * k;
     const [c, r] = cellAt(x, y);
-    if (x < 4 || y < 4 || x > s.W - 4 || y > s.H - 4 || isRock(s, c, r) || towerOn(s, c, r)) break;
+    if (x < 4 || y < 4 || x > s.W - 4 || y > s.H - 4 || isRock(s, c, r) || (!floating(s) && towerOn(s, c, r))) break;
     const from = cellOf(s, a);
     if ((from[0] !== c || from[1] !== r) && !joined(s, ...from, c, r)) break;
     a.x = x; a.y = y;
@@ -2314,6 +2370,11 @@ function tick(s, h) {
     s.rainT = (s.rainT ?? 0) + h;
     if (s.rainT >= s.level.rain) { s.rainT = 0; rain(s); }
   }
+  if (s.level.puff) {
+    s.puffT = (s.puffT ?? 0) + h;
+    if (s.puffT >= s.level.puff) { s.puffT = 0; puff(s); }
+  }
+  if (s.level.floaty && floating(s) !== Boolean(s.adrift)) { s.adrift = !s.adrift; s.events.push({ type: 'gravity', on: !s.adrift }); }
   if (s.level.melt) melt(s, h);
   if (s.ride) snailTown(s, h);
   moveAnts(s, h);
@@ -2332,6 +2393,7 @@ function tick(s, h) {
       s.sugar += bonus;
       s.shots = []; // nothing left to hit
       for (const t of s.towers) t.melt = 0; // (they set again between waves)
+      if (s.adrift) { s.adrift = false; s.events.push({ type: 'gravity', on: true }); }
       if (s.wet) { s.wet = false; s.events.push({ type: 'shower', on: false }); }
       s.danger = s.danger.map((d) => d / 2); // the ants forget, a bit
       s.phase = 'build';
@@ -2351,7 +2413,7 @@ function moveAnts(s, h) {
     a.age = (a.age ?? 0) + h;
     const under = isUnder(s, a);
     let slow = 1;
-    for (const t of under || ANTS[a.kind].fly || ANTS[a.kind].hop ? [] : s.towers) {
+    for (const t of under || ANTS[a.kind].fly || ANTS[a.kind].hop || floating(s) ? [] : s.towers) {
       if (t.kind !== 'caramel') continue;
       const st = towerStats('caramel', t.level);
       if (Math.hypot(t.x - p.x, t.y - p.y) <= spread(s, t)) slow = Math.min(slow, st.slow);
@@ -2380,6 +2442,7 @@ function moveAnts(s, h) {
     }
     if (a.size) pace *= a.size > 0 ? BIG_SPEED : SMALL_SPEED;
     if (s.stairs && !ANTS[a.kind].hop && s.stairs.has(cellOf(s, a).join())) pace *= STAIR_SLOW;
+    if (floating(s)) pace *= FLOAT_SPEED;
     const L0 = s.level;
     const v = ANTS[a.kind].speed * a.slow * (a.carry ? L0.carry ?? CARRY_SLOW : 1) * (L0.speed ?? 1) * ((a.dir > 0 ? L0.out : L0.home) ?? 1) * pace;
     let there;
@@ -2574,7 +2637,7 @@ function fireTower(s, t, h) {
     for (const a of near) {
       if (!a.blown) {
         stopChew(s, a, true);
-        shove(s, a, st.push * a.slow * (grand(a) || ANTS[a.kind].snail ? 0.3 : 1)); // (snails hold on tight)
+        shove(s, a, st.push * a.slow * (grand(a) || ANTS[a.kind].snail || (s.level.floaty && heavy(a)) ? 0.3 : 1)); // (snails hold on tight)
         a.blown = BLOWN_SECS;
       }
       hurt(s, a, st.dmg);
@@ -2638,7 +2701,10 @@ function hurt(s, a, dmg) {
   a.hit = 0.15;
   // The King Ant takes the hits, but never goes down (a coffee perks him up).
   if (unstoppable(a)) { a.hp = Math.max(1, a.hp); return; }
-  if (a.hp > 0) return;
+  if (a.hp > 0) {
+    if (floating(s) && roams(s, a) && !(s.time < a.knocked)) { a.knocked = s.time + KNOCK_REST; shove(s, a, FLOAT_KNOCK * (heavy(a) ? 0.4 : 1)); }
+    return;
+  }
   const p = antAt(s, a);
   s.ants = s.ants.filter((o) => o !== a);
   stopChew(s, a);
@@ -2683,7 +2749,7 @@ function chew(s, a, p, under, h) {
     // (walled out, but there's a way round again: leave it be)
     if (a.chew.wall) {
       const [c, r] = cellOf(s, a);
-      if (Number.isFinite(flow(s)[a.dir > 0 ? 'out' : 'home'][footwork(a)][r * s.cols + c])) { stopChew(s, a); return false; }
+      if (Number.isFinite(flow(s)[a.dir > 0 ? 'out' : 'home'][footwork(s, a)][r * s.cols + c])) { stopChew(s, a); return false; }
     }
     a.chew.t -= h;
     t.chewed = 1 - a.chew.t / CHEW_SECS;

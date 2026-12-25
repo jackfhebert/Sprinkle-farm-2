@@ -31,6 +31,7 @@ const LOOKS = {
   snail: { tiles: [mix(CANDY.pistachio, '#ffffff', 0.25), mix(CANDY.vanilla, '#ffffff', 0.3)], sky: [mix(CANDY.mint, CANDY.blackberry, 0.65), mix(CANDY.mint, CANDY.blueberry, 0.4), mix(CANDY.lemon, CANDY.tangerine, 0.4)] },
   size: { tiles: [mix(CANDY.lemon, '#ffffff', 0.45), mix(CANDY.cream, '#ffffff', 0.35)], sky: [mix(CANDY.tangerine, CANDY.blackberry, 0.72), mix(CANDY.strawberry, CANDY.blackberry, 0.45), mix(CANDY.tangerine, CANDY.strawberry, 0.35)] },
   cake: { tiles: [mix(CANDY.sky, '#ffffff', 0.55), '#ffffff'], sky: [CANDY.blackberry, mix(CANDY.blueberry, CANDY.grape, 0.4), mix(CANDY.bubblegum, CANDY.grape, 0.25)] },
+  lift: { tiles: [mix(CANDY.blueberry, '#ffffff', 0.5), mix(CANDY.grape, '#ffffff', 0.68)], sky: [CANDY.blackberry, mix(CANDY.blueberry, CANDY.blackberry, 0.5), CANDY.blueberry] },
   fall: { tiles: [CANDY.grape, CANDY.cream], sky: [CANDY.blackberry, mix(CANDY.blackberry, CANDY.licorice, 0.5), CANDY.blackberry] },
 };
 const lookOf = (s) => LOOKS[s.level.look] ?? LOOKS.under;
@@ -83,7 +84,7 @@ export function drawUnder(ctx, s, W, H, t, pad, scene, recoil, fx, T, jolt) {
   const amount = smooth((T - 0.08) / 0.6), dusk = smooth((T - 0.1) / 0.6);
   const tilt = s.heights ? hilly(s, makeTilt(s, W, H, pad, amount), layerHigh(s) * spring(scene.rise)) : makeTilt(s, W, H, pad, amount);
   scene.tiltView = tilt;
-  if (s.level.fall) shaft(ctx, W, H, t, tilt, s); else sky(ctx, W, H, t, dusk, lookOf(s));
+  if (s.level.fall) shaft(ctx, W, H, t, tilt, s); else if (s.level.lift) flying(ctx, s, W, H, t, tilt, scene); else sky(ctx, W, H, t, dusk, lookOf(s));
   ctx.save();
   const rumble = T < 1 ? Math.sin(clamp(T / 0.8) * Math.PI) * 5 : 0;
   ctx.translate((Math.random() - 0.5) * (jolt + rumble), (Math.random() - 0.5) * (jolt + rumble));
@@ -179,7 +180,7 @@ export function drawUnder(ctx, s, W, H, t, pad, scene, recoil, fx, T, jolt) {
       things.push({ y: tw.y + 1, draw: () => at(tw.x, tw.y, () => drawTower(ctx, tw.kind, 0, -RIDE_H - 8, S, t, { level: tw.level, aim: tw.aim, deep: true, chewed: 0 })) });
       continue;
     }
-    const k = popped(tw.id), lift = standOf(tw) * (k < 0.3 ? 0 : spring((k - 0.3) / 0.7));
+    const k = popped(tw.id), lift = standOf(tw) * (k < 0.3 ? 0 : spring((k - 0.3) / 0.7)) + (scene.drift ?? 0) * (4 + Math.sin(t * 2.4 + tw.id) * 3);
     const drip = s.level.melt ? tw.melt ?? 0 : 0;
     const z = TOWER_SIZES[R.sizeAt(s, tw.c, tw.r)];
     tallOnes.push({ x: tw.x, y: tw.y, h: (tw.kind === 'wafer' ? 26 : 34 + lift) * z, w: 22 * z });
@@ -205,13 +206,15 @@ export function drawUnder(ctx, s, W, H, t, pad, scene, recoil, fx, T, jolt) {
       }
     }) });
   }
+  scene.drift = clamp((scene.drift ?? 0) + (R.floating(s) ? 0.05 : -0.08));
   const ants = s.ants.map((a) => {
     const p = R.antAt(s, a), r = R.ANTS[a.kind].r * SIZES[a.size ?? 0];
     const hx = p.dx * a.dir, hy = p.dy * a.dir;
     // A hopper going over a tower goes up and over.
     let up = 0;
     if (R.ANTS[a.kind].hop) for (const tw of s.towers) up = Math.max(up, 1 - Math.hypot(tw.x - p.x, tw.y - p.y) / (S * 0.95));
-    const lift = up > 0 ? Math.sin(Math.min(1, up * 1.4) * Math.PI / 2) * 62 : 0;
+    let lift = up > 0 ? Math.sin(Math.min(1, up * 1.4) * Math.PI / 2) * 62 : 0;
+    if (scene.drift > 0) lift = Math.max(lift, scene.drift * (54 + Math.sin(t * 2 + a.id) * 8)); // (no gravity: up they go, over everything)
     return { a, p, r, lift, draw: () => at(p.x, p.y, () => {
       if (R.ANTS[a.kind].snail) { snail(ctx, r / 19, hx < 0 ? -1 : 1, t + a.wob * 3, { hide: a.hide > 0, carry: a.carry, id: a.id }); if (a.hp < a.max) hpBar(ctx, 0, -52, 40, a.hp / a.max); return; }
       const air = Boolean(s.level.fall);
@@ -445,6 +448,44 @@ function shaft(ctx, W, H, t, tilt, s) {
     const y = ((((fy * H - t * (30 + i * 7)) % (H + 120)) + H + 120) % (H + 120)) - 60;
     ctx.save(); ctx.globalAlpha = 0.5; ctx.translate(W * fx, y); ctx.rotate(t * (0.2 + i * 0.06) * (i % 2 ? 1 : -1)); ctx.scale(u * 0.7, u * 0.7); floater(ctx, kind, i); ctx.restore();
   });
+}
+
+/** Lift-Off: the farm drops away below, the sky goes dark, and something round and pink comes closer. */
+function flying(ctx, s, W, H, t, tilt, scene) {
+  const goal = s.phase === 'won' ? 1 : Math.max(0, s.wave - (s.phase === 'wave' ? 0.5 : 0)) / (s.waves + 0.5);
+  const up = (scene.alt = (scene.alt ?? 0) + (goal - (scene.alt ?? 0)) * 0.012);
+  const g = ctx.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, mix(CANDY.blueberry, CANDY.blackberry, 0.45 + up * 0.55)); g.addColorStop(0.6, mix(CANDY.sky, CANDY.blackberry, 0.3 + up * 0.7)); g.addColorStop(1, mix(CANDY.bubblegum, CANDY.blackberry, 0.15 + up * 0.7));
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  for (let i = 0; i < 90; i++) { // stars: more of them the higher you go, sliding down past you
+    if (hash(i, 4, 31) > 0.25 + up) continue;
+    sparkle(ctx, hash(i, 1, 31) * W, (hash(i, 2, 31) * H + t * (14 + hash(i, 5) * 40)) % H, 1.4 + hash(i, 3, 31) * 2.8, t * 1.5 + i, i % 4 ? CANDY.cream : CANDY.lemon);
+  }
+  const u = Math.min(1.5, Math.max(0.8, W / 900));
+  // The gumball moon.
+  ctx.save(); ctx.translate(W * (W > 700 ? 0.24 : 0.3), H * (W > 700 ? 0.1 : 0.17)); ctx.scale(u * (0.4 + up * 0.75), u * (0.4 + up * 0.75));
+  ctx.fillStyle = rgba(CANDY.bubblegum, 0.18); ctx.beginPath(); ctx.arc(0, 0, 58, 0, TAU); ctx.fill();
+  ball(ctx, 0, 0, 44, CANDY.bubblegum, { line: 1.6 });
+  for (const [x, y, r] of [[-16, 10, 8], [14, -8, 6], [8, 20, 5], [-8, -20, 4.5]]) oval(ctx, x, y, r, r * 0.8, CANDY.strawberry, { glossy: false, line: 0.8 });
+  ctx.restore();
+  // Clouds near the start, dropping away.
+  for (let i = 0; i < 7; i++) {
+    const a = 0.7 - up * 2.2; if (a <= 0) break;
+    const x = hash(i, 61) * W, y = ((hash(i, 62) * (H + 200) + t * 70) % (H + 200)) - 100;
+    ctx.fillStyle = rgba(CANDY.cream, a * 0.6); for (const [dx, dy, r] of [[-26, 4, 18], [0, -6, 26], [28, 4, 20]]) { ctx.beginPath(); ctx.arc(x + dx * u, y + dy * u, r * u, 0, TAU); ctx.fill(); }
+  }
+  // Home, a long way down.
+  const far = Math.max(0.18, 0.95 - up * 0.9);
+  ctx.save(); ctx.translate(W * 0.94, H * (0.83 + 0.06 * up)); ctx.scale(u * far, u * far); homeFarm(ctx); ctx.restore();
+  // The engines, under the picnic.
+  for (const m of [0.16, 0.5, 0.84]) {
+    const p = tilt.project(s.W * m, s.H, -40), k = p.f;
+    ctx.fillStyle = EARTH.stone; ctx.beginPath(); ctx.moveTo(p.x - 24 * k, p.y); ctx.lineTo(p.x + 24 * k, p.y); ctx.lineTo(p.x + 36 * k, p.y + 26 * k); ctx.lineTo(p.x - 36 * k, p.y + 26 * k); ctx.closePath(); ctx.fill(); outline(ctx, EARTH.stone, 1.6);
+    for (const [w, h, col] of [[32, 120, CANDY.tangerine], [21, 84, CANDY.lemon], [10, 46, '#ffffff']]) {
+      const len = h * k * (0.85 + Math.sin(t * 34 + w + m * 9) * 0.15), y = p.y + 24 * k;
+      ctx.fillStyle = rgba(col, 0.92); ctx.beginPath(); ctx.moveTo(p.x - w * k, y); ctx.quadraticCurveTo(p.x - w * k, y + len * 0.6, p.x, y + len); ctx.quadraticCurveTo(p.x + w * k, y + len * 0.6, p.x + w * k, y); ctx.closePath(); ctx.fill();
+    }
+  }
 }
 
 /** A piece of furniture falling along with everything else: somewhere to build. */

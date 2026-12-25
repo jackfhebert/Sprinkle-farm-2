@@ -495,9 +495,12 @@ export function createScene() {
     selected: null,  // a tower on the board
     tip: 1,          // the Underneath: how far through tipping up the ground is (1: done)
     folding: false,  // the very end: the world folds flat again
+    fire: 0,         // The Sugar Rocket: its engine is on (fades away)
+    launch: 0,       // seconds since it took off (0: it hasn't)
+    alt: 0,          // Lift-Off: how high it is, 0..1
     rise: 1,         // the Pop-Up Cake: how far its layers have popped up
     get tipping() { return this.tip < 1; },
-    reset() { this.tip = 1; this.folding = false; this.rise = 0;  fx.length = 0; shake = 0; this.hover = null; this.selected = null; },
+    reset() { this.tip = 1; this.folding = false; this.rise = 0; this.fire = 0; this.launch = 0; this.alt = 0;  fx.length = 0; shake = 0; this.hover = null; this.selected = null; },
     onEvent(e, s) {
       switch (e.type) {
         case 'build': confetti(e.x, e.y, 10, [CANDY.cookie, CANDY.cream, ...SPRINKLES.slice(0, 3)]); break;
@@ -571,13 +574,17 @@ export function createScene() {
         case 'melted': confetti(e.x, e.y, 12, [CANDY.strawberry, CANDY.bubblegum, CANDY.sky], 80); text(e.x, e.y - 34, e.gone ? 'Washed away!' : 'Melting!', CANDY.bubblegum, 17); break;
         case 'hide': text(e.x, e.y - 26, 'Pop!', CANDY.cream, 13); break;
         case 'size': fx.push({ kind: 'ring', x: e.x, y: e.y, life: 0, max: 0.35, color: e.size > 0 ? CANDY.bubblegum : CANDY.sky, r: e.size > 0 ? 26 : 12 }); break;
-        case 'win': if (s?.level.finale) this.folding = true; for (let i = 0; i < 8; i++) confetti(80 + i * 100, 120 + (i % 3) * 120, 16, SPRINKLES, 200); break;
+        case 'puff': this.fire = 1; shake = 0.25; break;
+        case 'gravity': if (s) text(s.W / 2, s.H * 0.3, e.on ? 'Gravity on!' : 'Gravity off!', e.on ? CANDY.lemon : CANDY.sky, 26); break;
+        case 'win': if (s?.level.rocket) this.launch = 0.01; if (s?.level.finale) this.folding = true; for (let i = 0; i < 8; i++) confetti(80 + i * 100, 120 + (i % 3) * 120, 16, SPRINKLES, 200); break;
         default: break;
       }
     },
     update(dt) {
       this.tip = this.folding ? Math.max(0, this.tip - dt / FOLD_SECS) : Math.min(1, this.tip + dt / TIP_SECS);
       this.rise = Math.min(1, this.rise + dt / 1.6);
+      this.fire = Math.max(0, this.fire - dt / 1.2);
+      if (this.launch) this.launch += dt;
       for (const p of fx) {
         p.life += dt;
         if (p.kind === 'bit') { p.vy += 300 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.a += dt * 8; }
@@ -648,7 +655,7 @@ export function createScene() {
         ring(ctx, this.selected.x, this.selected.y, R.reach(s, this.selected), CANDY.cream);
       }
       // Anthill and basket.
-      (s.hills ?? [s.hill]).forEach((h, i) => anthill(ctx, h.x, h.y, t, s, i === 0));
+      (s.hills ?? [s.hill]).forEach((h, i) => { if (!s.level.rocket) anthill(ctx, h.x, h.y, t, s, i === 0); });
       const bs = s.baskets ?? [s.basket];
       bs.forEach((b, i) => basket(ctx, b.x, b.y, Math.floor(s.candies / bs.length) + (i < s.candies % bs.length ? 1 : 0), t));
       // Towers and ants, back to front.
@@ -688,6 +695,7 @@ export function createScene() {
         }
       }
       weather(ctx, s, t);
+      if (s.level.rocket) rocket(ctx, s.hill.x, s.hill.y + 14, t, { fuel: s.stolen / R.CANDIES, fire: this.fire, up: this.launch });
       // Where a new tower would go.
       if (this.picked && this.hover && s.phase !== 'won' && s.phase !== 'lost') ghost(ctx, s, this.picked, this.hover.c, this.hover.r, t);
       for (const p of fx) drawFx(ctx, p);
@@ -813,7 +821,7 @@ function themeBit(ctx, theme, c, r, T) {
 
 /** Night (dark, with each tower's light) and rain, over the board. */
 function weather(ctx, s, t) {
-  if (R.isNight(s)) {
+  if (R.isNight(s) || s.level.rocket) { // (the rocket's night is only for looks: towers see as far as ever)
     ctx.save();
     ctx.fillStyle = rgba(CANDY.blackberry, 0.42);
     ctx.fillRect(0, 0, s.W, s.H);
@@ -826,7 +834,7 @@ function weather(ctx, s, t) {
     }
     ctx.restore();
     // stars and a moon in the corner
-    ball(ctx, s.W - 40, 36, 16, CANDY.vanilla, { line: 1 });
+    ball(ctx, s.W - 40, 36, 16, s.level.rocket ? CANDY.bubblegum : CANDY.vanilla, { line: 1 }); // (that's where it's going)
     for (let i = 0; i < 12; i++) sparkle(ctx, hash(i, 1, 5) * s.W, hash(i, 2, 5) * s.H * 0.4, 3, t * 2 + i, '#ffffff');
   }
   if (s.level.rain || s.level.theme === 'rain') {
@@ -887,6 +895,42 @@ export function drawRock(ctx, x, y, T, n = 0, t = 0) {
     ctx.restore();
   }
   sparkle(ctx, x - 6 * k, y - 16 * k, 3.5 * k, t * 2 + n);
+}
+
+/** The ants' rocket: a candy-striped cone, its foot at (x, y). fuel, fire: 0..1; up: seconds since take-off. */
+export function rocket(ctx, x, y, t, { fuel = 0, fire = 0, up = 0 } = {}) {
+  const go = up > 0, high = Math.max(0, up - 0.8), burn = go ? 1 : fire;
+  const rattle = burn > 0.2 ? Math.sin(t * 60) * 1.5 : 0;
+  if (!high) shadow(ctx, x + 6, y + 4, 34, 12, 0.3);
+  if (burn > 0) for (let i = 0; i < 9; i++) { // smoke rolling out along the ground
+    const k = (t * 1.3 + i / 9) % 1, side = i % 2 ? 1 : -1;
+    ctx.fillStyle = rgba(CANDY.cream, 0.75 * (1 - k) * burn); ctx.beginPath(); ctx.arc(x + side * k * (30 + i * 5), y + 2 - k * 12, 7 + k * 15, 0, TAU); ctx.fill();
+  }
+  ctx.save(); ctx.translate(x + rattle, y - 12 - high * high * 260);
+  if (burn > 0) for (const [w, h, col] of [[13, 46, CANDY.tangerine], [8, 32, CANDY.lemon], [4, 18, '#ffffff']]) {
+    const len = h * burn * (0.85 + Math.sin(t * 40 + w) * 0.15) * (go ? 1.5 : 1);
+    ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(-w, 6); ctx.quadraticCurveTo(-w, 6 + len * 0.6, 0, 6 + len); ctx.quadraticCurveTo(w, 6 + len * 0.6, w, 6); ctx.closePath(); ctx.fill();
+  }
+  for (const side of [-1, 1]) { // fins
+    ctx.beginPath(); ctx.moveTo(side * 14, -26); ctx.quadraticCurveTo(side * 32, -14, side * 30, 10); ctx.lineTo(side * 13, 2); ctx.closePath();
+    ctx.fillStyle = CANDY.cherry; ctx.fill(); outline(ctx, CANDY.cherry, 1.5);
+  }
+  rrect(ctx, -10, 0, 20, 8, 3); ctx.fillStyle = EARTH.stone; ctx.fill(); outline(ctx, EARTH.stone, 1.3);
+  const body = () => { ctx.beginPath(); ctx.moveTo(-16, 2); ctx.bezierCurveTo(-26, -34, -18, -66, 0, -84); ctx.bezierCurveTo(18, -66, 26, -34, 16, 2); ctx.closePath(); };
+  body(); ctx.fillStyle = CANDY.cream; ctx.fill();
+  ctx.save(); body(); ctx.clip();
+  ctx.strokeStyle = CANDY.bubblegum; ctx.lineWidth = 7; for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.moveTo(-28, -2 - i * 17); ctx.lineTo(28, -16 - i * 17); ctx.stroke(); }
+  ctx.fillStyle = CANDY.cherry; ctx.fillRect(-30, -90, 60, 26);
+  ctx.fillStyle = rgba(CANDY.blackberry, 0.14); ctx.fillRect(8, -90, 24, 96);
+  ctx.restore(); body(); outline(ctx, CANDY.bubblegum, 1.8);
+  // A window with somebody in it, and the tank: it fills up with your candy.
+  ball(ctx, 0, -46, 10.5, CANDY.gold, { glossy: false, line: 1.4 }); ball(ctx, 0, -46, 8, CANDY.sky, { glossy: false, line: 0.8 });
+  ball(ctx, 0, -43, 5, CANDY.chocolate, { glossy: false, line: 0.8 }); eyes(ctx, 0, -44, 2.2, 1.5, t);
+  rrect(ctx, -5, -29, 10, 24, 5); ctx.fillStyle = CANDY.blackberry; ctx.fill(); outline(ctx, CANDY.gold, 1.4);
+  const f = Math.max(0, Math.min(1, fuel)) * 20;
+  if (f > 0) { rrect(ctx, -3, -7 - f, 6, f, Math.min(3, f / 2)); ctx.fillStyle = CANDY.lime; ctx.fill(); }
+  gloss(ctx, -8, -58, 7, 0.5);
+  ctx.restore();
 }
 
 export function anthill(ctx, x, y, t, s, pile = true) {

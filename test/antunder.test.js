@@ -10,6 +10,7 @@ const byName = (name) => R.LEVELS.findIndex((L) => L.name === name);
 const TIPPING = byName('The Tipping'), OPEN = byName('No Path At All');
 const MELT = byName('Melting Rain'), SNAIL = byName('Snail Town'), FALL = byName('The Long Fall');
 const SIZE = byName('Big and Small'), CAKE = byName('The Pop-Up Cake');
+const ROCKET = byName('The Sugar Rocket'), LIFT = byName('Lift-Off');
 function runWave(s, max = 600) {
   const ev = [];
   for (let t = 0; t < max && s.phase === 'wave'; t += 1 / 30) { R.step(s, 1 / 30); ev.push(...R.takeEvents(s)); }
@@ -155,7 +156,7 @@ test('a tower put down right on top of an ant: it steps out and carries on', () 
 });
 
 test('a fair player wins every level, and doing nothing loses', () => {
-  for (const i of [TIPPING, OPEN, MELT, SNAIL, FALL, SIZE, CAKE]) {
+  for (const i of [TIPPING, OPEN, MELT, SNAIL, FALL, SIZE, CAKE, ROCKET, LIFT]) {
     for (const opts of [{ seed: 1 }, { seed: 2, tall: true }]) {
       const s = R.newRound(i, opts);
       while (s.phase === 'build') { R.autoBuild(s); R.sendWave(s); runWave(s); }
@@ -301,7 +302,7 @@ test('The Long Fall: always downwards, build only on furniture, and the wind car
 
 test('the scene draws rain, snails and the fall cleanly', () => {
   const ctx = fakeCtx(), scene = createScene();
-  for (const i of [MELT, SNAIL, FALL, SIZE, CAKE]) for (const tall of [false, true]) {
+  for (const i of [MELT, SNAIL, FALL, SIZE, CAKE, ROCKET, LIFT]) for (const tall of [false, true]) {
     const s = R.newRound(i, { seed: 3, tall }), [W, H] = tall ? [390, 844] : [1280, 800];
     scene.reset();
     s.wave = 5; s.sugar = 300; R.autoBuild(s);
@@ -436,7 +437,6 @@ test('The Pop-Up Cake: taps land on the right tile of the right layer', () => {
 
 test('the very end: win The Pop-Up Cake and the world folds flat', () => {
   const ctx = fakeCtx(), s = R.newRound(CAKE), scene = createScene();
-  assert.equal(CAKE, R.LEVELS.length - 1);
   scene.reset();
   s.wave = s.waves; s.phase = 'wave';
   R.step(s, 1 / 30);
@@ -464,4 +464,62 @@ test('a top-level Mint Fan slows a snail down, but can never hold it there for e
     while (s.phase === 'wave' && s.waveT < 200) R.step(s, 1 / 30);
     assert.equal(s.phase, 'build', R.LEVELS[i].name);
   }
+});
+
+test('a hundred levels, and the last two are the way to space', () => {
+  assert.equal(R.LEVELS.length, 100);
+  assert.deepEqual([ROCKET, LIFT], [98, 99]);
+});
+
+test('The Sugar Rocket: a test-fire hurries every ant along, out and home', () => {
+  const s = R.newRound(ROCKET);
+  s.level = { ...s.level, waves: [[['worker', 3, 0.8]], []] };
+  R.sendWave(s);
+  for (let k = 0; k < 30 * 6; k++) R.step(s, 1 / 30);
+  s.ants[1].dir = -1;
+  const was = s.ants.map((a) => a.d);
+  s.puffT = s.level.puff;
+  R.step(s, 1 / 60);
+  assert.ok(R.takeEvents(s).some((e) => e.type === 'puff'));
+  s.ants.forEach((a, i) => assert.ok((a.d - was[i]) * a.dir > R.PUFF_PUSH * 0.9, `ant ${i}`));
+});
+
+test('Lift-Off: with no gravity ants float over a wall, slowly, and hits knock them back', () => {
+  const s = R.newRound(LIFT);
+  s.level = { ...s.level, waves: [[['worker', 1, 1]], []], tough: 99 };
+  s.rockList = []; s.rocks = new Set(); s.sugar = 1000;
+  for (let r = 0; r < s.rows; r++) assert.ok(R.build(s, 'wafer', 5, r));
+  R.sendWave(s);
+  const { every, lasts } = s.level.floaty;
+  const until = (t) => { while (s.waveT < t) R.step(s, 1 / 60); };
+  until(1.5);
+  const a = s.ants[0];
+  s.waveT = every - lasts - 0.1; // (skip on, with the ant just this side of the wall)
+  a.x = 4.4 * R.TILE; a.to = null;
+  assert.ok(!R.floating(s));
+  until(every - lasts + 1);
+  assert.ok(R.floating(s));
+  const x0 = a.x; until(s.waveT + 1);
+  assert.ok(a.x > x0 && a.x - x0 < R.ANTS.worker.speed * 0.7, 'on it floats, slowly');
+  const x = a.x; R.hurtAnt(s, a, 1);
+  assert.ok(x - a.x > 8, 'knocked back');
+  until(every - 0.1);
+  assert.ok(a.x > 5 * R.TILE, 'over the wall');
+  assert.equal(s.stats.eaten, 0, 'nothing got chewed');
+  until(every + 2);
+  assert.ok(!R.floating(s));
+  const y = a.x; R.hurtAnt(s, a, 1);
+  assert.equal(a.x, y, 'feet on the ground: no knock');
+  assert.deepEqual(R.takeEvents(s).filter((e) => e.type === 'gravity').map((e) => e.on), [false, true]);
+});
+
+test('win The Sugar Rocket and it takes off', () => {
+  const ctx = fakeCtx(), s = R.newRound(ROCKET), scene = createScene();
+  scene.reset();
+  s.wave = s.waves; s.phase = 'wave';
+  R.step(s, 1 / 30);
+  for (const e of R.takeEvents(s)) scene.onEvent(e, s);
+  for (let k = 0; k < 40; k++) { scene.update(0.1); scene.draw(ctx, s, 1280, 800, k * 100); }
+  assert.ok(scene.launch > 3);
+  assert.deepEqual(ctx.__bad, []);
 });
