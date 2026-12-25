@@ -18,7 +18,7 @@ const spring = (v) => { const k = clamp(v); return k === 0 ? 0 : 1 + 2.2 * (k - 
 
 export const TIP_SECS = 5; // the ground takes this long to tip up
 export const FOLD_SECS = 4; // and this long to fold flat again, at the very end
-export const LAYER = 20;    // the Pop-Up Cake: how high each layer is
+export const layerHigh = (s) => (s.tall ? 35 : 38); // the Pop-Up Cake: how high each layer is
 const SIZES = { '-1': 0.62, 0: 1, 1: 1.5 }, TOWER_SIZES = { '-1': 0.74, 0: 1, 1: 1.32 }; // Big and Small: how big things look
 export const TALL = { cup: 78, mushroom: 84, books: 66, clock: 112, cane: 104, house: 76, candle: 74, bigcup: 74, smallcup: 40 }; // how high the odd things stand
 const KINDS = ['cup', 'mushroom', 'books', 'clock', 'cane'];
@@ -81,7 +81,7 @@ function quad(ctx, tilt, x0, y0, x1, y1, h = 0) {
 /** The whole Underneath. T: 0..1 through the tipping (1 once it's done). */
 export function drawUnder(ctx, s, W, H, t, pad, scene, recoil, fx, T, jolt) {
   const amount = smooth((T - 0.08) / 0.6), dusk = smooth((T - 0.1) / 0.6);
-  const tilt = s.heights ? hilly(s, makeTilt(s, W, H, pad, amount), LAYER * spring(scene.rise)) : makeTilt(s, W, H, pad, amount);
+  const tilt = s.heights ? hilly(s, makeTilt(s, W, H, pad, amount), layerHigh(s) * spring(scene.rise)) : makeTilt(s, W, H, pad, amount);
   scene.tiltView = tilt;
   if (s.level.fall) shaft(ctx, W, H, t, tilt, s); else sky(ctx, W, H, t, dusk, lookOf(s));
   ctx.save();
@@ -147,6 +147,21 @@ export function drawUnder(ctx, s, W, H, t, pad, scene, recoil, fx, T, jolt) {
   const flop = (k) => (k < 0.3 ? 1 - (k / 0.3) * 0.88 : 0.12 + 0.88 * spring((k - 0.3) / 0.7));
   const things = [];
   const tallOnes = [];
+  /** The cake's layers in front of something at (x, y), as shapes on the screen. */
+  const inFront = (x, y) => (s.heights ? blocks(s).filter((b) => b.y0 > y && b.h > R.groundAt(s, x, y) + 0.01 && x > b.x0 - S && x < b.x1 + S) : []);
+  /** Draw it with whatever's behind the cake cut away. */
+  const behind = (x, y, draw) => {
+    const front = inFront(x, y);
+    if (!front.length || tilt.amount < 0.03) return draw();
+    ctx.save();
+    for (const b of front) {
+      const [p, q, q1, p1] = [[b.x0, b.y0], [b.x1, b.y0], [b.x1, b.y1], [b.x0, b.y1]].map(([u, v]) => tilt.flat.project(u, v, b.h * tilt.high));
+      ctx.beginPath(); ctx.rect(-50, -50, W + 100, H + 100);
+      ctx.moveTo(p.x, p.y); ctx.lineTo(q.x, q.y); ctx.lineTo(q1.x, q1.y); ctx.lineTo(p1.x, p1.y); ctx.closePath();
+      ctx.clip('evenodd');
+    }
+    draw(); ctx.restore();
+  };
   for (const h of s.hills) things.push({ y: h.y - 4, draw: () => at(h.x, h.y, () => anthill(ctx, 0, -8, t, s, h === s.hills[0]), flop(popped(h.x))) });
   const bs = s.baskets;
   bs.forEach((b, i) => things.push({ y: b.y, draw: () => at(b.x, b.y, () => basket(ctx, 0, -8, Math.floor(s.candies / bs.length) + (i < s.candies % bs.length ? 1 : 0), t), flop(popped(b.x + 3))) }));
@@ -168,7 +183,7 @@ export function drawUnder(ctx, s, W, H, t, pad, scene, recoil, fx, T, jolt) {
     const drip = s.level.melt ? tw.melt ?? 0 : 0;
     const z = TOWER_SIZES[R.sizeAt(s, tw.c, tw.r)];
     tallOnes.push({ x: tw.x, y: tw.y, h: (tw.kind === 'wafer' ? 26 : 34 + lift) * z, w: 22 * z });
-    things.push({ y: tw.y, draw: () => at(tw.x, tw.y, () => {
+    things.push({ y: tw.y, draw: () => behind(tw.x, tw.y, () => at(tw.x, tw.y, () => {
       ctx.scale(z, z);
       if (tw.kind !== 'wafer') stand(ctx, lift, tw.level);
       if (drip > 0) { // running down into a pink puddle
@@ -178,7 +193,7 @@ export function drawUnder(ctx, s, W, H, t, pad, scene, recoil, fx, T, jolt) {
         ctx.translate(0, -lift); ctx.scale(1 + drip * 0.25, 1 - drip * 0.45); ctx.translate(0, lift);
       }
       drawTower(ctx, tw.kind, 0, -lift - 4, S, t, { level: tw.level, aim: tw.aim, recoil: recoil[`${tw.x},${tw.y}`] ?? 0, chewed: tw.chewer ? Math.max(0.05, tw.chewed ?? 0) : 0, deep: true });
-    }, flop(k)) });
+    }, flop(k))) });
   }
   if (ghost && fits) things.push({ y: (hv.r + 0.5) * S, draw: () => { ctx.save(); ctx.globalAlpha = 0.7; at((hv.c + 0.5) * S, (hv.r + 0.5) * S, () => { const z = TOWER_SIZES[R.sizeAt(s, hv.c, hv.r)]; ctx.scale(z, z); drawTower(ctx, scene.picked, 0, -4, S, t, { deep: true }); }); ctx.restore(); } });
   if (s.ride) {
@@ -205,14 +220,14 @@ export function drawUnder(ctx, s, W, H, t, pad, scene, recoil, fx, T, jolt) {
       if (a.hp < a.max) hpBar(ctx, 0, -r * 4 - lift - (a.carry ? 12 * r / 11 : 0), Math.max(18, r * 2), a.hp / a.max);
     }) };
   });
-  for (const o of ants) things.push({ y: o.p.y, draw: o.draw });
+  for (const o of ants) things.push({ y: o.p.y, draw: () => behind(o.p.x, o.p.y, o.draw) });
   things.sort((a, b) => a.y - b.y);
   for (const th of things) th.draw();
   // Ants behind something tall still show through, softly.
   for (const o of ants) {
     if (o.lift > 20) continue;
     const q = tilt.project(o.p.x, o.p.y);
-    const hidden = tallOnes.some((b) => {
+    const hidden = inFront(o.p.x, o.p.y).some((b) => tilt.flat.project(b.x0, b.y0, b.h * tilt.high).y < q.y) || tallOnes.some((b) => {
       if (b.y <= o.p.y) return false;
       const w = tilt.project(b.x, b.y);
       return Math.abs(w.x - q.x) < (b.w + o.r * 0.4) * w.f && q.y - o.r * 1.2 * q.f > w.y - b.h * w.f;
@@ -248,6 +263,18 @@ function hilly(s, flat, high) {
       return flat.unproject(sx, sy);
     },
   };
+}
+
+/** Each layer as a block: { h, x0, y0, x1, y1 } in board px. */
+function blocks(s) {
+  if (s.blocks) return s.blocks;
+  const out = [];
+  for (const [k, top] of s.heights) for (let h = 1; h <= top; h++) {
+    const [c, r] = k.split(',').map(Number), S = R.TILE;
+    const b = (out[h - 1] ??= { h, x0: Infinity, y0: Infinity, x1: 0, y1: 0 });
+    b.x0 = Math.min(b.x0, c * S); b.y0 = Math.min(b.y0, r * S); b.x1 = Math.max(b.x1, (c + 1) * S); b.y1 = Math.max(b.y1, (r + 1) * S);
+  }
+  return (s.blocks = out);
 }
 
 /** The layers of the cake, tile by tile from the back, so the front ones hide what's behind. */
@@ -293,7 +320,8 @@ function cake(ctx, s, tilt, dusk) {
       if (low >= h || tilt.amount < 0.03) continue;
       // The front: sponge, a line of jam, and icing running over the edge.
       face([[x0, y1, h], [x1 + 0.6, y1, h], [x1 + 0.6, y1, low], [x0, y1, low]], CANDY.cookie);
-      face([[x0, y1, h - 0.52], [x1 + 0.6, y1, h - 0.52], [x1 + 0.6, y1, h - 0.7], [x0, y1, h - 0.7]], CANDY.strawberry);
+      for (const [d, col] of [[0.46, CANDY.strawberry], [0.6, CANDY.cream]]) face([[x0, y1, h - d], [x1 + 0.6, y1, h - d], [x1 + 0.6, y1, h - d - 0.14], [x0, y1, h - d - 0.14]], col);
+      face([[x0, y1, low + 0.08], [x1 + 0.6, y1, low + 0.08], [x1 + 0.6, y1, low], [x0, y1, low]], shade(CANDY.cookie, 0.2));
       const p = flat.project(x0, y1, h * high), q = flat.project(x1, y1, h * high), w = (q.x - p.x) / 3;
       ctx.fillStyle = mix(icing[h], '#ffffff', 0.3);
       for (let i = 0; i < 3; i++) { rrect(ctx, p.x + i * w, p.y - 1, w + 0.5, (0.25 + hash(c, r, i) * 0.4) * high * p.f * tilt.amount + 1, Math.min(4, w / 3)); ctx.fill(); }

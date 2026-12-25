@@ -1547,9 +1547,9 @@ export const LEVELS = Object.freeze([
   {
     name: 'The Pop-Up Cake', theme: 'grass', open: true, look: 'cake', finale: true, sugar: 140, tough: 1.6,
     only: ['wafer', 'lollipop', 'fizzer', 'caramel', 'cannon', 'spinner', 'fan'],
-    paths: [[[0, 9], [7, 9], [7, 4]], [[15, 0], [7, 0], [7, 4]], [[0, 0], [7, 0], [7, 4]], [[15, 9], [7, 9], [7, 4]]],
-    layers: [[2, 1, 13, 8], [4, 2, 11, 7], [6, 3, 9, 6]],
-    stairs: [[2, 6], [13, 3], [4, 3], [11, 6], [8, 3], [8, 6]],
+    paths: [[[0, 9], [7, 9], [7, 5]], [[15, 0], [7, 0], [7, 5]], [[0, 0], [7, 0], [7, 5]], [[15, 9], [7, 9], [7, 5]]],
+    layers: [[2, 1, 13, 8], [4, 3, 11, 7], [6, 5, 9, 6]],
+    stairs: [[2, 6], [13, 3], [4, 4], [11, 6], [6, 6], [9, 5]],
     things: [[3, 2], [12, 7], [5, 6], [10, 3]],
     waves: [
       w(['worker', 12, 0.7, 0]),
@@ -1665,7 +1665,8 @@ export function newRound(levelIndex = 0, opts = {}) {
   const seeded = opts.seed != null;
   const rand = rng(seeded ? opts.seed : 1 + levelIndex);
   const flipX = opts.flipX ?? (seeded && rand() < 0.5);
-  const flipY = opts.flipY ?? (seeded && rand() < 0.5);
+  let flipY = opts.flipY ?? (seeded && rand() < 0.5);
+  if (base.layers && !tall) flipY = false; // (the cake's wide ledges stay at the back, where you can see them)
   const xf = { flipX, flipY, tall };
   const routes = routesOf(base).map((path) => makeRoute(path, xf));
   const cells = [], keys = new Set();

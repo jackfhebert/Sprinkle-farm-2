@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import * as R from '../js/antlab/round.js';
 import { createScene } from '../js/antlab/scene.js';
 import { makeTilt } from '../js/antlab/tilt.js';
-import { snail, standingAnt, thing, FOLD_SECS, LAYER, TALL, TIP_SECS } from '../js/antlab/under.js';
+import { snail, standingAnt, thing, FOLD_SECS, TALL, TIP_SECS } from '../js/antlab/under.js';
 import { fakeCtx } from './fake-ctx.js';
 
 const byName = (name) => R.LEVELS.findIndex((L) => L.name === name);
@@ -328,11 +328,11 @@ test('Big and Small: pink patches make an ant big, slow and tough, blue ones tin
   const ev = [], pace = {};
   let hp = null;
   for (let k = 0; k < 30 * 12; k++) {
-    const a = s.ants[0], x = a?.x;
+    const a = s.ants[0], x = a?.x, was = a?.size ?? 0;
     hp ??= a?.hp;
     R.step(s, 1 / 30);
     ev.push(...R.takeEvents(s).filter((e) => e.type === 'size'));
-    if (a) pace[a.size ?? 0] = Math.max(pace[a.size ?? 0] ?? 0, Math.abs(a.x - x));
+    if (a && (a.size ?? 0) === was) pace[was] = Math.max(pace[was] ?? 0, Math.abs(a.x - x));
     if (a?.size === 1) assert.ok(Math.abs(a.max - hp * R.BIG_HP) < 1e-6);
     if (a?.size === -1) assert.ok(Math.abs(a.max - hp * R.SMALL_HP) < 1e-6);
   }
@@ -404,7 +404,7 @@ test('The Pop-Up Cake: three layers, up only by the stairs, and hoppers jump', (
 test('The Pop-Up Cake: higher towers see further, and the crumbs show which corners are next', () => {
   const s = R.newRound(CAKE);
   s.sugar = 1000;
-  const [low, mid, top] = [[1, 5], [4, 5], [8, 4]].map(([c, r]) => R.build(s, 'lollipop', c, r));
+  const [low, mid, top] = [[1, 5], [4, 6], [8, 5]].map(([c, r]) => R.build(s, 'lollipop', c, r));
   assert.ok(R.reach(s, low) < R.reach(s, mid) && R.reach(s, mid) < R.reach(s, top));
   assert.deepEqual(R.openTrails(s).map((t) => t.cells[0]), [[0, 9]]);
   s.wave = 2;
@@ -420,14 +420,18 @@ test('The Pop-Up Cake: taps land on the right tile of the right layer', () => {
     scene.reset(); for (let k = 0; k < 40; k++) scene.update(0.1);
     scene.draw(ctx, s, W, H, 0);
     scene.picked = 'lollipop';
+    let hidden = 0;
     for (let c = 0; c < s.cols; c++) for (let r = 0; r < s.rows; r++) {
       if (s.stairs.has(`${c},${r}`)) continue;
       // (its far side: the near side of a tile can be behind the next layer up)
-      const p = scene.toScreen((c + 0.5) * R.TILE, (r + 0.25) * R.TILE);
-      assert.deepEqual(scene.toCell(p.x, p.y), [c, r], `${c},${r}`);
+      const p = scene.toScreen((c + 0.5) * R.TILE, (r + 0.1) * R.TILE);
+      const got = scene.toCell(p.x, p.y);
+      // (right behind a higher layer, all you can tap is the cake in front)
+      if (R.layerAt(s, c, r + 1) > R.layerAt(s, c, r) && got[1] === r + 1) { hidden++; continue; }
+      assert.deepEqual(got, [c, r], `${c},${r}`);
     }
+    assert.ok(hidden < s.cols * s.rows * 0.18, `${hidden} tiles out of sight`);
   }
-  assert.ok(LAYER < 30, 'low enough to see the tiles behind');
 });
 
 test('the very end: win The Pop-Up Cake and the world folds flat', () => {

@@ -10,7 +10,7 @@ const HEAD = 70, SLAB = 46;                 // room above the far side for tall 
 
 /** s: the round (its size); W, H: the screen; pad: room for the HUD and the dock. */
 export function makeTilt(s, W, H, pad, amount = 1) {
-  const lean = (s.tall ? LEAN_TALL : LEAN) * amount;
+  const lean = (s.tall || s.heights ? LEAN_TALL : LEAN) * amount; // (and less for the cake, to see over its layers)
   const sin = Math.sin(lean), cos = Math.cos(lean);
   const grow = (v) => FAR / (FAR - v * sin);
   const half = s.H / 2;
