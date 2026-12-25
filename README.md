@@ -260,6 +260,14 @@ Live at **https://jackfhebert.github.io/Sprinkle-farm-2/**, published from
   towers up for extra crumbs. Bring the candy home to win; every bonk makes
   the colony a little braver (tougher), so any plan wins in the end, and
   a quick raid gets 3 stars.
+  Levels 92 on are the Underneath, a tilted 2.5D world with no paths. The
+  Tipping starts as a plain flat picnic; after wave 3 the ants dig one hole
+  too many, the ground tips up and the path crumbles away. From then on (and
+  all through No Path At All) ants take the shortest way over open ground,
+  round your towers, so what you build is the maze. A trail of crumbs shows
+  the way they'll go. Wafer Walls are cheap and just stand in the way; shut
+  the ants out completely and they chew through. Hopper ants jump right over.
+  Between waves, packing a tower up gives back all its sugar.
   On the farm, the Sugar Ants disaster asks "Build towers?". Yes sends
   the ants off the farm (dropping the crops they carry) and opens Sugar
   Ants over the farm, which waits, at that farm's level; "Not now" leaves

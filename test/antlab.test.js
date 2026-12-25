@@ -68,7 +68,7 @@ test('rocks: on the grass, never on every inside corner, and nothing builds on t
     for (let seed = 1; seed <= 20; seed++) {
       const s = R.newRound(i, { seed, tall: seed % 2 === 0 });
       // (Upgrade Only: a tower already built moves a rock away)
-      const want = R.ROCKS[i] ?? R.ROCKS.at(-1);
+      const want = L.open ? L.things.length : R.ROCKS[i] ?? R.ROCKS.at(-1); // (open ground has its own tall things)
       assert.ok(s.rockList.length <= want && s.rockList.length >= want - (L.prebuilt ?? L.towers ?? []).length, `${L.name} seed ${seed}`);
       const cs = corners(s);
       let onCorner = 0;
@@ -597,8 +597,8 @@ function place(s, kind, d, route = 0) {
   return a;
 }
 
-test('seventy-six tower levels (then the Ant Raid), and a fair player wins every new one', () => {
-  assert.equal(R.LEVELS.filter((L) => !L.raid).length, 76);
+test('seventy-six tower levels (then the Ant Raid and the Underneath), and a fair player wins every new one', () => {
+  assert.equal(R.LEVELS.slice(0, 91).filter((L) => !L.raid).length, 76);
   assert.equal(R.LEVELS.findIndex((L) => L.raid), 76, 'the raid starts after The King Ant');
   for (let i = 14; i < 76; i++) {
     const L = R.LEVELS[i];
@@ -836,7 +836,8 @@ function hold(s, ants, secs) {
 }
 
 test('new towers: each turns up on its own level first, and every level keeps the dock small', () => {
-  for (const kind of R.TOWER_KINDS.filter((k) => !R.CLASSIC.includes(k))) {
+  // (wafer walls are only for the Underneath)
+  for (const kind of R.TOWER_KINDS.filter((k) => !R.CLASSIC.includes(k) && k !== 'wafer')) {
     const first = R.LEVELS.findIndex((L) => (L.only ?? []).includes(kind));
     assert.ok(first >= 14, `${kind} first on level ${first + 1}`);
     assert.ok(R.LEVELS.filter((L) => (L.only ?? []).includes(kind)).length >= 3, `${kind} comes back`);

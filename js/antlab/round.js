@@ -43,6 +43,15 @@
 // tower kind, four towers at most, no upgrades), five anthills on one
 // trail, three surprise anthills, and two Giant Ants at the end.
 //
+// Levels 92 on are the Underneath. The Tipping starts as a plain picnic, until
+// the ants dig one hole too many: the ground tips up, the path crumbles
+// away, and from then on it's open ground (tip: the wave it happens after).
+// On open ground (open: true) there is no path. Ants take the shortest way to
+// the basket and back, round whatever is in the way, so your towers are the
+// maze. Wall them out completely and they chew through a tower instead.
+// Hopper ants jump right over towers. Between waves on open ground, packing
+// a tower up gives back every sugar cube it cost, so you can move things.
+//
 // Every game the layout changes a little: the level may be mirrored (left
 // to right, top to bottom), and candy rocks land on some of the grass, where
 // nothing can be built. Rocks like the inside corners of the path (the best
@@ -121,10 +130,13 @@ export const TOWERS = Object.freeze({
   lantern: { name: 'Lantern Lolly', say: 'Lights up: towers see further', cost: 12, range: 100, glow: 0.3 },
   jawbreaker: { name: 'Jawbreaker', say: 'Goes on the path! Bonks ants', cost: 10, range: 20, dmg: 16, uses: 4 },
   honey: { name: 'Honey Pot', say: 'Pops nearby give double sugar', cost: 15, range: 96, honey: 2 },
+  // Only on open ground: it does nothing but be in the way.
+  wafer: { name: 'Wafer Wall', say: 'Ants have to walk round it', cost: 3, range: 0 },
 });
 export const TOWER_KINDS = Object.freeze(Object.keys(TOWERS));
 /** The first four towers: what a level offers unless it says otherwise. */
 export const CLASSIC = Object.freeze(['lollipop', 'fizzer', 'caramel', 'fan']);
+export const WALL_COST = 7;          // open ground: ants would sooner walk this many tiles than chew through a tower
 export const SHELL_CRACK = 1.5;      // a gumball does this much more to an armoured beetle
 
 /** A tower's numbers at its level (1..3). */
@@ -146,7 +158,8 @@ export function towerStats(kind, level = 1) {
 /** The highest level a tower can reach on this level (some levels cap upgrades). */
 export const topLevel = (s) => Math.min(MAX_LEVEL, s?.level?.top ?? MAX_LEVEL);
 export const upgradeCost = (t, s) => (t.level >= topLevel(s) ? null : TOWERS[t.kind].cost * (t.level + 1));
-export const sellValue = (t) => Math.floor(t.spent * SELL_BACK);
+/** What you get back for a tower (all of it on open ground between waves, so you can move things about). */
+export const sellValue = (t, s) => (s?.open && s.phase === 'build' ? t.spent : Math.floor(t.spent * SELL_BACK));
 
 // ---- Ant Raid (you're the ants) ----------------------------------------------------------------
 /** Crumbs to send each insect, and what it's good at (for the dock). */
@@ -1387,6 +1400,43 @@ export const LEVELS = Object.freeze([
     ],
     towers: [['lollipop', 6, 4, 2], ['cannon', 8, 3, 1], ['fizzer', 9, 6, 2], ['lollipop', 11, 4, 2], ['licorice', 10, 3, 1], ['lollipop', 8, 2, 1], ['spinner', 6, 0, 1], ['caramel', 8, 7, 1], ['fan', 6, 9, 1], ['lollipop', 14, 4, 1]],
   },
+  // ---- The Underneath: tower defense on open ground, seen from the side a bit. ----
+  // open: no path. tip: the wave after which a flat level tips up and turns into
+  // open ground (tipOnly: the towers you can build from then on). things: tall
+  // odd things standing about, [col, row] (they pop up at the tip).
+  {
+    name: 'The Tipping', theme: 'blanket', tip: 3, sugar: 60, tough: 2.2,
+    only: ['lollipop', 'fizzer', 'caramel', 'cannon', 'spinner'], tipOnly: ['lollipop', 'fizzer', 'caramel', 'cannon', 'spinner', 'wafer'],
+    path: [[0, 2], [4, 2], [4, 7], [9, 7], [9, 2], [13, 2], [13, 7], [15, 7]],
+    things: [[2, 5], [6, 4], [7, 1], [11, 5], [11, 8], [6, 9]],
+    waves: [
+      w(['worker', 14, 0.6]),
+      w(['runner', 12, 0.5], ['worker', 10, 0.5]),
+      w(['soldier', 6, 1.1], ['tiny', 20, 0.18]),
+      w(['worker', 20, 0.45]),
+      w(['runner', 18, 0.35], ['soldier', 5, 1]),
+      w(['tiny', 34, 0.14], ['leaf', 10, 0.6]),
+      w(['beetle', 6, 1.1], ['worker', 26, 0.3]),
+      w(['queen', 1, 2], ['runner', 20, 0.3], ['soldier', 10, 0.7]),
+    ],
+  },
+  {
+    name: 'No Path At All', theme: 'blanket', open: true, sugar: 84, tough: 2.5,
+    only: ['wafer', 'lollipop', 'fizzer', 'caramel', 'cannon', 'spinner', 'fan'],
+    path: [[0, 4], [15, 4]],
+    things: [[3, 1], [3, 7], [6, 3], [7, 8], [9, 1], [10, 6], [12, 3], [13, 8]],
+    waves: [
+      w(['worker', 12, 0.7]),
+      w(['worker', 12, 0.5], ['runner', 6, 0.6]),
+      w(['tiny', 28, 0.18]),
+      w(['soldier', 9, 0.9], ['runner', 12, 0.4]),
+      w(['hopper', 12, 0.6], ['worker', 14, 0.4]),
+      w(['jelly', 12, 0.8], ['leaf', 10, 0.6]),
+      w(['fire', 8, 0.9], ['beetle', 7, 1], ['tiny', 24, 0.15]),
+      w(['hopper', 14, 0.45], ['soldier', 12, 0.6]),
+      w(['queen', 1, 2], ['runner', 24, 0.25], ['queen', 1, 2], ['worker', 24, 0.3]),
+    ],
+  },
 ]);
 
 // ---- A new round -------------------------------------------------------------------------------
@@ -1535,6 +1585,7 @@ export function newRound(levelIndex = 0, opts = {}) {
     events: [],
   };
   s.baskets = basketsOf(s);
+  if (base.open) openUp(s, true);
   // Upgrade Only (and every Ant Raid): the towers are there already.
   for (const [kind, c0, r0, lv = 1] of base.prebuilt ?? base.towers ?? []) {
     let c = flipX ? COLS - 1 - c0 : c0, r = flipY ? ROWS - 1 - r0 : r0;
@@ -1563,6 +1614,198 @@ export function newRound(levelIndex = 0, opts = {}) {
   return s;
 }
 
+// ---- Open ground (the Underneath) ---------------------------------------------------------------
+
+/**
+ * No more path: ants walk wherever they like. Tall things pop up on their
+ * tiles (never on a tower, an anthill or a basket). fresh: a level that
+ * starts this way, so its things are the only rocks.
+ */
+function openUp(s, fresh = false) {
+  s.open = true;
+  s.crumbled = fresh ? [] : s.path.cells;
+  const ends = [...s.hills, ...s.baskets].map((p) => cellAt(p.x, p.y).join());
+  s.path.keys = new Set(ends);
+  const routes = s.path.routes.filter((rt) => !rt.air && !rt.under);
+  const lines = s.hills.map((h) => { const rt = routes.find((o) => o.points[0].x === h.x && o.points[0].y === h.y); return { ...lineRoute([h, rt.points[rt.points.length - 1]]), cells: rt.cells }; });
+  s.path.routes = [...lines, ...s.path.routes.filter((rt) => rt.air)];
+  Object.assign(s.path, { points: lines[0].points, seg: lines[0].seg, length: lines[0].length });
+  s.danger = s.path.routes.map(() => 0);
+  s.fresh = new Set(); // (things that weren't there before)
+  const list = fresh ? [] : [...s.rockList];
+  for (const [c0, r0] of s.level.things ?? []) {
+    let c = s.flipX ? COLS - 1 - c0 : c0, r = s.flipY ? ROWS - 1 - r0 : r0;
+    if (s.tall) [c, r] = [r, c];
+    if (ends.includes(`${c},${r}`) || towerOn(s, c, r) || list.some(([x, y]) => x === c && y === r)) continue;
+    list.push([c, r]);
+    s.fresh.add(`${c},${r}`);
+  }
+  s.rockList = list;
+  s.rocks = new Set(list.map(([c, r]) => `${c},${r}`));
+  flow(s);
+}
+
+/** The ground tips up: the path crumbles, and your towers are left standing where they were. */
+function tipOver(s) {
+  openUp(s);
+  s.events.push({ type: 'tip', x: s.W / 2, y: s.H / 2 });
+}
+
+const NEAR = [[1, 0], [0, 1], [-1, 0], [0, -1], [1, 1], [-1, 1], [-1, -1], [1, -1]];
+
+/**
+ * How far every tile is from the nearest of these goals, in tiles. mode:
+ * 'walk' (towers are in the way), 'chew' (towers can be got through, slowly)
+ * or 'hop' (towers don't matter). Rocks always do. Nobody squeezes between two
+ * things that touch at the corners.
+ */
+function distances(s, goals, mode, extra = null) {
+  const { cols, rows } = s;
+  const tower = new Uint8Array(cols * rows), rock = new Uint8Array(cols * rows);
+  for (const t of s.towers) tower[t.r * cols + t.c] = 1;
+  if (extra) tower[extra[1] * cols + extra[0]] = 1;
+  for (const [c, r] of s.rockList) rock[r * cols + c] = 1;
+  const shut = (i) => rock[i] || (mode !== 'hop' && tower[i]);
+  const dist = new Float64Array(cols * rows).fill(Infinity);
+  const queue = [];
+  for (const [c, r] of goals) { dist[r * cols + c] = 0; queue.push([c, r]); }
+  while (queue.length) {
+    const [c, r] = queue.shift();
+    const i = r * cols + c;
+    for (const [dc, dr] of NEAR) {
+      const x = c + dc, y = r + dr;
+      if (x < 0 || y < 0 || x >= cols || y >= rows) continue;
+      const j = y * cols + x;
+      if (rock[j] || (mode === 'walk' && tower[j])) continue;
+      const diag = dc && dr;
+      if (diag && (shut(r * cols + x) || shut(y * cols + c) || (mode === 'chew' && (tower[i] || tower[j])))) continue;
+      const d = dist[i] + (diag ? Math.SQRT2 : 1) + (mode === 'chew' && tower[i] ? WALL_COST : 0);
+      if (d < dist[j] - 1e-9) { dist[j] = d; queue.push([x, y]); }
+    }
+  }
+  return dist;
+}
+
+/** Every way across the open ground, worked out again whenever a tower comes or goes. */
+function flow(s) {
+  const f = s.flow;
+  if (f && f.towers === s.towers && f.n === s.towers.length && f.rocks === s.rockList) return f;
+  const cells = (ps) => ps.map((p) => cellAt(p.x, p.y));
+  const out = cells(s.baskets), home = cells(s.hills);
+  // (each map is only worked out when somebody needs it)
+  const make = (goals) => {
+    const maps = {};
+    const map = (mode) => (maps[mode] ??= distances(s, goals, mode));
+    return { get walk() { return map('walk'); }, get chew() { return map('chew'); }, get hop() { return map('hop'); } };
+  };
+  s.flow = { towers: s.towers, n: s.towers.length, rocks: s.rockList, out: make(out), home: make(home) };
+  s.trails = home.map((from) => trailFrom(s, from));
+  s.path.cells = s.trails.flatMap((t) => t.cells);
+  return s.flow;
+}
+
+/** The next tile from (c, r) down one of those maps (n: which way to lean when two are as good). */
+function downhill(s, map, mode, c, r, n = 0) {
+  const { cols, rows } = s;
+  const at = (x, y) => x >= 0 && y >= 0 && x < cols && y < rows;
+  const shut = (x, y) => isRock(s, x, y) || (mode !== 'hop' && Boolean(towerOn(s, x, y)));
+  const stuck = shut(c, r); // (a tower was put down right on top of it: any way out will do)
+  let best = null, score = Infinity;
+  for (let k = 0; k < NEAR.length; k++) {
+    const [dc, dr] = NEAR[(k + n) % NEAR.length];
+    const x = c + dc, y = r + dr;
+    if (!at(x, y)) continue;
+    const wall = mode === 'chew' && towerOn(s, x, y);
+    if (dc && dr && !stuck && (shut(x, r) || shut(c, y) || wall)) continue;
+    const d = map[y * cols + x] + (dc && dr ? Math.SQRT2 : 1) + (wall ? WALL_COST : 0);
+    if (d < score - 1e-6) { score = d; best = [x, y]; }
+  }
+  return best;
+}
+
+/** The way an ant would walk from here to the basket now, tile by tile. shut: true if it has to chew through. */
+function trailFrom(s, from) {
+  const { walk } = s.flow.out;
+  const clear = Number.isFinite(walk[from[1] * s.cols + from[0]]);
+  const cells = [from];
+  for (let k = 0; k < s.cols * s.rows; k++) {
+    const [c, r] = cells[cells.length - 1];
+    if (s.baskets.some((b) => cellAt(b.x, b.y).join() === `${c},${r}`)) break;
+    const next = downhill(s, clear ? walk : s.flow.out.chew, clear ? 'walk' : 'chew', c, r);
+    if (!next) break;
+    cells.push(next);
+  }
+  return { cells, shut: !clear };
+}
+/** Open ground: the way the ants will go, one trail per anthill: { cells, shut }. */
+export const openTrails = (s) => { if (!s.open) return []; flow(s); return s.trails; };
+/** How long the shortest way from the first anthill is with one more tower at (c, r); Infinity if that shuts them out. */
+export function trailWith(s, c, r) {
+  const h = cellAt(s.hill.x, s.hill.y);
+  return distances(s, s.baskets.map((b) => cellAt(b.x, b.y)), 'walk', c == null ? null : [c, r])[h[1] * s.cols + h[0]];
+}
+
+/** Does this ant walk the open ground (not a path, and not the air)? */
+const roams = (s, a) => Boolean(s.open) && !ANTS[a.kind].fly;
+const cellOf = (s, a) => { const [c, r] = cellAt(a.x, a.y); return [Math.max(0, Math.min(s.cols - 1, c)), Math.max(0, Math.min(s.rows - 1, r))]; };
+
+/** Walk an ant len px across open ground. True when it gets where it was going. */
+function roam(s, a, len) {
+  const f = flow(s)[a.dir > 0 ? 'out' : 'home'];
+  const hops = ANTS[a.kind].hop;
+  for (let k = 0; k < 12 && len > 0; k++) {
+    const [c, r] = cellOf(s, a);
+    // (something was just built in its way: think again)
+    if (a.to && !hops && towerOn(s, a.to.c, a.to.r)) a.to = null;
+    if (!a.to) {
+      const i = r * s.cols + c;
+      let mode = hops ? 'hop' : 'walk';
+      let next = downhill(s, f[mode], mode, c, r, a.id);
+      if (!next) { mode = 'chew'; next = downhill(s, f.chew, mode, c, r, a.id); }
+      if (f.walk[i] === 0) return true;
+      if (!next) return false;
+      const wall = !hops && towerOn(s, ...next);
+      if (wall) {
+        // Shut in: chew through (one ant at a time; the others wait behind it).
+        a.hx = Math.sign(next[0] - c); a.hy = Math.sign(next[1] - r);
+        if (!wall.chewer) {
+          a.chew = { tower: wall.id, t: CHEW_SECS, wall: true };
+          wall.chewer = a.id;
+          wall.chewed = 0;
+          s.events.push({ type: 'chew', x: wall.x, y: wall.y, wall: true });
+        }
+        return false;
+      }
+      // (not all in one line: each keeps a bit to its own side)
+      const goal = f.walk[next[1] * s.cols + next[0]] === 0;
+      const side = goal ? 0 : ((a.id * 0.618) % 1 - 0.5) * TILE * 0.4, side2 = goal ? 0 : ((a.id * 0.383) % 1 - 0.5) * TILE * 0.4;
+      a.to = { c: next[0], r: next[1], x: (next[0] + 0.5) * TILE + side, y: (next[1] + 0.5) * TILE + side2, goal };
+    }
+    const dx = a.to.x - a.x, dy = a.to.y - a.y, far = Math.hypot(dx, dy);
+    if (far > 0.01) { a.hx = dx / far; a.hy = dy / far; }
+    if (far > len) { a.x += a.hx * len; a.y += a.hy * len; return false; }
+    a.x = a.to.x; a.y = a.to.y;
+    len -= far;
+    const there = a.to.goal;
+    a.to = null;
+    if (there) return true;
+  }
+  return false;
+}
+
+/** Push an ant back the way it came (rain, or a fan), never through a tower or a rock. */
+function shove(s, a, len) {
+  if (!roams(s, a)) { a.d = Math.max(0, Math.min(routeLength(s, a), a.d - a.dir * len)); return; }
+  for (; len > 0; len -= 6) {
+    const k = Math.min(6, len);
+    const x = a.x - (a.hx ?? 0) * k, y = a.y - (a.hy ?? 0) * k;
+    const [c, r] = cellAt(x, y);
+    if (x < 4 || y < 4 || x > s.W - 4 || y > s.H - 4 || isRock(s, c, r) || towerOn(s, c, r)) break;
+    a.x = x; a.y = y;
+  }
+  a.to = null;
+}
+
 /** Where the baskets are: the end of every route on the ground (Two Baskets has two). */
 function basketsOf(s) {
   const out = [];
@@ -1584,7 +1827,7 @@ export function inZone(s, c, r) {
   return s.level.zone === 'left' ? oc < COLS / 2 : oc >= COLS / 2;
 }
 /** Which towers this level lets you build. */
-export const towerKinds = (s) => (s.level.noBuild ? [] : s.level.only ?? CLASSIC);
+export const towerKinds = (s) => (s.level.noBuild ? [] : (s.open && s.level.tipOnly) || (s.level.only ?? CLASSIC));
 /** How many more towers may be built (Infinity when the level has no cap). */
 export const towersLeft = (s) => (s.level.most ? Math.max(0, s.level.most - s.towers.length) : Infinity);
 
@@ -1605,7 +1848,7 @@ export function pointAt(s, d, route = 0) {
   const k = seg[i] === seg[i - 1] ? 0 : (d - seg[i - 1]) / (seg[i] - seg[i - 1]);
   return { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k, dx: Math.sign(b.x - a.x), dy: Math.sign(b.y - a.y) };
 }
-export const antAt = (s, a) => (a.trip ? tripAt(a) : pointAt(s, a.d, a.route ?? 0));
+export const antAt = (s, a) => (a.trip ? tripAt(a) : roams(s, a) ? { x: a.x, y: a.y, dx: (a.hx ?? 0) * a.dir, dy: (a.hy ?? 0) * a.dir } : pointAt(s, a.d, a.route ?? 0));
 /** Where the King Ant is on his coffee trip (k: 0 on the path, 1 at the coffee). */
 function tripAt(a) {
   const { from, to, k, phase } = a.trip;
@@ -1650,6 +1893,7 @@ export function build(s, kind, c, r) {
   const t = { id: nextId++, kind, c, r, x: (c + 0.5) * TILE, y: (r + 0.5) * TILE, level: 1, spent: TOWERS[kind].cost, cool: 0.2, aim: 0 };
   if (kind === 'jawbreaker') t.uses = towerStats(kind, 1).uses;
   s.towers.push(t);
+  if (s.open) flow(s);
   s.stats.built += 1;
   s.events.push({ type: 'build', kind, x: t.x, y: t.y });
   return t;
@@ -1668,7 +1912,7 @@ export function upgrade(s, t) {
 
 export function sell(s, t) {
   if (!s.towers.includes(t) || s.phase === 'won' || s.phase === 'lost') return 0;
-  const back = sellValue(t);
+  const back = sellValue(t, s);
   s.sugar += back;
   s.towers = s.towers.filter((o) => o !== t);
   s.events.push({ type: 'sell', x: t.x, y: t.y, sugar: back });
@@ -1745,6 +1989,7 @@ function tick(s, h) {
     const route = ANTS[kind].fly ? airRoute(s) : given ?? chooseRoute(s);
     s.spawned += 1;
     const ant = newAnt(s, kind, route);
+    if (s.open) Object.assign(ant, { x: s.path.routes[route].points[0].x, y: s.path.routes[route].points[0].y, hx: 0, hy: 0 });
     if (cost) ant.cost = cost;
     s.ants.push(ant);
     s.events.push({ type: 'spawn', kind, route });
@@ -1771,6 +2016,7 @@ function tick(s, h) {
       s.danger = s.danger.map((d) => d / 2); // the ants forget, a bit
       s.phase = 'build';
       s.events.push({ type: 'waveDone', wave: s.wave, sugar: bonus });
+      if (s.level.tip === s.wave) tipOver(s);
       // (an early surprise: the new anthill shows up now, so there's time to build by it)
       for (const sp of [s.level.surprise ?? []].flat()) if (sp.early && sp.wave === s.wave + 1) surpriseHill(s, sp);
     }
@@ -1792,7 +2038,7 @@ function moveAnts(s, h) {
     }
     // The Queen is too grand to get very stuck.
     a.slow = grand(a) ? Math.max(slow, 0.75) : slow;
-    if (a.bites && chew(s, a, p, under, h)) continue;
+    if ((a.bites || a.chew) && chew(s, a, p, under, h)) continue;
     // An unfinished ant stops now and then to draw in a bit more of itself.
     if (unstoppable(a) && kingTrip(s, a, h, L)) continue;
     if (ANTS[a.kind].doodle) {
@@ -1802,10 +2048,15 @@ function moveAnts(s, h) {
     }
     const L0 = s.level;
     const v = ANTS[a.kind].speed * a.slow * (a.carry ? L0.carry ?? CARRY_SLOW : 1) * (L0.speed ?? 1) * ((a.dir > 0 ? L0.out : L0.home) ?? 1);
-    a.d += a.dir * v * h;
-    if (a.dir > 0 && a.d >= L) {
+    let there;
+    if (roams(s, a)) there = roam(s, a, v * h);
+    else {
+      a.d = Math.max(0, Math.min(L, a.d + a.dir * v * h));
+      there = a.dir > 0 ? a.d >= L : a.d <= 0;
+    }
+    if (!there) continue;
+    if (a.dir > 0) {
       // At the basket: grab what it can carry (if any are left), and head home.
-      a.d = L;
       a.dir = -1;
       const n = Math.min((s.level.raid ? RAID[a.kind]?.carry : null) ?? ANTS[a.kind].carry, s.candies);
       if (n > 0) {
@@ -1813,12 +2064,11 @@ function moveAnts(s, h) {
         a.carry = n;
         s.events.push({ type: 'grab', id: a.id, n, left: s.candies });
       }
-    } else if (a.dir < 0 && a.d <= 0 && unstoppable(a)) {
+    } else if (unstoppable(a)) {
       // The King Ant pops home and straight back out for another stroll.
-      a.d = 0;
       a.dir = 1;
       a.coffeeLap = false;
-    } else if (a.dir < 0 && a.d <= 0) {
+    } else {
       // Home.
       s.ants = s.ants.filter((o) => o !== a);
       if (s.level.raid) { raidHome(s, a); if (s.phase === 'won') return; continue; }
@@ -1876,13 +2126,18 @@ function rain(s) {
   for (const a of s.ants) {
     if (isUnder(s, a) || isAir(s, a) || a.blown) continue;
     stopChew(s, a, true);
-    a.d = Math.max(0, Math.min(routeLength(s, a), a.d - a.dir * RAIN_PUSH * (grand(a) ? 0.3 : 1)));
+    shove(s, a, RAIN_PUSH * (grand(a) ? 0.3 : 1));
   }
   s.events.push({ type: 'rain' });
 }
 
 /** How close an ant is to getting home with a candy (carriers first). */
-const progress = (s, a) => (a.dir > 0 ? a.d : 2 * routeLength(s, a) - a.d);
+function progress(s, a) {
+  if (!roams(s, a)) return a.dir > 0 ? a.d : 2 * routeLength(s, a) - a.d;
+  const f = flow(s)[a.dir > 0 ? 'out' : 'home'], [c, r] = cellOf(s, a);
+  const left = Math.min(400, f.chew[r * s.cols + c]) * TILE;
+  return (a.dir > 0 ? 1 : 2) * routeLength(s, a) - left;
+}
 
 /** How much a Lantern Lolly lights this spot (0 if none does). */
 export function lit(s, x, y) {
@@ -1980,7 +2235,7 @@ function fireTower(s, t, h) {
     for (const a of near) {
       if (!a.blown) {
         stopChew(s, a, true);
-        a.d = Math.max(0, Math.min(routeLength(s, a), a.d - a.dir * st.push * a.slow * (grand(a) ? 0.3 : 1)));
+        shove(s, a, st.push * a.slow * (grand(a) ? 0.3 : 1));
         a.blown = BLOWN_SECS;
       }
       hurt(s, a, st.dmg);
@@ -2060,7 +2315,11 @@ function hurt(s, a, dmg) {
   const n = ANTS[a.kind].split ?? 0;
   if (n) {
     const L = routeLength(s, a);
-    for (let k = 0; k < n; k++) s.ants.push(newAnt(s, 'bean', a.route ?? 0, Math.max(0, Math.min(L - 1, a.d + (k - (n - 1) / 2) * 16))));
+    for (let k = 0; k < n; k++) {
+      const b = newAnt(s, 'bean', a.route ?? 0, Math.max(0, Math.min(L - 1, a.d + (k - (n - 1) / 2) * 16)));
+      if (roams(s, a)) Object.assign(b, { x: a.x + (k - (n - 1) / 2) * 12, y: a.y, hx: a.hx, hy: a.hy });
+      s.ants.push(b);
+    }
     s.events.push({ type: 'split', x: p.x, y: p.y, n });
   }
 }
@@ -2076,11 +2335,16 @@ function chew(s, a, p, under, h) {
   if (a.chew) {
     const t = s.towers.find((o) => o.id === a.chew.tower);
     if (!t) { a.chew = null; return false; }
+    // (walled out, but there's a way round again: leave it be)
+    if (a.chew.wall) {
+      const [c, r] = cellOf(s, a);
+      if (Number.isFinite(flow(s)[a.dir > 0 ? 'out' : 'home'].walk[r * s.cols + c])) { stopChew(s, a); return false; }
+    }
     a.chew.t -= h;
     t.chewed = 1 - a.chew.t / CHEW_SECS;
     if (a.chew.t > 0) return true;
+    if (!a.chew.wall) a.bites -= 1;
     stopChew(s, a, true);
-    a.bites -= 1;
     bite(s, t);
     return false;
   }
@@ -2141,7 +2405,8 @@ export function isUnder(s, a) {
 }
 /** Digger ants pop under the ground for a bit every few seconds (never right by the anthill or basket). */
 function burrowed(s, a) {
-  if (a.d < TILE * 2 || a.d > routeLength(s, a) - TILE * 2) return false;
+  if (roams(s, a)) { if ([...s.hills, ...s.baskets].some((p) => Math.hypot(p.x - a.x, p.y - a.y) < TILE * 2)) return false; }
+  else if (a.d < TILE * 2 || a.d > routeLength(s, a) - TILE * 2) return false;
   return ((a.age ?? 0) + a.wob * BURROW) % BURROW > BURROW - BURROW_UNDER;
 }
 
@@ -2326,7 +2591,7 @@ export function autoBuild(s) {
       const kind = mix[s.botN % mix.length];
       if (s.sugar < TOWERS[kind].cost || towersLeft(s) < 1) break;
       // A good free spot; a short-reach tower takes the one of the next few that's closest to the path.
-      const free = spots.filter((p) => canBuildHere(s, p.c, p.r)).slice(0, 12);
+      const free = spots.filter((p) => canBuildHere(s, p.c, p.r)).slice(0, 12).filter((p) => !s.open || Number.isFinite(trailWith(s, p.c, p.r)));
       if (!free.length) break;
       const range = TOWERS[kind].range;
       const spot = range < 90 ? free.reduce((a, b) => (near(b, range) > near(a, range) ? b : a)) : free[0];
@@ -2337,7 +2602,32 @@ export function autoBuild(s) {
   }
   for (const t of [...s.towers].sort((a, b) => a.level - b.level)) {
     const cost = upgradeCost(t, s);
-    if (cost != null && s.sugar >= cost + (mix.length && towersLeft(s) > 0 ? 5 : 0)) upgrade(s, t);
+    if (t.kind !== 'wafer' && cost != null && s.sugar >= cost + (mix.length && towersLeft(s) > 0 ? 5 : 0)) upgrade(s, t);
+  }
+  if (s.open) buildMaze(s);
+}
+
+/** How many towers can hit the ants, added up over every step of their way in. */
+function underFire(s) {
+  const guns = s.towers.filter((t) => TOWERS[t.kind].dmg);
+  const spots = openTrails(s)[0].cells;
+  return spots.reduce((n, [c, r]) => n + guns.filter((t) => Math.hypot(t.c - c, t.r - r) * TILE <= towerStats(t.kind, t.level).range).length, 0);
+}
+/** The robot on open ground: wafers wherever they keep the ants in front of the towers longest (never shutting them out). */
+export function buildMaze(s, most = 4) {
+  if (!towerKinds(s).includes('wafer')) return;
+  for (let n = 0; n < most && s.sugar >= TOWERS.wafer.cost; n++) {
+    const real = s.towers, now = underFire(s);
+    let best = null, gain = 1;
+    for (const [c, r] of openTrails(s)[0].cells) {
+      if (!canBuildHere(s, c, r, 'wafer')) continue;
+      s.towers = [...real, { kind: 'wafer', c, r, level: 1 }];
+      const more = openTrails(s)[0].shut ? 0 : underFire(s) - now;
+      s.towers = real;
+      if (more > gain) { gain = more; best = [c, r]; }
+    }
+    if (!best) return;
+    build(s, 'wafer', ...best);
   }
 }
 

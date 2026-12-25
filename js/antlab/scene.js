@@ -5,11 +5,12 @@
 // outlines, soft shadows.
 import * as R from './round.js';
 import { CANDY, EARTH, SPRINKLES } from '../art/palette.js';
-import { ball, oval, outline, shade, mix, sparkle, hash, shadow, sprinkle, gloss, tube, rrect } from '../art/kit.js';
+import { ball, oval, outline, shade, mix, sparkle, hash, shadow, sprinkle, gloss, tube, rrect, poly } from '../art/kit.js';
 import { eyes } from '../art/disasters.js';
+import { drawUnder, pickCell, TIP_SECS } from './under.js';
 
 const TAU = Math.PI * 2;
-const rgba = (hex, a) => {
+export const rgba = (hex, a) => {
   const n = parseInt(hex.slice(1), 16);
   return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
 };
@@ -20,7 +21,7 @@ export const ANT_COLOR = {
   unfinished: CANDY.grape, emperor: CANDY.chocolate,
 };
 /** How each place looks: two tile colours (a checker), and the edge. */
-const THEMES = {
+export const THEMES = {
   grass: [EARTH.grass, mix(EARTH.grass, EARTH.grassLight, 0.45), shade(EARTH.grass, 0.25)],
   blanket: [mix(CANDY.cherry, '#ffffff', 0.25), CANDY.cream, CANDY.berryRed],
   kitchen: [CANDY.cream, mix(CANDY.sky, '#ffffff', 0.45), shade(CANDY.sky, 0.3)],
@@ -30,7 +31,7 @@ const THEMES = {
   rain: [shade(EARTH.grass, 0.12), mix(EARTH.grass, CANDY.sky, 0.2), shade(EARTH.grass, 0.35)],
   night: [shade(EARTH.grass, 0.1), mix(EARTH.grass, EARTH.grassLight, 0.3), shade(EARTH.grass, 0.35)],
 };
-const CANDY_COLORS = [CANDY.cherry, CANDY.lime, CANDY.lemon, CANDY.grape, CANDY.tangerine, CANDY.sky];
+export const CANDY_COLORS = [CANDY.cherry, CANDY.lime, CANDY.lemon, CANDY.grape, CANDY.tangerine, CANDY.sky];
 
 /**
  * An ant at (x, y) facing angle a, radius r (its belly). t walks the legs;
@@ -291,7 +292,8 @@ export function drawTower(ctx, kind, x, y, s, t, opts = {}) {
   const chewed = opts.chewed ?? 0;
   if (kind === 'jawbreaker') return jawbreaker(ctx, x, y, k, level, opts.uses ?? R.towerStats('jawbreaker', level).uses, t);
   if (chewed > 0) x += Math.sin(t * 40) * 1.5 * k;
-  shadow(ctx, x + 3 * k, y + 14 * k, 22 * k, 9 * k, 0.25);
+  if (kind === 'wafer') return waferWall(ctx, x, y, k, level, chewed);
+  if (!opts.deep) shadow(ctx, x + 3 * k, y + 14 * k, 22 * k, 9 * k, 0.25);
   // A round cookie pad.
   oval(ctx, x, y + 10 * k, 22 * k, 11 * k, CANDY.cookie, { glossy: false, line: 1.4 * k });
   ctx.fillStyle = rgba(CANDY.chocolate, 0.5);
@@ -424,6 +426,26 @@ export function drawTower(ctx, kind, x, y, s, t, opts = {}) {
   for (let i = 1; i < level; i++) ball(ctx, x + (i - level / 2) * 8 * k, y + 22 * k, 3 * k, CANDY.gold, { glossy: false, line: 0.8 * k });
 }
 
+/** A wafer wall: a chunky block of wafer and cream, with a gold star for each upgrade. */
+function waferWall(ctx, x, y, k, level, chewed) {
+  shadow(ctx, x + 8 * k, y + 17 * k, 28 * k, 8 * k, 0.28);
+  ctx.save(); ctx.translate(x, y); ctx.scale(k, k);
+  const h = 22 + level * 5, top = 18 - h;
+  // The front, in layers, then the top.
+  rrect(ctx, -25, top, 50, h, 3); ctx.fillStyle = CANDY.cookie; ctx.fill();
+  ctx.fillStyle = [CANDY.cream, CANDY.strawberry, CANDY.mint][level - 1];
+  for (let i = 0; i < level + 1; i++) ctx.fillRect(-25, top + 6 + i * ((h - 8) / (level + 1)), 50, 4);
+  rrect(ctx, -25, top, 50, h, 3); outline(ctx, CANDY.cookie, 1.5);
+  poly(ctx, [[-25, top + 1], [-20, top - 13], [20, top - 13], [25, top + 1]], CANDY.peanut, 1.4);
+  ctx.strokeStyle = rgba(CANDY.caramel, 0.6); ctx.lineWidth = 1.3;
+  for (let i = -2; i <= 2; i++) { ctx.beginPath(); ctx.moveTo(i * 8.4, top); ctx.lineTo(i * 6.8, top - 12); ctx.stroke(); }
+  ctx.beginPath(); ctx.moveTo(-22, top - 6); ctx.lineTo(22, top - 6); ctx.stroke();
+  // Bites out of the top edge as it's chewed.
+  ctx.fillStyle = CANDY.licorice;
+  for (let i = 0; i < Math.ceil(chewed * 4); i++) { ctx.beginPath(); ctx.arc(-16 + i * 11, top + 2, 4.5, 0, Math.PI); ctx.fill(); }
+  ctx.restore();
+}
+
 /** A jawbreaker sitting on the path: rings of candy, dots for the bonks left. */
 function jawbreaker(ctx, x, y, k, level, uses, t) {
   shadow(ctx, x + 2 * k, y + 9 * k, 14 * k, 5 * k, 0.28);
@@ -460,8 +482,10 @@ export function createScene() {
     picked: null,    // tower kind being placed
     digging: false,  // Ant Raid: tapping the path digs a tunnel
     selected: null,  // a tower on the board
-    reset() { fx.length = 0; shake = 0; this.hover = null; this.selected = null; },
-    onEvent(e) {
+    tip: 1,          // the Underneath: how far through tipping up the ground is (1: done)
+    get tipping() { return this.tip < 1; },
+    reset() { this.tip = 1;  fx.length = 0; shake = 0; this.hover = null; this.selected = null; },
+    onEvent(e, s) {
       switch (e.type) {
         case 'build': confetti(e.x, e.y, 10, [CANDY.cookie, CANDY.cream, ...SPRINKLES.slice(0, 3)]); break;
         case 'upgrade': confetti(e.x, e.y - 10, 14, [CANDY.gold, CANDY.lemon, '#ffffff']); text(e.x, e.y - 34, `Level ${e.level}!`, CANDY.gold); break;
@@ -529,11 +553,14 @@ export function createScene() {
           text(e.x, e.y - 30, 'Tunnel!', CANDY.cream, 22);
           shake = 0.25;
           break;
+        case 'waveDone': if (s?.level.tip && !s.open) shake = 0.35; break;
+        case 'tip': this.tip = 0; break;
         case 'win': for (let i = 0; i < 8; i++) confetti(80 + i * 100, 120 + (i % 3) * 120, 16, SPRINKLES, 200); break;
         default: break;
       }
     },
     update(dt) {
+      this.tip = Math.min(1, this.tip + dt / TIP_SECS);
       for (const p of fx) {
         p.life += dt;
         if (p.kind === 'bit') { p.vy += 300 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.a += dt * 8; }
@@ -545,13 +572,19 @@ export function createScene() {
     },
     /** Screen point → board tile. */
     toCell(px, py) {
+      if (this.under) return pickCell(this.under, this.tiltView, px, py, Boolean(this.picked));
       return R.cellAt((px - view.ox) / view.k, (py - view.oy) / view.k);
     },
     /** A board point → screen (for placing the tower panel). */
-    toScreen(x, y) { return { x: view.ox + x * view.k, y: view.oy + y * view.k }; },
+    toScreen(x, y) {
+      if (this.under) return this.tiltView.project(x, y);
+      return { x: view.ox + x * view.k, y: view.oy + y * view.k };
+    },
 
     draw(ctx, s, W, H, now, pad = { top: 70, bottom: 110 }) {
       const t = now / 1000;
+      this.under = s.open ? s : null;
+      if (s.open) { drawUnder(ctx, s, W, H, t, pad, this, recoil, fx, this.tip, shake * 10); return; }
       const k = Math.min((W - 16) / s.W, (H - pad.top - pad.bottom) / s.H);
       view.k = k;
       view.ox = (W - s.W * k) / 2;
@@ -568,6 +601,13 @@ export function createScene() {
       ctx.scale(k, k);
       board(ctx, s, t);
       if (s.level.raid) raidMarks(ctx, s, t, this);
+      // The Tipping: the ants keep digging holes in the picnic (one too many...).
+      if (s.level.tip) for (let i = 0, n = 0; i < 40 && n < s.wave * 3; i++) {
+        const c = Math.floor(hash(i, 61) * s.cols), r = Math.floor(hash(i, 62) * s.rows);
+        if (s.path.keys.has(`${c},${r}`) || R.isRock(s, c, r)) continue;
+        n++;
+        hole(ctx, (c + 0.5) * R.TILE, (r + 0.5) * R.TILE);
+      }
       // Caramel puddles under everything.
       for (const tw of s.towers) {
         if (tw.kind !== 'caramel') continue;
@@ -832,7 +872,7 @@ export function drawRock(ctx, x, y, T, n = 0, t = 0) {
   sparkle(ctx, x - 6 * k, y - 16 * k, 3.5 * k, t * 2 + n);
 }
 
-function anthill(ctx, x, y, t, s, pile = true) {
+export function anthill(ctx, x, y, t, s, pile = true) {
   shadow(ctx, x + 4, y + 18, 34, 12, 0.3);
   ctx.beginPath();
   ctx.moveTo(x - 32, y + 18);
@@ -911,7 +951,7 @@ function mound(ctx, x, y, r, t) {
   for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.arc(x + (i - 1) * r * 0.45, y + bob - r * 0.1, 1.6, 0, TAU); ctx.fill(); }
 }
 
-function basket(ctx, x, y, n, t) {
+export function basket(ctx, x, y, n, t) {
   shadow(ctx, x + 4, y + 20, 34, 11, 0.3);
   // Candies piled in (behind the front rim).
   for (let i = 0; i < n; i++) {
@@ -937,7 +977,7 @@ function basket(ctx, x, y, n, t) {
   if (n) sparkle(ctx, x + 12, y - 18, 4, t * 3, '#ffffff');
 }
 
-function hpBar(ctx, x, y, w, k) {
+export function hpBar(ctx, x, y, w, k) {
   rrect(ctx, x - w / 2, y, w, 5, 2.5); ctx.fillStyle = 'rgba(46,34,48,0.45)'; ctx.fill();
   rrect(ctx, x - w / 2 + 1, y + 1, Math.max(0, (w - 2) * k), 3, 1.5); ctx.fillStyle = k > 0.5 ? CANDY.lime : k > 0.25 ? CANDY.lemon : CANDY.cherry; ctx.fill();
 }
@@ -960,7 +1000,7 @@ function ghost(ctx, s, kind, c, r, t) {
   ctx.restore();
 }
 
-function drawFx(ctx, p) {
+export function drawFx(ctx, p) {
   const k = p.life / p.max;
   ctx.save();
   if (p.kind === 'bit') {
