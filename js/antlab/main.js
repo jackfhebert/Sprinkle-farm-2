@@ -58,7 +58,7 @@ let seenFire = false; // said "Fire ants!" yet this game?
 let seen = {};       // other first-time tips this game
 const SOUND_FOR = {
   build: 'plant', upgrade: 'unlock', sell: 'buy', pop: 'pop', fizz: 'splash', gust: 'rustle',
-  flip: 'rustle', holeMoved: 'whistle', holeHop: 'rustle', puff: 'plow', gravity: 'whistle', send: 'tick', go: 'whistle', home: 'harvest', dizzy: 'pop', tunnel: 'plow', path: 'tick',
+  whee: 'whistle', merge: 'fanfare', gulp: 'pop', burp: 'plow', flip: 'rustle', holeMoved: 'whistle', holeHop: 'rustle', puff: 'plow', gravity: 'whistle', send: 'tick', go: 'whistle', home: 'harvest', dizzy: 'pop', tunnel: 'plow', path: 'tick',
   grab: 'yip', stolen: 'sneak', chomp: 'crunch', eaten: 'crunch', dig: 'plow', newHill: 'plow', bumped: 'buy', saved: 'harvest', wave: 'whistle', waveDone: 'ready', win: 'fanfare', lose: 'sneak',
 };
 
@@ -137,6 +137,9 @@ function startTip(s) {
   if (s.level.noBuild) return 'Tap a tower to upgrade it';
   if (s.level.melt) return 'Rain melts lollipops! ☂️ An umbrella keeps the towers next to it dry';
   if (s.ride) return 'You can build on the giant snail! 🐌 Pick a tower, then tap a saddle';
+  if (s.craters) return 'Hardly any gravity! 🌙 Ants leap from crater to crater. Build on a crater to plug it!';
+  if (s.level.waltz) return 'Three black holes pull each other together! 💫 The one that eats most pulls hardest. Tap a tummy for a burp!';
+  if (s.gulps) return 'The black hole slurps up ants! 😴 Tap its tummy to make it burp them out where the arrow points!';
   if (s.holes) return 'Ants jump through the swirls! 🌀 Tap the blue one with the arrows to move it. Make them walk past your towers!';
   if (s.rings) return 'Towers ride the rings! 🪐 They turn while the ants walk. Tap ↻ to turn a ring the other way!';
   if (s.globe === 'ball') return 'It\'s round! Drag to spin it. 🌕 Ants go whichever way is shorter, so make one way longer!';
@@ -269,6 +272,9 @@ const BLURBS = [
   'Around the outside, or through the hole?',
   'Your towers ride the rings, round and round!',
   'Into one swirl, out of another!',
+  'Giant leaps, from crater to crater.',
+  'It\'s sleepy, it\'s hungry, and it burps.',
+  'Three little black holes, dancing closer...',
 ];
 const RAID_TIPS = {
   'Your Turn, Ants!': 'Now you\'re the ants! 🐜 Tap an ant below to send it for the candy',
@@ -568,6 +574,9 @@ function handle(e) {
   }
   if (e.type === 'size' && !seen[`size${e.size}`]) { seen[`size${e.size}`] = true; status(e.size > 0 ? 'Whoa, that ant got BIG! Big ants are slow and tough' : 'That ant went tiny! Tiny ants are quick, but pop easily', 3000); }
   if (e.type === 'spawn' && e.kind === 'hopper' && round.heights && !seen.hopper) { seen.hopper = true; status('Hopper ants! They jump straight up the cake!', 3600); }
+  if (e.type === 'merge') { status(e.left > 1 ? 'Two black holes merged! Now it\'s hungrier!' : 'They\'re all one big black hole now!', 3200); return; }
+  if (e.type === 'whee' && !seen.whee) { seen.whee = true; status('Wheee! Some ants slingshot right around it!', 2600); }
+  if (e.type === 'gulp' && !seen.gulp) { seen.gulp = true; status('Slurp! Tap its tummy when the arrow points far from the candy', 3600); }
   if (e.type === 'holeHop' && !seen.hop) { seen.hop = true; status('The pink swirl hopped! Want to move your blue one too?', 3000); }
   if (e.type === 'puff' && !seen.puff) { seen.puff = true; status('Whoosh! A test-fire! It hurries all the ants along', 2800); }
   if (e.type === 'gravity' && !seen[`gravity${e.on}`]) { seen[`gravity${e.on}`] = true; status(e.on ? 'Gravity\'s back! Down they come' : 'No gravity! They float right over your towers. Keep hitting them!', 3000); }
@@ -630,7 +639,7 @@ function finish(e) {
     status('You did it!', 1800);
     return;
   }
-  $('endTitle').textContent = sum.won && round.level.finale ? 'Home again!' : sum.won && round.level.rocket ? '3, 2, 1...' : sum.won && round.level.lift ? 'You\'re in space!' : sum.won && round.globe === 'ball' ? 'Moon saved!' : sum.won && round.globe ? 'Donut saved!' : sum.won && round.rings ? 'Rings saved!' : sum.won && round.holes ? 'Swirls saved!' : sum.won ? (sum.stolen ? 'Saved!' : 'Every candy saved!') : 'They got the lot!';
+  $('endTitle').textContent = sum.won && round.level.finale ? 'Home again!' : sum.won && round.level.rocket ? '3, 2, 1...' : sum.won && round.level.lift ? 'You\'re in space!' : sum.won && round.globe === 'ball' ? 'Moon saved!' : sum.won && round.globe ? 'Donut saved!' : sum.won && round.rings ? 'Rings saved!' : sum.won && round.holes ? 'Swirls saved!' : sum.won && round.craters ? 'One giant leap!' : sum.won && round.level.waltz ? 'What a waltz!' : sum.won && round.gulps ? 'Burp! You did it!' : sum.won ? (sum.stolen ? 'Saved!' : 'Every candy saved!') : 'They got the lot!';
   $('endLine').textContent = sum.won
     ? round.level.finale ? `The world folded flat again, and you're home! You kept ${sum.kept} of ${R.CANDIES} candies, and finished the Underneath!`
     : round.level.rocket ? `You kept ${sum.kept} of ${R.CANDIES} candies! But the rocket had just enough fuel. It took off, and it took your picnic with it!`
@@ -693,6 +702,15 @@ function tap(e) {
   const [c, r] = scene.toCell(e.clientX, e.clientY);
   scene.hover = { c, r };
   if (R.isRaid(round)) { raidTap(c, r); return; }
+  for (const g of round.gulps ?? []) {
+    // (its tummy is taller than its tiles, and it may be hanging over a tower)
+    const p = scene.toScreen(g.x, g.y), f = (p.f ?? 1) * g.reach / R.GULP_REACH;
+    if (Math.hypot(e.clientX - p.x, e.clientY - p.y + 26 * f) > 50 * f) continue;
+    if (R.tickle(round, g)) { flush(); return; }
+    if (round.level.waltz) continue; // (nobody in there: build under it if you like)
+    status(round.phase === 'wave' ? 'Nobody in its tummy yet!' : 'Shhh, it\'s asleep! 😴', 1500);
+    return;
+  }
   if (round.holes) {
     const mine = round.holes[1].a.join() === `${c},${r}`;
     if (scene.moving) {
@@ -744,8 +762,12 @@ function tap(e) {
     status('No more towers on this level! Upgrade or sell one', 2200);
   } else if (!R.inZone(round, c, r)) {
     status('Build on the bright side only!', 1800);
+  } else if (R.isCrater(round, c, r) && !R.towerOn(round, c, r)) {
+    status('Leave the ants one way through!', 1800);
+  } else if (round.gulps?.[0].spots.some((p) => p[0] === c && p[1] === r)) {
+    status('That\'s where the burps land! Build beside it', 1800);
   } else if (R.isRock(round, c, r)) {
-    status(round.voids?.has(`${c},${r}`) ? 'That\'s empty space! Build on an island' : round.open ? 'Something odd is in the way! Build somewhere else' : 'A rock is in the way! Build somewhere else', 1800);
+    status(round.level.isles && round.voids.has(`${c},${r}`) ? 'That\'s empty space! Build on an island' : round.open ? 'Something odd is in the way! Build somewhere else' : 'A rock is in the way! Build somewhere else', 1800);
   } else if (round.sugar < R.TOWERS[kind].cost) {
     status('Not enough sugar yet. Pop some ants!', 1800);
   }

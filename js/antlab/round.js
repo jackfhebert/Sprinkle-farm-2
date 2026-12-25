@@ -1694,6 +1694,70 @@ export const LEVELS = Object.freeze([
       w(['queen', 1, 3], ['soldier', 12, 0.5], ['queen', 1, 3], ['worker', 34, 0.22]),
     ],
   },
+  // craters: with hardly any gravity, ants leap from one to the next (up to
+  // LEAP tiles). A tower on a crater plugs it.
+  {
+    name: 'Moon Hop', theme: 'night', open: true, look: 'hop', sugar: 120, tough: 1,
+    only: ['wafer', 'lollipop', 'fizzer', 'caramel', 'cannon', 'spinner', 'fan'],
+    path: [[0, 5], [15, 5]],
+    craters: [[2, 3], [2, 7], [4, 5], [4, 1], [5, 8], [7, 1], [7, 4], [8, 7], [10, 2], [10, 5], [11, 8], [12, 4], [13, 6]],
+    things: [[6, 6], [9, 0], [1, 0], [14, 9], [13, 1]],
+    waves: [
+      w(['worker', 8, 1.1]),
+      w(['worker', 14, 0.6]),
+      w(['runner', 14, 0.5]),
+      w(['soldier', 8, 0.9], ['worker', 12, 0.4]),
+      w(['tiny', 36, 0.2]),
+      w(['leaf', 14, 0.5], ['runner', 12, 0.4]),
+      w(['snail', 3, 3], ['worker', 20, 0.35]),
+      w(['jelly', 16, 0.5], ['tiny', 20, 0.18]),
+      w(['beetle', 10, 0.8], ['runner', 20, 0.3]),
+      w(['queen', 1, 3], ['soldier', 14, 0.5], ['queen', 1, 3], ['worker', 34, 0.25]),
+    ],
+  },
+  // gulp: the black hole in the middle swallows ants that come close, and
+  // burps them out at one of these spots (tap it to make it burp now).
+  {
+    name: 'Hungry Black Hole', theme: 'night', open: true, look: 'gulp', sugar: 120, tough: 1.2,
+    only: ['wafer', 'lollipop', 'fizzer', 'caramel', 'cannon', 'spinner', 'fan'],
+    path: [[0, 5], [15, 5]],
+    gulp: [[2, 4], [5, 8], [12, 7], [10, 1]],
+    things: [[4, 2], [11, 3], [5, 6], [9, 8], [13, 2]],
+    waves: [
+      w(['worker', 8, 1.1]),
+      w(['worker', 14, 0.6]),
+      w(['tiny', 28, 0.25]),
+      w(['soldier', 8, 0.9], ['runner', 10, 0.5]),
+      w(['runner', 24, 0.35]),
+      w(['leaf', 14, 0.5], ['hopper', 12, 0.5]),
+      w(['snail', 3, 3], ['tiny', 30, 0.16]),
+      w(['jelly', 16, 0.5], ['worker', 20, 0.3]),
+      w(['beetle', 10, 0.8], ['runner', 20, 0.3]),
+      w(['queen', 1, 3], ['soldier', 14, 0.5], ['queen', 1, 3], ['worker', 34, 0.22]),
+    ],
+  },
+  // waltz: small black holes (their middles, in tiles) that hang over the
+  // board, pull each other slowly together, and merge into one great big one.
+  {
+    name: 'Black Hole Waltz', theme: 'night', open: true, look: 'waltz', sugar: 130, tough: 1.2,
+    only: ['wafer', 'lollipop', 'fizzer', 'caramel', 'cannon', 'spinner', 'fan'],
+    path: [[0, 5], [15, 5]],
+    waltz: [[4, 3], [8, 7.5], [12, 3]],
+    gulp: [[1, 8], [6, 1], [14, 8], [10, 9], [1, 1]],
+    things: [[6, 5], [9, 1], [3, 7], [12, 6]],
+    waves: [
+      w(['worker', 8, 1.1]),
+      w(['worker', 14, 0.6]),
+      w(['tiny', 28, 0.25]),
+      w(['soldier', 8, 0.9], ['runner', 10, 0.5]),
+      w(['leaf', 12, 0.5], ['worker', 14, 0.4]),
+      w(['runner', 26, 0.35]),
+      w(['snail', 3, 3], ['tiny', 30, 0.16]),
+      w(['jelly', 16, 0.5], ['worker', 20, 0.3]),
+      w(['beetle', 10, 0.8], ['runner', 20, 0.3]),
+      w(['queen', 1, 3], ['soldier', 14, 0.5], ['queen', 1, 3], ['worker', 34, 0.22]),
+    ],
+  },
 ]);
 
 // ---- A new round -------------------------------------------------------------------------------
@@ -1873,6 +1937,15 @@ export function newRound(levelIndex = 0, opts = {}) {
     s.holes = base.holes.map(([a, b]) => ({ a: turned(a), b: turned(b) }));
     s.hops = base.hops.map(turned);
     s.holeV = 0; // (goes up whenever a swirl moves)
+  }
+  if (base.craters) s.craters = base.craters.map(turned);
+  if (base.gulp) {
+    const spots = base.gulp.map(turned);
+    if (base.waltz) s.gulps = base.waltz.map((p, id) => { const [c, r] = turned(p); return newHole(id, (c + 0.5) * TILE, (r + 0.5) * TILE, spots, WALTZ[1]); });
+    else {
+      s.voids = new Set([[-1, -1], [0, -1], [-1, 0], [0, 0]].map(([c, r]) => `${cols / 2 + c},${rows / 2 + r}`));
+      s.gulps = [newHole(0, s.W / 2, s.H / 2, spots, GULP_REACH)];
+    }
   }
   if (base.open) openUp(s, true);
   // Upgrade Only (and every Ant Raid): the towers are there already.
@@ -2135,6 +2208,7 @@ const NEAR = [[1, 0], [0, 1], [-1, 0], [0, -1], [1, 1], [-1, 1], [-1, -1], [1, -
  * squeezes between two things that touch at the corners.
  */
 function distances(s, goals, mode, extra = null) {
+  if (s.craters) return leaps(s, goals, extra);
   const { cols, rows } = s;
   const tower = new Uint8Array(cols * rows), rock = new Uint8Array(cols * rows);
   for (const t of s.towers) if (t.c < RIDE) tower[t.r * cols + t.c] = 1;
@@ -2196,11 +2270,16 @@ function flow(s) {
     if (groups.every((g) => g[3] != null)) s.trails = s.trails.filter((q) => groups.some((g) => home[g[3]] === q.cells[0]));
   }
   s.path.cells = s.trails.flatMap((t) => t.cells);
+  if (s.craters) s.path.cells = s.trails.flatMap((t) => t.cells.flatMap((p, i) => { // (and the tiles they sail over)
+    const q = t.cells[i + 1] ?? p, n = Math.max(1, Math.round(Math.hypot(q[0] - p[0], q[1] - p[1])));
+    return Array.from({ length: n }, (_, k) => [Math.round(p[0] + (q[0] - p[0]) * k / n), Math.round(p[1] + (q[1] - p[1]) * k / n)]);
+  }));
   return s.flow;
 }
 
 /** The next tile from (c, r) down one of those maps (n: which way to lean when two are as good). */
 function downhill(s, map, mode, c, r, n = 0) {
+  if (s.craters) return nextLeap(s, map, c, r, n);
   const { cols } = s;
   const shut = (x, y) => isRock(s, x, y) || (mode !== 'hop' && Boolean(towerOn(s, x, y)));
   const stuck = shut(c, r); // (a tower was put down right on top of it: any way out will do)
@@ -2252,6 +2331,7 @@ const footwork = (s, a) => (ANTS[a.kind].hop || floating(s) ? 'hop' : a.size < 0
 
 /** Walk an ant len px across open ground. True when it gets where it was going. */
 function roam(s, a, len) {
+  if (s.craters) return leap(s, a, len);
   const f = flow(s)[a.dir > 0 ? 'out' : 'home'];
   const hops = ANTS[a.kind].hop || floating(s);
   for (let k = 0; k < 12 && len > 0; k++) {
@@ -2308,6 +2388,12 @@ const heavy = (a) => grand(a) || Boolean(ANTS[a.kind].snail || ANTS[a.kind].armo
 /** Push an ant back the way it came (rain, or a fan), never through a tower or a rock. */
 function shove(s, a, len) {
   if (!roams(s, a)) { a.d = Math.max(0, Math.min(routeLength(s, a), a.d - a.dir * len)); return; }
+  if (s.craters) { // (only in mid-leap: it's blown right back to where it jumped from, but not every time)
+    if (!aloft(a) || a.gusted || heavy(a)) return;
+    a.leap = { from: a.leap.to, to: a.leap.from }; a.k = 1 - a.k; a.gusted = 3;
+    return;
+  }
+  if (a.fling || a.sling) return;
   if (s.level.fall) { a.y = Math.max(s.hill.y, Math.min(s.basket.y, a.y - a.dir * len * (s.H / (ROWS * TILE)))); return; }
   for (; len > 0; len -= 6) {
     const k = Math.min(6, len);
@@ -2383,6 +2469,200 @@ export const towerOn = (s, c, r) => s.towers.find((t) => t.c === c && t.r === r)
 
 export const isRock = (s, c, r) => Boolean(s.rocks?.has(`${c},${r}`) || s.voids?.has(`${c},${r}`));
 
+// ---- Moon Hop ----------------------------------------------------------------------------------------
+
+export const LEAP = 3.5;          // how far a leap can go, in tiles
+const CROUCH = 24;                // the breather between leaps, in px of walking
+export const isCrater = (s, c, r) => Boolean(s.craters?.some((p) => p[0] === c && p[1] === r));
+/** Is this ant up in the air, in the middle of a leap (or a burp)? */
+export const aloft = (a) => Boolean(a.fling) || (a.leap && a.k > 0.08 && a.k < 0.92) || false;
+/** How far every crater is from a goal, leap by leap. A plugged one can be left, but not landed on. */
+function leaps(s, goals, extra) {
+  const nodes = [...s.craters, ...[...s.hills, ...s.baskets].map((p) => cellAt(p.x, p.y))];
+  const dist = new Float64Array(s.cols * s.rows).fill(Infinity), at = ([c, r]) => r * s.cols + c;
+  const plugged = (p) => Boolean(towerOn(s, ...p)) || (extra && extra[0] === p[0] && extra[1] === p[1]);
+  const queue = goals.map((p) => { dist[at(p)] = 0; return p; });
+  while (queue.length) {
+    const p = queue.shift();
+    for (const q of nodes) {
+      const far = Math.hypot(q[0] - p[0], q[1] - p[1]);
+      if (!far || far > LEAP || dist[at(p)] + far >= dist[at(q)] - 1e-9) continue;
+      dist[at(q)] = dist[at(p)] + far;
+      if (!plugged(q)) queue.push(q);
+    }
+  }
+  return dist;
+}
+/** The next crater on the way (n: which one when two are as good). */
+function nextLeap(s, map, c, r, n = 0) {
+  const nodes = [...s.craters, ...[...s.hills, ...s.baskets].map((p) => cellAt(p.x, p.y))];
+  let best = null, score = Infinity;
+  for (let k = 0; k < nodes.length; k++) {
+    const q = nodes[(k + n) % nodes.length], far = Math.hypot(q[0] - c, q[1] - r);
+    if (!far || far > LEAP || towerOn(s, ...q)) continue;
+    if (map[q[1] * s.cols + q[0]] + far < score - 1e-6) { score = map[q[1] * s.cols + q[0]] + far; best = q; }
+  }
+  return best;
+}
+/** Would plugging this crater leave any ant with nowhere to go? */
+function cutsOff(s, c, r) {
+  const d = leaps(s, s.baskets.map((p) => cellAt(p.x, p.y)), [c, r]);
+  return ![...s.craters, ...s.hills.map((p) => cellAt(p.x, p.y))].every(([x, y]) => Number.isFinite(d[y * s.cols + x]));
+}
+/** One ant's go at leaping, len px. True when it gets where it was going. */
+function leap(s, a, len) {
+  for (let n = 0; n < 6 && len > 0; n++) {
+    if (!a.leap) {
+      a.wait = (a.wait ?? CROUCH * (0.4 + a.wob)) - len;
+      if (a.wait > 0) return false;
+      len = -a.wait; a.wait = CROUCH;
+      const [c, r] = cellOf(s, a), next = nextLeap(s, flow(s)[a.dir > 0 ? 'out' : 'home'].walk, c, r, a.id);
+      if (!next) return false;
+      const goal = [...s.hills, ...s.baskets].some((p) => cellAt(p.x, p.y).join() === next.join());
+      const side = goal ? 0 : ((a.id * 0.618) % 1 - 0.5) * 24, side2 = goal ? 0 : ((a.id * 0.383) % 1 - 0.5) * 24;
+      a.leap = { from: { x: a.x, y: a.y }, to: { x: (next[0] + 0.5) * TILE + side, y: (next[1] + 0.5) * TILE + side2 } };
+      a.k = 0;
+    }
+    const { from, to } = a.leap, far = Math.max(1, Math.hypot(to.x - from.x, to.y - from.y));
+    a.hx = (to.x - from.x) / far; a.hy = (to.y - from.y) / far;
+    const go = Math.min((1 - a.k) * far, len * 1.5);
+    a.k += go / far; len -= go / 1.5;
+    a.x = from.x + (to.x - from.x) * a.k; a.y = from.y + (to.y - from.y) * a.k;
+    if (a.k < 0.999) return false;
+    a.x = to.x; a.y = to.y; a.leap = null; a.k = 0;
+    if (a.gusted) a.gusted -= 1;
+    const [c, r] = cellOf(s, a);
+    if (flow(s)[a.dir > 0 ? 'out' : 'home'].walk[r * s.cols + c] === 0) return true;
+  }
+  return false;
+}
+
+// ---- The Hungry Black Hole ---------------------------------------------------------------------------
+
+export const GULP_REACH = 2.7 * TILE; // closer than this, and in they go
+const WALTZ = [0, 1.7 * TILE, 2.2 * TILE, 2.9 * TILE]; // (for small ones: how far, by how many have merged)
+const GULP_FULL = 9, GULP_TURN = 2.2, FLING_SECS = 0.9; // it burps by itself after this long; the arrow moves on this often
+const newHole = (id, x, y, spots, reach) => ({ id, x, y, spots, reach, n: 1, mass: 1, t: id * 0.7, i: id % spots.length, full: 0, burps: 0 });
+/** How many are in this one's tummy (or in all of them). */
+export const inTummy = (s, g = null) => s.ants.filter((a) => a.tummy && (!g || a.tummy === g)).length;
+/** Tap it: out they come, wherever the arrow points. */
+export function tickle(s, g = s.gulps?.[0]) {
+  if (!g || s.phase !== 'wave' || !inTummy(s, g)) return false;
+  const to = g.spots[g.i], out = s.ants.filter((a) => a.tummy === g);
+  out.forEach((a, i) => {
+    a.tummy = null; a.sink = 1;
+    const x = (to[0] + 0.5) * TILE + (hash01(a.id) - 0.5) * 36, y = (to[1] + 0.5) * TILE + (hash01(a.id * 7) - 0.5) * 36;
+    a.k = 0; a.fling = { x, y, fx: g.x, fy: g.y, t: -Math.min(0.8, i * 0.05) };
+  });
+  g.full = 0; g.burps += 1;
+  s.events.push({ type: 'burp', x: g.x, y: g.y, n: out.length, id: g.id });
+  return true;
+}
+const hash01 = (n) => (n * 0.618034) % 1;
+function blackHoles(s, h) {
+  for (const g of s.gulps) {
+    g.t += h;
+    if (g.t >= GULP_TURN) { g.t = 0; g.i = (g.i + 1) % g.spots.length; }
+    if (inTummy(s, g)) { g.full += h; if (g.full >= GULP_FULL) tickle(s, g); }
+  }
+  if (s.level.waltz) waltz(s, h);
+}
+/** They pull each other in, going gently round. The fullest pulls hardest, so where they meet is up to what they eat. */
+const PULL = 1.6, MERGE_AT = 0.75 * TILE;
+function waltz(s, h) {
+  const hurry = s.wave >= s.level.waves.length - 2 ? 5 : 1 + s.wave * 0.12; // (all one by the last wave)
+  const go = s.gulps.map((g) => {
+    let x = 0, y = 0;
+    for (const o of s.gulps) {
+      if (o === g) continue;
+      const dx = o.x - g.x, dy = o.y - g.y, far = Math.hypot(dx, dy) || 1;
+      const v = PULL * hurry * (2 * o.mass / (g.mass + o.mass)) * (0.6 + 90 / far);
+      x += v * (dx - dy * 0.6) / far; y += v * (dy + dx * 0.6) / far;
+    }
+    return [x, y];
+  });
+  s.gulps.forEach((g, i) => {
+    const edge = g.reach * 0.9, near = (v, lo, hi) => (v < lo ? Math.min(lo, v + 12 * h) : v > hi ? Math.max(hi, v - 12 * h) : v);
+    g.x = near(g.x + go[i][0] * h, edge, s.W - edge); g.y = near(g.y + go[i][1] * h, edge, s.H - edge);
+  });
+  for (const g of s.gulps) for (const o of s.gulps) {
+    if (o === g || o.mass > g.mass || (o.mass === g.mass && o.id < g.id) || Math.hypot(o.x - g.x, o.y - g.y) > MERGE_AT) continue;
+    const all = g.mass + o.mass;
+    g.x += (o.x - g.x) * o.mass / all; g.y += (o.y - g.y) * o.mass / all;
+    g.mass = all; g.n += o.n; g.reach = WALTZ[Math.min(g.n, 3)]; g.full = Math.min(g.full, o.full);
+    for (const a of s.ants) { if (a.tummy === o) a.tummy = g; if (a.sling?.g === o) a.sling.g = g; }
+    s.gulps = s.gulps.filter((q) => q !== o);
+    s.events.push({ type: 'merge', x: g.x, y: g.y, left: s.gulps.length, id: g.id });
+    return;
+  }
+}
+// Each hole swallows an ant once on the way out and once on the way home: after that it's had enough of that one.
+const hadEnough = (a, g) => a.ateDir === a.dir && a.ate.includes(g.id);
+function enough(a, g) { if (a.ateDir !== a.dir) { a.ateDir = a.dir; a.ate = []; } a.ate.push(g.id); }
+// Now and then one is going too fast to fall in: right round the hole, and hurled on its way.
+const SLING_EVERY = 4, SLING_SECS = 1.5, SLING_OUT = 2 * TILE, SLING_NEAR = 1.6 * TILE;
+export const slings = (a) => a.id % SLING_EVERY === 1;
+/** Where a slingshot lands: a free tile a good way off, further along the way it was going. */
+function slingSpot(s, a, g) {
+  const f = flow(s)[a.dir > 0 ? 'out' : 'home'], spots = [];
+  for (let c = 0; c < s.cols; c++) for (let r = 0; r < s.rows; r++) {
+    const far = Math.hypot((c + 0.5) * TILE - g.x, (r + 0.5) * TILE - g.y) / TILE, left = f.walk[r * s.cols + c];
+    if (far > 3.1 && far < 4.4 && left > 0 && Number.isFinite(left) && !isRock(s, c, r) && !towerOn(s, c, r)) spots.push([left, c, r]);
+  }
+  if (!spots.length) return null;
+  spots.sort((p, q) => p[0] - q[0]);
+  const [, c, r] = spots[(a.id >> 2) % Math.min(4, spots.length)];
+  return { x: (c + 0.5) * TILE, y: (r + 0.5) * TILE };
+}
+function startSling(s, a, g, r0, w0) {
+  const to = slingSpot(s, a, g), end = SLING_OUT * g.reach / GULP_REACH;
+  if (!to) return false;
+  // It lets go where the way out points straight at the landing spot, after one whole turn at least.
+  const out = Math.atan2(to.y - g.y, to.x - g.x) - Math.acos(end / Math.hypot(to.x - g.x, to.y - g.y));
+  const more = (((out - w0) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+  a.sling = { g, t: 0, w0, r0, turn: Math.PI * 2 + more, to };
+  enough(a, g); a.to = null; a.sink = 1;
+  s.events.push({ type: 'sling', x: a.x, y: a.y });
+  return true;
+}
+function swing(s, a, h) {
+  const o = a.sling, g = o.g, close = SLING_NEAR * g.reach / GULP_REACH, end = SLING_OUT * g.reach / GULP_REACH;
+  o.t += h;
+  const k = Math.min(1, o.t / SLING_SECS), w = o.w0 + o.turn * k * (0.5 + 0.5 * k); // (faster and faster)
+  const r = k < 0.5 ? o.r0 + (close - o.r0) * Math.sin(k * Math.PI) : close + (end - close) * (k * 2 - 1);
+  a.x = g.x + Math.cos(w) * r; a.y = g.y + Math.sin(w) * r;
+  a.hx = -Math.sin(w); a.hy = Math.cos(w); o.w = w; o.r = r;
+  if (k < 1) return;
+  a.sling = null;
+  a.k = 0; a.fling = { ...o.to, fx: a.x, fy: a.y, t: 0, whee: true };
+  s.events.push({ type: 'whee', x: a.x, y: a.y });
+}
+
+/** Going in, being inside, or flying out: true if it isn't walking. */
+function gulped(s, a, h) {
+  if (a.tummy) { a.x = a.tummy.x; a.y = a.tummy.y; return true; }
+  if (a.sling) { swing(s, a, h); return true; }
+  if (a.fling) {
+    const f = a.fling, x0 = f.fx, y0 = f.fy;
+    f.t += h;
+    const k = Math.max(0, Math.min(1, f.t / FLING_SECS));
+    a.x = x0 + (f.x - x0) * k; a.y = y0 + (f.y - y0) * k; a.k = k;
+    if (k >= 1) { a.fling = null; a.to = null; }
+    return true;
+  }
+  let g = null, far = Infinity;
+  for (const q of s.gulps) { const d = Math.hypot(a.x - q.x, a.y - q.y); if (d < q.reach && d < far && !hadEnough(a, q)) { g = q; far = d; } }
+  a.sink = 1; // (how small it looks, going in)
+  if (!g) return false;
+  const dx = a.x - g.x, dy = a.y - g.y;
+  stopChew(s, a);
+  if (slings(a) && startSling(s, a, g, far, Math.atan2(dy, dx))) return true;
+  const r = Math.max(0, far - 62 * h), w = Math.atan2(dy, dx) + h * (1 + 110 / (far + 25));
+  a.x = g.x + Math.cos(w) * r; a.y = g.y + Math.sin(w) * r; a.to = null; a.sink = r / g.reach;
+  if (r < 14) { a.tummy = g; enough(a, g); g.mass += 0.04; a.x = g.x; a.y = g.y; s.events.push({ type: 'gulp', x: g.x, y: g.y, id: g.id }); }
+  return true;
+}
+
 // ---- Wormholes ---------------------------------------------------------------------------------------
 
 const same = (p, c, r) => p[0] === c && p[1] === r;
@@ -2422,7 +2702,8 @@ export function canBuildHere(s, c, r, kind) {
   if (s.laneKeys?.has(`${c},${r}`) || s.stairs?.has(`${c},${r}`)) return false;
   if (kind === 'jawbreaker') return onPathSpot(s, c, r) && !s.level.noBuild && !towerOn(s, c, r);
   if (s.path.keys.has(`${c},${r}`)) return false;
-  if (isRock(s, c, r) || swirly(s, c, r)) return false;
+  if (isRock(s, c, r) || swirly(s, c, r) || s.gulps?.[0].spots.some((p) => p[0] === c && p[1] === r)) return false;
+  if (isCrater(s, c, r) && !towerOn(s, c, r) && cutsOff(s, c, r)) return false;
   if (s.level.noBuild || !inZone(s, c, r)) return false;
   return !towerOn(s, c, r);
 }
@@ -2557,6 +2838,7 @@ function tick(s, h) {
   if (s.level.melt) melt(s, h);
   if (s.ride) snailTown(s, h);
   if (s.rings) turnRings(s, h);
+  if (s.gulps) blackHoles(s, h);
   moveAnts(s, h);
   for (const t of [...s.towers]) fireTower(s, t, h);
   if (s.phase !== 'wave' && s.phase !== 'raid') return;
@@ -2594,13 +2876,14 @@ function moveAnts(s, h) {
     a.age = (a.age ?? 0) + h;
     const under = isUnder(s, a);
     let slow = 1;
-    for (const t of under || ANTS[a.kind].fly || ANTS[a.kind].hop || floating(s) ? [] : s.towers) {
+    for (const t of under || ANTS[a.kind].fly || ANTS[a.kind].hop || floating(s) || aloft(a) ? [] : s.towers) {
       if (t.kind !== 'caramel') continue;
       const st = towerStats('caramel', t.level);
       if (gap(s, t, p) <= spread(s, t)) slow = Math.min(slow, st.slow);
     }
     // The Queen is too grand to get very stuck.
     a.slow = grand(a) ? Math.max(slow, 0.75) : slow;
+    if (s.gulps && roams(s, a) && gulped(s, a, h)) continue;
     if ((a.bites || a.chew) && chew(s, a, p, under, h)) continue;
     // An unfinished ant stops now and then to draw in a bit more of itself.
     if (unstoppable(a) && kingTrip(s, a, h, L)) continue;
@@ -2714,7 +2997,7 @@ function rain(s) {
 function progress(s, a) {
   if (!roams(s, a)) return a.dir > 0 ? a.d : 2 * routeLength(s, a) - a.d;
   if (s.level.fall) return a.dir > 0 ? a.y : 2 * s.H - a.y;
-  const f = flow(s)[a.dir > 0 ? 'out' : 'home'], [c, r] = cellOf(s, a);
+  const f = flow(s)[a.dir > 0 ? 'out' : 'home'], [c, r] = a.leap ? cellAt(a.leap.to.x, a.leap.to.y) : cellOf(s, a);
   const left = Math.min(400, f.chew[r * s.cols + c]) * TILE;
   return (a.dir > 0 ? 1 : 2) * routeLength(s, a) - left;
 }
@@ -2780,7 +3063,8 @@ function fireTower(s, t, h) {
   const size = sizeAt(s, t.c, t.r);
   if (size > 0) st.dmg *= BIG_DMG; else if (size < 0) st.every *= SMALL_EVERY;
   const deep = t.kind === 'licorice';
-  const near = inRange(s, t, st.range, deep);
+  let near = inRange(s, t, st.range, deep);
+  if (t.kind === 'spinner' || t.kind === 'fizzer') near = near.filter((a) => !aloft(a)); // (they only reach along the ground)
   if (!near.length) return;
   t.cool = st.every;
   if (t.kind === 'spinner') {
@@ -2853,7 +3137,7 @@ function moveShots(s, h) {
       sh.y = sh.fy + (sh.ty - sh.fy) * k - Math.sin(k * Math.PI) * 40;
       if (k >= 1) {
         s.shots = s.shots.filter((o) => o !== sh);
-        const hit = s.ants.filter((a) => { if (isUnder(s, a)) return false; const p = antAt(s, a); return gap(s, p, { x: sh.tx, y: sh.ty }) <= sh.splash; });
+        const hit = s.ants.filter((a) => { if (isUnder(s, a) || aloft(a)) return false; const p = antAt(s, a); return gap(s, p, { x: sh.tx, y: sh.ty }) <= sh.splash; });
         for (const a of hit) hurt(s, a, sh.dmg);
         s.events.push({ type: 'fizz', x: sh.tx, y: sh.ty, r: sh.splash, n: hit.length });
       }
@@ -2991,6 +3275,7 @@ const clever = (s) => Boolean(s.level.smart || s.level.dig);
 
 /** Is this ant in a tunnel (can't be hit)? */
 export function isUnder(s, a) {
+  if (a.tummy) return true;
   if (ANTS[a.kind]?.burrow && burrowed(s, a)) return true;
   if (s.digs?.length && s.digs.some((t) => t.route === (a.route ?? 0) && a.d > t.a && a.d < t.b)) return true;
   const u = s.path.routes[a.route ?? 0]?.under;

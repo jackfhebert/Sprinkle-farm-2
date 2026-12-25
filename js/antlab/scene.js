@@ -503,13 +503,14 @@ export function createScene() {
     spin: 0,         // and how fast it's still turning
     intro: 0,        // 1..0: the first turn, showing you all of it
     world: null,
+    gulping: {},     // black holes with their mouths open (id: how far; fades away)
     moving: false,   // Wormholes: picking a new place for your swirl
     fire: 0,         // The Sugar Rocket: its engine is on (fades away)
     launch: 0,       // seconds since it took off (0: it hasn't)
     alt: 0,          // Lift-Off: how high it is, 0..1
     rise: 1,         // the Pop-Up Cake: how far its layers have popped up
     get tipping() { return this.tip < 1; },
-    reset() { this.tip = 1; this.folding = false; this.moving = false; this.world = null; this.rise = 0; this.fire = 0; this.launch = 0; this.alt = 0;  fx.length = 0; shake = 0; this.hover = null; this.selected = null; },
+    reset() { this.tip = 1; this.folding = false; this.moving = false; this.gulping = {}; this.world = null; this.rise = 0; this.fire = 0; this.launch = 0; this.alt = 0;  fx.length = 0; shake = 0; this.hover = null; this.selected = null; },
     onEvent(e, s) {
       switch (e.type) {
         case 'build': confetti(e.x, e.y, 10, [CANDY.cookie, CANDY.cream, ...SPRINKLES.slice(0, 3)]); break;
@@ -583,6 +584,10 @@ export function createScene() {
         case 'melted': confetti(e.x, e.y, 12, [CANDY.strawberry, CANDY.bubblegum, CANDY.sky], 80); text(e.x, e.y - 34, e.gone ? 'Washed away!' : 'Melting!', CANDY.bubblegum, 17); break;
         case 'hide': text(e.x, e.y - 26, 'Pop!', CANDY.cream, 13); break;
         case 'size': fx.push({ kind: 'ring', x: e.x, y: e.y, life: 0, max: 0.35, color: e.size > 0 ? CANDY.bubblegum : CANDY.sky, r: e.size > 0 ? 26 : 12 }); break;
+        case 'whee': text(e.x, e.y - 36, 'Wheee!', CANDY.lemon, 22); confetti(e.x, e.y, 8, [CANDY.lemon, CANDY.bubblegum, CANDY.sky]); break;
+        case 'gulp': this.gulping[e.id] = 1; break;
+        case 'merge': this.gulping[e.id] = 1.4; shake = 0.5; text(e.x, e.y - 80, e.left > 1 ? 'Two in one!' : 'ONE BIG ONE!', CANDY.bubblegum, 32); confetti(e.x, e.y - 20, 40, [CANDY.grape, CANDY.bubblegum, CANDY.sky, CANDY.lemon]); break;
+        case 'burp': this.gulping[e.id] = 1.4; shake = 0.2; text(e.x, e.y - 70, 'BUUURP!', CANDY.lime, 30); confetti(e.x, e.y - 20, 18, [CANDY.lime, CANDY.mint, '#ffffff']); break;
         case 'warp': confetti(e.x, e.y, 3, [CANDY.strawberry, CANDY.sky, '#ffffff']); confetti(e.tx, e.ty, 4, [CANDY.strawberry, CANDY.sky, '#ffffff']); break;
         case 'holeMoved': confetti(e.x, e.y, 16, [CANDY.blueberry, CANDY.sky, '#ffffff']); break;
         case 'holeHop': confetti(e.x, e.y, 16, [CANDY.strawberry, CANDY.bubblegum, '#ffffff']); text(e.x, e.y - 30, 'Hop!', CANDY.strawberry, 22); break;
@@ -596,6 +601,7 @@ export function createScene() {
       this.tip = this.folding ? Math.max(0, this.tip - dt / FOLD_SECS) : Math.min(1, this.tip + dt / TIP_SECS);
       this.rise = Math.min(1, this.rise + dt / 1.6);
       this.fire = Math.max(0, this.fire - dt / 1.2);
+      for (const k in this.gulping) this.gulping[k] = Math.max(0, this.gulping[k] - dt * 1.6);
       if (this.world) {
         if (this.intro > 0) { this.intro = Math.max(0, this.intro - dt / 2.6); this.yaw = this.home - TAU * this.intro ** 3; }
         this.yaw += this.spin * dt;

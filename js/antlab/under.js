@@ -33,12 +33,15 @@ const LOOKS = {
   size: { tiles: [mix(CANDY.lemon, '#ffffff', 0.45), mix(CANDY.cream, '#ffffff', 0.35)], sky: [mix(CANDY.tangerine, CANDY.blackberry, 0.72), mix(CANDY.strawberry, CANDY.blackberry, 0.45), mix(CANDY.tangerine, CANDY.strawberry, 0.35)] },
   cake: { tiles: [mix(CANDY.sky, '#ffffff', 0.55), '#ffffff'], sky: [CANDY.blackberry, mix(CANDY.blueberry, CANDY.grape, 0.4), mix(CANDY.bubblegum, CANDY.grape, 0.25)] },
   lift: { tiles: [mix(CANDY.blueberry, '#ffffff', 0.5), mix(CANDY.grape, '#ffffff', 0.68)], sky: [CANDY.blackberry, mix(CANDY.blueberry, CANDY.blackberry, 0.5), CANDY.blueberry] },
+  hop: { tiles: [mix(CANDY.grape, '#ffffff', 0.62), mix(CANDY.cream, CANDY.grape, 0.16)], sky: [CANDY.blackberry, CANDY.blackberry, CANDY.blackberry] },
+  waltz: { tiles: [mix(CANDY.bubblegum, '#ffffff', 0.55), mix(CANDY.sky, '#ffffff', 0.6)], sky: [CANDY.blackberry, CANDY.blackberry, CANDY.blackberry] },
+  gulp: { tiles: [mix(CANDY.lemon, '#ffffff', 0.35), mix(CANDY.tangerine, '#ffffff', 0.6)], sky: [CANDY.blackberry, CANDY.blackberry, CANDY.blackberry] },
   worm: { tiles: [mix(CANDY.mint, '#ffffff', 0.35), mix(CANDY.sky, '#ffffff', 0.6)], sky: [CANDY.blackberry, CANDY.blackberry, CANDY.blackberry] },
   fall: { tiles: [CANDY.grape, CANDY.cream], sky: [CANDY.blackberry, mix(CANDY.blackberry, CANDY.licorice, 0.5), CANDY.blackberry] },
 };
 const lookOf = (s) => LOOKS[s.level.look] ?? LOOKS.under;
 const RIDE_H = 78;   // how high the giant snail's saddles are
-const SETS = { snail: ['house', 'mushroom', 'house', 'cane'], size: ['bigcup', 'smallcup', 'mushroom', 'smallcup', 'bigcup', 'books'], cake: ['candle'], worm: ['crystal', 'mushroom', 'clock', 'cane'], moon: ['crystal', 'mushroom', 'crystal', 'cane'], donut: ['crystal', 'candle', 'cane'] };
+const SETS = { snail: ['house', 'mushroom', 'house', 'cane'], size: ['bigcup', 'smallcup', 'mushroom', 'smallcup', 'bigcup', 'books'], cake: ['candle'], worm: ['crystal', 'mushroom', 'clock', 'cane'], hop: ['crystal', 'cane', 'mushroom'], waltz: ['crystal', 'cane', 'cup', 'candle'], gulp: ['candle', 'crystal', 'mushroom', 'cup'], moon: ['crystal', 'mushroom', 'crystal', 'cane'], donut: ['crystal', 'candle', 'cane'] };
 
 /** How high a tower's cake stand is. */
 export const standOf = (t) => (t.kind === 'wafer' ? 0 : 12 + (t.level - 1) * 10);
@@ -100,12 +103,14 @@ export function drawUnder(ctx, s, W, H, t, pad, scene, recoil, fx, T, jolt) {
   const amount = smooth((T - 0.08) / 0.6), dusk = smooth((T - 0.1) / 0.6);
   const tilt = s.heights ? hilly(s, makeTilt(s, W, H, pad, amount), layerHigh(s) * spring(scene.rise)) : makeTilt(s, W, H, pad, amount);
   scene.tiltView = tilt;
-  if (s.level.fall) shaft(ctx, W, H, t, tilt, s); else if (s.voids) space(ctx, W, H, t, { yaw: t * 0.02 }); else if (s.level.lift) flying(ctx, s, W, H, t, tilt, scene); else sky(ctx, W, H, t, dusk, lookOf(s));
+  if (s.level.fall) shaft(ctx, W, H, t, tilt, s); else if (s.voids || s.craters || s.gulps) space(ctx, W, H, t, { yaw: t * 0.02 }); else if (s.level.lift) flying(ctx, s, W, H, t, tilt, scene); else sky(ctx, W, H, t, dusk, lookOf(s));
   ctx.save();
   const rumble = T < 1 ? Math.sin(clamp(T / 0.8) * Math.PI) * 5 : 0;
   ctx.translate((Math.random() - 0.5) * (jolt + rumble), (Math.random() - 0.5) * (jolt + rumble));
   if (s.level.fall) for (const f of [...s.floats].sort((a, b) => a.r + a.h - b.r - b.h)) furniture(ctx, tilt, f, t);
-  else if (s.voids) isles(ctx, s, tilt); else board(ctx, s, tilt.flat ?? tilt, t, T, dusk);
+  else if (s.level.isles) isles(ctx, s, tilt); else board(ctx, s, tilt.flat ?? tilt, t, T, dusk);
+  if (s.craters) pits(ctx, s, tilt);
+  if (s.gulps) { for (const g of s.gulps) slurp(ctx, s, tilt, t, g); taffy(ctx, s, tilt, t); }
   if (s.holes) swirls(ctx, s, tilt, t, scene);
   if (s.heights) cake(ctx, s, tilt, dusk);
   if (s.grow) patches(ctx, s, tilt, t, dusk);
@@ -224,17 +229,26 @@ export function drawUnder(ctx, s, W, H, t, pad, scene, recoil, fx, T, jolt) {
       }
     }) });
   }
+  for (const g of s.gulps ?? []) things.push({ y: g.y + 8, draw: () => at(g.x, g.y, () => { const z = g.reach / R.GULP_REACH; ctx.scale(z, z); sleepyHole(ctx, s, t, scene, g); }) });
+  for (const a of s.ants) if (a.sling?.r) for (let i = 1; i < 16; i++) { // a sugary comet tail
+    const w = a.sling.w - i * 0.1, x = a.sling.g.x + Math.cos(w) * a.sling.r, y = a.sling.g.y + Math.sin(w) * a.sling.r;
+    things.push({ y: y - 1, draw: () => at(x, y, () => { ctx.fillStyle = rgba([CANDY.lemon, CANDY.bubblegum, CANDY.sky][i % 3], 0.95 - i * 0.05); ctx.beginPath(); ctx.arc(0, -14, 12 - i * 0.6, 0, TAU); ctx.fill(); }) });
+  }
   scene.drift = clamp((scene.drift ?? 0) + (R.floating(s) ? 0.05 : -0.08));
-  const ants = s.ants.map((a) => {
+  const ants = s.ants.filter((a) => !a.tummy).map((a) => {
     const p = R.antAt(s, a), r = R.ANTS[a.kind].r * SIZES[a.size ?? 0];
     const hx = p.dx * a.dir, hy = p.dy * a.dir;
     // A hopper going over a tower goes up and over.
     let up = 0;
-    if (R.ANTS[a.kind].hop) for (const tw of s.towers) up = Math.max(up, 1 - Math.hypot(tw.x - p.x, tw.y - p.y) / (S * 0.95));
+    if (R.ANTS[a.kind].hop && !s.craters) for (const tw of s.towers) up = Math.max(up, 1 - Math.hypot(tw.x - p.x, tw.y - p.y) / (S * 0.95));
     let lift = up > 0 ? Math.sin(Math.min(1, up * 1.4) * Math.PI / 2) * 62 : 0;
     if (scene.drift > 0) lift = Math.max(lift, scene.drift * (54 + Math.sin(t * 2 + a.id) * 8)); // (no gravity: up they go, over everything)
+    if (a.leap) lift = Math.sin(a.k * Math.PI) * 74;
+    if (a.fling) lift = Math.sin(a.k * Math.PI) * (a.fling.whee ? 70 : 120) + (a.fling.whee ? 0 : (1 - a.k) * 30);
+    const near = a.sink ?? 1; // (smaller and smaller, going in)
     return { a, p, r, lift, draw: () => at(p.x, p.y, () => {
-      if (R.ANTS[a.kind].snail) { snail(ctx, r / 19, hx < 0 ? -1 : 1, t + a.wob * 3, { hide: a.hide > 0, carry: a.carry, id: a.id }); if (a.hp < a.max) hpBar(ctx, 0, -52, 40, a.hp / a.max); return; }
+      if (near < 1) ctx.scale(0.3 + 0.7 * near, 0.3 + 0.7 * near);
+      if (R.ANTS[a.kind].snail) { if (lift) { shadow(ctx, 6, 4, r, r * 0.35, 0.2); ctx.translate(0, -lift); } snail(ctx, r / 19, hx < 0 ? -1 : 1, t + a.wob * 3, { hide: a.hide > 0, carry: a.carry, id: a.id }); if (a.hp < a.max) hpBar(ctx, 0, -52, 40, a.hp / a.max); return; }
       const air = Boolean(s.level.fall);
       standingAnt(ctx, r, a.kind, t + a.wob * 3, { hx: air ? hx * 0.6 : hx, hy: air ? 0 : hy, lift, air: air ? a.dir : 0, carry: a.carry, id: a.id, hit: a.hit > 0, chew: Boolean(a.chew), shield: a.shield, doodling: a.doodling });
       if (a.slow < 1) { ctx.fillStyle = rgba(CANDY.caramel, 0.7); ctx.beginPath(); ctx.ellipse(0, 0, r, r * 0.4, 0, 0, TAU); ctx.fill(); }
@@ -593,6 +607,69 @@ export function shots(ctx, s, tilt) {
     }
     ctx.restore();
   }
+}
+
+/** Moon Hop: the craters they leap between. */
+function pits(ctx, s, tilt) {
+  const S = R.TILE;
+  for (const [c, r] of s.craters) {
+    const p = tilt.project((c + 0.5) * S, (r + 0.5) * S), o = (w, dy, col) => { ctx.fillStyle = col; ctx.beginPath(); ctx.ellipse(p.x, p.y + dy * p.f, w * p.f, w * p.f * tilt.cos, 0, 0, TAU); ctx.fill(); };
+    o(29, 1, mix(CANDY.grape, '#ffffff', 0.75)); o(26, 0, mix(CANDY.grape, CANDY.blackberry, 0.2)); o(21, 3, mix(CANDY.grape, '#ffffff', 0.2));
+    ctx.strokeStyle = shade(CANDY.grape, 0.35); ctx.lineWidth = 1.6; ctx.beginPath(); ctx.ellipse(p.x, p.y, 29 * p.f, 29 * p.f * tilt.cos, 0, 0, TAU); ctx.stroke();
+  }
+}
+/** The black hole's swirl on the ground, its landing spots, and the arrow to the next one. */
+function slurp(ctx, s, tilt, t, g) {
+  const S = R.TILE, z = g.reach / R.GULP_REACH;
+  for (let i = 5; i > 0; i--) { ground(ctx, tilt, g.x, g.y, g.reach * (i / 5)); ctx.fillStyle = rgba(mix(CANDY.grape, CANDY.blackberry, 1 - i / 6), 0.3); ctx.fill(); }
+  ground(ctx, tilt, g.x, g.y, S * 0.95 * z); ctx.fillStyle = CANDY.blackberry; ctx.fill();
+  ctx.lineCap = 'round';
+  for (let arm = 0; arm < 4; arm++) { // sweets and sugar, going round and in
+    for (let i = 0; i < 9; i++) {
+      const k = (i / 9 + t * 0.12) % 1, a = arm * TAU / 4 + t * 0.7 + k * 3.4, r = g.reach * (1 - k * 0.72), p = tilt.project(g.x + Math.cos(a) * r, g.y + Math.sin(a) * r);
+      ctx.fillStyle = rgba([CANDY.bubblegum, CANDY.sky, CANDY.lemon, CANDY.mint][arm], 0.35 + k * 0.5); ctx.beginPath(); ctx.ellipse(p.x, p.y, (2 + (1 - k) * 4) * p.f, (2 + (1 - k) * 4) * p.f * tilt.cos, 0, 0, TAU); ctx.fill();
+    }
+  }
+  g.spots.forEach(([c, r], i) => {
+    const x = (c + 0.5) * S, y = (r + 0.5) * S, on = i === g.i && (!s.level.waltz || R.inTummy(s, g) > 0); // (with a few of them, just the ones with something to burp)
+    ground(ctx, tilt, x, y, on ? 25 + Math.sin(t * 6) * 2 : 19);
+    ctx.fillStyle = rgba(CANDY.lime, on ? 0.6 : 0.14); ctx.fill(); ctx.strokeStyle = rgba(shade(CANDY.lime, 0.3), on ? 1 : 0.5); ctx.lineWidth = on ? 3 : 1.6; ctx.stroke();
+    if (!on) return;
+    const far = Math.hypot(x - g.x, y - g.y), ux = (x - g.x) / far, uy = (y - g.y) / far;
+    for (let d = S * 1.3 * z + (t * 50) % 24; d < far - 34; d += 24) {
+      const q = [[-7, -7], [3, 0], [-7, 7]].map(([u, v]) => tilt.project(g.x + ux * (d + u) - uy * v, g.y + uy * (d + u) + ux * v));
+      ctx.strokeStyle = shade(CANDY.lime, 0.25); ctx.lineWidth = 4; ctx.beginPath(); q.forEach((p, j) => (j ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y))); ctx.stroke();
+    }
+  });
+}
+/** Black Hole Waltz: when two are near, sweets stream across the gap between them. */
+function taffy(ctx, s, tilt, t) {
+  s.gulps.forEach((g, i) => s.gulps.slice(i + 1).forEach((o) => {
+    const far = Math.hypot(o.x - g.x, o.y - g.y), k = clamp(1.5 - far / (R.TILE * 6));
+    if (k <= 0) return;
+    for (let j = 0; j < 16; j++) for (const side of [-1, 1]) {
+      const u = (j / 16 + t * 0.09) % 1, v = side > 0 ? u : 1 - u, bow = Math.sin(v * Math.PI) * side * 22, p = tilt.project(g.x + (o.x - g.x) * v - (o.y - g.y) / far * bow, g.y + (o.y - g.y) * v + (o.x - g.x) / far * bow);
+      ctx.fillStyle = rgba([CANDY.grape, CANDY.bubblegum, CANDY.lemon][j % 3], 0.9 * k); ctx.beginPath(); ctx.arc(p.x, p.y, (3 + 2.5 * k) * p.f, 0, TAU); ctx.fill();
+    }
+  }));
+}
+/** Its face: dozing in a nightcap, a big round mouth when there's something to eat. */
+function sleepyHole(ctx, s, t, scene, g) {
+  const n = R.inTummy(s, g), yawn = scene.gulping?.[g.id] ?? 0, puff = 1 + Math.min(0.22, n * 0.012) + Math.sin(t * 1.6) * 0.02;
+  ctx.save(); ctx.translate(0, -26); ctx.scale(puff * (1 + yawn * 0.08), puff);
+  ball(ctx, 0, 0, 40, CANDY.blackberry, { line: 2.4 });
+  ctx.strokeStyle = rgba(CANDY.bubblegum, 0.8); ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(0, 0, 43, 0, TAU); ctx.stroke();
+  if (n) eyes(ctx, 0, -8, 13, 6, t); else { ctx.strokeStyle = CANDY.cream; ctx.lineWidth = 3; ctx.lineCap = 'round'; for (const x of [-14, 14]) { ctx.beginPath(); ctx.arc(x, -9, 6, 0.2, Math.PI - 0.2); ctx.stroke(); } }
+  for (const x of [-23, 23]) { ctx.fillStyle = rgba(CANDY.bubblegum, 0.55); ctx.beginPath(); ctx.ellipse(x, 4, 6, 4, 0, 0, TAU); ctx.fill(); }
+  if (yawn > 0.05) { ctx.fillStyle = CANDY.strawberry; ctx.beginPath(); ctx.ellipse(0, 13, 6 + yawn * 8, 3 + yawn * 11, 0, 0, TAU); ctx.fill(); ctx.strokeStyle = CANDY.cream; ctx.lineWidth = 2; ctx.stroke(); }
+  else { ctx.strokeStyle = CANDY.cream; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(0, 8, 8, 0.3, Math.PI - 0.3); ctx.stroke(); }
+  poly(ctx, [[-27, -28], [25, -31], [34, -66]], CANDY.sky, 1.8); // the nightcap
+  ctx.strokeStyle = CANDY.cream; ctx.lineWidth = 8; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(-27, -27); ctx.quadraticCurveTo(0, -36, 26, -29); ctx.stroke();
+  ball(ctx, 35, -66, 7, CANDY.cream, { line: 1 });
+  ctx.restore();
+  ctx.textAlign = 'center'; ctx.font = '800 17px "Baloo 2", system-ui, sans-serif';
+  if (n) { ball(ctx, 40, -58, 15, CANDY.lime, { line: 1.4 }); ctx.fillStyle = CANDY.chocolate; ctx.fillText(String(n), 40, -52); }
+  else for (let i = 0; i < 3; i++) { const k = (t * 0.35 + i / 3) % 1; ctx.fillStyle = rgba(CANDY.cream, Math.sin(k * Math.PI)); ctx.fillText('z', 44 + k * 22 + i * 2, -44 - k * 38); }
 }
 
 /** Wormholes: islands of cake, floating in space. */
