@@ -4,6 +4,7 @@
 // Style (PRD §8.0): palette colours only, light from the top-left, darker
 // outlines, soft shadows.
 import * as R from './round.js';
+import { FLAT, tool } from './bigboard.js';
 import { CANDY, EARTH, SPRINKLES } from '../art/palette.js';
 import { ball, oval, outline, shade, mix, sparkle, hash, shadow, sprinkle, gloss, tube, rrect, poly } from '../art/kit.js';
 import { eyes } from '../art/disasters.js';
@@ -23,6 +24,7 @@ export const ANT_COLOR = {
   snail: CANDY.peanut, worker: CANDY.chocolate, runner: CANDY.cherry, soldier: CANDY.grape, queen: CANDY.strawberry, fire: CANDY.tangerine, flyer: CANDY.sky, jelly: CANDY.lime, bean: CANDY.bubblegum,
   tiny: CANDY.caramel, leaf: CANDY.chocolate, digger: EARTH.soil, sneaky: CANDY.blueberry, hopper: CANDY.lime, beetle: CANDY.blueberry, king: CANDY.berryRed,
   unfinished: CANDY.grape, emperor: CANDY.chocolate,
+  scout: CANDY.mint, builder: CANDY.lemon, ladder: CANDY.peanut, ram: CANDY.chocolate, catapult: CANDY.chocolate,
 };
 /** How each place looks: two tile colours (a checker), and the edge. */
 export const THEMES = {
@@ -315,9 +317,9 @@ export function drawTower(ctx, kind, x, y, s, t, opts = {}) {
   if (kind === 'wafer') return waferWall(ctx, x, y, k, level, chewed);
   if (!opts.deep) shadow(ctx, x + 3 * k, y + 14 * k, 22 * k, 9 * k, 0.25);
   // A round cookie pad.
-  oval(ctx, x, y + 10 * k, 22 * k, 11 * k, CANDY.cookie, { glossy: false, line: 1.4 * k });
+  if (!FLAT.has(kind)) oval(ctx, x, y + 10 * k, 22 * k, 11 * k, CANDY.cookie, { glossy: false, line: 1.4 * k });
   ctx.fillStyle = rgba(CANDY.chocolate, 0.5);
-  for (let i = 0; i < 5; i++) { ctx.beginPath(); ctx.arc(x + (hash(i, 3) - 0.5) * 30 * k, y + 10 * k + (hash(i, 5) - 0.5) * 12 * k, 1.8 * k, 0, TAU); ctx.fill(); }
+  if (!FLAT.has(kind)) for (let i = 0; i < 5; i++) { ctx.beginPath(); ctx.arc(x + (hash(i, 3) - 0.5) * 30 * k, y + 10 * k + (hash(i, 5) - 0.5) * 12 * k, 1.8 * k, 0, TAU); ctx.fill(); }
   ctx.save();
   ctx.translate(x, y);
   ctx.scale(k, k);
@@ -422,6 +424,8 @@ export function drawTower(ctx, kind, x, y, s, t, opts = {}) {
     rrect(ctx, -9.5, -8, 19, 4, 2); ctx.fillStyle = CANDY.cherry; ctx.fill(); outline(ctx, CANDY.cherry, 0.8);
     ball(ctx, 0, -16, 3.2 + Math.sin(t * 4) * 0.6, '#ffffff', { glossy: false, line: 0 });
     gloss(ctx, -3.5, -21, 5, 0.6);
+  } else if (kind === 'gate' || kind === 'cookie' || kind === 'sign') {
+    tool(ctx, kind, t, opts);
   } else if (kind === 'umbrella') {
     // A big striped umbrella with a candy-cane handle.
     tube(ctx, () => { ctx.beginPath(); ctx.moveTo(0, 10); ctx.lineTo(0, -28); }, CANDY.cream, 3);
@@ -526,7 +530,7 @@ export function createScene() {
     alt: 0,          // Lift-Off: how high it is, 0..1
     rise: 1,         // the Pop-Up Cake: how far its layers have popped up
     get tipping() { return this.tip < 1; },
-    reset() { this.tip = 1; this.folding = false; this.moving = false; this.gulping = {}; this.world = null; this.rise = 0; this.fire = 0; this.launch = 0; this.alt = 0;  fx.length = 0; shake = 0; this.hover = null; this.selected = null; },
+    reset() { this.pan.x = this.pan.y = 0; this.lift = 0; this.tip = 1; this.folding = false; this.moving = false; this.gulping = {}; this.world = null; this.rise = 0; this.fire = 0; this.launch = 0; this.alt = 0;  fx.length = 0; shake = 0; this.hover = null; this.selected = null; },
     onEvent(e, s) {
       switch (e.type) {
         case 'build': confetti(e.x, e.y, 10, [CANDY.cookie, CANDY.cream, ...SPRINKLES.slice(0, 3)]); break;
@@ -585,6 +589,20 @@ export function createScene() {
           fx.push({ kind: 'ring', x: e.x, y: e.y, life: 0, max: 0.4, color: CANDY.lemon, r: 20 });
           text(e.x, e.y - 16, 'Dizzy! Home!', CANDY.lemon, 15);
           break;
+        case 'raise': text(e.x, e.y - 50, e.n ? 'Splash!' : 'Up it goes!', CANDY.cream, 24); break;
+        case 'splash': confetti(e.x, e.y, 10, [CANDY.strawberry, CANDY.bubblegum, '#ffffff'], 130); break;
+        case 'ford': text(e.x, e.y - 30, 'A shallow spot!', CANDY.cream, 24); confetti(e.x, e.y, 20, [CANDY.strawberry, CANDY.cookie, '#ffffff'], 120); break;
+        case 'plank': text(e.x, e.y - 40, ['Tap tap tap!', 'Bang bang!', 'Nearly there!'][Math.round(e.k * 4) - 1] ?? 'Tap tap!', CANDY.peanut, 17); break;
+        case 'planks': text(e.x, e.y - 40, 'Their own bridge!', CANDY.cream, 26); confetti(e.x, e.y, 30, [CANDY.cookie, CANDY.peanut, CANDY.lemon], 180); shake = 0.3; break;
+        case 'scouted': text(e.x, e.y - 50, 'This way, everyone!', CANDY.mint, 22); break;
+        case 'scoutPopped': text(e.x, e.y - 40, 'No news today!', CANDY.lime, 20); break;
+        case 'gate': confetti(e.x, e.y, 6, [CANDY.cookie, CANDY.cherry], 70); break;
+        case 'gateStuck': text(e.x, e.y - 34, 'Creak! Stuck!', CANDY.tangerine, 17); break;
+        case 'crumbsGone': text(e.x, e.y - 24, 'All eaten!', CANDY.cream, 15); break;
+        case 'signRead': text(e.tx, e.ty - 50, 'Hey! That\'s silly!', CANDY.tangerine, 17); break;
+        case 'lob': text(e.x, e.y - 60, 'Boing!', CANDY.lemon, 18); break;
+        case 'lobbed': text(e.x, e.y - 44, e.dazed ? 'Dizzy!' : 'Bonk! Down a level', CANDY.tangerine, 18); confetti(e.x, e.y - 10, 14, SPRINKLES, 150); shake = 0.2; break;
+        case 'smash': text(e.x, e.y - 34, 'CRASH!', CANDY.cherry, 26); confetti(e.x, e.y, 26, [CANDY.cookie, CANDY.cream, CANDY.peanut], 200); shake = 0.35; break;
         case 'loose': text(e.x, e.y - 34, 'Dropped it!', CANDY.cream, 15); break;
         case 'relay': text(e.x, e.y - 34, 'Mine now!', CANDY.tangerine, 17); break;
         case 'dropped': text(e.x, e.y - 34, 'Dropped it!', CANDY.cream, 14); break;
@@ -652,6 +670,14 @@ export function createScene() {
       this.yaw -= dx / (v.all * v.k);
       const most = PITCH_MAX[this.world.globe];
       this.pitch = Math.max(-most, Math.min(most, this.pitch + dy / (v.all * v.k)));
+    },
+    /** A big board on a phone: closer in, and you drag it about (null: all of it fits). */
+    pan: { x: 0, y: 0 },
+    look(s, W, H) {
+      if (!s.tall || s.cols < 12) return null;
+      const far = W * 0.42, deep = H * 0.3;
+      this.pan.x = Math.max(-far, Math.min(far, this.pan.x)); this.pan.y = Math.max(-deep, Math.min(deep, this.pan.y));
+      return { zoom: 1.6, ...this.pan };
     },
     /** Screen point → board tile. */
     toCell(px, py) {

@@ -8,16 +8,17 @@ export const LEAN = 0.86, LEAN_TALL = 0.72; // radians, tipped right back (less 
 const FAR = 1500;                           // how far away the eye is (board px)
 const HEAD = 70, SLAB = 46;                 // room above the far side for tall things, and the ground's thick front edge
 
-/** s: the round (its size); W, H: the screen; pad: room for the HUD and the dock. */
-export function makeTilt(s, W, H, pad, amount = 1) {
+/** s: the round (its size); W, H: the screen; pad: room for the HUD and the dock. look: closer in (zoom), and moved over (x, y: screen px). */
+export function makeTilt(s, W, H, pad, amount = 1, look = null) {
   const lean = (s.tall || s.heights ? LEAN_TALL : LEAN) * amount; // (and less for the cake, to see over its layers)
   const sin = Math.sin(lean), cos = Math.cos(lean);
   const grow = (v) => FAR / (FAR - v * sin);
   const half = s.H / 2;
   const top = -half * cos * grow(-half) - HEAD * amount, bottom = half * cos * grow(half) + SLAB * amount * grow(half);
-  const k = Math.min((W - 16) / (s.W * grow(half)), (H - pad.top - pad.bottom) / (bottom - top));
-  const cx = W / 2;
-  const cy = pad.top + (H - pad.top - pad.bottom - (bottom - top) * k) / 2 - top * k;
+  const fit = Math.min((W - 16) / (s.W * grow(half)), (H - pad.top - pad.bottom) / (bottom - top));
+  const k = fit * (look?.zoom ?? 1);
+  const cx = W / 2 + (look?.x ?? 0);
+  const cy = pad.top + (H - pad.top - pad.bottom - (bottom - top) * k) / 2 - top * k + (look?.y ?? 0);
   return {
     k, cx, cy, amount, cos,
     /** Board point, h px above the ground → screen. f: how big things are drawn there. */

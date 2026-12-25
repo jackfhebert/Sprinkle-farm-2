@@ -872,13 +872,13 @@ function hold(s, ants, secs) {
 }
 
 test('new towers: each turns up on its own level first, and every level keeps the dock small', () => {
-  // (wafer walls and umbrellas are only for the Underneath)
-  for (const kind of R.TOWER_KINDS.filter((k) => !R.CLASSIC.includes(k) && k !== 'wafer' && k !== 'umbrella')) {
+  // (wafer walls and umbrellas are only for the Underneath; gates, crumbs and signs for the big boards)
+  for (const kind of R.TOWER_KINDS.filter((k) => !R.CLASSIC.includes(k) && !['wafer', 'umbrella', 'gate', 'cookie', 'sign'].includes(k))) {
     const first = R.LEVELS.findIndex((L) => (L.only ?? []).includes(kind));
     assert.ok(first >= 14, `${kind} first on level ${first + 1}`);
     assert.ok(R.LEVELS.filter((L) => (L.only ?? []).includes(kind)).length >= 3, `${kind} comes back`);
   }
-  for (const L of R.LEVELS) assert.ok((L.only ?? R.CLASSIC).length <= 7, L.name);
+  for (const L of R.LEVELS) assert.ok((L.only ?? R.CLASSIC).length <= (L.wits ? 8 : 7), L.name);
   assert.deepEqual(R.towerKinds(R.newRound(0)).filter((k) => !R.CLASSIC.includes(k)), []);
 });
 

@@ -9,6 +9,7 @@ import { ball, oval, outline, shade, mix, sparkle, hash, shadow, gloss, tube, rr
 import { eyes } from '../art/disasters.js';
 import { makeTilt } from './tilt.js';
 import { space } from './roundworld.js';
+import { FLAT, catapult, crumbly, doughnut, door, drawbridge, footprints, kit, lobs, mound, ram, riverbed, stars, thought } from './bigboard.js';
 import { ANT_COLOR, CANDY_COLORS, THEMES, anthill, basket, looseCandy, drawFx, drawRock, drawTower, gumdrop, hpBar, rgba } from './scene.js';
 
 const TAU = Math.PI * 2;
@@ -27,6 +28,10 @@ const KINDS = ['cup', 'mushroom', 'books', 'clock', 'cane'];
 export const thingKind = (s, i) => { const from = SETS[s.level.look] ?? KINDS; return from[(i + (s.seed ?? 0)) % from.length]; };
 /** Each corner of the Underneath: two tile colours, and the sky from top to bottom. */
 const LOOKS = {
+  river: { tiles: [mix(CANDY.lime, '#ffffff', 0.4), mix(CANDY.mint, '#ffffff', 0.55)], sky: [mix(CANDY.blueberry, CANDY.blackberry, 0.35), mix(CANDY.blueberry, CANDY.sky, 0.3), mix(CANDY.sky, CANDY.mint, 0.4)] },
+  clever: { tiles: [mix(CANDY.lemon, '#ffffff', 0.5), mix(CANDY.lime, '#ffffff', 0.6)], sky: [mix(CANDY.mint, CANDY.blackberry, 0.6), mix(CANDY.mint, CANDY.blueberry, 0.45), mix(CANDY.lemon, CANDY.mint, 0.5)] },
+  siege: { tiles: [mix(CANDY.grape, '#ffffff', 0.6), mix(CANDY.sky, '#ffffff', 0.62)], sky: [CANDY.blackberry, mix(CANDY.berryRed, CANDY.blackberry, 0.55), mix(CANDY.tangerine, CANDY.berryRed, 0.4)] },
+  horde: { tiles: [mix(CANDY.tangerine, '#ffffff', 0.6), mix(CANDY.cream, CANDY.peanut, 0.35)], sky: [CANDY.blackberry, mix(CANDY.grape, CANDY.blackberry, 0.4), mix(CANDY.strawberry, CANDY.tangerine, 0.45)] },
   under: { tiles: [mix(CANDY.grape, '#ffffff', 0.45), mix(CANDY.cream, CANDY.bubblegum, 0.18)], sky: [CANDY.blackberry, mix(CANDY.grape, CANDY.blackberry, 0.45), mix(CANDY.strawberry, CANDY.grape, 0.5)] },
   rain: { tiles: [mix(CANDY.sky, '#ffffff', 0.35), mix(CANDY.mint, '#ffffff', 0.55)], sky: [mix(CANDY.blueberry, CANDY.licorice, 0.55), mix(CANDY.blueberry, CANDY.licorice, 0.25), mix(CANDY.sky, CANDY.blueberry, 0.4)] },
   snail: { tiles: [mix(CANDY.pistachio, '#ffffff', 0.25), mix(CANDY.vanilla, '#ffffff', 0.3)], sky: [mix(CANDY.mint, CANDY.blackberry, 0.65), mix(CANDY.mint, CANDY.blueberry, 0.4), mix(CANDY.lemon, CANDY.tangerine, 0.4)] },
@@ -41,10 +46,10 @@ const LOOKS = {
 };
 const lookOf = (s) => LOOKS[s.level.look] ?? LOOKS.under;
 const RIDE_H = 78;   // how high the giant snail's saddles are
-const SETS = { snail: ['house', 'mushroom', 'house', 'cane'], size: ['bigcup', 'smallcup', 'mushroom', 'smallcup', 'bigcup', 'books'], cake: ['candle'], worm: ['crystal', 'mushroom', 'clock', 'cane'], hop: ['crystal', 'cane', 'mushroom'], waltz: ['crystal', 'cane', 'cup', 'candle'], gulp: ['candle', 'crystal', 'mushroom', 'cup'], moon: ['crystal', 'mushroom', 'crystal', 'cane'], donut: ['crystal', 'candle', 'cane'] };
+const SETS = { river: ['mushroom', 'cane', 'house', 'mushroom'], clever: ['books', 'cup', 'clock', 'books'], siege: ['cane', 'candle', 'crystal'], horde: ['mushroom', 'cane', 'candle', 'cup'], snail: ['house', 'mushroom', 'house', 'cane'], size: ['bigcup', 'smallcup', 'mushroom', 'smallcup', 'bigcup', 'books'], cake: ['candle'], worm: ['crystal', 'mushroom', 'clock', 'cane'], hop: ['crystal', 'cane', 'mushroom'], waltz: ['crystal', 'cane', 'cup', 'candle'], gulp: ['candle', 'crystal', 'mushroom', 'cup'], moon: ['crystal', 'mushroom', 'crystal', 'cane'], donut: ['crystal', 'candle', 'cane'] };
 
 /** How high a tower's cake stand is. */
-export const standOf = (t) => (t.kind === 'wafer' ? 0 : 12 + (t.level - 1) * 10);
+export const standOf = (t) => (FLAT.has(t.kind) ? 0 : 12 + (t.level - 1) * 10);
 
 /** Which tower or tile is at this point of the screen? (a tower's whole body counts, unless you're placing one) */
 export function pickCell(s, tilt, sx, sy, placing) {
@@ -83,7 +88,7 @@ export function pickCell(s, tilt, sx, sy, placing) {
 }
 
 /** A ring on the ground, as the tilted view sees it. */
-function ground(ctx, tilt, x, y, r) {
+export function ground(ctx, tilt, x, y, r) {
   ctx.beginPath();
   for (let i = 0; i <= 36; i++) {
     const p = tilt.project(x + Math.cos((i / 36) * TAU) * r, y + Math.sin((i / 36) * TAU) * r);
@@ -91,7 +96,7 @@ function ground(ctx, tilt, x, y, r) {
   }
   ctx.closePath();
 }
-function quad(ctx, tilt, x0, y0, x1, y1, h = 0) {
+export function quad(ctx, tilt, x0, y0, x1, y1, h = 0) {
   const ps = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map(([x, y]) => tilt.project(x, y, h));
   ctx.beginPath();
   ps.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
@@ -101,7 +106,7 @@ function quad(ctx, tilt, x0, y0, x1, y1, h = 0) {
 /** The whole Underneath. T: 0..1 through the tipping (1 once it's done). */
 export function drawUnder(ctx, s, W, H, t, pad, scene, recoil, fx, T, jolt) {
   const amount = smooth((T - 0.08) / 0.6), dusk = smooth((T - 0.1) / 0.6);
-  const tilt = s.heights ? hilly(s, makeTilt(s, W, H, pad, amount), layerHigh(s) * spring(scene.rise)) : makeTilt(s, W, H, pad, amount);
+  const tilt = s.heights ? hilly(s, makeTilt(s, W, H, pad, amount), layerHigh(s) * spring(scene.rise)) : makeTilt(s, W, H, pad, amount, scene.look(s, W, H));
   scene.tiltView = tilt;
   if (s.level.fall) shaft(ctx, W, H, t, tilt, s); else if (s.voids || s.craters || s.gulps) space(ctx, W, H, t, { yaw: t * 0.02 }); else if (s.level.lift) flying(ctx, s, W, H, t, tilt, scene); else sky(ctx, W, H, t, dusk, lookOf(s));
   ctx.save();
@@ -109,6 +114,8 @@ export function drawUnder(ctx, s, W, H, t, pad, scene, recoil, fx, T, jolt) {
   ctx.translate((Math.random() - 0.5) * (jolt + rumble), (Math.random() - 0.5) * (jolt + rumble));
   if (s.level.fall) for (const f of [...s.floats].sort((a, b) => a.r + a.h - b.r - b.h)) furniture(ctx, tilt, f, t);
   else if (s.level.isles) isles(ctx, s, tilt); else board(ctx, s, tilt.flat ?? tilt, t, T, dusk);
+  crumbly(ctx, s, tilt);
+  riverbed(ctx, s, tilt, t);
   if (s.craters) pits(ctx, s, tilt);
   if (s.gulps) { for (const g of s.gulps) slurp(ctx, s, tilt, t, g); taffy(ctx, s, tilt, t); }
   if (s.holes) swirls(ctx, s, tilt, t, scene);
@@ -138,6 +145,7 @@ export function drawUnder(ctx, s, W, H, t, pad, scene, recoil, fx, T, jolt) {
       }
     }
   }
+  if (T >= 1 && s.level.wits) footprints(ctx, s, tilt, t);
   for (const tw of s.towers) {
     if (tw.kind !== 'caramel') continue;
     ground(ctx, tilt, tw.x, tw.y, R.spread(s, tw));
@@ -186,7 +194,8 @@ export function drawUnder(ctx, s, W, H, t, pad, scene, recoil, fx, T, jolt) {
     }
     draw(); ctx.restore();
   };
-  for (const h of s.hills) things.push({ y: h.y - 4, draw: () => at(h.x, h.y, () => anthill(ctx, 0, -8, t, s, h === s.hills[0]), flop(popped(h.x))) });
+  if (s.mound) { things.push({ y: -1, draw: () => mound(ctx, s, tilt, t) }); for (const h of s.hills) things.push({ y: h.y - 14, draw: () => at(h.x, h.y - 10, () => door(ctx, t, s.mound.x < h.x ? 1 : -1)) }); }
+  for (const h of s.mound ? [] : s.hills) things.push({ y: h.y - 4, draw: () => at(h.x, h.y, () => anthill(ctx, 0, -8, t, s, h === s.hills[0]), flop(popped(h.x))) });
   const bs = s.baskets;
   bs.forEach((b, i) => things.push({ y: b.y, draw: () => at(b.x, b.y, () => basket(ctx, 0, -8, Math.floor(s.candies / bs.length) + (i < s.candies % bs.length ? 1 : 0), t), flop(popped(b.x + 3))) }));
   for (const [i, [c, r]] of s.rockList.entries()) {
@@ -206,17 +215,18 @@ export function drawUnder(ctx, s, W, H, t, pad, scene, recoil, fx, T, jolt) {
     const k = popped(tw.id), lift = standOf(tw) * (k < 0.3 ? 0 : spring((k - 0.3) / 0.7)) + (scene.drift ?? 0) * (4 + Math.sin(t * 2.4 + tw.id) * 3);
     const drip = s.level.melt ? tw.melt ?? 0 : 0;
     const z = TOWER_SIZES[R.sizeAt(s, tw.c, tw.r)];
-    tallOnes.push({ x: tw.x, y: tw.y, h: (tw.kind === 'wafer' ? 26 : 34 + lift) * z, w: 22 * z });
+    tallOnes.push({ x: tw.x, y: tw.y, h: (tw.kind === 'cookie' ? 8 : FLAT.has(tw.kind) ? 26 : 34 + lift) * z, w: 22 * z });
     things.push({ y: tw.y, draw: () => behind(tw.x, tw.y, () => at(tw.x, tw.y, () => {
       ctx.scale(z, z);
-      if (tw.kind !== 'wafer') stand(ctx, lift, tw.level);
+      if (!FLAT.has(tw.kind)) stand(ctx, lift, tw.level);
       if (drip > 0) { // running down into a pink puddle
         ctx.fillStyle = rgba(CANDY.strawberry, 0.75);
         ctx.beginPath(); ctx.ellipse(0, 8, 16 + 20 * drip, 6 + 8 * drip, 0, 0, TAU); ctx.fill();
         for (const x of [-9, 0, 8]) { rrect(ctx, x - 2.5, -lift, 5, (lift + 8) * (0.3 + 0.7 * drip), 2.5); ctx.fill(); }
         ctx.translate(0, -lift); ctx.scale(1 + drip * 0.25, 1 - drip * 0.45); ctx.translate(0, lift);
       }
-      drawTower(ctx, tw.kind, 0, -lift - 4, S, t, { level: tw.level, aim: tw.aim, recoil: recoil[`${tw.x},${tw.y}`] ?? 0, chewed: tw.chewer ? Math.max(0.05, tw.chewed ?? 0) : 0, deep: true });
+      drawTower(ctx, tw.kind, 0, -lift - 4, S, t, { level: tw.level, aim: tw.aim, recoil: recoil[`${tw.x},${tw.y}`] ?? 0, chewed: tw.chewer ? Math.max(0.05, tw.chewed ?? 0) : 0, deep: true, shut: tw.shut, left: tw.left });
+      if (tw.dazed) stars(ctx, -lift - 44, t);
     }, flop(k))) });
   }
   if (ghost && fits) things.push({ y: (hv.r + 0.5) * S, draw: () => { ctx.save(); ctx.globalAlpha = 0.7; at((hv.c + 0.5) * S, (hv.r + 0.5) * S, () => { const z = TOWER_SIZES[R.sizeAt(s, hv.c, hv.r)]; ctx.scale(z, z); drawTower(ctx, scene.picked, 0, -4, S, t, { deep: true }); }); ctx.restore(); } });
@@ -228,6 +238,10 @@ export function drawUnder(ctx, s, W, H, t, pad, scene, recoil, fx, T, jolt) {
         ctx.fillStyle = rgba(CANDY.lime, 0.5 + 0.3 * Math.sin(t * 5)); ctx.beginPath(); ctx.ellipse((i ? 1 : -1) * R.RIDE_GAP, -RIDE_H, 21, 9, 0, 0, TAU); ctx.fill();
       }
     }) });
+  }
+  if (s.bridge) {
+    scene.lift = clamp((scene.lift ?? 0) + (s.bridge.up ? 0.09 : -0.07));
+    things.push({ y: (Math.max(...s.bridge.tiles.map((b) => b[1])) + 0.12) * S, draw: () => drawbridge(ctx, s, tilt, t, smooth(scene.lift)) });
   }
   for (const l of s.loose) things.push({ y: l.y, draw: () => behind(l.x, l.y, () => at(l.x, l.y, () => looseCandy(ctx, 0, 0, l, t))) });
   for (const g of s.gulps ?? []) things.push({ y: g.y + 8, draw: () => at(g.x, g.y, () => { const z = g.reach / R.GULP_REACH; ctx.scale(z, z); sleepyHole(ctx, s, t, scene, g); }) });
@@ -244,14 +258,34 @@ export function drawUnder(ctx, s, W, H, t, pad, scene, recoil, fx, T, jolt) {
     if (R.ANTS[a.kind].hop && !s.craters) for (const tw of s.towers) up = Math.max(up, 1 - Math.hypot(tw.x - p.x, tw.y - p.y) / (S * 0.95));
     let lift = up > 0 ? Math.sin(Math.min(1, up * 1.4) * Math.PI / 2) * 62 : 0;
     if (scene.drift > 0) lift = Math.max(lift, scene.drift * (54 + Math.sin(t * 2 + a.id) * 8)); // (no gravity: up they go, over everything)
+    if (a.climb) lift = 34;
     if (a.leap) lift = Math.sin(a.k * Math.PI) * 74;
     if (a.fling) lift = Math.sin(a.k * Math.PI) * (a.fling.whee ? 70 : 120) + (a.fling.whee ? 0 : (1 - a.k) * 30);
     const near = a.sink ?? 1; // (smaller and smaller, going in)
     return { a, p, r, lift, draw: () => at(p.x, p.y, () => {
       if (near < 1) ctx.scale(0.3 + 0.7 * near, 0.3 + 0.7 * near);
       if (R.ANTS[a.kind].snail) { if (lift) { shadow(ctx, 6, 4, r, r * 0.35, 0.2); ctx.translate(0, -lift); } snail(ctx, r / 19, hx < 0 ? -1 : 1, t + a.wob * 3, { hide: a.hide > 0, carry: a.carry, id: a.id }); if (a.hp < a.max) hpBar(ctx, 0, -52, 40, a.hp / a.max); return; }
+      if (a.kind === 'ram' || a.kind === 'catapult') {
+        ctx.save(); ctx.scale(r / 20, r / 20);
+        if (a.kind === 'ram') ram(ctx, t + a.wob, { hx, carry: a.carry, id: a.id });
+        else catapult(ctx, t + a.wob, { hx, carry: a.carry, id: a.id, ammo: a.ammo, rolling: !a.aiming || !a.ammo || a.dir < 0, pull: a.aiming ? 1 - Math.max(0, a.wind - R.LOB_EVERY * 0.8) / (R.LOB_EVERY * 0.2) : 0.9 });
+        ctx.restore();
+        if (a.hp < a.max) hpBar(ctx, 0, -66, 40, a.hp / a.max);
+        return;
+      }
+      const swim = a.bath || (s.ford?.open && R.wading(s, ...R.cellAt(p.x, p.y)));
+      if (swim) { // up to the middle in syrup
+        ctx.save(); ctx.beginPath(); ctx.rect(-60, -140, 120, 140 - r * 0.6); ctx.clip(); ctx.translate(0, r * (a.bath ? 0.9 + Math.sin(t * 5 + a.id) * 0.15 : 0.8));
+        standingAnt(ctx, r, a.kind, t + a.wob * 3, { hx, hy: a.bath ? 0.2 : hy, carry: a.carry, id: a.id, hit: a.hit > 0 || Boolean(a.bath), shield: a.shield });
+        ctx.restore();
+        if (a.bath) doughnut(ctx, r);
+        else { ctx.strokeStyle = rgba('#ffffff', 0.7); ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(0, -r * 0.5, r * (1 + Math.sin(t * 6 + a.id) * 0.15), r * 0.4, 0, 0, TAU); ctx.stroke(); }
+        if (a.hp < a.max) hpBar(ctx, 0, -r * 3.4, Math.max(18, r * 2), a.hp / a.max);
+        return;
+      }
       const air = Boolean(s.level.fall);
-      standingAnt(ctx, r, a.kind, t + a.wob * 3, { hx: air ? hx * 0.6 : hx, hy: air ? 0 : hy, lift, air: air ? a.dir : 0, carry: a.carry, id: a.id, hit: a.hit > 0, chew: Boolean(a.chew), shield: a.shield, doodling: a.doodling });
+      standingAnt(ctx, r, a.kind, t + a.wob * 3, { hx: air ? hx * 0.6 : hx, hy: air ? 0 : hy, lift, air: air ? a.dir : 0, carry: a.carry, id: a.id, hit: a.hit > 0, chew: Boolean(a.chew || a.munching || a.building), shield: a.shield, doodling: a.doodling });
+      if (a.fooled || a.munching) thought(ctx, a, r, t);
       if (a.slow < 1) { ctx.fillStyle = rgba(CANDY.caramel, 0.7); ctx.beginPath(); ctx.ellipse(0, 0, r, r * 0.4, 0, 0, TAU); ctx.fill(); }
       if (a.hp < a.max) hpBar(ctx, 0, -r * 4 - lift - (a.carry ? 12 * r / 11 : 0), Math.max(18, r * 2), a.hp / a.max);
     }) };
@@ -272,6 +306,7 @@ export function drawUnder(ctx, s, W, H, t, pad, scene, recoil, fx, T, jolt) {
   }
   if (s.level.winds) wind(ctx, s, tilt, t);
   shots(ctx, s, tilt);
+  if (s.lobs.length) lobs(ctx, s, tilt, t);
   // Sparks and words: worked out as if flat, drawn where they'd be.
   for (const p of fx) {
     p.gx ??= p.x; p.gy ??= p.y;
@@ -892,6 +927,7 @@ export function standingAnt(ctx, r, kind, t, o = {}) {
     ctx.beginPath(); ctx.arc(x, -32, 7.8, Math.PI, 0); ctx.closePath(); ctx.fillStyle = CANDY.lemon; ctx.fill(); outline(ctx, CANDY.lemon, 1.2);
     rrect(ctx, x - 10, -33, 20, 2.6, 1.3); ctx.fillStyle = CANDY.lemon; ctx.fill(); outline(ctx, CANDY.lemon, 0.8);
   }
+  if (kind === 'scout' || kind === 'builder' || kind === 'ladder') kit(ctx, kind, hx, t);
   if (kind === 'hopper') { // springs for shoes
     ctx.strokeStyle = CANDY.strawberry; ctx.lineWidth = 1.7;
     for (const side of [-1, 1]) { ctx.beginPath(); for (let i = 0; i <= 6; i++) ctx.lineTo(side * 4.5 + (i % 2 ? 3 : -3), -1 + i * 1.5); ctx.stroke(); }

@@ -290,6 +290,11 @@ Live at **https://jackfhebert.github.io/Sprinkle-farm-2/**, published from
   and burps them out again
   (a few slingshot right around it). In 107, Black Hole Waltz, three small
   ones pull each other together and merge.
+  Levels 108–111 are the big boards: The River (tap the bridge to dunk ants,
+  until they learn to wade and lay planks), Clever Clogs (ants remember where
+  they got popped; steer them with gates, crumbs and silly signs), The Siege
+  (ladders, battering rams and catapults), and The Horde (one giant anthill,
+  and a last wave that never stops until all the candy is gone).
   On the farm, the Sugar Ants disaster asks "Build towers?". Yes sends
   the ants off the farm (dropping the crops they carry) and opens Sugar
   Ants over the farm, which waits, at that farm's level; "Not now" leaves
