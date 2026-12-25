@@ -58,7 +58,7 @@ let seenFire = false; // said "Fire ants!" yet this game?
 let seen = {};       // other first-time tips this game
 const SOUND_FOR = {
   build: 'plant', upgrade: 'unlock', sell: 'buy', pop: 'pop', fizz: 'splash', gust: 'rustle',
-  flip: 'rustle', puff: 'plow', gravity: 'whistle', send: 'tick', go: 'whistle', home: 'harvest', dizzy: 'pop', tunnel: 'plow', path: 'tick',
+  flip: 'rustle', holeMoved: 'whistle', holeHop: 'rustle', puff: 'plow', gravity: 'whistle', send: 'tick', go: 'whistle', home: 'harvest', dizzy: 'pop', tunnel: 'plow', path: 'tick',
   grab: 'yip', stolen: 'sneak', chomp: 'crunch', eaten: 'crunch', dig: 'plow', newHill: 'plow', bumped: 'buy', saved: 'harvest', wave: 'whistle', waveDone: 'ready', win: 'fanfare', lose: 'sneak',
 };
 
@@ -137,6 +137,7 @@ function startTip(s) {
   if (s.level.noBuild) return 'Tap a tower to upgrade it';
   if (s.level.melt) return 'Rain melts lollipops! ☂️ An umbrella keeps the towers next to it dry';
   if (s.ride) return 'You can build on the giant snail! 🐌 Pick a tower, then tap a saddle';
+  if (s.holes) return 'Ants jump through the swirls! 🌀 Tap the blue one with the arrows to move it. Make them walk past your towers!';
   if (s.rings) return 'Towers ride the rings! 🪐 They turn while the ants walk. Tap ↻ to turn a ring the other way!';
   if (s.globe === 'ball') return 'It\'s round! Drag to spin it. 🌕 Ants go whichever way is shorter, so make one way longer!';
   if (s.globe === 'donut') return 'A giant donut! 🍩 Drag to spin it. Ants love the short way, around the hole!';
@@ -267,6 +268,7 @@ const BLURBS = [
   'A round world! Ants come both ways round.',
   'Around the outside, or through the hole?',
   'Your towers ride the rings, round and round!',
+  'Into one swirl, out of another!',
 ];
 const RAID_TIPS = {
   'Your Turn, Ants!': 'Now you\'re the ants! 🐜 Tap an ant below to send it for the candy',
@@ -435,6 +437,7 @@ function toggleDig() {
 $('digBtn').onclick = () => { toggleDig(); $('digBtn').blur(); };
 
 function pick(kind) {
+  scene.moving = false;
   scene.picked = scene.picked === kind ? null : kind;
   closePop();
   if (scene.picked) status(`${R.TOWERS[kind].name}: ${R.TOWERS[kind].say}. Tap the ${kind === 'jawbreaker' ? 'path' : round.level.fall ? 'furniture' : round.open ? 'ground' : 'grass'}!`, 2400);
@@ -565,6 +568,7 @@ function handle(e) {
   }
   if (e.type === 'size' && !seen[`size${e.size}`]) { seen[`size${e.size}`] = true; status(e.size > 0 ? 'Whoa, that ant got BIG! Big ants are slow and tough' : 'That ant went tiny! Tiny ants are quick, but pop easily', 3000); }
   if (e.type === 'spawn' && e.kind === 'hopper' && round.heights && !seen.hopper) { seen.hopper = true; status('Hopper ants! They jump straight up the cake!', 3600); }
+  if (e.type === 'holeHop' && !seen.hop) { seen.hop = true; status('The pink swirl hopped! Want to move your blue one too?', 3000); }
   if (e.type === 'puff' && !seen.puff) { seen.puff = true; status('Whoosh! A test-fire! It hurries all the ants along', 2800); }
   if (e.type === 'gravity' && !seen[`gravity${e.on}`]) { seen[`gravity${e.on}`] = true; status(e.on ? 'Gravity\'s back! Down they come' : 'No gravity! They float right over your towers. Keep hitting them!', 3000); }
   if (e.type === 'melted' && e.gone) status('A lollipop washed away and left a gap!', 2000);
@@ -626,7 +630,7 @@ function finish(e) {
     status('You did it!', 1800);
     return;
   }
-  $('endTitle').textContent = sum.won && round.level.finale ? 'Home again!' : sum.won && round.level.rocket ? '3, 2, 1...' : sum.won && round.level.lift ? 'You\'re in space!' : sum.won && round.globe === 'ball' ? 'Moon saved!' : sum.won && round.globe ? 'Donut saved!' : sum.won && round.rings ? 'Rings saved!' : sum.won ? (sum.stolen ? 'Saved!' : 'Every candy saved!') : 'They got the lot!';
+  $('endTitle').textContent = sum.won && round.level.finale ? 'Home again!' : sum.won && round.level.rocket ? '3, 2, 1...' : sum.won && round.level.lift ? 'You\'re in space!' : sum.won && round.globe === 'ball' ? 'Moon saved!' : sum.won && round.globe ? 'Donut saved!' : sum.won && round.rings ? 'Rings saved!' : sum.won && round.holes ? 'Swirls saved!' : sum.won ? (sum.stolen ? 'Saved!' : 'Every candy saved!') : 'They got the lot!';
   $('endLine').textContent = sum.won
     ? round.level.finale ? `The world folded flat again, and you're home! You kept ${sum.kept} of ${R.CANDIES} candies, and finished the Underneath!`
     : round.level.rocket ? `You kept ${sum.kept} of ${R.CANDIES} candies! But the rocket had just enough fuel. It took off, and it took your picnic with it!`
@@ -689,6 +693,19 @@ function tap(e) {
   const [c, r] = scene.toCell(e.clientX, e.clientY);
   scene.hover = { c, r };
   if (R.isRaid(round)) { raidTap(c, r); return; }
+  if (round.holes) {
+    const mine = round.holes[1].a.join() === `${c},${r}`;
+    if (scene.moving) {
+      if (mine) scene.moving = false;
+      else if (R.moveHole(round, c, r)) { scene.moving = false; flush(); } else status('It can go on any glowing spot', 1600);
+      hud();
+      return;
+    }
+    if (mine) {
+      if (round.phase === 'build') { scene.moving = true; scene.picked = null; closePop(); status('Tap where the blue swirl should go', 2400); hud(); } else status('You can move it when this wave is over', 1800);
+      return;
+    }
+  }
   const t = R.towerOn(round, c, r);
   if (t) {
     scene.selected = scene.selected === t ? null : t;
@@ -728,7 +745,7 @@ function tap(e) {
   } else if (!R.inZone(round, c, r)) {
     status('Build on the bright side only!', 1800);
   } else if (R.isRock(round, c, r)) {
-    status(round.open ? 'Something odd is in the way! Build somewhere else' : 'A rock is in the way! Build somewhere else', 1800);
+    status(round.voids?.has(`${c},${r}`) ? 'That\'s empty space! Build on an island' : round.open ? 'Something odd is in the way! Build somewhere else' : 'A rock is in the way! Build somewhere else', 1800);
   } else if (round.sugar < R.TOWERS[kind].cost) {
     status('Not enough sugar yet. Pop some ants!', 1800);
   }
@@ -757,7 +774,7 @@ function raidTap(c, r) {
   if (t) status(`${R.TOWERS[t.kind].name}: ${R.TOWERS[t.kind].say}`, 2000);
 }
 
-$('waveBtn').onclick = () => { if (!scene.tipping && R.sendWave(round)) { flush(); hud(); } $('waveBtn').blur(); };
+$('waveBtn').onclick = () => { if (!scene.tipping && R.sendWave(round)) { scene.moving = false; flush(); hud(); } $('waveBtn').blur(); };
 $('fastBtn').onclick = () => { fast = !fast; $('fastBtn').classList.toggle('on', fast); $('fastBtn').setAttribute('aria-pressed', String(fast)); $('fastBtn').blur(); };
 
 window.addEventListener('keydown', (e) => {

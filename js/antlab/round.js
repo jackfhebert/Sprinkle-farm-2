@@ -1670,6 +1670,30 @@ export const LEVELS = Object.freeze([
       w(['queen', 1, 3, 0], ['queen', 1, 3, 1], ['worker', 34, 0.22]),
     ],
   },
+  // isles: bits of ground [left, top, right, bottom], with only space between.
+  // holes: swirls that join two tiles. The first one's far end hops along
+  // hops after every wave; you can move the near end of the second.
+  {
+    name: 'Wormholes', theme: 'night', open: true, look: 'worm', sugar: 130, tough: 1.4,
+    only: ['wafer', 'lollipop', 'fizzer', 'caramel', 'cannon', 'spinner', 'fan'],
+    path: [[0, 5], [15, 5]],
+    isles: [[0, 3, 2, 6], [4, 0, 11, 9], [13, 3, 15, 6]],
+    holes: [[[2, 4], [5, 1]], [[10, 5], [13, 4]]],
+    hops: [[5, 1], [10, 8], [5, 8], [10, 1]],
+    things: [[7, 3], [8, 6], [6, 5], [9, 3]],
+    waves: [
+      w(['worker', 8, 1.1]),
+      w(['worker', 12, 0.7]),
+      w(['tiny', 22, 0.3]),
+      w(['soldier', 8, 0.9], ['worker', 10, 0.5]),
+      w(['runner', 24, 0.3]),
+      w(['leaf', 14, 0.5], ['hopper', 12, 0.5]),
+      w(['snail', 3, 3], ['tiny', 30, 0.15]),
+      w(['jelly', 16, 0.5], ['worker', 20, 0.3]),
+      w(['beetle', 10, 0.8], ['runner', 20, 0.3]),
+      w(['queen', 1, 3], ['soldier', 12, 0.5], ['queen', 1, 3], ['worker', 34, 0.22]),
+    ],
+  },
 ]);
 
 // ---- A new round -------------------------------------------------------------------------------
@@ -1840,6 +1864,15 @@ export function newRound(levelIndex = 0, opts = {}) {
     s.ride = { a: at(a), b: at(b), d: 0, dir: 1, ...at(a) };
     s.slime = new Map(); // tile → seconds until it dries
     s.slimeV = 0;        // (goes up whenever a tile gets slimy or dries)
+  }
+  if (base.isles) {
+    const land = new Set();
+    for (const [c0, r0, c1, r1] of base.isles) for (let c = c0; c <= c1; c++) for (let r = r0; r <= r1; r++) land.add(turned([c, r]).join());
+    s.voids = new Set();
+    for (let c = 0; c < cols; c++) for (let r = 0; r < rows; r++) if (!land.has(`${c},${r}`)) s.voids.add(`${c},${r}`);
+    s.holes = base.holes.map(([a, b]) => ({ a: turned(a), b: turned(b) }));
+    s.hops = base.hops.map(turned);
+    s.holeV = 0; // (goes up whenever a swirl moves)
   }
   if (base.open) openUp(s, true);
   // Upgrade Only (and every Ant Raid): the towers are there already.
@@ -2107,6 +2140,7 @@ function distances(s, goals, mode, extra = null) {
   for (const t of s.towers) if (t.c < RIDE) tower[t.r * cols + t.c] = 1;
   if (extra) tower[extra[1] * cols + extra[0]] = 1;
   for (const [c, r] of s.rockList) rock[r * cols + c] = 1;
+  for (const k of s.voids ?? []) { const [c, r] = k.split(','); rock[r * cols + +c] = 1; }
   const shut = (i) => rock[i] || (mode !== 'hop' && mode !== 'small' && tower[i]);
   const dist = new Float64Array(cols * rows).fill(Infinity);
   const queue = [];
@@ -2114,6 +2148,8 @@ function distances(s, goals, mode, extra = null) {
   while (queue.length) {
     const [c, r] = queue.shift();
     const i = r * cols + c;
+    const far = farEnd(s, c, r);
+    if (far && dist[i] + 1 < dist[far[1] * cols + far[0]] - 1e-9) { dist[far[1] * cols + far[0]] = dist[i] + 1; queue.push(far); }
     for (const [dc, dr] of NEAR) {
       const to = tileAt(s, c + dc, r + dr);
       if (!to) continue;
@@ -2133,7 +2169,7 @@ function distances(s, goals, mode, extra = null) {
 /** Every way across the open ground, worked out again whenever a tower comes or goes. */
 function flow(s) {
   const f = s.flow;
-  if (f && f.towers === s.towers && f.n === s.towers.length && f.rocks === s.rockList && f.slimeV === s.slimeV && f.wave === (s.level.fall || s.heights || s.globe ? `${s.wave}${s.phase}` : 0)) return f;
+  if (f && f.towers === s.towers && f.n === s.towers.length && f.rocks === s.rockList && f.slimeV === s.slimeV && f.holeV === s.holeV && f.wave === (s.level.fall || s.heights || s.globe ? `${s.wave}${s.phase}` : 0)) return f;
   const cells = (ps) => ps.map((p) => cellAt(p.x, p.y));
   const out = cells(s.baskets), home = cells(s.hills);
   // (each map is only worked out when somebody needs it)
@@ -2142,7 +2178,7 @@ function flow(s) {
     const map = (mode) => (maps[mode] ??= distances(s, goals, mode));
     return { get walk() { return map('walk'); }, get chew() { return map('chew'); }, get hop() { return map('hop'); }, get small() { return map('small'); } };
   };
-  s.flow = { towers: s.towers, n: s.towers.length, rocks: s.rockList, slimeV: s.slimeV, wave: s.level.fall || s.heights || s.globe ? `${s.wave}${s.phase}` : 0, out: make(out), home: make(home) };
+  s.flow = { towers: s.towers, n: s.towers.length, rocks: s.rockList, slimeV: s.slimeV, holeV: s.holeV, wave: s.level.fall || s.heights || s.globe ? `${s.wave}${s.phase}` : 0, out: make(out), home: make(home) };
   if (s.level.fall) {
     const pts = fallTrail(s), seen = new Map();
     for (const p of pts) { const c = cellAt(p.x, p.y); seen.set(c.join(), c); }
@@ -2169,6 +2205,8 @@ function downhill(s, map, mode, c, r, n = 0) {
   const shut = (x, y) => isRock(s, x, y) || (mode !== 'hop' && Boolean(towerOn(s, x, y)));
   const stuck = shut(c, r); // (a tower was put down right on top of it: any way out will do)
   let best = null, score = Infinity;
+  const far = farEnd(s, c, r);
+  if (far && Number.isFinite(map[far[1] * cols + far[0]])) { best = far; score = map[far[1] * cols + far[0]] + 1; }
   for (let k = 0; k < NEAR.length; k++) {
     const [dc, dr] = NEAR[(k + n) % NEAR.length];
     const to = tileAt(s, c + dc, r + dr);
@@ -2227,6 +2265,14 @@ function roam(s, a, len) {
       if (!next) { mode = 'chew'; next = downhill(s, f.chew, mode, c, r, a.id); }
       if (f.walk[i] === 0) return true;
       if (!next) return false;
+      // Into the swirl, and out of the other end.
+      const far = farEnd(s, c, r);
+      if (far && same(next, ...far)) {
+        const was = { x: a.x, y: a.y };
+        a.x = (far[0] + 0.5) * TILE; a.y = (far[1] + 0.5) * TILE;
+        s.events.push({ type: 'warp', x: was.x, y: was.y, tx: a.x, ty: a.y });
+        continue;
+      }
       const wall = !hops && towerOn(s, ...next);
       if (wall) {
         // Shut in: chew through (one ant at a time; the others wait behind it).
@@ -2241,7 +2287,7 @@ function roam(s, a, len) {
         return false;
       }
       // (not all in one line: each keeps a bit to its own side)
-      const goal = f.walk[next[1] * s.cols + next[0]] === 0;
+      const goal = f.walk[next[1] * s.cols + next[0]] === 0 || farEnd(s, ...next) !== null;
       const side = goal ? 0 : ((a.id * 0.618) % 1 - 0.5) * TILE * 0.4, side2 = goal ? 0 : ((a.id * 0.383) % 1 - 0.5) * TILE * 0.4;
       a.to = { c: next[0], r: next[1], x: (next[0] + 0.5) * TILE + side, y: (next[1] + 0.5) * TILE + side2, goal };
     }
@@ -2250,7 +2296,7 @@ function roam(s, a, len) {
     if (far > len) { a.x = wrapX(s, a.x + (a.hx * len) / wide); a.y = wrapY(s, a.y + a.hy * len); return false; }
     a.x = a.to.x; a.y = a.to.y;
     len -= far;
-    const there = a.to.goal;
+    const there = a.to.goal && !farEnd(s, a.to.c, a.to.r);
     a.to = null;
     if (there) return true;
   }
@@ -2335,7 +2381,37 @@ export const routeLength = (s, a) => (s.path.routes[a.route ?? 0] ?? s.path.rout
 export const cellAt = (x, y) => [Math.floor(x / TILE), Math.floor(y / TILE)];
 export const towerOn = (s, c, r) => s.towers.find((t) => t.c === c && t.r === r) ?? null;
 
-export const isRock = (s, c, r) => Boolean(s.rocks?.has(`${c},${r}`));
+export const isRock = (s, c, r) => Boolean(s.rocks?.has(`${c},${r}`) || s.voids?.has(`${c},${r}`));
+
+// ---- Wormholes ---------------------------------------------------------------------------------------
+
+const same = (p, c, r) => p[0] === c && p[1] === r;
+/** The other end of the swirl on this tile, if there is one. */
+export function farEnd(s, c, r) {
+  for (const o of s.holes ?? []) { if (same(o.a, c, r)) return o.b; if (same(o.b, c, r)) return o.a; }
+  return null;
+}
+const swirly = (s, c, r) => Boolean(s.holes) && (farEnd(s, c, r) !== null || s.hops.some((p) => same(p, c, r)));
+const isle = (s, c, r) => {
+  const c0 = s.tall ? r : c, r0 = s.tall ? c : r, x = s.flipX ? COLS - 1 - c0 : c0, y = s.flipY ? ROWS - 1 - r0 : r0;
+  return s.level.isles.findIndex(([a, b, d, e]) => x >= a && x <= d && y >= b && y <= e);
+};
+/** Can your swirl go here? (between waves, on its own island, on a free tile) */
+export const canMoveHole = (s, c, r) => Boolean(s.holes) && s.phase === 'build' && isle(s, c, r) === 1 && canBuildHere(s, c, r, 'wafer');
+export function moveHole(s, c, r) {
+  if (!canMoveHole(s, c, r)) return false;
+  s.holes[1].a = [c, r];
+  s.holeV += 1;
+  s.events.push({ type: 'holeMoved', x: (c + 0.5) * TILE, y: (r + 0.5) * TILE });
+  return true;
+}
+/** After a wave, the swirl the ants pop out of hops somewhere else. */
+function hopHole(s) {
+  const to = s.hops[s.wave % s.hops.length];
+  s.holes[0].b = to;
+  s.holeV += 1;
+  s.events.push({ type: 'holeHop', x: (to[0] + 0.5) * TILE, y: (to[1] + 0.5) * TILE });
+}
 
 /** Can a tower go on this tile? (grass, on the board, no rock, free; a jawbreaker goes on the path instead.) */
 export function canBuildHere(s, c, r, kind) {
@@ -2346,7 +2422,7 @@ export function canBuildHere(s, c, r, kind) {
   if (s.laneKeys?.has(`${c},${r}`) || s.stairs?.has(`${c},${r}`)) return false;
   if (kind === 'jawbreaker') return onPathSpot(s, c, r) && !s.level.noBuild && !towerOn(s, c, r);
   if (s.path.keys.has(`${c},${r}`)) return false;
-  if (isRock(s, c, r)) return false;
+  if (isRock(s, c, r) || swirly(s, c, r)) return false;
   if (s.level.noBuild || !inZone(s, c, r)) return false;
   return !towerOn(s, c, r);
 }
@@ -2493,6 +2569,7 @@ function tick(s, h) {
     if (s.wave >= s.waves) {
       end(s, 'won', 'done');
     } else {
+      if (s.holes) hopHole(s);
       const bonus = WAVE_BONUS + s.wave;
       s.sugar += bonus;
       s.shots = []; // nothing left to hit
@@ -3091,6 +3168,7 @@ export function autoBuild(s) {
   // (it knows lollipops melt, and it likes a ride)
   const kinds = towerKinds(s).filter((k) => !(s.level.melt && k === 'lollipop'));
   if (s.ride) for (const i of [0, 1]) build(s, i ? 'fizzer' : 'lollipop', RIDE + i, 0);
+  if (s.holes) bestHole(s);
   const mix = ['lollipop', 'cannon', 'lollipop', 'caramel', 'spinner', 'fizzer', 'lantern', 'lollipop', 'licorice', 'fan', 'honey']
     .filter((k) => kinds.includes(k));
   s.botN ??= 0;
@@ -3133,6 +3211,17 @@ function underFire(s) {
   const guns = s.towers.filter((t) => TOWERS[t.kind].dmg);
   const spots = openTrails(s)[0].cells;
   return spots.reduce((n, [c, r]) => n + guns.filter((t) => cellGap(s, t.c, t.r, c, r) <= towerStats(t.kind, t.level).range).length, 0);
+}
+/** The robot puts its swirl where the ants have to walk past the most towers (or just walk furthest). */
+function bestHole(s) {
+  let best = null, most = -1;
+  for (let c = 0; c < s.cols; c++) for (let r = 0; r < s.rows; r++) {
+    if (!canMoveHole(s, c, r)) continue;
+    s.holes[1].a = [c, r]; s.holeV += 1;
+    const v = openTrails(s)[0].shut ? -1 : underFire(s) * 4 + openTrails(s)[0].cells.length;
+    if (v > most) { most = v; best = [c, r]; }
+  }
+  if (best) moveHole(s, ...best);
 }
 /** The robot on open ground: wafers wherever they keep the ants in front of the towers longest (never shutting them out). */
 export function buildMaze(s, most = 4) {

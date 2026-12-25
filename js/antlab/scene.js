@@ -503,12 +503,13 @@ export function createScene() {
     spin: 0,         // and how fast it's still turning
     intro: 0,        // 1..0: the first turn, showing you all of it
     world: null,
+    moving: false,   // Wormholes: picking a new place for your swirl
     fire: 0,         // The Sugar Rocket: its engine is on (fades away)
     launch: 0,       // seconds since it took off (0: it hasn't)
     alt: 0,          // Lift-Off: how high it is, 0..1
     rise: 1,         // the Pop-Up Cake: how far its layers have popped up
     get tipping() { return this.tip < 1; },
-    reset() { this.tip = 1; this.folding = false; this.world = null; this.rise = 0; this.fire = 0; this.launch = 0; this.alt = 0;  fx.length = 0; shake = 0; this.hover = null; this.selected = null; },
+    reset() { this.tip = 1; this.folding = false; this.moving = false; this.world = null; this.rise = 0; this.fire = 0; this.launch = 0; this.alt = 0;  fx.length = 0; shake = 0; this.hover = null; this.selected = null; },
     onEvent(e, s) {
       switch (e.type) {
         case 'build': confetti(e.x, e.y, 10, [CANDY.cookie, CANDY.cream, ...SPRINKLES.slice(0, 3)]); break;
@@ -582,6 +583,9 @@ export function createScene() {
         case 'melted': confetti(e.x, e.y, 12, [CANDY.strawberry, CANDY.bubblegum, CANDY.sky], 80); text(e.x, e.y - 34, e.gone ? 'Washed away!' : 'Melting!', CANDY.bubblegum, 17); break;
         case 'hide': text(e.x, e.y - 26, 'Pop!', CANDY.cream, 13); break;
         case 'size': fx.push({ kind: 'ring', x: e.x, y: e.y, life: 0, max: 0.35, color: e.size > 0 ? CANDY.bubblegum : CANDY.sky, r: e.size > 0 ? 26 : 12 }); break;
+        case 'warp': confetti(e.x, e.y, 3, [CANDY.strawberry, CANDY.sky, '#ffffff']); confetti(e.tx, e.ty, 4, [CANDY.strawberry, CANDY.sky, '#ffffff']); break;
+        case 'holeMoved': confetti(e.x, e.y, 16, [CANDY.blueberry, CANDY.sky, '#ffffff']); break;
+        case 'holeHop': confetti(e.x, e.y, 16, [CANDY.strawberry, CANDY.bubblegum, '#ffffff']); text(e.x, e.y - 30, 'Hop!', CANDY.strawberry, 22); break;
         case 'puff': this.fire = 1; shake = 0.25; break;
         case 'gravity': if (s) text(s.W / 2, s.H * 0.3, e.on ? 'Gravity on!' : 'Gravity off!', e.on ? CANDY.lemon : CANDY.sky, 26); break;
         case 'win': if (s?.level.rocket) this.launch = 0.01; if (s?.level.finale) this.folding = true; for (let i = 0; i < 8; i++) confetti(80 + i * 100, 120 + (i % 3) * 120, 16, SPRINKLES, 200); break;

@@ -8,6 +8,7 @@ import { CANDY, EARTH, SPRINKLES } from '../art/palette.js';
 import { ball, oval, outline, shade, mix, sparkle, hash, shadow, gloss, tube, rrect, poly } from '../art/kit.js';
 import { eyes } from '../art/disasters.js';
 import { makeTilt } from './tilt.js';
+import { space } from './roundworld.js';
 import { ANT_COLOR, CANDY_COLORS, THEMES, anthill, basket, drawFx, drawRock, drawTower, gumdrop, hpBar, rgba } from './scene.js';
 
 const TAU = Math.PI * 2;
@@ -32,11 +33,12 @@ const LOOKS = {
   size: { tiles: [mix(CANDY.lemon, '#ffffff', 0.45), mix(CANDY.cream, '#ffffff', 0.35)], sky: [mix(CANDY.tangerine, CANDY.blackberry, 0.72), mix(CANDY.strawberry, CANDY.blackberry, 0.45), mix(CANDY.tangerine, CANDY.strawberry, 0.35)] },
   cake: { tiles: [mix(CANDY.sky, '#ffffff', 0.55), '#ffffff'], sky: [CANDY.blackberry, mix(CANDY.blueberry, CANDY.grape, 0.4), mix(CANDY.bubblegum, CANDY.grape, 0.25)] },
   lift: { tiles: [mix(CANDY.blueberry, '#ffffff', 0.5), mix(CANDY.grape, '#ffffff', 0.68)], sky: [CANDY.blackberry, mix(CANDY.blueberry, CANDY.blackberry, 0.5), CANDY.blueberry] },
+  worm: { tiles: [mix(CANDY.mint, '#ffffff', 0.35), mix(CANDY.sky, '#ffffff', 0.6)], sky: [CANDY.blackberry, CANDY.blackberry, CANDY.blackberry] },
   fall: { tiles: [CANDY.grape, CANDY.cream], sky: [CANDY.blackberry, mix(CANDY.blackberry, CANDY.licorice, 0.5), CANDY.blackberry] },
 };
 const lookOf = (s) => LOOKS[s.level.look] ?? LOOKS.under;
 const RIDE_H = 78;   // how high the giant snail's saddles are
-const SETS = { snail: ['house', 'mushroom', 'house', 'cane'], size: ['bigcup', 'smallcup', 'mushroom', 'smallcup', 'bigcup', 'books'], cake: ['candle'], moon: ['crystal', 'mushroom', 'crystal', 'cane'], donut: ['crystal', 'candle', 'cane'] };
+const SETS = { snail: ['house', 'mushroom', 'house', 'cane'], size: ['bigcup', 'smallcup', 'mushroom', 'smallcup', 'bigcup', 'books'], cake: ['candle'], worm: ['crystal', 'mushroom', 'clock', 'cane'], moon: ['crystal', 'mushroom', 'crystal', 'cane'], donut: ['crystal', 'candle', 'cane'] };
 
 /** How high a tower's cake stand is. */
 export const standOf = (t) => (t.kind === 'wafer' ? 0 : 12 + (t.level - 1) * 10);
@@ -98,12 +100,13 @@ export function drawUnder(ctx, s, W, H, t, pad, scene, recoil, fx, T, jolt) {
   const amount = smooth((T - 0.08) / 0.6), dusk = smooth((T - 0.1) / 0.6);
   const tilt = s.heights ? hilly(s, makeTilt(s, W, H, pad, amount), layerHigh(s) * spring(scene.rise)) : makeTilt(s, W, H, pad, amount);
   scene.tiltView = tilt;
-  if (s.level.fall) shaft(ctx, W, H, t, tilt, s); else if (s.level.lift) flying(ctx, s, W, H, t, tilt, scene); else sky(ctx, W, H, t, dusk, lookOf(s));
+  if (s.level.fall) shaft(ctx, W, H, t, tilt, s); else if (s.voids) space(ctx, W, H, t, { yaw: t * 0.02 }); else if (s.level.lift) flying(ctx, s, W, H, t, tilt, scene); else sky(ctx, W, H, t, dusk, lookOf(s));
   ctx.save();
   const rumble = T < 1 ? Math.sin(clamp(T / 0.8) * Math.PI) * 5 : 0;
   ctx.translate((Math.random() - 0.5) * (jolt + rumble), (Math.random() - 0.5) * (jolt + rumble));
   if (s.level.fall) for (const f of [...s.floats].sort((a, b) => a.r + a.h - b.r - b.h)) furniture(ctx, tilt, f, t);
-  else board(ctx, s, tilt.flat ?? tilt, t, T, dusk);
+  else if (s.voids) isles(ctx, s, tilt); else board(ctx, s, tilt.flat ?? tilt, t, T, dusk);
+  if (s.holes) swirls(ctx, s, tilt, t, scene);
   if (s.heights) cake(ctx, s, tilt, dusk);
   if (s.grow) patches(ctx, s, tilt, t, dusk);
   wetAndSlimy(ctx, s, tilt, t);
@@ -123,6 +126,7 @@ export function drawUnder(ctx, s, W, H, t, pad, scene, recoil, fx, T, jolt) {
       const n = tr.cells.length - 1;
       for (let d = (t * 1.1) % 0.6; d < n; d += 0.6) {
         const i = Math.floor(d), a = tr.cells[i], b = tr.cells[i + 1], m = d - i;
+        if (s.holes && R.farEnd(s, ...a)?.join() === b.join()) continue; // (that bit's through a swirl)
         const p = tilt.project((a[0] + (b[0] - a[0]) * m + 0.5) * S, (a[1] + (b[1] - a[1]) * m + 0.5) * S);
         ctx.fillStyle = rgba(tr.shut ? CANDY.cherry : CANDY.chocolate, s.phase === 'build' ? 0.55 : 0.25);
         ctx.beginPath(); ctx.ellipse(p.x, p.y, 4 * p.f, 2.6 * p.f, 0, 0, TAU); ctx.fill();
@@ -589,6 +593,56 @@ export function shots(ctx, s, tilt) {
     }
     ctx.restore();
   }
+}
+
+/** Wormholes: islands of cake, floating in space. */
+function isles(ctx, s, tilt) {
+  const S = R.TILE, [a, b] = LOOKS.worm.tiles, land = (c, r) => c >= 0 && r >= 0 && c < s.cols && r < s.rows && !s.voids.has(`${c},${r}`);
+  for (let r = 0; r < s.rows; r++) for (let c = 0; c < s.cols; c++) {
+    if (!land(c, r)) continue;
+    const x = c * S, y = r * S;
+    if (!land(c, r + 1)) { // the thick front edge, crumbling away underneath
+      for (const [h0, h1, col] of [[0, 9, CANDY.cream], [9, 22, CANDY.cookie], [22, 28, CANDY.strawberry], [28, 42, CANDY.caramel]]) {
+        const p = tilt.project(x, y + S, -h0), q = tilt.project(x + S + 0.6, y + S, -h0), q1 = tilt.project(x + S + 0.6, y + S, -h1), p1 = tilt.project(x, y + S, -h1);
+        ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(q.x, q.y); ctx.lineTo(q1.x, q1.y);
+        if (h1 === 42) for (let i = 1; i < 4; i++) ctx.lineTo(q1.x + (p1.x - q1.x) * i / 4, q1.y + hash(c * 4 + i, r, 5) * 13 * q1.f);
+        ctx.lineTo(p1.x, p1.y); ctx.closePath(); ctx.fillStyle = col; ctx.fill();
+      }
+    }
+    quad(ctx, tilt, x, y, x + S + 0.6, y + S + 0.6); ctx.fillStyle = (c + r) % 2 ? a : b; ctx.fill();
+    if (!land(c, r + 1)) { const p = tilt.project(x + S * 0.5, y + S), len = (9 + hash(c, 8) * 10) * p.f; ctx.fillStyle = (c + r) % 2 ? a : b; rrect(ctx, p.x - 11 * p.f, p.y - 1, 22 * p.f, len, 9 * p.f); ctx.fill(); }
+  }
+  ctx.strokeStyle = shade(CANDY.mint, 0.3); ctx.lineWidth = 2.5; ctx.lineCap = 'round';
+  for (let r = 0; r < s.rows; r++) for (let c = 0; c < s.cols; c++) if (land(c, r)) for (const [dc, dr, x0, y0, x1, y1] of [[-1, 0, 0, 0, 0, 1], [1, 0, 1, 0, 1, 1], [0, -1, 0, 0, 1, 0], [0, 1, 0, 1, 1, 1]]) {
+    if (land(c + dc, r + dr)) continue;
+    const p = tilt.project((c + x0) * S, (r + y0) * S), q = tilt.project((c + x1) * S, (r + y1) * S);
+    ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(q.x, q.y); ctx.stroke();
+  }
+}
+/** The swirls: pink ones and blue ones, each pair joined. The one you can move bobs an arrow. */
+function swirls(ctx, s, tilt, t, scene) {
+  const S = R.TILE, at = ([c, r]) => tilt.project((c + 0.5) * S, (r + 0.5) * S);
+  for (const h of s.hops) if (!R.farEnd(s, ...h)) { // where the pink one might hop to
+    const p = at(h); ctx.setLineDash([4, 5]); ctx.strokeStyle = rgba(CANDY.strawberry, 0.55); ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(p.x, p.y, 18 * p.f, 18 * p.f * tilt.cos, 0, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
+  }
+  if (scene.moving) for (let c = 0; c < s.cols; c++) for (let r = 0; r < s.rows; r++) if (R.canMoveHole(s, c, r)) {
+    const p = at([c, r]); ctx.fillStyle = rgba(CANDY.blueberry, 0.3 + 0.15 * Math.sin(t * 5)); ctx.beginPath(); ctx.ellipse(p.x, p.y, 13 * p.f, 13 * p.f * tilt.cos, 0, 0, TAU); ctx.fill();
+  }
+  s.holes.forEach((o, i) => { for (const end of ['a', 'b']) {
+    const p = at(o[end]), col = i ? CANDY.blueberry : CANDY.strawberry;
+    ctx.save(); ctx.translate(p.x, p.y); ctx.scale(p.f, p.f * Math.max(0.55, tilt.cos));
+    ctx.fillStyle = rgba(col, 0.3); ctx.beginPath(); ctx.arc(0, 0, 31 + Math.sin(t * 3 + i) * 2, 0, TAU); ctx.fill();
+    ball(ctx, 0, 0, 25, mix(col, CANDY.blackberry, 0.55), { glossy: false, line: 2 });
+    ctx.rotate(t * (end === 'a' ? 2.4 : -2.4)); ctx.lineCap = 'round';
+    for (let k = 0; k < 3; k++) { ctx.rotate(TAU / 3); ctx.strokeStyle = k ? mix(col, '#ffffff', k * 0.35) : col; ctx.lineWidth = 4; ctx.beginPath(); for (let j = 0; j < 14; j++) ctx.lineTo(Math.cos(j * 0.27) * (2 + j * 1.6), Math.sin(j * 0.27) * (2 + j * 1.6)); ctx.stroke(); }
+    ctx.restore();
+    if (i && end === 'a' && s.phase === 'build') { // "move me"
+      const y = p.y - (44 + Math.sin(t * 4) * 4) * p.f;
+      ball(ctx, p.x, y, 13 * p.f, CANDY.lemon, { line: 1.4 });
+      ctx.fillStyle = CANDY.chocolate;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const u = 9 * p.f, w = 3.4 * p.f; ctx.beginPath(); ctx.moveTo(p.x + dx * u, y + dy * u); ctx.lineTo(p.x + dx * u * 0.4 + dy * w, y + dy * u * 0.4 + dx * w); ctx.lineTo(p.x + dx * u * 0.4 - dy * w, y + dy * u * 0.4 - dx * w); ctx.closePath(); ctx.fill(); }
+    }
+  } });
 }
 
 /** The ground: a slab of layer cake with a checked top. */
