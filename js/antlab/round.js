@@ -2573,7 +2573,7 @@ function fireTower(s, t, h) {
     for (const a of near) {
       if (!a.blown) {
         stopChew(s, a, true);
-        shove(s, a, st.push * a.slow * (grand(a) ? 0.3 : 1));
+        shove(s, a, st.push * a.slow * (grand(a) || ANTS[a.kind].snail ? 0.3 : 1)); // (snails hold on tight)
         a.blown = BLOWN_SECS;
       }
       hurt(s, a, st.dmg);

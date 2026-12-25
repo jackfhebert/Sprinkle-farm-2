@@ -446,3 +446,18 @@ test('the very end: win The Pop-Up Cake and the world folds flat', () => {
   assert.ok(!scene.folding && !scene.tipping);
   assert.deepEqual(ctx.__bad, []);
 });
+
+test('a top-level Mint Fan slows a snail down, but can never hold it there for ever', () => {
+  for (const i of [SNAIL, CAKE]) {
+    const s = R.newRound(i);
+    s.level = { ...s.level, waves: [[['snail', 1, 1, 0]], []] };
+    s.sugar = 1000;
+    const [c, r] = s.path.cells[4];
+    const spot = [[0, 1], [0, -1], [1, 0], [-1, 0]].find(([dc, dr]) => R.canBuildHere(s, c + dc, r + dr));
+    const fan = R.build(s, 'fan', c + spot[0], r + spot[1]);
+    R.upgrade(s, fan); R.upgrade(s, fan);
+    R.sendWave(s);
+    while (s.phase === 'wave' && s.waveT < 200) R.step(s, 1 / 30);
+    assert.equal(s.phase, 'build', R.LEVELS[i].name);
+  }
+});
