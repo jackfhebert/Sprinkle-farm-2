@@ -9,7 +9,7 @@
 export const GAME_LIST = Object.freeze([
   { name: 'Candy Cannons', file: 'cannon-lab.html', icon: '⛵', from: 'Candy Pirates', what: 'Aim the cannons at the pirate galleon.', save: 'sprinkle-cannon-lab', levels: 50, genre: 'artillery game', like: 'Scorched Earth' },
   { name: 'Gumdrop Invaders', file: 'invaders-lab.html', icon: '🛸', from: 'Gumdrop UFO', what: 'Zap the gumdrop fleet before it lands.', save: 'sprinkle-invaders-lab', levels: 30, genre: 'shoot-em-up', like: 'Space Invaders' },
-  { name: 'Sugar Ants', file: 'ants-lab.html', icon: '🐜', from: 'Sugar Ants', what: 'Build towers to keep the ants off the candy.', save: 'sprinkle-ants-lab', levels: 100, genre: 'tower defense game', like: 'Bloons Tower Defense' },
+  { name: 'Sugar Ants', file: 'ants-lab.html', icon: '🐜', from: 'Sugar Ants', what: 'Build towers to keep the ants off the candy.', save: 'sprinkle-ants-lab', levels: 102, genre: 'tower defense game', like: 'Bloons Tower Defense' },
   { name: 'Robot Rescue', file: 'robot-lab.html', icon: '🤖', from: 'Gingerbread Robot', what: 'Lay picture cards to program the robot.', save: 'sprinkle-robot-lab', levels: 10, genre: 'coding puzzle', like: 'Lightbot' },
   { name: 'Dino Dash', file: 'dino-lab.html', icon: '🦖', from: 'Dino Egg', what: 'Run and jump with the baby dino.', save: 'sprinkle-dino-lab', levels: 50, genre: 'endless runner', like: 'the Chrome dinosaur game' },
   { name: 'Gum Roll', file: 'gum-lab.html', icon: '🫧', from: 'Bubblegum Blob', what: 'Roll up candy into a giant gumball.', save: 'sprinkle-gum-lab', levels: 70, genre: 'rolling game', like: 'Katamari Damacy' },

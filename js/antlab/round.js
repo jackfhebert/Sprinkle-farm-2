@@ -81,6 +81,9 @@
 // World: a grid of COLS x ROWS tiles (TILE px each), x right, y down. On a
 // phone held upright the level is turned on its side (tall: ROWS x COLS).
 
+import { delta, gap, tileAt, widthAt, wrapX, wrapY } from './globe.js';
+export { gap };
+
 export const TILE = 56;
 export const COLS = 16;
 export const ROWS = 10;
@@ -1610,6 +1613,43 @@ export const LEVELS = Object.freeze([
       w(['queen', 1, 3], ['snail', 2, 3], ['queen', 1, 3], ['worker', 34, 0.22]),
     ],
   },
+  // ---- Round worlds. size: how many tiles around and across; the edges join up. ----
+  {
+    name: 'Gumball Moon', theme: 'night', open: true, look: 'moon', globe: 'ball', size: [22, 7], sugar: 140, tough: 0.85, rich: 1.3,
+    only: ['wafer', 'lollipop', 'fizzer', 'caramel', 'cannon', 'spinner', 'fan'],
+    paths: [[[0, 3], [11, 3]], [[2, 6], [11, 6], [11, 3]], [[20, 0], [11, 0], [11, 3]]],
+    things: [[2, 1], [3, 5], [7, 2], [8, 5], [14, 1], [15, 4], [19, 2], [20, 5]],
+    waves: [
+      w(['worker', 6, 1.3, 0]),
+      w(['worker', 8, 1, 0]),
+      w(['tiny', 14, 0.45, 0]),
+      w(['soldier', 4, 1.4, 1], ['worker', 10, 0.6, 0]),
+      w(['runner', 20, 0.35, 0]),
+      w(['leaf', 12, 0.5, 2], ['worker', 16, 0.35, 0]),
+      w(['snail', 2, 3, 0], ['hopper', 12, 0.5, 1]),
+      w(['jelly', 14, 0.55, 0], ['tiny', 24, 0.15, 2]),
+      w(['beetle', 8, 0.8, 0], ['runner', 14, 0.3, 1], ['runner', 14, 0.3, 2]),
+      w(['queen', 1, 3, 0], ['soldier', 8, 0.6, 1], ['soldier', 8, 0.6, 2], ['worker', 26, 0.25, 0]),
+    ],
+  },
+  {
+    name: 'The Donut', theme: 'night', open: true, look: 'donut', globe: 'donut', size: [22, 8], sugar: 130, tough: 0.95, rich: 1.3,
+    only: ['wafer', 'lollipop', 'fizzer', 'caramel', 'cannon', 'spinner', 'fan'],
+    paths: [[[0, 1], [11, 1], [11, 2]], [[0, 5], [11, 5], [11, 2]]],
+    things: [[3, 0], [4, 3], [7, 1], [8, 5], [14, 0], [15, 3], [18, 1], [19, 6], [11, 6], [5, 7]],
+    waves: [
+      w(['worker', 8, 1.1, 0]),
+      w(['worker', 12, 0.7, 0]),
+      w(['runner', 14, 0.6, 1]),
+      w(['tiny', 24, 0.2, 0], ['tiny', 14, 0.2, 1]),
+      w(['soldier', 10, 0.7, 0], ['worker', 14, 0.4, 1]),
+      w(['snail', 2, 3, 0], ['leaf', 12, 0.5, 1]),
+      w(['hopper', 16, 0.45, 0], ['runner', 12, 0.35, 1]),
+      w(['jelly', 14, 0.55, 1], ['worker', 20, 0.3, 0]),
+      w(['beetle', 9, 0.75, 0], ['tiny', 34, 0.14, 1]),
+      w(['queen', 1, 3, 0], ['queen', 1, 3, 1], ['worker', 20, 0.3, 0], ['runner', 18, 0.3, 1]),
+    ],
+  },
 ]);
 
 // ---- A new round -------------------------------------------------------------------------------
@@ -1706,13 +1746,14 @@ function placeRocks(levelIndex, routeCells, keys, cols, rows, rand) {
 export function newRound(levelIndex = 0, opts = {}) {
   levelIndex = Math.max(0, Math.min(LEVELS.length - 1, levelIndex));
   const base = LEVELS[levelIndex];
-  const tall = Boolean(opts.tall);
-  const cols = tall ? ROWS : COLS, rows = tall ? COLS : ROWS;
+  const tall = Boolean(opts.tall) && !base.globe; // (a round world fits any screen)
+  const [cols, rows] = base.size ?? (tall ? [ROWS, COLS] : [COLS, ROWS]);
   const seeded = opts.seed != null;
   const rand = rng(seeded ? opts.seed : 1 + levelIndex);
-  const flipX = opts.flipX ?? (seeded && rand() < 0.5);
+  let flipX = opts.flipX ?? (seeded && rand() < 0.5);
   let flipY = opts.flipY ?? (seeded && rand() < 0.5);
   if (base.layers && !tall) flipY = false; // (the cake's wide ledges stay at the back, where you can see them)
+  if (base.globe) flipX = flipY = false; // (you can turn it yourself)
   const xf = { flipX, flipY, tall };
   const routes = routesOf(base).map((path) => makeRoute(path, xf));
   const cells = [], keys = new Set();
@@ -1726,6 +1767,7 @@ export function newRound(levelIndex = 0, opts = {}) {
   if (base.waves.some((g) => g.some(([kind]) => ANTS[kind]?.fly)) || (base.insects ?? []).some((k) => ANTS[k]?.fly)) for (const h of hills) routes.push(lineRoute([h, basketAt], { air: true }));
   const s = {
     levelIndex, level: base, tall, cols, rows,
+    globe: base.globe ?? null, // 'ball' or 'donut': the edges join up (globe.js)
     W: cols * TILE, H: rows * TILE,
     seed: seeded ? opts.seed : null, flipX, flipY, xf,
     rocks: new Set(rockList.map(([c, r]) => `${c},${r}`)),
@@ -1943,7 +1985,7 @@ function footing(s, t) {
 }
 
 /** Is this spot under an umbrella? */
-export const dry = (s, t) => t.kind === 'umbrella' || s.towers.some((u) => u.kind === 'umbrella' && Math.hypot(u.x - t.x, u.y - t.y) <= towerStats('umbrella', u.level).range);
+export const dry = (s, t) => t.kind === 'umbrella' || s.towers.some((u) => u.kind === 'umbrella' && gap(s, u, t) <= towerStats('umbrella', u.level).range);
 /** Is it raining (Melting Rain)? */
 export const raining = (s) => Boolean(s.level.melt) && s.phase === 'wave' && s.waveT % s.level.melt.every > s.level.melt.every - s.level.melt.lasts;
 
@@ -1997,6 +2039,10 @@ function tipOver(s) {
 
 /** Slimy tiles are quicker, so they count as shorter. */
 const slick = (s, c, r) => (s.slime?.size && s.slime.has(`${c},${r}`) ? 1 / SLIME_FAST : 1);
+/** How long a step to the next tile is, in tiles (on a round world some tiles are narrower). */
+const stride = (s, dc, dr, r) => (s.globe ? Math.hypot(dc * (widthAt(s, (r + 0.5) * TILE) + widthAt(s, (r + dr + 0.5) * TILE)) / 2, dr) : dc && dr ? Math.SQRT2 : 1);
+/** How far apart two tiles are, in px. */
+const cellGap = (s, c, r, x, y) => gap(s, { x: (c + 0.5) * TILE, y: (r + 0.5) * TILE }, { x: (x + 0.5) * TILE, y: (y + 0.5) * TILE });
 const NEAR = [[1, 0], [0, 1], [-1, 0], [0, -1], [1, 1], [-1, 1], [-1, -1], [1, -1]];
 
 /**
@@ -2020,14 +2066,15 @@ function distances(s, goals, mode, extra = null) {
     const [c, r] = queue.shift();
     const i = r * cols + c;
     for (const [dc, dr] of NEAR) {
-      const x = c + dc, y = r + dr;
-      if (x < 0 || y < 0 || x >= cols || y >= rows) continue;
+      const to = tileAt(s, c + dc, r + dr);
+      if (!to) continue;
+      const [x, y] = to;
       const j = y * cols + x;
       if (rock[j] || ((mode === 'walk' || mode === 'small') && tower[j])) continue;
       if (mode !== 'hop' && !joined(s, c, r, x, y)) continue;
       const diag = dc && dr;
       if (diag && (shut(r * cols + x) || shut(y * cols + c) || (mode === 'chew' && (tower[i] || tower[j])))) continue;
-      const d = dist[i] + (diag ? Math.SQRT2 : 1) * slick(s, c, r) + (mode === 'chew' && tower[i] ? WALL_COST : 0);
+      const d = dist[i] + stride(s, dc, dr, r) * slick(s, c, r) + (mode === 'chew' && tower[i] ? WALL_COST : 0);
       if (d < dist[j] - 1e-9) { dist[j] = d; queue.push([x, y]); }
     }
   }
@@ -2037,7 +2084,7 @@ function distances(s, goals, mode, extra = null) {
 /** Every way across the open ground, worked out again whenever a tower comes or goes. */
 function flow(s) {
   const f = s.flow;
-  if (f && f.towers === s.towers && f.n === s.towers.length && f.rocks === s.rockList && f.slimeV === s.slimeV && f.wave === (s.level.fall || s.heights ? `${s.wave}${s.phase}` : 0)) return f;
+  if (f && f.towers === s.towers && f.n === s.towers.length && f.rocks === s.rockList && f.slimeV === s.slimeV && f.wave === (s.level.fall || s.heights || s.globe ? `${s.wave}${s.phase}` : 0)) return f;
   const cells = (ps) => ps.map((p) => cellAt(p.x, p.y));
   const out = cells(s.baskets), home = cells(s.hills);
   // (each map is only worked out when somebody needs it)
@@ -2046,7 +2093,7 @@ function flow(s) {
     const map = (mode) => (maps[mode] ??= distances(s, goals, mode));
     return { get walk() { return map('walk'); }, get chew() { return map('chew'); }, get hop() { return map('hop'); }, get small() { return map('small'); } };
   };
-  s.flow = { towers: s.towers, n: s.towers.length, rocks: s.rockList, slimeV: s.slimeV, wave: s.level.fall || s.heights ? `${s.wave}${s.phase}` : 0, out: make(out), home: make(home) };
+  s.flow = { towers: s.towers, n: s.towers.length, rocks: s.rockList, slimeV: s.slimeV, wave: s.level.fall || s.heights || s.globe ? `${s.wave}${s.phase}` : 0, out: make(out), home: make(home) };
   if (s.level.fall) {
     const pts = fallTrail(s), seen = new Map();
     for (const p of pts) { const c = cellAt(p.x, p.y); seen.set(c.join(), c); }
@@ -2055,9 +2102,13 @@ function flow(s) {
     return s.flow;
   }
   s.trails = home.map((from) => trailFrom(s, from));
-  if (s.heights) { // only from the anthills that this wave (or the next) comes out of
+  if (s.globe) for (const from of home) { // (both ways round are as short: show both)
+    const one = s.trails.find((q) => q.cells[0] === from), two = trailFrom(s, from, 2);
+    if (one.cells[1]?.join() !== two.cells[1]?.join()) s.trails.push(two);
+  }
+  if (s.heights || s.globe) { // only from the anthills that this wave (or the next) comes out of
     const groups = s.level.waves[s.phase === 'wave' || s.wave >= s.waves ? s.wave - 1 : s.wave];
-    if (groups.every((g) => g[3] != null)) s.trails = s.trails.filter((_, i) => groups.some((g) => g[3] === i));
+    if (groups.every((g) => g[3] != null)) s.trails = s.trails.filter((q) => groups.some((g) => home[g[3]] === q.cells[0]));
   }
   s.path.cells = s.trails.flatMap((t) => t.cells);
   return s.flow;
@@ -2065,33 +2116,33 @@ function flow(s) {
 
 /** The next tile from (c, r) down one of those maps (n: which way to lean when two are as good). */
 function downhill(s, map, mode, c, r, n = 0) {
-  const { cols, rows } = s;
-  const at = (x, y) => x >= 0 && y >= 0 && x < cols && y < rows;
+  const { cols } = s;
   const shut = (x, y) => isRock(s, x, y) || (mode !== 'hop' && Boolean(towerOn(s, x, y)));
   const stuck = shut(c, r); // (a tower was put down right on top of it: any way out will do)
   let best = null, score = Infinity;
   for (let k = 0; k < NEAR.length; k++) {
     const [dc, dr] = NEAR[(k + n) % NEAR.length];
-    const x = c + dc, y = r + dr;
-    if (!at(x, y)) continue;
+    const to = tileAt(s, c + dc, r + dr);
+    if (!to) continue;
+    const [x, y] = to;
     if (mode !== 'hop' && !joined(s, c, r, x, y)) continue;
     const wall = mode === 'chew' && towerOn(s, x, y), squeeze = mode === 'small';
     if (dc && dr && !stuck && (squeeze ? isRock(s, x, r) || isRock(s, c, y) : shut(x, r) || shut(c, y) || wall)) continue;
-    const d = map[y * cols + x] + (dc && dr ? Math.SQRT2 : 1) * slick(s, x, y) + (wall ? WALL_COST : 0);
+    const d = map[y * cols + x] + stride(s, dc, dr, r) * slick(s, x, y) + (wall ? WALL_COST : 0);
     if (d < score - 1e-6) { score = d; best = [x, y]; }
   }
   return best;
 }
 
 /** The way an ant would walk from here to the basket now, tile by tile. shut: true if it has to chew through. */
-function trailFrom(s, from) {
+function trailFrom(s, from, n = 0) {
   const { walk } = s.flow.out;
   const clear = Number.isFinite(walk[from[1] * s.cols + from[0]]);
   const cells = [from];
   for (let k = 0; k < s.cols * s.rows; k++) {
     const [c, r] = cells[cells.length - 1];
     if (s.baskets.some((b) => cellAt(b.x, b.y).join() === `${c},${r}`)) break;
-    const next = downhill(s, clear ? walk : s.flow.out.chew, clear ? 'walk' : 'chew', c, r);
+    const next = downhill(s, clear ? walk : s.flow.out.chew, clear ? 'walk' : 'chew', c, r, n);
     if (!next) break;
     cells.push(next);
   }
@@ -2107,7 +2158,7 @@ export function trailWith(s, c, r) {
 
 /** Does this ant walk the open ground (not a path, and not the air)? */
 const roams = (s, a) => Boolean(s.open) && !ANTS[a.kind].fly;
-const cellOf = (s, a) => { const [c, r] = cellAt(a.x, a.y); return [Math.max(0, Math.min(s.cols - 1, c)), Math.max(0, Math.min(s.rows - 1, r))]; };
+const cellOf = (s, a) => { const [c, r] = cellAt(wrapX(s, a.x), wrapY(s, a.y)); return [Math.max(0, Math.min(s.cols - 1, c)), Math.max(0, Math.min(s.rows - 1, r))]; };
 
 /** How this ant gets about: hopping, squeezing or just walking. */
 const footwork = (s, a) => (ANTS[a.kind].hop || floating(s) ? 'hop' : a.size < 0 ? 'small' : 'walk');
@@ -2130,7 +2181,8 @@ function roam(s, a, len) {
       const wall = !hops && towerOn(s, ...next);
       if (wall) {
         // Shut in: chew through (one ant at a time; the others wait behind it).
-        a.hx = Math.sign(next[0] - c); a.hy = Math.sign(next[1] - r);
+        const to = delta(s, { x: c * TILE, y: r * TILE }, { x: next[0] * TILE, y: next[1] * TILE });
+        a.hx = Math.sign(to.dx); a.hy = Math.sign(to.dy);
         if (!wall.chewer) {
           a.chew = { tower: wall.id, t: CHEW_SECS, wall: true };
           wall.chewer = a.id;
@@ -2144,9 +2196,9 @@ function roam(s, a, len) {
       const side = goal ? 0 : ((a.id * 0.618) % 1 - 0.5) * TILE * 0.4, side2 = goal ? 0 : ((a.id * 0.383) % 1 - 0.5) * TILE * 0.4;
       a.to = { c: next[0], r: next[1], x: (next[0] + 0.5) * TILE + side, y: (next[1] + 0.5) * TILE + side2, goal };
     }
-    const dx = a.to.x - a.x, dy = a.to.y - a.y, far = Math.hypot(dx, dy);
-    if (far > 0.01) { a.hx = dx / far; a.hy = dy / far; }
-    if (far > len) { a.x += a.hx * len; a.y += a.hy * len; return false; }
+    const { dx, dy } = delta(s, a, a.to), wide = widthAt(s, a.y), far = Math.hypot(dx * wide, dy);
+    if (far > 0.01) { a.hx = (dx * wide) / far; a.hy = dy / far; }
+    if (far > len) { a.x = wrapX(s, a.x + (a.hx * len) / wide); a.y = wrapY(s, a.y + a.hy * len); return false; }
     a.x = a.to.x; a.y = a.to.y;
     len -= far;
     const there = a.to.goal;
@@ -2164,9 +2216,9 @@ function shove(s, a, len) {
   if (s.level.fall) { a.y = Math.max(s.hill.y, Math.min(s.basket.y, a.y - a.dir * len * (s.H / (ROWS * TILE)))); return; }
   for (; len > 0; len -= 6) {
     const k = Math.min(6, len);
-    const x = a.x - (a.hx ?? 0) * k, y = a.y - (a.hy ?? 0) * k;
+    const x = wrapX(s, a.x - ((a.hx ?? 0) * k) / widthAt(s, a.y)), y = wrapY(s, a.y - (a.hy ?? 0) * k);
     const [c, r] = cellAt(x, y);
-    if (x < 4 || y < 4 || x > s.W - 4 || y > s.H - 4 || isRock(s, c, r) || (!floating(s) && towerOn(s, c, r))) break;
+    if ((!s.globe && (x < 4 || x > s.W - 4)) || (s.globe !== 'donut' && (y < 4 || y > s.H - 4)) || isRock(s, c, r) || (!floating(s) && towerOn(s, c, r))) break;
     const from = cellOf(s, a);
     if ((from[0] !== c || from[1] !== r) && !joined(s, ...from, c, r)) break;
     a.x = x; a.y = y;
@@ -2416,7 +2468,7 @@ function moveAnts(s, h) {
     for (const t of under || ANTS[a.kind].fly || ANTS[a.kind].hop || floating(s) ? [] : s.towers) {
       if (t.kind !== 'caramel') continue;
       const st = towerStats('caramel', t.level);
-      if (Math.hypot(t.x - p.x, t.y - p.y) <= spread(s, t)) slow = Math.min(slow, st.slow);
+      if (gap(s, t, p) <= spread(s, t)) slow = Math.min(slow, st.slow);
     }
     // The Queen is too grand to get very stuck.
     a.slow = grand(a) ? Math.max(slow, 0.75) : slow;
@@ -2544,7 +2596,7 @@ export function lit(s, x, y) {
   for (const t of s.towers) {
     if (t.kind !== 'lantern') continue;
     const st = towerStats('lantern', t.level);
-    if (Math.hypot(t.x - x, t.y - y) <= st.range) g = Math.max(g, st.glow);
+    if (gap(s, t, { x, y }) <= st.range) g = Math.max(g, st.glow);
   }
   return g;
 }
@@ -2565,7 +2617,7 @@ function inRange(s, t, range, deep = false) {
     // (sneaky ants: only up close, unless a lantern lights them up; a tower
     // always spots one right beside it)
     const hidden = ANTS[a.kind].sneaky && !lit(s, p.x, p.y);
-    return Math.hypot(p.x - t.x, p.y - t.y) <= (hidden ? Math.max(range * SNEAKY_SEEN, TILE * 1.5) : range);
+    return gap(s, p, t) <= (hidden ? Math.max(range * SNEAKY_SEEN, TILE * 1.5) : range);
   });
 }
 
@@ -2618,7 +2670,8 @@ function fireTower(s, t, h) {
   const pool = under.length ? under : chewing.length ? chewing : busy;
   const target = pool.reduce((a, b) => (progress(s, b) > progress(s, a) ? b : a));
   const p = antAt(s, target);
-  t.aim = Math.atan2(p.y - t.y, p.x - t.x);
+  const way = delta(s, t, p);
+  t.aim = Math.atan2(way.dy, way.dx);
   if (t.kind === 'lollipop' || t.kind === 'cannon') {
     s.shots.push({ id: nextId++, kind: t.kind, x: t.x, y: t.y - 10, target: target.id, dmg: st.dmg, speed: t.kind === 'cannon' ? 300 : 430 });
     s.events.push({ type: 'shoot', kind: t.kind, x: t.x, y: t.y });
@@ -2628,7 +2681,7 @@ function fireTower(s, t, h) {
     s.events.push({ type: 'root', x: p.x, y: p.y, under: isUnder(s, target) });
   } else if (t.kind === 'fizzer') {
     // A bottle lobbed at where it is now: it bursts when it lands.
-    s.shots.push({ id: nextId++, kind: 'fizzer', x: t.x, y: t.y - 10, fx: t.x, fy: t.y - 10, tx: p.x, ty: p.y, t: 0, flight: 0.45, dmg: st.dmg, splash: st.splash });
+    s.shots.push({ id: nextId++, kind: 'fizzer', x: t.x, y: t.y - 10, fx: t.x, fy: t.y - 10, tx: t.x + way.dx, ty: t.y + way.dy, t: 0, flight: 0.45, dmg: st.dmg, splash: st.splash });
     s.events.push({ type: 'shoot', kind: 'fizzer', x: t.x, y: t.y });
   } else if (t.kind === 'fan') {
     // A gust: everything in range is blown back the way it came, and dizzy.
@@ -2652,7 +2705,7 @@ function moveShots(s, h) {
       const a = s.ants.find((o) => o.id === sh.target);
       if (!a || isUnder(s, a)) { s.shots = s.shots.filter((o) => o !== sh); continue; }
       const p = antAt(s, a);
-      const dx = p.x - sh.x, dy = p.y - sh.y, dist = Math.hypot(dx, dy);
+      const { dx, dy } = delta(s, sh, p), dist = Math.hypot(dx * widthAt(s, sh.y), dy);
       const stepLen = sh.speed * h;
       if (dist <= stepLen + ANTS[a.kind].r * 0.5) {
         s.shots = s.shots.filter((o) => o !== sh);
@@ -2660,8 +2713,8 @@ function moveShots(s, h) {
         hurt(s, a, sh.dmg * armour);
         s.events.push({ type: 'bonk', x: p.x, y: p.y, big: sh.kind === 'cannon' });
       } else {
-        sh.x += (dx / dist) * stepLen;
-        sh.y += (dy / dist) * stepLen;
+        sh.x = wrapX(s, sh.x + (dx / dist) * stepLen);
+        sh.y = wrapY(s, sh.y + (dy / dist) * stepLen);
         sh.spin = (sh.spin ?? 0) + h * 14;
       }
     } else {
@@ -2671,7 +2724,7 @@ function moveShots(s, h) {
       sh.y = sh.fy + (sh.ty - sh.fy) * k - Math.sin(k * Math.PI) * 40;
       if (k >= 1) {
         s.shots = s.shots.filter((o) => o !== sh);
-        const hit = s.ants.filter((a) => { if (isUnder(s, a)) return false; const p = antAt(s, a); return Math.hypot(p.x - sh.tx, p.y - sh.ty) <= sh.splash; });
+        const hit = s.ants.filter((a) => { if (isUnder(s, a)) return false; const p = antAt(s, a); return gap(s, p, { x: sh.tx, y: sh.ty }) <= sh.splash; });
         for (const a of hit) hurt(s, a, sh.dmg);
         s.events.push({ type: 'fizz', x: sh.tx, y: sh.ty, r: sh.splash, n: hit.length });
       }
@@ -2761,7 +2814,7 @@ function chew(s, a, p, under, h) {
   }
   a.rest = Math.max(0, a.rest - h);
   if (a.rest > 0 || a.carry || under) return false;
-  const t = s.towers.find((o) => !o.chewer && o.kind !== 'jawbreaker' && Math.hypot(o.x - p.x, o.y - p.y) <= CHEW_REACH);
+  const t = s.towers.find((o) => !o.chewer && o.kind !== 'jawbreaker' && gap(s, o, p) <= CHEW_REACH);
   if (!t) return false;
   a.chew = { tower: t.id, t: CHEW_SECS };
   t.chewer = a.id;
@@ -2776,7 +2829,7 @@ export function honeyAt(s, x, y) {
   for (const t of s.towers) {
     if (t.kind !== 'honey') continue;
     const st = towerStats('honey', t.level);
-    if (Math.hypot(t.x - x, t.y - y) <= st.range) k = Math.max(k, st.honey);
+    if (gap(s, t, { x, y }) <= st.range) k = Math.max(k, st.honey);
   }
   return k;
 }
@@ -2816,7 +2869,7 @@ export function isUnder(s, a) {
 }
 /** Digger ants pop under the ground for a bit every few seconds (never right by the anthill or basket). */
 function burrowed(s, a) {
-  if (roams(s, a)) { if ([...s.hills, ...s.baskets].some((p) => Math.hypot(p.x - a.x, p.y - a.y) < TILE * 2)) return false; }
+  if (roams(s, a)) { if ([...s.hills, ...s.baskets].some((p) => gap(s, p, a) < TILE * 2)) return false; }
   else if (a.d < TILE * 2 || a.d > routeLength(s, a) - TILE * 2) return false;
   return ((a.age ?? 0) + a.wob * BURROW) % BURROW > BURROW - BURROW_UNDER;
 }
@@ -2970,7 +3023,7 @@ export function bestSpots(s, range = 100) {
   const spots = [];
   for (let c = 0; c < s.cols; c++) for (let r = 0; r < s.rows; r++) {
     if (!canBuildHere(s, c, r)) continue;
-    const n = s.path.cells.filter(([pc, pr]) => Math.hypot((pc - c) * TILE, (pr - r) * TILE) <= range).length;
+    const n = s.path.cells.filter(([pc, pr]) => cellGap(s, pc, pr, c, r) <= range).length;
     spots.push({ c, r, n });
   }
   return spots.sort((a, b) => b.n - a.n);
@@ -2999,7 +3052,7 @@ export function autoBuild(s) {
   }
   if (mix.length) {
     const spots = bestSpots(s).filter((p) => p.n >= 3);
-    const near = (p, range) => s.path.cells.filter(([pc, pr]) => Math.hypot((pc - p.c) * TILE, (pr - p.r) * TILE) <= range).length;
+    const near = (p, range) => s.path.cells.filter(([pc, pr]) => cellGap(s, pc, pr, p.c, p.r) <= range).length;
     for (;;) {
       const kind = mix[s.botN % mix.length];
       if (s.sugar < TOWERS[kind].cost || towersLeft(s) < 1) break;
@@ -3025,7 +3078,7 @@ export function autoBuild(s) {
 function underFire(s) {
   const guns = s.towers.filter((t) => TOWERS[t.kind].dmg);
   const spots = openTrails(s)[0].cells;
-  return spots.reduce((n, [c, r]) => n + guns.filter((t) => Math.hypot(t.c - c, t.r - r) * TILE <= towerStats(t.kind, t.level).range).length, 0);
+  return spots.reduce((n, [c, r]) => n + guns.filter((t) => cellGap(s, t.c, t.r, c, r) <= towerStats(t.kind, t.level).range).length, 0);
 }
 /** The robot on open ground: wafers wherever they keep the ants in front of the towers longest (never shutting them out). */
 export function buildMaze(s, most = 4) {
@@ -3157,7 +3210,7 @@ function spotDanger(s, p) {
   let k = 0;
   for (const t of s.towers) {
     const st = towerStats(t.kind, t.level);
-    if (Math.hypot(t.x - p.x, t.y - p.y) > reach(s, t, st.range)) continue;
+    if (gap(s, t, p) > reach(s, t, st.range)) continue;
     k += st.every ? st.dmg / st.every : t.kind === 'caramel' ? 1 : t.kind === 'jawbreaker' ? 2 : 0.3;
   }
   return k;

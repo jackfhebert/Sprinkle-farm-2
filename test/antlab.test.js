@@ -28,7 +28,7 @@ test('every level: a path from the anthill to the basket, on the board, in strai
   for (const [i, L] of R.LEVELS.entries()) {
     for (const [tall, seed] of [[false], [true], [false, 11], [true, 12], [false, 13], [false, 14]]) {
       const s = R.newRound(i, { tall, seed });
-      assert.equal(s.cols * s.rows, R.COLS * R.ROWS);
+      assert.equal(s.cols * s.rows, L.size ? L.size[0] * L.size[1] : R.COLS * R.ROWS);
       for (const [c, r] of s.path.cells) assert.ok(c >= 0 && r >= 0 && c < s.cols && r < s.rows, `${L.name} ${c},${r}`);
       for (const rt of s.path.routes) {
         // Each cell is one step from the last (no jumps, no diagonals).

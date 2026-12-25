@@ -137,6 +137,8 @@ function startTip(s) {
   if (s.level.noBuild) return 'Tap a tower to upgrade it';
   if (s.level.melt) return 'Rain melts lollipops! ☂️ An umbrella keeps the towers next to it dry';
   if (s.ride) return 'You can build on the giant snail! 🐌 Pick a tower, then tap a saddle';
+  if (s.globe === 'ball') return 'It\'s round! Drag to spin it. 🌕 Ants go whichever way is shorter, so make one way longer!';
+  if (s.globe === 'donut') return 'A giant donut! 🍩 Drag to spin it. Ants love the short way, around the hole!';
   if (s.level.rocket) return 'The ants built a rocket! 🚀 Your candy is the fuel. When it puffs, they all rush along!';
   if (s.level.floaty) return 'We\'re flying! 🚀 When the gravity goes off, ants float over your walls. Hits push them back!';
   if (s.grow) return 'Pink makes things BIG, blue makes them tiny. Towers too! Tiny ants slip through little gaps';
@@ -261,6 +263,8 @@ const BLURBS = [
   'A basket on top of a cake!',
   'What are the ants building?',
   'Hold on tight! The gravity keeps going off.',
+  'A round world! Ants come both ways round.',
+  'Around the outside, or through the hole?',
 ];
 const RAID_TIPS = {
   'Your Turn, Ants!': 'Now you\'re the ants! 🐜 Tap an ant below to send it for the candy',
@@ -316,6 +320,12 @@ function showLevels() {
       const h = document.createElement('div');
       h.className = 'lvhead';
       h.innerHTML = 'The Underneath 🫖<small>There\'s another world under the picnic, and it has no paths</small>';
+      out.push(h);
+    }
+    if (L.globe === 'ball') {
+      const h = document.createElement('div');
+      h.className = 'lvhead';
+      h.innerHTML = 'Candy space 🪐<small>Whole worlds to spin around</small>';
       out.push(h);
     }
     if (L.rocket) {
@@ -439,10 +449,11 @@ const antWord = (kind) => NAMES[kind] ?? R.ANTS[kind]?.name.toLowerCase() ?? 'an
 const clock = (secs) => `${Math.floor(secs / 60)}:${String(Math.floor(secs % 60)).padStart(2, '0')}`;
 function hud() {
   const s = round;
-  if (R.isRaid(s)) return raidHud(s);
+  if (R.isRaid(s)) { $('spinL').hidden = $('spinR').hidden = true; return raidHud(s); }
   $('candies').textContent = s.candies;
   $('sugar').textContent = s.sugar;
   $('capStat').hidden = !s.level.most;
+  for (const id of ['spinL', 'spinR']) { $(id).hidden = !s.globe; $(id).style.bottom = `${$('dock').offsetHeight + 24}px`; }
   if (s.level.most) $('towersLeft').textContent = R.towersLeft(s);
   $('lvlName').textContent = `${s.levelIndex + 1}. ${s.level.name}`;
   $('waveLine').textContent = s.level.rocket ? `Countdown: ${s.waves - Math.max(0, s.wave - (s.phase === 'wave' ? 1 : 0))}` : s.phase === 'wave' ? `Wave ${s.wave} of ${s.waves}` : s.wave < s.waves ? `Wave ${s.wave + 1} of ${s.waves} next` : `Wave ${s.wave} of ${s.waves}`;
@@ -609,7 +620,7 @@ function finish(e) {
     status('You did it!', 1800);
     return;
   }
-  $('endTitle').textContent = sum.won && round.level.finale ? 'Home again!' : sum.won && round.level.rocket ? '3, 2, 1...' : sum.won && round.level.lift ? 'You\'re in space!' : sum.won ? (sum.stolen ? 'Saved!' : 'Every candy saved!') : 'They got the lot!';
+  $('endTitle').textContent = sum.won && round.level.finale ? 'Home again!' : sum.won && round.level.rocket ? '3, 2, 1...' : sum.won && round.level.lift ? 'You\'re in space!' : sum.won && round.globe === 'ball' ? 'Moon saved!' : sum.won && round.globe ? 'Donut saved!' : sum.won ? (sum.stolen ? 'Saved!' : 'Every candy saved!') : 'They got the lot!';
   $('endLine').textContent = sum.won
     ? round.level.finale ? `The world folded flat again, and you're home! You kept ${sum.kept} of ${R.CANDIES} candies, and finished the Underneath!`
     : round.level.rocket ? `You kept ${sum.kept} of ${R.CANDIES} candies! But the rocket had just enough fuel. It took off, and it took your picnic with it!`
@@ -634,7 +645,39 @@ canvas.addEventListener('pointermove', (e) => {
   scene.hover = { c, r };
 });
 canvas.addEventListener('pointerleave', () => { scene.hover = null; });
+// Round worlds: drag to turn them; a tap that doesn't move is still a tap.
+let held = null;
 canvas.addEventListener('pointerdown', (e) => {
+  if (!round.globe) { tap(e); return; }
+  if (held) return;
+  held = { id: e.pointerId, x: e.clientX, y: e.clientY, at: performance.now(), far: 0, v: 0 };
+  scene.spin = 0;
+  canvas.setPointerCapture?.(e.pointerId);
+});
+canvas.addEventListener('pointermove', (e) => {
+  if (held?.id !== e.pointerId) return;
+  const dx = e.clientX - held.x, dy = e.clientY - held.y, now = performance.now();
+  if (!held.moved && Math.hypot(dx, dy) < 9) return;
+  if (!held.moved) { held.moved = true; closePop(); scene.hover = null; }
+  scene.drag(dx, dy);
+  held.v = -dx / Math.max(8, now - held.at) * 4;
+  held.x = e.clientX; held.y = e.clientY; held.at = now;
+});
+const letGo = (e) => {
+  if (held?.id !== e.pointerId) return;
+  const was = held;
+  held = null;
+  if (!was.moved) { if (e.type === 'pointerup') tap(e); } else if (performance.now() - was.at < 80) scene.spin = Math.max(-4, Math.min(4, was.v));
+};
+canvas.addEventListener('pointerup', letGo);
+canvas.addEventListener('pointercancel', letGo);
+for (const [id, way] of [['spinL', -1], ['spinR', 1]]) {
+  $(id).addEventListener('pointerdown', () => { scene.turning = way; closePop(); });
+  for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) $(id).addEventListener(ev, () => { scene.turning = 0; });
+}
+window.addEventListener('keyup', (e) => { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') scene.turning = 0; });
+
+function tap(e) {
   if (!playing || scene.tipping || round.phase === 'won' || round.phase === 'lost') return;
   const [c, r] = scene.toCell(e.clientX, e.clientY);
   scene.hover = { c, r };
@@ -682,7 +725,7 @@ canvas.addEventListener('pointerdown', (e) => {
     status('Not enough sugar yet. Pop some ants!', 1800);
   }
   hud();
-});
+}
 
 /** Ant Raid taps: dig (in dig mode), pick a path, or say what a tower does. */
 function raidTap(c, r) {
@@ -724,6 +767,7 @@ window.addEventListener('keydown', (e) => {
   const shown = R.TOWER_KINDS.filter((k) => R.towerKinds(round).includes(k));
   if (e.key >= '1' && e.key <= '9' && shown[Number(e.key) - 1]) pick(shown[Number(e.key) - 1]);
   else if (e.key === ' ' || e.key === 'Enter') $('waveBtn').click();
+  else if (round.globe && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { scene.turning = e.key === 'ArrowLeft' ? -1 : 1; closePop(); }
   else if (e.key === 'f') $('fastBtn').click();
   else if (e.key === 'u' && scene.selected) $('upBtn').click();
   else if (e.key === 'Escape') { scene.picked = null; closePop(); hud(); }

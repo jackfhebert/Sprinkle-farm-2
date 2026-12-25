@@ -282,6 +282,8 @@ Live at **https://jackfhebert.github.io/Sprinkle-farm-2/**, published from
   Levels 99 and 100 are the way to space: The Sugar Rocket test-fires and
   hurries the ants along, and in Lift-Off the gravity keeps going off, so
   ants float over your walls (but every hit knocks them back).
+  Levels 101 and 102 are whole worlds you can spin: Gumball Moon (a ball) and
+  The Donut (around the outside, or the short way by the hole).
   On the farm, the Sugar Ants disaster asks "Build towers?". Yes sends
   the ants off the farm (dropping the crops they carry) and opens Sugar
   Ants over the farm, which waits, at that farm's level; "Not now" leaves

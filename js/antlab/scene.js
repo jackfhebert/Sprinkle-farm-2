@@ -7,6 +7,8 @@ import * as R from './round.js';
 import { CANDY, EARTH, SPRINKLES } from '../art/palette.js';
 import { ball, oval, outline, shade, mix, sparkle, hash, shadow, sprinkle, gloss, tube, rrect, poly } from '../art/kit.js';
 import { eyes } from '../art/disasters.js';
+import { drawRound } from './roundworld.js';
+import { PITCH_MAX } from './globe.js';
 import { drawUnder, pickCell, FOLD_SECS, TIP_SECS } from './under.js';
 
 const TAU = Math.PI * 2;
@@ -495,12 +497,16 @@ export function createScene() {
     selected: null,  // a tower on the board
     tip: 1,          // the Underneath: how far through tipping up the ground is (1: done)
     folding: false,  // the very end: the world folds flat again
+    yaw: 0, pitch: 0.4, // round worlds: which way it's turned
+    spin: 0,         // and how fast it's still turning
+    intro: 0,        // 1..0: the first turn, showing you all of it
+    world: null,
     fire: 0,         // The Sugar Rocket: its engine is on (fades away)
     launch: 0,       // seconds since it took off (0: it hasn't)
     alt: 0,          // Lift-Off: how high it is, 0..1
     rise: 1,         // the Pop-Up Cake: how far its layers have popped up
     get tipping() { return this.tip < 1; },
-    reset() { this.tip = 1; this.folding = false; this.rise = 0; this.fire = 0; this.launch = 0; this.alt = 0;  fx.length = 0; shake = 0; this.hover = null; this.selected = null; },
+    reset() { this.tip = 1; this.folding = false; this.world = null; this.rise = 0; this.fire = 0; this.launch = 0; this.alt = 0;  fx.length = 0; shake = 0; this.hover = null; this.selected = null; },
     onEvent(e, s) {
       switch (e.type) {
         case 'build': confetti(e.x, e.y, 10, [CANDY.cookie, CANDY.cream, ...SPRINKLES.slice(0, 3)]); break;
@@ -584,6 +590,12 @@ export function createScene() {
       this.tip = this.folding ? Math.max(0, this.tip - dt / FOLD_SECS) : Math.min(1, this.tip + dt / TIP_SECS);
       this.rise = Math.min(1, this.rise + dt / 1.6);
       this.fire = Math.max(0, this.fire - dt / 1.2);
+      if (this.world) {
+        if (this.intro > 0) { this.intro = Math.max(0, this.intro - dt / 2.6); this.yaw = this.home - TAU * this.intro ** 3; }
+        this.yaw += this.spin * dt;
+        this.spin *= Math.exp(-dt * 3);
+        if (this.turning) { this.intro = 0; this.yaw += this.turning * dt * 1.7; }
+      }
       if (this.launch) this.launch += dt;
       for (const p of fx) {
         p.life += dt;
@@ -593,6 +605,23 @@ export function createScene() {
       for (let i = fx.length - 1; i >= 0; i--) if (fx[i].life >= fx[i].max) fx.splice(i, 1);
       for (const key in recoil) { recoil[key] -= dt; if (recoil[key] <= 0) delete recoil[key]; }
       shake = Math.max(0, shake - dt);
+    },
+    /** Round worlds: the basket starts at the front (after one whole turn, to show it's round). */
+    aimAt(s) {
+      if (this.world === s) return;
+      this.world = s;
+      this.home = s.basket.x / (s.W / TAU);
+      this.pitch = s.globe === 'donut' ? 0.85 : 0.35;
+      this.yaw = this.home - TAU; this.intro = 1; this.spin = 0;
+    },
+    /** Turn it by hand: a drag of dx, dy screen px. */
+    drag(dx, dy) {
+      const v = this.tiltView;
+      if (!v?.big) return;
+      this.intro = 0;
+      this.yaw -= dx / (v.all * v.k);
+      const most = PITCH_MAX[this.world.globe];
+      this.pitch = Math.max(-most, Math.min(most, this.pitch + dy / (v.all * v.k)));
     },
     /** Screen point → board tile. */
     toCell(px, py) {
@@ -608,6 +637,7 @@ export function createScene() {
     draw(ctx, s, W, H, now, pad = { top: 70, bottom: 110 }) {
       const t = now / 1000;
       this.under = s.open ? s : null;
+      if (s.globe) { this.aimAt(s); drawRound(ctx, s, W, H, t, pad, this, recoil, fx, shake * 10); return; }
       if (s.open) { drawUnder(ctx, s, W, H, t, pad, this, recoil, fx, this.tip, shake * 10); return; }
       const k = Math.min((W - 16) / s.W, (H - pad.top - pad.bottom) / s.H);
       view.k = k;

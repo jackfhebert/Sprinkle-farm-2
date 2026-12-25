@@ -20,7 +20,7 @@ export const TIP_SECS = 5; // the ground takes this long to tip up
 export const FOLD_SECS = 4; // and this long to fold flat again, at the very end
 export const layerHigh = (s) => (s.tall ? 35 : 38); // the Pop-Up Cake: how high each layer is
 const SIZES = { '-1': 0.62, 0: 1, 1: 1.5 }, TOWER_SIZES = { '-1': 0.74, 0: 1, 1: 1.32 }; // Big and Small: how big things look
-export const TALL = { cup: 78, mushroom: 84, books: 66, clock: 112, cane: 104, house: 76, candle: 74, bigcup: 74, smallcup: 40 }; // how high the odd things stand
+export const TALL = { cup: 78, mushroom: 84, books: 66, clock: 112, cane: 104, house: 76, candle: 74, bigcup: 74, smallcup: 40, crystal: 60 }; // how high the odd things stand
 const KINDS = ['cup', 'mushroom', 'books', 'clock', 'cane'];
 /** What the i-th odd thing on the board is: some of each, starting somewhere new each game. */
 export const thingKind = (s, i) => { const from = SETS[s.level.look] ?? KINDS; return from[(i + (s.seed ?? 0)) % from.length]; };
@@ -36,13 +36,27 @@ const LOOKS = {
 };
 const lookOf = (s) => LOOKS[s.level.look] ?? LOOKS.under;
 const RIDE_H = 78;   // how high the giant snail's saddles are
-const SETS = { snail: ['house', 'mushroom', 'house', 'cane'], size: ['bigcup', 'smallcup', 'mushroom', 'smallcup', 'bigcup', 'books'], cake: ['candle'] };
+const SETS = { snail: ['house', 'mushroom', 'house', 'cane'], size: ['bigcup', 'smallcup', 'mushroom', 'smallcup', 'bigcup', 'books'], cake: ['candle'], moon: ['crystal', 'mushroom', 'crystal', 'cane'], donut: ['crystal', 'candle', 'cane'] };
 
 /** How high a tower's cake stand is. */
 export const standOf = (t) => (t.kind === 'wafer' ? 0 : 12 + (t.level - 1) * 10);
 
 /** Which tower or tile is at this point of the screen? (a tower's whole body counts, unless you're placing one) */
 export function pickCell(s, tilt, sx, sy, placing) {
+  if (s.globe) {
+    if (!placing) {
+      let best = null, near = Infinity;
+      for (const t of s.towers) {
+        if (!tilt.seen(t.x, t.y)) continue;
+        const p = tilt.project(t.x, t.y), a = tilt.lean(t.x, t.y), up = 9 + standOf(t) / 2;
+        const off = Math.hypot(sx - p.x - Math.sin(a) * up * p.f, sy - p.y + Math.cos(a) * up * p.f) / p.f;
+        if (off < 28 + standOf(t) / 3 && off < near) { near = off; best = t; }
+      }
+      if (best) return [best.c, best.r];
+    }
+    const g = tilt.unproject(sx, sy);
+    return g && g.y >= 0 && g.y < s.H ? R.cellAt(g.x, g.y) : [-1, -1];
+  }
   if (s.ride) for (const i of [0, 1]) {
     const q = R.ridePoint(s, i), p = tilt.project(q.x, q.y, RIDE_H);
     if ((placing || R.towerOn(s, R.RIDE + i, 0)) && Math.abs(sx - p.x) < 28 * p.f && sy < p.y + 14 * p.f && sy > p.y - 46 * p.f) return [R.RIDE + i, 0];
@@ -555,7 +569,7 @@ function giantSnail(ctx, way, t) {
   for (const x of [-R.RIDE_GAP, R.RIDE_GAP]) { oval(ctx, x, -RIDE_H + 5, 24, 10, CANDY.caramel, { glossy: false, line: 1.4 }); oval(ctx, x, -RIDE_H + 1, 24, 10, CANDY.lemon, { glossy: false, line: 1.4 }); }
 }
 
-function shots(ctx, s, tilt) {
+export function shots(ctx, s, tilt) {
   for (const shot of s.shots) {
     const lob = shot.kind === 'fizzer';
     const m = lob ? Math.min(1, shot.t / shot.flight) : 0;
@@ -635,7 +649,7 @@ function board(ctx, s, tilt, t, T, dusk) {
 }
 
 /** A round cake stand under a tower: a layer for each level. */
-function stand(ctx, h, level) {
+export function stand(ctx, h, level) {
   ctx.save(); ctx.translate(0, 6);
   shadow(ctx, 12, 4, 30, 10, 0.3);
   if (h > 1) {
@@ -762,6 +776,17 @@ function flame(ctx, x, y, h, t) {
 
 /** Something tall and odd, standing on (0, 0). */
 export function thing(ctx, kind, n, t) {
+  if (kind === 'crystal') { // rock candy, growing out of the ground
+    shadow(ctx, 8, 4, 28, 9, 0.28);
+    [[-12, 34, -0.35], [13, 40, 0.3], [0, 58, 0]].forEach(([x, h, a], i) => {
+      const col = [CANDY.sky, CANDY.grape, CANDY.mint, CANDY.lemon][(n + i) % 4];
+      ctx.save(); ctx.translate(x, 5); ctx.rotate(a);
+      poly(ctx, [[-9, 0], [-9, -h * 0.72], [0, -h], [9, -h * 0.72], [9, 0]], col, 1.6);
+      ctx.fillStyle = rgba('#ffffff', 0.4); ctx.beginPath(); ctx.moveTo(-6, -3); ctx.lineTo(-6, -h * 0.7); ctx.lineTo(-1, -h * 0.86); ctx.lineTo(-1, -3); ctx.closePath(); ctx.fill();
+      ctx.restore();
+    });
+    return;
+  }
   shadow(ctx, 14, 2, 32, 11, 0.32);
   if (kind === 'bigcup' || kind === 'smallcup') { // (the same cup, twice)
     const k = kind === 'bigcup' ? 1.3 : 0.65;
@@ -874,7 +899,7 @@ function sky(ctx, W, H, t, dusk, look) {
   });
   ctx.restore();
 }
-function homeFarm(ctx) {
+export function homeFarm(ctx) {
   oval(ctx, 0, 14, 78, 15, EARTH.grass, { glossy: false, line: 1.4 });
   ctx.fillStyle = CANDY.cherry; ctx.fillRect(-20, -18, 34, 28); outline(ctx, CANDY.cherry, 0);
   poly(ctx, [[-25, -17], [-3, -34], [19, -17]], CANDY.chocolate, 1.2);

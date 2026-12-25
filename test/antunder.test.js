@@ -466,8 +466,7 @@ test('a top-level Mint Fan slows a snail down, but can never hold it there for e
   }
 });
 
-test('a hundred levels, and the last two are the way to space', () => {
-  assert.equal(R.LEVELS.length, 100);
+test('levels 99 and 100 are the way to space', () => {
   assert.deepEqual([ROCKET, LIFT], [98, 99]);
 });
 

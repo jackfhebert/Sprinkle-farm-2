@@ -96,6 +96,10 @@ body.embedded .lab{display:none}
   .status{top:78px;font-size:13px;white-space:normal;text-align:center;max-width:calc(100vw - 32px);width:max-content;border-radius:16px}.lab{display:none}}
 @media (prefers-reduced-motion:reduce){.panel{animation:none}}
 canvas{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+  .spin { position: fixed; bottom: 174px; width: 58px; height: 58px; border: 0; border-radius: 50%; background: rgba(255,244,230,.92); color: #7a4a2b; font-size: 22px; box-shadow: 0 4px 0 rgba(60,30,40,.35); touch-action: none; user-select: none; -webkit-user-select: none; cursor: pointer; z-index: 3; }
+  .spin[hidden] { display: none; }
+  .spin:active { transform: translateY(3px); box-shadow: none; }
+  #spinL { left: 14px; } #spinR { right: 14px; }
 </style>
 </head>
 <body>
@@ -131,6 +135,8 @@ canvas{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 
 <div class="status fade" id="status"></div>
 
+<button class="spin" id="spinL" type="button" aria-label="Spin left" hidden>◀</button>
+<button class="spin" id="spinR" type="button" aria-label="Spin right" hidden>▶</button>
 <div class="pop glass" id="towerPop" hidden>
   <b id="popName">Lollipop</b>
   <button id="upBtn" type="button">Upgrade</button>
