@@ -3,12 +3,13 @@ import assert from 'node:assert/strict';
 import * as R from '../js/antlab/round.js';
 import { createScene } from '../js/antlab/scene.js';
 import { makeTilt } from '../js/antlab/tilt.js';
-import { snail, standingAnt, thing, TALL, TIP_SECS } from '../js/antlab/under.js';
+import { snail, standingAnt, thing, FOLD_SECS, LAYER, TALL, TIP_SECS } from '../js/antlab/under.js';
 import { fakeCtx } from './fake-ctx.js';
 
 const byName = (name) => R.LEVELS.findIndex((L) => L.name === name);
 const TIPPING = byName('The Tipping'), OPEN = byName('No Path At All');
 const MELT = byName('Melting Rain'), SNAIL = byName('Snail Town'), FALL = byName('The Long Fall');
+const SIZE = byName('Big and Small'), CAKE = byName('The Pop-Up Cake');
 function runWave(s, max = 600) {
   const ev = [];
   for (let t = 0; t < max && s.phase === 'wave'; t += 1 / 30) { R.step(s, 1 / 30); ev.push(...R.takeEvents(s)); }
@@ -154,7 +155,7 @@ test('a tower put down right on top of an ant: it steps out and carries on', () 
 });
 
 test('a fair player wins every level, and doing nothing loses', () => {
-  for (const i of [TIPPING, OPEN, MELT, SNAIL, FALL]) {
+  for (const i of [TIPPING, OPEN, MELT, SNAIL, FALL, SIZE, CAKE]) {
     for (const opts of [{ seed: 1 }, { seed: 2, tall: true }]) {
       const s = R.newRound(i, opts);
       while (s.phase === 'build') { R.autoBuild(s); R.sendWave(s); runWave(s); }
@@ -300,7 +301,7 @@ test('The Long Fall: always downwards, build only on furniture, and the wind car
 
 test('the scene draws rain, snails and the fall cleanly', () => {
   const ctx = fakeCtx(), scene = createScene();
-  for (const i of [MELT, SNAIL, FALL]) for (const tall of [false, true]) {
+  for (const i of [MELT, SNAIL, FALL, SIZE, CAKE]) for (const tall of [false, true]) {
     const s = R.newRound(i, { seed: 3, tall }), [W, H] = tall ? [390, 844] : [1280, 800];
     scene.reset();
     s.wave = 5; s.sugar = 300; R.autoBuild(s);
@@ -309,5 +310,139 @@ test('the scene draws rain, snails and the fall cleanly', () => {
     R.sendWave(s);
     for (let k = 0; k < 900; k++) { R.step(s, 1 / 30); for (const e of R.takeEvents(s)) scene.onEvent(e, s); scene.update(1 / 30); if (k % 15 === 0) scene.draw(ctx, s, W, H, k * 33); }
   }
+  assert.deepEqual(ctx.__bad, []);
+});
+
+/** Big and Small with nothing in the way but these patches, and one ant sent along the top row. */
+function sizeRound(kind, grow, shrink) {
+  const s = R.newRound(SIZE);
+  s.level = { ...s.level, waves: [[[kind, 1, 1]], []], tough: 10 };
+  s.rockList = []; s.rocks = new Set(); s.sugar = 1000;
+  s.grow = new Set(grow); s.shrink = new Set(shrink);
+  return s;
+}
+
+test('Big and Small: pink patches make an ant big, slow and tough, blue ones tiny, quick and weak', () => {
+  const s = sizeRound('worker', ['3,4'], ['7,4']);
+  R.sendWave(s);
+  const ev = [], pace = {};
+  let hp = null;
+  for (let k = 0; k < 30 * 12; k++) {
+    const a = s.ants[0], x = a?.x;
+    hp ??= a?.hp;
+    R.step(s, 1 / 30);
+    ev.push(...R.takeEvents(s).filter((e) => e.type === 'size'));
+    if (a) pace[a.size ?? 0] = Math.max(pace[a.size ?? 0] ?? 0, Math.abs(a.x - x));
+    if (a?.size === 1) assert.ok(Math.abs(a.max - hp * R.BIG_HP) < 1e-6);
+    if (a?.size === -1) assert.ok(Math.abs(a.max - hp * R.SMALL_HP) < 1e-6);
+  }
+  assert.deepEqual(ev.map((e) => e.size), [1, -1]);
+  assert.ok(pace[1] < pace[0] && pace[0] < pace[-1]);
+});
+
+test('Big and Small: tiny ants slip between towers that touch at the corners; the others go round', () => {
+  // A staircase of walls right across, touching only at the corners.
+  const went = (shrink) => {
+    const s = sizeRound('worker', [], shrink);
+    for (let r = 0; r < s.rows - 1; r++) assert.ok(R.build(s, 'wafer', 6 + (r % 2), r));
+    R.sendWave(s);
+    let low = 0;
+    for (let k = 0; k < 30 * 60 && s.candies === 10; k++) { R.step(s, 1 / 30); for (const a of s.ants) { low = Math.max(low, a.y / R.TILE); if (!shrink.length) assert.equal(R.towerOn(s, ...R.cellAt(a.x, a.y)), null); } }
+    assert.equal(s.candies, 9, 'it got there');
+    assert.equal(s.stats.eaten, 0);
+    return low;
+  };
+  assert.ok(went([]) > 9, 'an ordinary ant goes round the end');
+  assert.ok(went(['0,4']) < 7, 'a tiny one goes straight through');
+});
+
+test('Big and Small: a tower on a pink patch reaches further, on a blue one less far but quicker', () => {
+  const s = sizeRound('worker', ['3,3'], ['5,3']);
+  const [big, small, plain] = [3, 5, 9].map((c) => R.build(s, 'lollipop', c, 3));
+  assert.ok(R.reach(s, big) > R.reach(s, plain) && R.reach(s, plain) > R.reach(s, small));
+  const [pb, ps] = [3, 5].map((c) => R.build(s, 'caramel', c, 5));
+  assert.equal(R.spread(s, pb), R.spread(s, ps), 'plain ground is plain');
+  R.sendWave(s); R.step(s, 1);
+  Object.assign(s.ants[0], { hp: 1e6, max: 1e6, x: 5.5 * R.TILE, y: 4.5 * R.TILE });
+  R.step(s, 0.5);
+  assert.ok(small.cool > 0 && small.cool < R.towerStats('lollipop').every * R.SMALL_EVERY + 1e-6);
+});
+
+test('The Pop-Up Cake: three layers, up only by the stairs, and hoppers jump', () => {
+  for (const opts of [{}, { flipX: true, flipY: true }, { tall: true }, { tall: true, flipX: true }]) {
+    const s = R.newRound(CAKE, opts);
+    assert.equal(s.hills.length, 4);
+    assert.equal(R.layerAt(s, ...R.cellAt(s.basket.x, s.basket.y)), 3, 'the candy is on top');
+    assert.ok(s.hills.every((h) => R.layerAt(s, ...R.cellAt(h.x, h.y)) === 0));
+    assert.equal(s.stairs.size, 6);
+    for (const [k, [dc, dr]] of s.stairs) { // every one leads somewhere
+      const [c, r] = k.split(',').map(Number);
+      assert.ok(R.joined(s, c, r, c + dc, r + dr) && R.joined(s, c, r, c - dc, r - dr), k);
+      assert.ok(!R.joined(s, c, r, c + dr, r + dc), 'not off the side');
+    }
+    s.sugar = 1000;
+    for (const k of s.stairs.keys()) assert.equal(R.canBuildHere(s, ...k.split(',').map(Number)), false);
+    for (const kind of ['worker', 'hopper']) {
+      const q = R.newRound(CAKE, opts);
+      q.level = { ...q.level, waves: [[[kind, 8, 0.5]], []] };
+      R.sendWave(q);
+      const was = new Map();
+      let leaps = 0, steepest = 0;
+      for (let k = 0; k < 30 * 200 && q.phase === 'wave'; k++) {
+        R.step(q, 1 / 60);
+        for (const a of q.ants) {
+          const h = R.groundAt(q, a.x, a.y), d = Math.abs(h - (was.get(a.id) ?? h));
+          was.set(a.id, h); steepest = Math.max(steepest, d); if (d > 0.4) leaps++;
+        }
+      }
+      assert.equal(q.stolen, 8, 'there and back');
+      if (kind === 'worker') assert.ok(steepest < 0.2, `no climbing the sides (${steepest})`); else assert.ok(leaps > 0);
+    }
+  }
+});
+
+test('The Pop-Up Cake: higher towers see further, and the crumbs show which corners are next', () => {
+  const s = R.newRound(CAKE);
+  s.sugar = 1000;
+  const [low, mid, top] = [[1, 5], [4, 5], [8, 4]].map(([c, r]) => R.build(s, 'lollipop', c, r));
+  assert.ok(R.reach(s, low) < R.reach(s, mid) && R.reach(s, mid) < R.reach(s, top));
+  assert.deepEqual(R.openTrails(s).map((t) => t.cells[0]), [[0, 9]]);
+  s.wave = 2;
+  assert.equal(R.openTrails(s).length, 2);
+  s.wave = 9;
+  assert.equal(R.openTrails(s).length, 4);
+});
+
+test('The Pop-Up Cake: taps land on the right tile of the right layer', () => {
+  const ctx = fakeCtx();
+  for (const [opts, W, H] of [[{}, 1280, 800], [{ flipX: true, flipY: true }, 1024, 768], [{ tall: true }, 390, 844]]) {
+    const s = R.newRound(CAKE, opts), scene = createScene();
+    scene.reset(); for (let k = 0; k < 40; k++) scene.update(0.1);
+    scene.draw(ctx, s, W, H, 0);
+    scene.picked = 'lollipop';
+    for (let c = 0; c < s.cols; c++) for (let r = 0; r < s.rows; r++) {
+      if (s.stairs.has(`${c},${r}`)) continue;
+      // (its far side: the near side of a tile can be behind the next layer up)
+      const p = scene.toScreen((c + 0.5) * R.TILE, (r + 0.25) * R.TILE);
+      assert.deepEqual(scene.toCell(p.x, p.y), [c, r], `${c},${r}`);
+    }
+  }
+  assert.ok(LAYER < 30, 'low enough to see the tiles behind');
+});
+
+test('the very end: win The Pop-Up Cake and the world folds flat', () => {
+  const ctx = fakeCtx(), s = R.newRound(CAKE), scene = createScene();
+  assert.equal(CAKE, R.LEVELS.length - 1);
+  scene.reset();
+  s.wave = s.waves; s.phase = 'wave';
+  R.step(s, 1 / 30);
+  assert.equal(s.phase, 'won');
+  for (const e of R.takeEvents(s)) scene.onEvent(e, s);
+  assert.ok(scene.folding);
+  for (let t = 0; t <= FOLD_SECS + 0.2; t += 0.1) { scene.update(0.1); scene.draw(ctx, s, 1280, 800, t * 1000); }
+  assert.equal(scene.tip, 0);
+  assert.equal(scene.tiltView.amount, 0, 'flat, the way it all began');
+  scene.reset();
+  assert.ok(!scene.folding && !scene.tipping);
   assert.deepEqual(ctx.__bad, []);
 });

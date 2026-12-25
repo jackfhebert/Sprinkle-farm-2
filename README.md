@@ -275,6 +275,10 @@ Live at **https://jackfhebert.github.io/Sprinkle-farm-2/**, published from
   The Long Fall: ants float down on parasols and back up on balloons, blown
   about by a wind you're told about before each wave, and towers only go on
   the falling furniture.
+  Big and Small: pink patches make ants and towers huge, blue ones make them
+  tiny, and tiny ants squeeze through gaps between towers.
+  The Pop-Up Cake, the last one: guard a basket on top of a three-layer cake
+  with an anthill at each corner. Win, and the world folds flat again.
   On the farm, the Sugar Ants disaster asks "Build towers?". Yes sends
   the ants off the farm (dropping the crops they carry) and opens Sugar
   Ants over the farm, which waits, at that farm's level; "Not now" leaves

@@ -7,7 +7,7 @@ import * as R from './round.js';
 import { CANDY, EARTH, SPRINKLES } from '../art/palette.js';
 import { ball, oval, outline, shade, mix, sparkle, hash, shadow, sprinkle, gloss, tube, rrect, poly } from '../art/kit.js';
 import { eyes } from '../art/disasters.js';
-import { drawUnder, pickCell, TIP_SECS } from './under.js';
+import { drawUnder, pickCell, FOLD_SECS, TIP_SECS } from './under.js';
 
 const TAU = Math.PI * 2;
 export const rgba = (hex, a) => {
@@ -494,8 +494,10 @@ export function createScene() {
     digging: false,  // Ant Raid: tapping the path digs a tunnel
     selected: null,  // a tower on the board
     tip: 1,          // the Underneath: how far through tipping up the ground is (1: done)
+    folding: false,  // the very end: the world folds flat again
+    rise: 1,         // the Pop-Up Cake: how far its layers have popped up
     get tipping() { return this.tip < 1; },
-    reset() { this.tip = 1;  fx.length = 0; shake = 0; this.hover = null; this.selected = null; },
+    reset() { this.tip = 1; this.folding = false; this.rise = 0;  fx.length = 0; shake = 0; this.hover = null; this.selected = null; },
     onEvent(e, s) {
       switch (e.type) {
         case 'build': confetti(e.x, e.y, 10, [CANDY.cookie, CANDY.cream, ...SPRINKLES.slice(0, 3)]); break;
@@ -568,12 +570,14 @@ export function createScene() {
         case 'tip': this.tip = 0; break;
         case 'melted': confetti(e.x, e.y, 12, [CANDY.strawberry, CANDY.bubblegum, CANDY.sky], 80); text(e.x, e.y - 34, e.gone ? 'Washed away!' : 'Melting!', CANDY.bubblegum, 17); break;
         case 'hide': text(e.x, e.y - 26, 'Pop!', CANDY.cream, 13); break;
-        case 'win': for (let i = 0; i < 8; i++) confetti(80 + i * 100, 120 + (i % 3) * 120, 16, SPRINKLES, 200); break;
+        case 'size': fx.push({ kind: 'ring', x: e.x, y: e.y, life: 0, max: 0.35, color: e.size > 0 ? CANDY.bubblegum : CANDY.sky, r: e.size > 0 ? 26 : 12 }); break;
+        case 'win': if (s?.level.finale) this.folding = true; for (let i = 0; i < 8; i++) confetti(80 + i * 100, 120 + (i % 3) * 120, 16, SPRINKLES, 200); break;
         default: break;
       }
     },
     update(dt) {
-      this.tip = Math.min(1, this.tip + dt / TIP_SECS);
+      this.tip = this.folding ? Math.max(0, this.tip - dt / FOLD_SECS) : Math.min(1, this.tip + dt / TIP_SECS);
+      this.rise = Math.min(1, this.rise + dt / 1.6);
       for (const p of fx) {
         p.life += dt;
         if (p.kind === 'bit') { p.vy += 300 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.a += dt * 8; }

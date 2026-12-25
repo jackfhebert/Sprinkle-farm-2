@@ -58,7 +58,14 @@
 // slime; a giant friendly snail carries two towers up and down its lane
 // (lane). The Long Fall (fall): ants float down under parasols, blown about
 // by the wind, and float back up on balloons; towers only go on the
-// furniture that's falling too (floats).
+// furniture that's falling too (floats). Big and Small (grow, shrink): pink
+// patches make whatever walks over them huge (slow and tough), blue ones tiny
+// (quick and weak); tiny ants squeeze between towers that only touch at the
+// corners; and a tower built on a patch is a big or a small one. The Pop-Up Cake
+// (layers, stairs): the basket is on top of a cake three layers high, with
+// an anthill at every corner. Ants go up by the stairs (hoppers just jump),
+// and a tower sees further the higher up it is. Win that one, and the world
+// folds flat again.
 //
 // Every game the layout changes a little: the level may be mirrored (left
 // to right, top to bottom), and candy rocks land on some of the grass, where
@@ -154,6 +161,10 @@ export const SHELL_SECS = 1.8, SHELL_REST = 3.4, SHELL_SOFT = 0.2; // a snail hi
 export const RIDE = 100;             // towers on the giant snail are at tile (RIDE + 0, 0) and (RIDE + 1, 0)
 export const RIDE_SPEED = 20, RIDE_GAP = 30;
 export const WIND = 8;               // px/s sideways, for each notch of wind
+export const BIG_HP = 1.9, BIG_SPEED = 0.75, SMALL_HP = 0.5, SMALL_SPEED = 1.45; // Big and Small: what a patch does to an ant
+export const BIG_REACH = 1.3, BIG_DMG = 1.4, SMALL_REACH = 0.8, SMALL_EVERY = 0.55; // ...and to a tower (small ones are quick)
+export const HIGH_REACH = 0.1;       // the Pop-Up Cake: a tower sees this much further for each layer up
+export const STAIR_SLOW = 0.7;       // ants on the stairs
 export const WALL_COST = 7;          // open ground: ants would sooner walk this many tiles than chew through a tower
 export const SHELL_CRACK = 1.5;      // a gumball does this much more to an armoured beetle
 
@@ -1511,6 +1522,48 @@ export const LEVELS = Object.freeze([
       w(['queen', 1, 2], ['soldier', 12, 0.7], ['runner', 20, 0.35]),
     ],
   },
+  // grow, shrink: patches of tiles that make things big or small.
+  {
+    name: 'Big and Small', theme: 'blanket', open: true, look: 'size', sugar: 95, tough: 2.4,
+    only: ['wafer', 'lollipop', 'fizzer', 'caramel', 'cannon', 'spinner', 'fan'],
+    path: [[0, 4], [15, 4]],
+    things: [[2, 1], [4, 7], [7, 1], [8, 8], [11, 2], [13, 7]],
+    grow: [[5, 3], [6, 3], [5, 4], [6, 4], [5, 5], [6, 5], [11, 4], [12, 4], [11, 5], [12, 5]],
+    shrink: [[2, 7], [2, 8], [3, 8], [8, 2], [9, 2], [8, 3], [9, 3], [8, 6], [9, 6], [9, 7]],
+    waves: [
+      w(['worker', 12, 0.7]),
+      w(['worker', 12, 0.5], ['runner', 8, 0.5]),
+      w(['tiny', 30, 0.18]),
+      w(['soldier', 8, 0.9], ['worker', 12, 0.4]),
+      w(['leaf', 12, 0.6], ['runner', 16, 0.35]),
+      w(['jelly', 12, 0.7], ['hopper', 10, 0.5]),
+      w(['beetle', 8, 1], ['tiny', 34, 0.14]),
+      w(['queen', 1, 2], ['worker', 26, 0.3], ['soldier', 12, 0.6]),
+    ],
+  },
+  // layers: each one's [left, top, right, bottom] tiles, one on top of the other.
+  // stairs: tiles on a layer's edge that go down to the one below. The number at
+  // the end of a group is the anthill it comes from.
+  {
+    name: 'The Pop-Up Cake', theme: 'grass', open: true, look: 'cake', finale: true, sugar: 140, tough: 1.6,
+    only: ['wafer', 'lollipop', 'fizzer', 'caramel', 'cannon', 'spinner', 'fan'],
+    paths: [[[0, 9], [7, 9], [7, 4]], [[15, 0], [7, 0], [7, 4]], [[0, 0], [7, 0], [7, 4]], [[15, 9], [7, 9], [7, 4]]],
+    layers: [[2, 1, 13, 8], [4, 2, 11, 7], [6, 3, 9, 6]],
+    stairs: [[2, 6], [13, 3], [4, 3], [11, 6], [8, 3], [8, 6]],
+    things: [[3, 2], [12, 7], [5, 6], [10, 3]],
+    waves: [
+      w(['worker', 12, 0.7, 0]),
+      w(['worker', 12, 0.5, 1], ['runner', 5, 0.6, 1]),
+      w(['tiny', 16, 0.25, 0], ['tiny', 16, 0.25, 1]),
+      w(['soldier', 8, 0.9, 2], ['worker', 14, 0.4, 2]),
+      w(['hopper', 14, 0.5, 3], ['runner', 10, 0.4, 0]),
+      w(['leaf', 10, 0.5, 2], ['jelly', 10, 0.7, 3]),
+      w(['worker', 40, 0.25]),
+      w(['snail', 2, 3, 0], ['beetle', 8, 0.9, 1]),
+      w(['tiny', 50, 0.12], ['hopper', 12, 0.4]),
+      w(['queen', 1, 3, 0], ['queen', 1, 3, 1], ['queen', 1, 3, 2], ['queen', 1, 3, 3], ['worker', 32, 0.25]),
+    ],
+  },
 ]);
 
 // ---- A new round -------------------------------------------------------------------------------
@@ -1662,6 +1715,14 @@ export function newRound(levelIndex = 0, opts = {}) {
   if (base.fall) fallDown(s);
   const turned = ([c, r]) => { c = flipX ? COLS - 1 - c : c; r = flipY ? ROWS - 1 - r : r; return tall ? [r, c] : [c, r]; };
   if (base.puddles) s.puddles = new Set(base.puddles.map((p) => turned(p).join()));
+  if (base.grow) { s.grow = new Set(base.grow.map((p) => turned(p).join())); s.shrink = new Set(base.shrink.map((p) => turned(p).join())); }
+  if (base.layers) {
+    s.heights = new Map(); // tile → which layer it's on (nothing: the ground)
+    base.layers.forEach(([c0, r0, c1, r1], i) => { for (let c = c0; c <= c1; c++) for (let r = r0; r <= r1; r++) s.heights.set(turned([c, r]).join(), i + 1); });
+    s.stairs = new Map();  // tile → the way down: [dc, dr]
+    const steps = base.stairs.map(turned);
+    for (const [c, r] of steps) s.stairs.set(`${c},${r}`, NEAR.slice(0, 4).find(([dc, dr]) => layerAt(s, c + dc, r + dr) < layerAt(s, c, r)));
+  }
   if (base.lane) {
     const [a, b] = base.lane.map(turned);
     const at = ([c, r]) => ({ x: (c + 0.5) * TILE, y: (r + 0.5) * TILE });
@@ -1793,6 +1854,47 @@ function floatOn(s, a, len, blow) {
   return false;
 }
 
+/** The Pop-Up Cake: which layer is this tile on (0: the ground)? */
+export const layerAt = (s, c, r) => s.heights?.get(`${c},${r}`) ?? 0;
+/** How high up is this spot, in layers? (part way, on the stairs) */
+export function groundAt(s, x, y) {
+  if (!s.heights) return 0;
+  const [c, r] = cellAt(x, y), way = s.stairs.get(`${c},${r}`), h = layerAt(s, c, r);
+  return way ? h - 0.5 - ((x / TILE - c - 0.5) * way[0] + (y / TILE - r - 0.5) * way[1]) : h;
+}
+/** Can you step from one tile to the next one? Up and down only by the stairs, and not off the side of them. */
+export function joined(s, c, r, x, y) {
+  if (!s.heights) return true;
+  const a = s.stairs.get(`${c},${r}`), b = s.stairs.get(`${x},${y}`);
+  if (a && b) return false;
+  if (b) return joined(s, x, y, c, r);
+  if (a) { // off the bottom to the layer below, or off the top to its own
+    const h = layerAt(s, c, r), to = layerAt(s, x, y);
+    return (x - c === a[0] && y - r === a[1] && to === h - 1) || (x - c === -a[0] && y - r === -a[1] && to === h);
+  }
+  const h = layerAt(s, c, r);
+  return h === layerAt(s, x, y) && (c === x || r === y || (layerAt(s, x, r) === h && layerAt(s, c, y) === h && !s.stairs.has(`${x},${r}`) && !s.stairs.has(`${c},${y}`)));
+}
+
+/** Big and Small: what this tile does to things: 1 makes them big, -1 small, 0 neither. */
+export const sizeAt = (s, c, r) => (s.grow?.has(`${c},${r}`) ? 1 : s.shrink?.has(`${c},${r}`) ? -1 : 0);
+const HP_FOR = { '-1': SMALL_HP, 0: 1, 1: BIG_HP };
+/** An ant walks over a patch: big or small, from now on (or until the next one). */
+function resize(s, a, size) {
+  const k = HP_FOR[size] / HP_FOR[a.size ?? 0];
+  a.size = size;
+  a.hp *= k; a.max *= k;
+  s.events.push({ type: 'size', size, id: a.id, x: a.x, y: a.y });
+}
+/** A caramel pot's sticky reach, where it stands. */
+export const spread = (s, t) => towerStats(t.kind, t.level).range * footing(s, t);
+/** How much further (or less far) a tower reaches because of what it stands on. */
+function footing(s, t) {
+  if (!s.grow && !s.heights) return 1;
+  const [c, r] = cellAt(t.x, t.y), z = sizeAt(s, c, r);
+  return (z > 0 ? BIG_REACH : z < 0 ? SMALL_REACH : 1) * (1 + HIGH_REACH * layerAt(s, c, r));
+}
+
 /** Is this spot under an umbrella? */
 export const dry = (s, t) => t.kind === 'umbrella' || s.towers.some((u) => u.kind === 'umbrella' && Math.hypot(u.x - t.x, u.y - t.y) <= towerStats('umbrella', u.level).range);
 /** Is it raining (Melting Rain)? */
@@ -1845,8 +1947,9 @@ const NEAR = [[1, 0], [0, 1], [-1, 0], [0, -1], [1, 1], [-1, 1], [-1, -1], [1, -
 /**
  * How far every tile is from the nearest of these goals, in tiles. mode:
  * 'walk' (towers are in the way), 'chew' (towers can be got through, slowly)
- * or 'hop' (towers don't matter). Rocks always do. Nobody squeezes between two
- * things that touch at the corners.
+ * 'small' (tiny ants: they squeeze between towers that touch at the corners)
+ * or 'hop' (towers and layers don't matter). Rocks always do. Nobody else
+ * squeezes between two things that touch at the corners.
  */
 function distances(s, goals, mode, extra = null) {
   const { cols, rows } = s;
@@ -1854,7 +1957,7 @@ function distances(s, goals, mode, extra = null) {
   for (const t of s.towers) if (t.c < RIDE) tower[t.r * cols + t.c] = 1;
   if (extra) tower[extra[1] * cols + extra[0]] = 1;
   for (const [c, r] of s.rockList) rock[r * cols + c] = 1;
-  const shut = (i) => rock[i] || (mode !== 'hop' && tower[i]);
+  const shut = (i) => rock[i] || (mode !== 'hop' && mode !== 'small' && tower[i]);
   const dist = new Float64Array(cols * rows).fill(Infinity);
   const queue = [];
   for (const [c, r] of goals) { dist[r * cols + c] = 0; queue.push([c, r]); }
@@ -1865,7 +1968,8 @@ function distances(s, goals, mode, extra = null) {
       const x = c + dc, y = r + dr;
       if (x < 0 || y < 0 || x >= cols || y >= rows) continue;
       const j = y * cols + x;
-      if (rock[j] || (mode === 'walk' && tower[j])) continue;
+      if (rock[j] || ((mode === 'walk' || mode === 'small') && tower[j])) continue;
+      if (mode !== 'hop' && !joined(s, c, r, x, y)) continue;
       const diag = dc && dr;
       if (diag && (shut(r * cols + x) || shut(y * cols + c) || (mode === 'chew' && (tower[i] || tower[j])))) continue;
       const d = dist[i] + (diag ? Math.SQRT2 : 1) * slick(s, c, r) + (mode === 'chew' && tower[i] ? WALL_COST : 0);
@@ -1878,16 +1982,16 @@ function distances(s, goals, mode, extra = null) {
 /** Every way across the open ground, worked out again whenever a tower comes or goes. */
 function flow(s) {
   const f = s.flow;
-  if (f && f.towers === s.towers && f.n === s.towers.length && f.rocks === s.rockList && f.slimeV === s.slimeV && f.wave === (s.level.fall ? `${s.wave}${s.phase}` : 0)) return f;
+  if (f && f.towers === s.towers && f.n === s.towers.length && f.rocks === s.rockList && f.slimeV === s.slimeV && f.wave === (s.level.fall || s.heights ? `${s.wave}${s.phase}` : 0)) return f;
   const cells = (ps) => ps.map((p) => cellAt(p.x, p.y));
   const out = cells(s.baskets), home = cells(s.hills);
   // (each map is only worked out when somebody needs it)
   const make = (goals) => {
     const maps = {};
     const map = (mode) => (maps[mode] ??= distances(s, goals, mode));
-    return { get walk() { return map('walk'); }, get chew() { return map('chew'); }, get hop() { return map('hop'); } };
+    return { get walk() { return map('walk'); }, get chew() { return map('chew'); }, get hop() { return map('hop'); }, get small() { return map('small'); } };
   };
-  s.flow = { towers: s.towers, n: s.towers.length, rocks: s.rockList, slimeV: s.slimeV, wave: s.level.fall ? `${s.wave}${s.phase}` : 0, out: make(out), home: make(home) };
+  s.flow = { towers: s.towers, n: s.towers.length, rocks: s.rockList, slimeV: s.slimeV, wave: s.level.fall || s.heights ? `${s.wave}${s.phase}` : 0, out: make(out), home: make(home) };
   if (s.level.fall) {
     const pts = fallTrail(s), seen = new Map();
     for (const p of pts) { const c = cellAt(p.x, p.y); seen.set(c.join(), c); }
@@ -1896,6 +2000,10 @@ function flow(s) {
     return s.flow;
   }
   s.trails = home.map((from) => trailFrom(s, from));
+  if (s.heights) { // only from the anthills that this wave (or the next) comes out of
+    const groups = s.level.waves[s.phase === 'wave' || s.wave >= s.waves ? s.wave - 1 : s.wave];
+    if (groups.every((g) => g[3] != null)) s.trails = s.trails.filter((_, i) => groups.some((g) => g[3] === i));
+  }
   s.path.cells = s.trails.flatMap((t) => t.cells);
   return s.flow;
 }
@@ -1911,8 +2019,9 @@ function downhill(s, map, mode, c, r, n = 0) {
     const [dc, dr] = NEAR[(k + n) % NEAR.length];
     const x = c + dc, y = r + dr;
     if (!at(x, y)) continue;
-    const wall = mode === 'chew' && towerOn(s, x, y);
-    if (dc && dr && !stuck && (shut(x, r) || shut(c, y) || wall)) continue;
+    if (mode !== 'hop' && !joined(s, c, r, x, y)) continue;
+    const wall = mode === 'chew' && towerOn(s, x, y), squeeze = mode === 'small';
+    if (dc && dr && !stuck && (squeeze ? isRock(s, x, r) || isRock(s, c, y) : shut(x, r) || shut(c, y) || wall)) continue;
     const d = map[y * cols + x] + (dc && dr ? Math.SQRT2 : 1) * slick(s, x, y) + (wall ? WALL_COST : 0);
     if (d < score - 1e-6) { score = d; best = [x, y]; }
   }
@@ -1935,15 +2044,18 @@ function trailFrom(s, from) {
 }
 /** Open ground: the way the ants will go, one trail per anthill: { cells, shut }. */
 export const openTrails = (s) => { if (!s.open) return []; flow(s); return s.trails; };
-/** How long the shortest way from the first anthill is with one more tower at (c, r); Infinity if that shuts them out. */
+/** How long the shortest way in is (from the anthill furthest off) with one more tower at (c, r); Infinity if that shuts any out. */
 export function trailWith(s, c, r) {
-  const h = cellAt(s.hill.x, s.hill.y);
-  return distances(s, s.baskets.map((b) => cellAt(b.x, b.y)), 'walk', c == null ? null : [c, r])[h[1] * s.cols + h[0]];
+  const d = distances(s, s.baskets.map((b) => cellAt(b.x, b.y)), 'walk', c == null ? null : [c, r]);
+  return Math.max(...s.hills.map((p) => { const h = cellAt(p.x, p.y); return d[h[1] * s.cols + h[0]]; }));
 }
 
 /** Does this ant walk the open ground (not a path, and not the air)? */
 const roams = (s, a) => Boolean(s.open) && !ANTS[a.kind].fly;
 const cellOf = (s, a) => { const [c, r] = cellAt(a.x, a.y); return [Math.max(0, Math.min(s.cols - 1, c)), Math.max(0, Math.min(s.rows - 1, r))]; };
+
+/** How this ant gets about: hopping, squeezing or just walking. */
+const footwork = (a) => (ANTS[a.kind].hop ? 'hop' : a.size < 0 ? 'small' : 'walk');
 
 /** Walk an ant len px across open ground. True when it gets where it was going. */
 function roam(s, a, len) {
@@ -1955,7 +2067,7 @@ function roam(s, a, len) {
     if (a.to && !hops && towerOn(s, a.to.c, a.to.r)) a.to = null;
     if (!a.to) {
       const i = r * s.cols + c;
-      let mode = hops ? 'hop' : 'walk';
+      let mode = footwork(a);
       let next = downhill(s, f[mode], mode, c, r, a.id);
       if (!next) { mode = 'chew'; next = downhill(s, f.chew, mode, c, r, a.id); }
       if (f.walk[i] === 0) return true;
@@ -1998,6 +2110,8 @@ function shove(s, a, len) {
     const x = a.x - (a.hx ?? 0) * k, y = a.y - (a.hy ?? 0) * k;
     const [c, r] = cellAt(x, y);
     if (x < 4 || y < 4 || x > s.W - 4 || y > s.H - 4 || isRock(s, c, r) || towerOn(s, c, r)) break;
+    const from = cellOf(s, a);
+    if ((from[0] !== c || from[1] !== r) && !joined(s, ...from, c, r)) break;
     a.x = x; a.y = y;
   }
   a.to = null;
@@ -2070,7 +2184,7 @@ export function canBuildHere(s, c, r, kind) {
   if (c >= RIDE) return Boolean(s.ride) && c < RIDE + 2 && r === 0 && !towerOn(s, c, r) && kind !== 'wafer';
   if (c < 0 || r < 0 || c >= s.cols || r >= s.rows) return false;
   if (s.floatKeys && !s.floatKeys.has(`${c},${r}`)) return false;
-  if (s.laneKeys?.has(`${c},${r}`)) return false;
+  if (s.laneKeys?.has(`${c},${r}`) || s.stairs?.has(`${c},${r}`)) return false;
   if (kind === 'jawbreaker') return onPathSpot(s, c, r) && !s.level.noBuild && !towerOn(s, c, r);
   if (s.path.keys.has(`${c},${r}`)) return false;
   if (isRock(s, c, r)) return false;
@@ -2239,7 +2353,7 @@ function moveAnts(s, h) {
     for (const t of under || ANTS[a.kind].fly || ANTS[a.kind].hop ? [] : s.towers) {
       if (t.kind !== 'caramel') continue;
       const st = towerStats('caramel', t.level);
-      if (Math.hypot(t.x - p.x, t.y - p.y) <= st.range) slow = Math.min(slow, st.slow);
+      if (Math.hypot(t.x - p.x, t.y - p.y) <= spread(s, t)) slow = Math.min(slow, st.slow);
     }
     // The Queen is too grand to get very stuck.
     a.slow = grand(a) ? Math.max(slow, 0.75) : slow;
@@ -2263,6 +2377,8 @@ function moveAnts(s, h) {
       if (s.puddles?.has(k) && !ANTS[a.kind].hop && !towerOn(s, ...cellOf(s, a))) pace = PUDDLE_SLOW;
       if (s.slime?.has(k) && !ANTS[a.kind].snail) pace = SLIME_FAST;
     }
+    if (a.size) pace *= a.size > 0 ? BIG_SPEED : SMALL_SPEED;
+    if (s.stairs && !ANTS[a.kind].hop && s.stairs.has(cellOf(s, a).join())) pace *= STAIR_SLOW;
     const L0 = s.level;
     const v = ANTS[a.kind].speed * a.slow * (a.carry ? L0.carry ?? CARRY_SLOW : 1) * (L0.speed ?? 1) * ((a.dir > 0 ? L0.out : L0.home) ?? 1) * pace;
     let there;
@@ -2271,6 +2387,7 @@ function moveAnts(s, h) {
       a.d = Math.max(0, Math.min(L, a.d + a.dir * v * h));
       there = a.dir > 0 ? a.d >= L : a.d <= 0;
     }
+    if (s.grow && roams(s, a)) { const z = sizeAt(s, ...cellOf(s, a)); if (z && z !== (a.size ?? 0) && !towerOn(s, ...cellOf(s, a))) resize(s, a, z); }
     if (!there) continue;
     if (a.dir > 0) {
       // At the basket: grab what it can carry (if any are left), and head home.
@@ -2370,6 +2487,7 @@ export function lit(s, x, y) {
 
 /** A tower's reach right now: less at night, more by a lantern. */
 export function reach(s, t, range = towerStats(t.kind, t.level).range) {
+  range *= footing(s, t);
   const g = t.kind === 'lantern' ? 0 : lit(s, t.x, t.y);
   if (g) return range * (1 + g); // a lantern beats the dark
   return isNight(s) ? range * NIGHT_RANGE : range;
@@ -2414,6 +2532,8 @@ function fireTower(s, t, h) {
   t.cool -= h;
   if (t.cool > 0) return;
   const st = towerStats(t.kind, t.level);
+  const size = sizeAt(s, t.c, t.r);
+  if (size > 0) st.dmg *= BIG_DMG; else if (size < 0) st.every *= SMALL_EVERY;
   const deep = t.kind === 'licorice';
   const near = inRange(s, t, st.range, deep);
   if (!near.length) return;
@@ -2541,6 +2661,7 @@ function hurt(s, a, dmg) {
     for (let k = 0; k < n; k++) {
       const b = newAnt(s, 'bean', a.route ?? 0, Math.max(0, Math.min(L - 1, a.d + (k - (n - 1) / 2) * 16)));
       if (roams(s, a)) Object.assign(b, { x: a.x + (k - (n - 1) / 2) * 12, y: a.y, hx: a.hx, hy: a.hy });
+      if (a.size) { b.size = a.size; b.hp *= HP_FOR[a.size]; b.max = b.hp; }
       s.ants.push(b);
     }
     s.events.push({ type: 'split', x: p.x, y: p.y, n });
@@ -2561,7 +2682,7 @@ function chew(s, a, p, under, h) {
     // (walled out, but there's a way round again: leave it be)
     if (a.chew.wall) {
       const [c, r] = cellOf(s, a);
-      if (Number.isFinite(flow(s)[a.dir > 0 ? 'out' : 'home'].walk[r * s.cols + c])) { stopChew(s, a); return false; }
+      if (Number.isFinite(flow(s)[a.dir > 0 ? 'out' : 'home'][footwork(a)][r * s.cols + c])) { stopChew(s, a); return false; }
     }
     a.chew.t -= h;
     t.chewed = 1 - a.chew.t / CHEW_SECS;

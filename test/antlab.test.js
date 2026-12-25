@@ -36,7 +36,7 @@ test('every level: a path from the anthill to the basket, on the board, in strai
           const [a, b] = [rt.cells[k - 1], rt.cells[k]];
           assert.equal(Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]), 1, L.name);
         }
-        assert.ok(rt.length > (L.fall ? 500 : 600), `${L.name}: a decent walk`);
+        assert.ok(rt.length > (L.layers ? 440 : L.open ? 500 : 600), `${L.name}: a decent walk`);
         // Every route ends at a basket (most levels have just the one).
         const end = rt.points[rt.points.length - 1];
         assert.ok(s.baskets.some((b) => b.x === end.x && b.y === end.y), L.name);

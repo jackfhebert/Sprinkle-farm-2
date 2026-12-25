@@ -17,20 +17,25 @@ const smooth = (v) => { const k = clamp(v); return k * k * (3 - 2 * k); };
 const spring = (v) => { const k = clamp(v); return k === 0 ? 0 : 1 + 2.2 * (k - 1) ** 3 + 1.2 * (k - 1) ** 2; };
 
 export const TIP_SECS = 5; // the ground takes this long to tip up
-export const TALL = { cup: 78, mushroom: 84, books: 66, clock: 112, cane: 104, house: 76 }; // how high the odd things stand
+export const FOLD_SECS = 4; // and this long to fold flat again, at the very end
+export const LAYER = 20;    // the Pop-Up Cake: how high each layer is
+const SIZES = { '-1': 0.62, 0: 1, 1: 1.5 }, TOWER_SIZES = { '-1': 0.74, 0: 1, 1: 1.32 }; // Big and Small: how big things look
+export const TALL = { cup: 78, mushroom: 84, books: 66, clock: 112, cane: 104, house: 76, candle: 74, bigcup: 74, smallcup: 40 }; // how high the odd things stand
 const KINDS = ['cup', 'mushroom', 'books', 'clock', 'cane'];
 /** What the i-th odd thing on the board is: some of each, starting somewhere new each game. */
-export const thingKind = (s, i) => { const from = s.level.look === 'snail' ? TOWN : KINDS; return from[(i + (s.seed ?? 0)) % from.length]; };
+export const thingKind = (s, i) => { const from = SETS[s.level.look] ?? KINDS; return from[(i + (s.seed ?? 0)) % from.length]; };
 /** Each corner of the Underneath: two tile colours, and the sky from top to bottom. */
 const LOOKS = {
   under: { tiles: [mix(CANDY.grape, '#ffffff', 0.45), mix(CANDY.cream, CANDY.bubblegum, 0.18)], sky: [CANDY.blackberry, mix(CANDY.grape, CANDY.blackberry, 0.45), mix(CANDY.strawberry, CANDY.grape, 0.5)] },
   rain: { tiles: [mix(CANDY.sky, '#ffffff', 0.35), mix(CANDY.mint, '#ffffff', 0.55)], sky: [mix(CANDY.blueberry, CANDY.licorice, 0.55), mix(CANDY.blueberry, CANDY.licorice, 0.25), mix(CANDY.sky, CANDY.blueberry, 0.4)] },
   snail: { tiles: [mix(CANDY.pistachio, '#ffffff', 0.25), mix(CANDY.vanilla, '#ffffff', 0.3)], sky: [mix(CANDY.mint, CANDY.blackberry, 0.65), mix(CANDY.mint, CANDY.blueberry, 0.4), mix(CANDY.lemon, CANDY.tangerine, 0.4)] },
+  size: { tiles: [mix(CANDY.lemon, '#ffffff', 0.45), mix(CANDY.cream, '#ffffff', 0.35)], sky: [mix(CANDY.tangerine, CANDY.blackberry, 0.72), mix(CANDY.strawberry, CANDY.blackberry, 0.45), mix(CANDY.tangerine, CANDY.strawberry, 0.35)] },
+  cake: { tiles: [mix(CANDY.sky, '#ffffff', 0.55), '#ffffff'], sky: [CANDY.blackberry, mix(CANDY.blueberry, CANDY.grape, 0.4), mix(CANDY.bubblegum, CANDY.grape, 0.25)] },
   fall: { tiles: [CANDY.grape, CANDY.cream], sky: [CANDY.blackberry, mix(CANDY.blackberry, CANDY.licorice, 0.5), CANDY.blackberry] },
 };
 const lookOf = (s) => LOOKS[s.level.look] ?? LOOKS.under;
 const RIDE_H = 78;   // how high the giant snail's saddles are
-const TOWN = ['house', 'mushroom', 'house', 'cane'];
+const SETS = { snail: ['house', 'mushroom', 'house', 'cane'], size: ['bigcup', 'smallcup', 'mushroom', 'smallcup', 'bigcup', 'books'], cake: ['candle'] };
 
 /** How high a tower's cake stand is. */
 export const standOf = (t) => (t.kind === 'wafer' ? 0 : 12 + (t.level - 1) * 10);
@@ -46,8 +51,8 @@ export function pickCell(s, tilt, sx, sy, placing) {
     let best = null, near = Infinity;
     for (const t of s.towers) {
       if (t.c >= R.RIDE) continue;
-      const p = tilt.project(t.x, t.y), up = 36 + standOf(t);
-      if (Math.abs(sx - p.x) > 22 * p.f || sy > p.y + 16 * p.f || sy < p.y - up * p.f) continue;
+      const z = TOWER_SIZES[R.sizeAt(s, t.c, t.r)], p = tilt.project(t.x, t.y), up = (36 + standOf(t)) * z;
+      if (Math.abs(sx - p.x) > 22 * z * p.f || sy > p.y + 16 * p.f || sy < p.y - up * p.f) continue;
       const off = Math.hypot(sx - p.x, sy - (p.y - (up / 2 - 8) * p.f));
       if (off < near) { near = off; best = t; }
     }
@@ -76,14 +81,16 @@ function quad(ctx, tilt, x0, y0, x1, y1, h = 0) {
 /** The whole Underneath. T: 0..1 through the tipping (1 once it's done). */
 export function drawUnder(ctx, s, W, H, t, pad, scene, recoil, fx, T, jolt) {
   const amount = smooth((T - 0.08) / 0.6), dusk = smooth((T - 0.1) / 0.6);
-  const tilt = makeTilt(s, W, H, pad, amount);
+  const tilt = s.heights ? hilly(s, makeTilt(s, W, H, pad, amount), LAYER * spring(scene.rise)) : makeTilt(s, W, H, pad, amount);
   scene.tiltView = tilt;
   if (s.level.fall) shaft(ctx, W, H, t, tilt, s); else sky(ctx, W, H, t, dusk, lookOf(s));
   ctx.save();
   const rumble = T < 1 ? Math.sin(clamp(T / 0.8) * Math.PI) * 5 : 0;
   ctx.translate((Math.random() - 0.5) * (jolt + rumble), (Math.random() - 0.5) * (jolt + rumble));
   if (s.level.fall) for (const f of [...s.floats].sort((a, b) => a.r + a.h - b.r - b.h)) furniture(ctx, tilt, f, t);
-  else board(ctx, s, tilt, t, T, dusk);
+  else board(ctx, s, tilt.flat ?? tilt, t, T, dusk);
+  if (s.heights) cake(ctx, s, tilt, dusk);
+  if (s.grow) patches(ctx, s, tilt, t, dusk);
   wetAndSlimy(ctx, s, tilt, t);
   const S = R.TILE;
   // The way they'll come: crumbs along the ground.
@@ -109,7 +116,7 @@ export function drawUnder(ctx, s, W, H, t, pad, scene, recoil, fx, T, jolt) {
   }
   for (const tw of s.towers) {
     if (tw.kind !== 'caramel') continue;
-    ground(ctx, tilt, tw.x, tw.y, R.towerStats('caramel', tw.level).range);
+    ground(ctx, tilt, tw.x, tw.y, R.spread(s, tw));
     ctx.fillStyle = rgba(CANDY.caramel, 0.22); ctx.fill();
     ctx.setLineDash([6, 6]); ctx.strokeStyle = rgba(CANDY.toffee, 0.6); ctx.lineWidth = 2; ctx.stroke(); ctx.setLineDash([]);
   }
@@ -124,7 +131,7 @@ export function drawUnder(ctx, s, W, H, t, pad, scene, recoil, fx, T, jolt) {
   const fits = ghost && R.canBuildHere(s, hv.c, hv.r, scene.picked) && s.sugar >= R.TOWERS[scene.picked].cost && R.towersLeft(s) > 0;
   if (ghost) {
     const x = (hv.c + 0.5) * S, y = (hv.r + 0.5) * S;
-    quad(ctx, tilt, hv.c * S, hv.r * S, (hv.c + 1) * S, (hv.r + 1) * S);
+    quad(ctx, tilt, hv.c * S + 1, hv.r * S + 1, (hv.c + 1) * S - 1, (hv.r + 1) * S - 1);
     ctx.fillStyle = rgba(fits ? CANDY.lime : CANDY.cherry, 0.5); ctx.fill();
     const rg = R.reach(s, { kind: scene.picked, level: 1, x, y });
     if (rg) reachRing(x, y, rg, fits ? CANDY.cream : CANDY.cherry);
@@ -159,8 +166,10 @@ export function drawUnder(ctx, s, W, H, t, pad, scene, recoil, fx, T, jolt) {
     }
     const k = popped(tw.id), lift = standOf(tw) * (k < 0.3 ? 0 : spring((k - 0.3) / 0.7));
     const drip = s.level.melt ? tw.melt ?? 0 : 0;
-    tallOnes.push({ x: tw.x, y: tw.y, h: tw.kind === 'wafer' ? 26 : 34 + lift, w: 22 });
+    const z = TOWER_SIZES[R.sizeAt(s, tw.c, tw.r)];
+    tallOnes.push({ x: tw.x, y: tw.y, h: (tw.kind === 'wafer' ? 26 : 34 + lift) * z, w: 22 * z });
     things.push({ y: tw.y, draw: () => at(tw.x, tw.y, () => {
+      ctx.scale(z, z);
       if (tw.kind !== 'wafer') stand(ctx, lift, tw.level);
       if (drip > 0) { // running down into a pink puddle
         ctx.fillStyle = rgba(CANDY.strawberry, 0.75);
@@ -171,7 +180,7 @@ export function drawUnder(ctx, s, W, H, t, pad, scene, recoil, fx, T, jolt) {
       drawTower(ctx, tw.kind, 0, -lift - 4, S, t, { level: tw.level, aim: tw.aim, recoil: recoil[`${tw.x},${tw.y}`] ?? 0, chewed: tw.chewer ? Math.max(0.05, tw.chewed ?? 0) : 0, deep: true });
     }, flop(k)) });
   }
-  if (ghost && fits) things.push({ y: (hv.r + 0.5) * S, draw: () => { ctx.save(); ctx.globalAlpha = 0.7; at((hv.c + 0.5) * S, (hv.r + 0.5) * S, () => drawTower(ctx, scene.picked, 0, -4, S, t, { deep: true })); ctx.restore(); } });
+  if (ghost && fits) things.push({ y: (hv.r + 0.5) * S, draw: () => { ctx.save(); ctx.globalAlpha = 0.7; at((hv.c + 0.5) * S, (hv.r + 0.5) * S, () => { const z = TOWER_SIZES[R.sizeAt(s, hv.c, hv.r)]; ctx.scale(z, z); drawTower(ctx, scene.picked, 0, -4, S, t, { deep: true }); }); ctx.restore(); } });
   if (s.ride) {
     const q = s.ride;
     things.push({ y: q.y, draw: () => at(q.x, q.y, () => {
@@ -182,7 +191,7 @@ export function drawUnder(ctx, s, W, H, t, pad, scene, recoil, fx, T, jolt) {
     }) });
   }
   const ants = s.ants.map((a) => {
-    const p = R.antAt(s, a), r = R.ANTS[a.kind].r;
+    const p = R.antAt(s, a), r = R.ANTS[a.kind].r * SIZES[a.size ?? 0];
     const hx = p.dx * a.dir, hy = p.dy * a.dir;
     // A hopper going over a tower goes up and over.
     let up = 0;
@@ -224,6 +233,103 @@ export function drawUnder(ctx, s, W, H, t, pad, scene, recoil, fx, T, jolt) {
   }
   ctx.restore();
   if (s.level.melt) rain(ctx, s, W, H, t);
+}
+
+/** The same view, but everything stands on the cake's layers (high: how tall one is, px). */
+function hilly(s, flat, high) {
+  return {
+    ...flat, flat, high,
+    project: (x, y, h = 0) => flat.project(x, y, h + R.groundAt(s, x, y) * high),
+    unproject(sx, sy) { // the highest layer that's really there
+      for (let h = 3; h > 0; h--) for (const up of [h, h - 0.5]) {
+        const p = flat.unproject(sx, sy, up * high), [c, r] = R.cellAt(p.x, p.y);
+        if (R.layerAt(s, c, r) === h && s.stairs.has(`${c},${r}`) === (up !== h)) return p;
+      }
+      return flat.unproject(sx, sy);
+    },
+  };
+}
+
+/** The layers of the cake, tile by tile from the back, so the front ones hide what's behind. */
+function cake(ctx, s, tilt, dusk) {
+  const S = R.TILE, { flat, high } = tilt, [ga, gb] = THEMES[s.level.theme];
+  const icing = [CANDY.sky, CANDY.bubblegum, CANDY.mint, CANDY.lemon];
+  const face = (pts, col) => {
+    ctx.beginPath(); pts.forEach(([x, y, h], i) => { const p = flat.project(x, y, h * high); if (i) ctx.lineTo(p.x, p.y); else ctx.moveTo(p.x, p.y); });
+    ctx.closePath(); ctx.fillStyle = col; ctx.fill();
+  };
+  const at = (c, r) => R.layerAt(s, c, r), stair = (c, r) => s.stairs.get(`${c},${r}`);
+  for (let r = 0; r < s.rows; r++) {
+    const row = Array.from({ length: s.cols }, (_, c) => c).filter((c) => at(c, r)).sort((a, b) => at(a, r) - at(b, r));
+    for (const c of row) {
+      const h = at(c, r), way = stair(c, r), x0 = c * S, x1 = x0 + S, y0 = r * S, y1 = y0 + S;
+      if (way) {
+        // Five wafer steps (a ramp, if it goes sideways), from this layer down to the one below.
+        const [dx, dy] = way, n = 5, back = Math.min(at(c, r - 1), h);
+        if (dx) face([[x0, y0, back], [x1, y0, back], [x1, y0, h - 1], [x0, y0, h - 1]], shade(CANDY.cookie, 0.12)); // (the cut side of the cake behind)
+        for (let i = 0; i < n; i++) {
+          const up = h - (i + 0.5) / n, a = (i / n) * S, b = ((i + 1) / n) * S, col = mix(i % 2 ? CANDY.cream : CANDY.caramel, gb, 1 - dusk);
+          if (dx) {
+            const [xa, xb] = dx > 0 ? [x0 + a, x0 + b] : [x1 - b, x1 - a];
+            const ha = dx > 0 ? h - i / n : h - (i + 1) / n, hb = dx > 0 ? h - (i + 1) / n : h - i / n;
+            face([[xa, y0, ha], [xb, y0, hb], [xb, y1, hb], [xa, y1, ha]], col);
+            face([[xa, y1, ha], [xb, y1, hb], [xb, y1, h - 1], [xa, y1, h - 1]], mix(CANDY.cookie, gb, 1 - dusk));
+          } else {
+            const [ya, yb] = dy > 0 ? [y0 + a, y0 + b] : [y1 - b, y1 - a];
+            face([[x0, ya, up], [x1, ya, up], [x1, yb, up], [x0, yb, up]], col);
+            if (dy > 0) face([[x0, yb, up], [x1, yb, up], [x1, yb, up - 1 / n], [x0, yb, up - 1 / n]], shade(col, 0.22));
+          }
+        }
+        continue;
+      }
+      // The sides you can see: left of the middle you see right-hand sides, and the other way round.
+      for (const [d, x] of [[-1, x0], [1, x1]]) {
+        const low = stair(c + d, r) ? at(c + d, r) - 1 : at(c + d, r);
+        if (low < h && (x - s.W / 2) * d < 0) face([[x, y0, h], [x, y1, h], [x, y1, low], [x, y0, low]], shade(CANDY.caramel, 0.08));
+      }
+      const base = mix(icing[h], '#ffffff', (c + r) % 2 ? 0.25 : 0.55);
+      face([[x0, y0, h], [x1 + 0.6, y0, h], [x1 + 0.6, y1 + 0.6, h], [x0, y1 + 0.6, h]], mix((c + r) % 2 ? ga : gb, base, dusk));
+      const low = stair(c, r + 1) ? at(c, r + 1) - 1 : at(c, r + 1);
+      if (low >= h || tilt.amount < 0.03) continue;
+      // The front: sponge, a line of jam, and icing running over the edge.
+      face([[x0, y1, h], [x1 + 0.6, y1, h], [x1 + 0.6, y1, low], [x0, y1, low]], CANDY.cookie);
+      face([[x0, y1, h - 0.52], [x1 + 0.6, y1, h - 0.52], [x1 + 0.6, y1, h - 0.7], [x0, y1, h - 0.7]], CANDY.strawberry);
+      const p = flat.project(x0, y1, h * high), q = flat.project(x1, y1, h * high), w = (q.x - p.x) / 3;
+      ctx.fillStyle = mix(icing[h], '#ffffff', 0.3);
+      for (let i = 0; i < 3; i++) { rrect(ctx, p.x + i * w, p.y - 1, w + 0.5, (0.25 + hash(c, r, i) * 0.4) * high * p.f * tilt.amount + 1, Math.min(4, w / 3)); ctx.fill(); }
+    }
+  }
+  // A piped edge round each layer, so you can see where one stops.
+  ctx.save(); ctx.globalAlpha = dusk; ctx.lineCap = 'round';
+  for (let r = 0; r < s.rows; r++) for (let c = 0; c < s.cols; c++) {
+    const h = at(c, r);
+    if (!h || stair(c, r)) continue;
+    for (const [dc, dr, a, b] of [[0, -1, [0, 0], [1, 0]], [0, 1, [0, 1], [1, 1]], [-1, 0, [0, 0], [0, 1]], [1, 0, [1, 0], [1, 1]]]) {
+      if (at(c + dc, r + dr) >= h) continue;
+      const p = flat.project((c + a[0]) * S, (r + a[1]) * S, h * high), q = flat.project((c + b[0]) * S, (r + b[1]) * S, h * high);
+      ctx.strokeStyle = shade(icing[h], 0.25); ctx.lineWidth = 4.5 * p.f; ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(q.x, q.y); ctx.stroke();
+      ctx.strokeStyle = CANDY.cream; ctx.lineWidth = 2.6 * p.f; ctx.stroke();
+    }
+  }
+  ctx.restore();
+}
+
+/** Big and Small: pink patches with big mushrooms painted on, blue ones with tiny ones. */
+function patches(ctx, s, tilt, t, dusk) {
+  const S = R.TILE;
+  ctx.save(); ctx.globalAlpha = dusk;
+  for (const [set, col, up] of [[s.grow, CANDY.bubblegum, 1], [s.shrink, CANDY.blueberry, -1]]) for (const k of set) {
+    const [c, r] = k.split(',').map(Number);
+    quad(ctx, tilt, c * S + 1, r * S + 1, (c + 1) * S - 1, (r + 1) * S - 1); ctx.fillStyle = mix(col, '#ffffff', (c + r) % 2 ? 0.25 : 0.4); ctx.fill();
+    const p = tilt.project((c + 0.5) * S, (r + 0.5) * S);
+    ctx.save(); ctx.translate(p.x, p.y); ctx.scale(p.f, p.f * tilt.cos);
+    // Arrows: out for big, in for small.
+    const g = (t * 0.6 + hash(c, r)) % 1, far = up > 0 ? 5 + g * 13 : 18 - g * 13;
+    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3.4; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.globalAlpha = dusk * Math.sin(g * Math.PI);
+    for (let i = 0; i < 4; i++) { ctx.save(); ctx.rotate((i * TAU) / 4); ctx.translate(far, 0); ctx.beginPath(); ctx.moveTo(-4 * up, -5); ctx.lineTo(1 * up, 0); ctx.lineTo(-4 * up, 5); ctx.stroke(); ctx.restore(); }
+    ctx.restore();
+  }
+  ctx.restore();
 }
 
 /** Puddles, the giant snail's lane, and slime. */
@@ -588,7 +694,16 @@ function flame(ctx, x, y, h, t) {
 /** Something tall and odd, standing on (0, 0). */
 export function thing(ctx, kind, n, t) {
   shadow(ctx, 14, 2, 32, 11, 0.32);
-  if (kind === 'house') shellHouse(ctx, n, t);
+  if (kind === 'bigcup' || kind === 'smallcup') { // (the same cup, twice)
+    const k = kind === 'bigcup' ? 1.3 : 0.65;
+    ctx.save(); ctx.scale(k, k); ctx.translate(0, -21); thingCup(ctx); eyes(ctx, 0, 0, 5, 3, t + n); ctx.restore(); steam(ctx, 0, -44 * k, t + n);
+  } else if (kind === 'candle') {
+    const col = [CANDY.strawberry, CANDY.sky, CANDY.lime][n % 3];
+    rrect(ctx, -8, -52, 16, 54, 5); ctx.fillStyle = CANDY.cream; ctx.fill(); outline(ctx, CANDY.cream, 1.5);
+    ctx.save(); ctx.clip(); ctx.strokeStyle = col; ctx.lineWidth = 6; for (let i = 0; i < 6; i++) { ctx.beginPath(); ctx.moveTo(-12, 6 - i * 13); ctx.lineTo(12, -6 - i * 13); ctx.stroke(); } ctx.restore();
+    ctx.fillStyle = rgba(CANDY.lemon, 0.28); ctx.beginPath(); ctx.arc(0, -62, 17, 0, TAU); ctx.fill();
+    flame(ctx, 0, -53, 10, t + n); eyes(ctx, 0, -34, 3.2, 2.2, t + n);
+  } else if (kind === 'house') shellHouse(ctx, n, t);
   else if (kind === 'cup') {
     // Two teacups that don't match, one in the other, the tea leaning the wrong way.
     const cup = (y, w, h, col, trim) => {

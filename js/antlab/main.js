@@ -1,6 +1,7 @@
 // Sugar Ants prototype page: loop, input, sound and HUD.
 import * as R from './round.js';
 import { createScene, drawTower, drawAnt } from './scene.js';
+import { FOLD_SECS } from './under.js';
 import { createSound } from '../game/sound.js';
 import { APP_VERSION } from '../version.js';
 import { installTouchText } from '../touchtext.js';
@@ -136,6 +137,8 @@ function startTip(s) {
   if (s.level.noBuild) return 'Tap a tower to upgrade it';
   if (s.level.melt) return 'Rain melts lollipops! ☂️ An umbrella keeps the towers next to it dry';
   if (s.ride) return 'You can build on the giant snail! 🐌 Pick a tower, then tap a saddle';
+  if (s.grow) return 'Pink makes things BIG, blue makes them tiny. Towers too! Tiny ants slip through little gaps';
+  if (s.heights) return 'The candy is on top of the cake! 🎂 Ants use the stairs. Towers higher up see further';
   if (s.level.fall) return 'Everything\'s falling! Build on the furniture. The dots show where ants will float';
   if (s.level.open) return 'No path! Ants walk round your towers. Make them a long way round!';
   if (s.level.tip) return 'A nice, normal picnic. Nothing odd here. Pick a tower!';
@@ -252,6 +255,8 @@ const BLURBS = [
   'Rain melts lollipops! Bring umbrellas.',
   'Slow snails, slippery slime, and one big ride.',
   'Down, down, down, on falling furniture!',
+  'Pink makes things big. Blue makes them tiny!',
+  'The last one! A basket on top of a cake.',
 ];
 const RAID_TIPS = {
   'Your Turn, Ants!': 'Now you\'re the ants! 🐜 Tap an ant below to send it for the candy',
@@ -433,7 +438,7 @@ function hud() {
   $('waveLine').textContent = s.phase === 'wave' ? `Wave ${s.wave} of ${s.waves}` : s.wave < s.waves ? `Wave ${s.wave + 1} of ${s.waves} next` : `Wave ${s.wave} of ${s.waves}`;
   $('nextLine').textContent = s.phase === 'build' ? R.nextWave(s).map((g) => `${g.count} ${antWord(g.kind)}`).join(' · ') + windWord(s) : '';
   $('waveBtn').disabled = !R.canSendWave(s) || scene.tipping;
-  $('waveBtn').textContent = scene.tipping ? 'Whoaaa!' : s.phase === 'wave' ? 'Here they come!' : s.wave === 0 ? 'Send the ants!' : 'Next wave!';
+  $('waveBtn').textContent = scene.tipping ? (scene.folding ? 'Home!' : 'Whoaaa!') : s.phase === 'wave' ? 'Here they come!' : s.wave === 0 ? 'Send the ants!' : 'Next wave!';
   for (const b of $('towers').children) {
     b.classList.toggle('on', scene.picked === b.dataset.kind);
     b.classList.toggle('poor', s.sugar < R.TOWERS[b.dataset.kind].cost || R.towersLeft(s) < 1);
@@ -522,11 +527,17 @@ function handle(e) {
   if (e.type === 'chew' && e.wall && !seen.wall) { seen.wall = true; status('No way round! So they\'re chewing through. Leave a gap!', 4000); }
   if (e.type === 'eaten' && round.open) { status(`They chewed right through your ${R.TOWERS[e.kind].name}!`, 2000); return; }
   if (e.type === 'chomp' && round.open) { status(`They nibbled your ${R.TOWERS[e.kind].name} down a level!`, 2000); return; }
-  if (e.type === 'spawn' && e.kind === 'hopper' && round.open && !seen.hopper) { seen.hopper = true; status('Hopper ants! They jump right over your walls!', 3600); }
+  if (e.type === 'spawn' && e.kind === 'hopper' && round.open && !round.heights && !seen.hopper) { seen.hopper = true; status('Hopper ants! They jump right over your walls!', 3600); }
   if (e.type === 'shower' && e.on) {
     const out = round.towers.some((t) => t.kind === 'lollipop' && !R.dry(round, t));
     status(out ? 'Rain! 🌧️ Your lollipops are melting! Pop up an umbrella' : 'Rain! 🌧️ Everything\'s nice and dry', 2200);
   }
+  if (e.type === 'build' && round.grow) {
+    const z = R.sizeAt(round, ...R.cellAt(e.x, e.y));
+    if (z && e.kind !== 'wafer') status(z > 0 ? 'A BIG tower! It reaches further and hits harder' : 'A tiny tower! It can\'t reach far, but it\'s super quick', 2600);
+  }
+  if (e.type === 'size' && !seen[`size${e.size}`]) { seen[`size${e.size}`] = true; status(e.size > 0 ? 'Whoa, that ant got BIG! Big ants are slow and tough' : 'That ant went tiny! Tiny ants are quick, but pop easily', 3000); }
+  if (e.type === 'spawn' && e.kind === 'hopper' && round.heights && !seen.hopper) { seen.hopper = true; status('Hopper ants! They jump straight up the cake!', 3600); }
   if (e.type === 'melted' && e.gone) status('A lollipop washed away and left a gap!', 2000);
   if (e.type === 'waveDone' && round.level.winds) { const w = R.windOf(round); status(w.turns ? 'Next, the wind keeps changing its mind!' : w.force ? `Next, the wind blows ${w.force > 0 ? 'right →' : 'left ←'}. Move your towers for free!` : 'Wave done!', 4000); return; }
   if (e.type === 'waveDone' && round.open && e.wave === 1 && !round.level.tip) { status('Wave done! Put wafer walls near your towers, so ants stay close for longer', 4500); return; }
@@ -586,16 +597,18 @@ function finish(e) {
     status('You did it!', 1800);
     return;
   }
-  $('endTitle').textContent = sum.won ? (sum.stolen ? 'Saved!' : 'Every candy saved!') : 'They got the lot!';
+  $('endTitle').textContent = sum.won && round.level.finale ? 'Home again!' : sum.won ? (sum.stolen ? 'Saved!' : 'Every candy saved!') : 'They got the lot!';
   $('endLine').textContent = sum.won
-    ? `The ants gave up and went home. You kept ${sum.kept} of ${R.CANDIES} candies and popped ${sum.popped} ants.`
+    ? round.level.finale ? `The world folded flat again, and you're home! You kept ${sum.kept} of ${R.CANDIES} candies, and finished the Underneath!`
+    : `The ants gave up and went home. You kept ${sum.kept} of ${R.CANDIES} candies and popped ${sum.popped} ants.`
     : `The ants carried every candy home. Try more towers near the basket, and upgrade them!`;
   if (embedded) $('endLine').textContent += sum.won ? ' Your farm gets a reward!' : ' Nothing is lost on the farm.';
   $('endStars').innerHTML = sum.won ? `${'★'.repeat(sum.stars)}<i>${'★'.repeat(3 - sum.stars)}</i>` : '';
   $('nextBtn').hidden = embedded || !sum.won || level >= R.LEVELS.length - 1;
   $('againBtn').textContent = sum.won ? 'Play again' : 'Try again';
-  endAt = performance.now() + 1800;
-  status(sum.won ? 'You did it!' : 'Oh no!', 1800);
+  const folds = sum.won && round.level.finale; // (there's something to watch first)
+  endAt = performance.now() + (folds ? FOLD_SECS * 1000 + 1500 : 1800);
+  status(folds ? 'You did it! And now everything is folding flat...' : sum.won ? 'You did it!' : 'Oh no!', folds ? 4500 : 1800);
 }
 
 // ---- Input ---------------------------------------------------------------------------------------------------------
@@ -640,6 +653,8 @@ canvas.addEventListener('pointerdown', (e) => {
     status(kind === 'wafer' ? 'A wall won\'t stay on a snail!' : 'Not enough sugar yet. Pop some ants!', 1800);
   } else if (round.laneKeys?.has(`${c},${r}`)) {
     status('That\'s the giant snail\'s lane! Build on its back instead', 2200);
+  } else if (round.stairs?.has(`${c},${r}`)) {
+    status('Not on the stairs! Build beside them', 1800);
   } else if (round.floatKeys && !round.floatKeys.has(`${c},${r}`)) {
     status('Nothing to stand on there! Build on the furniture', 1800);
   } else if (R.towersLeft(round) < 1 && R.canBuildHere(round, c, r, kind)) {

@@ -25,10 +25,10 @@ export function makeTilt(s, W, H, pad, amount = 1) {
       const v = y - half, f = grow(v) * k;
       return { x: cx + (x - s.W / 2) * f, y: cy + (v * cos - h * amount) * f, f };
     },
-    /** Screen → the board point on the ground there. */
-    unproject(sx, sy) {
+    /** Screen → the board point there (h px above the ground). */
+    unproject(sx, sy, h = 0) {
       const a = (sy - cy) / k;
-      const v = (a * FAR) / (cos * FAR + a * sin);
+      const v = ((a + h * amount) * FAR) / (cos * FAR + a * sin);
       return { x: s.W / 2 + (sx - cx) / (grow(v) * k), y: v + half };
     },
   };
