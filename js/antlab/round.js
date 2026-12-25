@@ -1697,7 +1697,7 @@ export const LEVELS = Object.freeze([
   // craters: with hardly any gravity, ants leap from one to the next (up to
   // LEAP tiles). A tower on a crater plugs it.
   {
-    name: 'Moon Hop', theme: 'night', open: true, look: 'hop', sugar: 120, tough: 1,
+    name: 'Moon Hop', theme: 'night', open: true, look: 'hop', sugar: 120, tough: 3.3,
     only: ['wafer', 'lollipop', 'fizzer', 'caramel', 'cannon', 'spinner', 'fan'],
     path: [[0, 5], [15, 5]],
     craters: [[2, 3], [2, 7], [4, 5], [4, 1], [5, 8], [7, 1], [7, 4], [8, 7], [10, 2], [10, 5], [11, 8], [12, 4], [13, 6]],
@@ -1718,7 +1718,7 @@ export const LEVELS = Object.freeze([
   // gulp: the black hole in the middle swallows ants that come close, and
   // burps them out at one of these spots (tap it to make it burp now).
   {
-    name: 'Hungry Black Hole', theme: 'night', open: true, look: 'gulp', sugar: 120, tough: 1.2,
+    name: 'Hungry Black Hole', theme: 'night', open: true, look: 'gulp', sugar: 120, tough: 3.6,
     only: ['wafer', 'lollipop', 'fizzer', 'caramel', 'cannon', 'spinner', 'fan'],
     path: [[0, 5], [15, 5]],
     gulp: [[2, 4], [5, 8], [12, 7], [10, 1]],
@@ -1739,7 +1739,7 @@ export const LEVELS = Object.freeze([
   // waltz: small black holes (their middles, in tiles) that hang over the
   // board, pull each other slowly together, and merge into one great big one.
   {
-    name: 'Black Hole Waltz', theme: 'night', open: true, look: 'waltz', sugar: 130, tough: 1.2,
+    name: 'Black Hole Waltz', theme: 'night', open: true, look: 'waltz', sugar: 130, tough: 3,
     only: ['wafer', 'lollipop', 'fizzer', 'caramel', 'cannon', 'spinner', 'fan'],
     path: [[0, 5], [15, 5]],
     waltz: [[4, 3], [8, 7.5], [12, 3]],
