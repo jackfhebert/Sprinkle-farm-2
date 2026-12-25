@@ -17,21 +17,35 @@ const smooth = (v) => { const k = clamp(v); return k * k * (3 - 2 * k); };
 const spring = (v) => { const k = clamp(v); return k === 0 ? 0 : 1 + 2.2 * (k - 1) ** 3 + 1.2 * (k - 1) ** 2; };
 
 export const TIP_SECS = 5; // the ground takes this long to tip up
-export const TALL = { cup: 78, mushroom: 84, books: 66, clock: 112, cane: 104 }; // how high the odd things stand
-const KINDS = Object.keys(TALL);
+export const TALL = { cup: 78, mushroom: 84, books: 66, clock: 112, cane: 104, house: 76 }; // how high the odd things stand
+const KINDS = ['cup', 'mushroom', 'books', 'clock', 'cane'];
 /** What the i-th odd thing on the board is: some of each, starting somewhere new each game. */
-export const thingKind = (s, i) => KINDS[(i + (s.seed ?? 0)) % KINDS.length];
-const TILES = [mix(CANDY.grape, '#ffffff', 0.45), mix(CANDY.cream, CANDY.bubblegum, 0.18)];
+export const thingKind = (s, i) => { const from = s.level.look === 'snail' ? TOWN : KINDS; return from[(i + (s.seed ?? 0)) % from.length]; };
+/** Each corner of the Underneath: two tile colours, and the sky from top to bottom. */
+const LOOKS = {
+  under: { tiles: [mix(CANDY.grape, '#ffffff', 0.45), mix(CANDY.cream, CANDY.bubblegum, 0.18)], sky: [CANDY.blackberry, mix(CANDY.grape, CANDY.blackberry, 0.45), mix(CANDY.strawberry, CANDY.grape, 0.5)] },
+  rain: { tiles: [mix(CANDY.sky, '#ffffff', 0.35), mix(CANDY.mint, '#ffffff', 0.55)], sky: [mix(CANDY.blueberry, CANDY.licorice, 0.55), mix(CANDY.blueberry, CANDY.licorice, 0.25), mix(CANDY.sky, CANDY.blueberry, 0.4)] },
+  snail: { tiles: [mix(CANDY.pistachio, '#ffffff', 0.25), mix(CANDY.vanilla, '#ffffff', 0.3)], sky: [mix(CANDY.mint, CANDY.blackberry, 0.65), mix(CANDY.mint, CANDY.blueberry, 0.4), mix(CANDY.lemon, CANDY.tangerine, 0.4)] },
+  fall: { tiles: [CANDY.grape, CANDY.cream], sky: [CANDY.blackberry, mix(CANDY.blackberry, CANDY.licorice, 0.5), CANDY.blackberry] },
+};
+const lookOf = (s) => LOOKS[s.level.look] ?? LOOKS.under;
+const RIDE_H = 78;   // how high the giant snail's saddles are
+const TOWN = ['house', 'mushroom', 'house', 'cane'];
 
 /** How high a tower's cake stand is. */
 export const standOf = (t) => (t.kind === 'wafer' ? 0 : 12 + (t.level - 1) * 10);
 
 /** Which tower or tile is at this point of the screen? (a tower's whole body counts, unless you're placing one) */
 export function pickCell(s, tilt, sx, sy, placing) {
+  if (s.ride) for (const i of [0, 1]) {
+    const q = R.ridePoint(s, i), p = tilt.project(q.x, q.y, RIDE_H);
+    if ((placing || R.towerOn(s, R.RIDE + i, 0)) && Math.abs(sx - p.x) < 28 * p.f && sy < p.y + 14 * p.f && sy > p.y - 46 * p.f) return [R.RIDE + i, 0];
+  }
   if (!placing) {
     // (where they overlap, the one whose middle is nearest the tap)
     let best = null, near = Infinity;
     for (const t of s.towers) {
+      if (t.c >= R.RIDE) continue;
       const p = tilt.project(t.x, t.y), up = 36 + standOf(t);
       if (Math.abs(sx - p.x) > 22 * p.f || sy > p.y + 16 * p.f || sy < p.y - up * p.f) continue;
       const off = Math.hypot(sx - p.x, sy - (p.y - (up / 2 - 8) * p.f));
@@ -64,15 +78,26 @@ export function drawUnder(ctx, s, W, H, t, pad, scene, recoil, fx, T, jolt) {
   const amount = smooth((T - 0.08) / 0.6), dusk = smooth((T - 0.1) / 0.6);
   const tilt = makeTilt(s, W, H, pad, amount);
   scene.tiltView = tilt;
-  sky(ctx, W, H, t, dusk);
+  if (s.level.fall) shaft(ctx, W, H, t, tilt, s); else sky(ctx, W, H, t, dusk, lookOf(s));
   ctx.save();
   const rumble = T < 1 ? Math.sin(clamp(T / 0.8) * Math.PI) * 5 : 0;
   ctx.translate((Math.random() - 0.5) * (jolt + rumble), (Math.random() - 0.5) * (jolt + rumble));
-  board(ctx, s, tilt, t, T, dusk);
+  if (s.level.fall) for (const f of [...s.floats].sort((a, b) => a.r + a.h - b.r - b.h)) furniture(ctx, tilt, f, t);
+  else board(ctx, s, tilt, t, T, dusk);
+  wetAndSlimy(ctx, s, tilt, t);
   const S = R.TILE;
   // The way they'll come: crumbs along the ground.
   if (T >= 1 && s.phase !== 'won' && s.phase !== 'lost') {
     for (const tr of R.openTrails(s)) {
+      if (tr.pts) { // the way down, and the way back up
+        tr.pts.forEach((q, i) => {
+          if ((i + Math.floor(t * 5)) % 5) return;
+          const p = tilt.project(q.x, q.y);
+          ctx.fillStyle = rgba(q.dir > 0 ? CANDY.cream : CANDY.strawberry, s.phase === 'build' ? 0.85 : 0.35);
+          ctx.beginPath(); ctx.arc(p.x, p.y, 3.4 * p.f, 0, TAU); ctx.fill();
+        });
+        continue;
+      }
       const n = tr.cells.length - 1;
       for (let d = (t * 1.1) % 0.6; d < n; d += 0.6) {
         const i = Math.floor(d), a = tr.cells[i], b = tr.cells[i + 1], m = d - i;
@@ -87,6 +112,10 @@ export function drawUnder(ctx, s, W, H, t, pad, scene, recoil, fx, T, jolt) {
     ground(ctx, tilt, tw.x, tw.y, R.towerStats('caramel', tw.level).range);
     ctx.fillStyle = rgba(CANDY.caramel, 0.22); ctx.fill();
     ctx.setLineDash([6, 6]); ctx.strokeStyle = rgba(CANDY.toffee, 0.6); ctx.lineWidth = 2; ctx.stroke(); ctx.setLineDash([]);
+  }
+  for (const tw of s.towers) if (tw.kind === 'umbrella') {
+    ground(ctx, tilt, tw.x, tw.y, R.towerStats('umbrella', tw.level).range);
+    ctx.fillStyle = rgba(CANDY.lemon, 0.2); ctx.fill(); ctx.setLineDash([3, 7]); ctx.strokeStyle = rgba(CANDY.cream, 0.95); ctx.lineWidth = 2; ctx.stroke(); ctx.setLineDash([]);
   }
   const reachRing = (x, y, r, color) => { ground(ctx, tilt, x, y, r); ctx.fillStyle = rgba(color, 0.2); ctx.fill(); ctx.strokeStyle = rgba(color, 0.85); ctx.lineWidth = 2; ctx.stroke(); };
   if (scene.selected && s.towers.includes(scene.selected)) reachRing(scene.selected.x, scene.selected.y, R.reach(s, scene.selected), CANDY.cream);
@@ -124,14 +153,34 @@ export function drawUnder(ctx, s, W, H, t, pad, scene, recoil, fx, T, jolt) {
     } });
   }
   for (const tw of s.towers) {
+    if (tw.c >= R.RIDE) {
+      things.push({ y: tw.y + 1, draw: () => at(tw.x, tw.y, () => drawTower(ctx, tw.kind, 0, -RIDE_H - 8, S, t, { level: tw.level, aim: tw.aim, deep: true, chewed: 0 })) });
+      continue;
+    }
     const k = popped(tw.id), lift = standOf(tw) * (k < 0.3 ? 0 : spring((k - 0.3) / 0.7));
+    const drip = s.level.melt ? tw.melt ?? 0 : 0;
     tallOnes.push({ x: tw.x, y: tw.y, h: tw.kind === 'wafer' ? 26 : 34 + lift, w: 22 });
     things.push({ y: tw.y, draw: () => at(tw.x, tw.y, () => {
       if (tw.kind !== 'wafer') stand(ctx, lift, tw.level);
+      if (drip > 0) { // running down into a pink puddle
+        ctx.fillStyle = rgba(CANDY.strawberry, 0.75);
+        ctx.beginPath(); ctx.ellipse(0, 8, 16 + 20 * drip, 6 + 8 * drip, 0, 0, TAU); ctx.fill();
+        for (const x of [-9, 0, 8]) { rrect(ctx, x - 2.5, -lift, 5, (lift + 8) * (0.3 + 0.7 * drip), 2.5); ctx.fill(); }
+        ctx.translate(0, -lift); ctx.scale(1 + drip * 0.25, 1 - drip * 0.45); ctx.translate(0, lift);
+      }
       drawTower(ctx, tw.kind, 0, -lift - 4, S, t, { level: tw.level, aim: tw.aim, recoil: recoil[`${tw.x},${tw.y}`] ?? 0, chewed: tw.chewer ? Math.max(0.05, tw.chewed ?? 0) : 0, deep: true });
     }, flop(k)) });
   }
   if (ghost && fits) things.push({ y: (hv.r + 0.5) * S, draw: () => { ctx.save(); ctx.globalAlpha = 0.7; at((hv.c + 0.5) * S, (hv.r + 0.5) * S, () => drawTower(ctx, scene.picked, 0, -4, S, t, { deep: true })); ctx.restore(); } });
+  if (s.ride) {
+    const q = s.ride;
+    things.push({ y: q.y, draw: () => at(q.x, q.y, () => {
+      giantSnail(ctx, Math.sign((q.b.x - q.a.x) * q.dir) || 1, t);
+      if (scene.picked && scene.picked !== 'wafer') for (const i of [0, 1]) if (!R.towerOn(s, R.RIDE + i, 0)) {
+        ctx.fillStyle = rgba(CANDY.lime, 0.5 + 0.3 * Math.sin(t * 5)); ctx.beginPath(); ctx.ellipse((i ? 1 : -1) * R.RIDE_GAP, -RIDE_H, 21, 9, 0, 0, TAU); ctx.fill();
+      }
+    }) });
+  }
   const ants = s.ants.map((a) => {
     const p = R.antAt(s, a), r = R.ANTS[a.kind].r;
     const hx = p.dx * a.dir, hy = p.dy * a.dir;
@@ -140,7 +189,9 @@ export function drawUnder(ctx, s, W, H, t, pad, scene, recoil, fx, T, jolt) {
     if (R.ANTS[a.kind].hop) for (const tw of s.towers) up = Math.max(up, 1 - Math.hypot(tw.x - p.x, tw.y - p.y) / (S * 0.95));
     const lift = up > 0 ? Math.sin(Math.min(1, up * 1.4) * Math.PI / 2) * 62 : 0;
     return { a, p, r, lift, draw: () => at(p.x, p.y, () => {
-      standingAnt(ctx, r, a.kind, t + a.wob * 3, { hx, hy, lift, carry: a.carry, id: a.id, hit: a.hit > 0, chew: Boolean(a.chew), shield: a.shield, doodling: a.doodling });
+      if (R.ANTS[a.kind].snail) { snail(ctx, r / 19, hx < 0 ? -1 : 1, t + a.wob * 3, { hide: a.hide > 0, carry: a.carry, id: a.id }); if (a.hp < a.max) hpBar(ctx, 0, -52, 40, a.hp / a.max); return; }
+      const air = Boolean(s.level.fall);
+      standingAnt(ctx, r, a.kind, t + a.wob * 3, { hx: air ? hx * 0.6 : hx, hy: air ? 0 : hy, lift, air: air ? a.dir : 0, carry: a.carry, id: a.id, hit: a.hit > 0, chew: Boolean(a.chew), shield: a.shield, doodling: a.doodling });
       if (a.slow < 1) { ctx.fillStyle = rgba(CANDY.caramel, 0.7); ctx.beginPath(); ctx.ellipse(0, 0, r, r * 0.4, 0, 0, TAU); ctx.fill(); }
       if (a.hp < a.max) hpBar(ctx, 0, -r * 4 - lift - (a.carry ? 12 * r / 11 : 0), Math.max(18, r * 2), a.hp / a.max);
     }) };
@@ -159,6 +210,7 @@ export function drawUnder(ctx, s, W, H, t, pad, scene, recoil, fx, T, jolt) {
     });
     if (hidden) { ctx.save(); ctx.globalAlpha = 0.42; o.draw(); ctx.restore(); }
   }
+  if (s.level.winds) wind(ctx, s, tilt, t);
   shots(ctx, s, tilt);
   // Sparks and words: worked out as if flat, drawn where they'd be.
   for (const p of fx) {
@@ -171,6 +223,161 @@ export function drawUnder(ctx, s, W, H, t, pad, scene, recoil, fx, T, jolt) {
     ctx.restore();
   }
   ctx.restore();
+  if (s.level.melt) rain(ctx, s, W, H, t);
+}
+
+/** Puddles, the giant snail's lane, and slime. */
+function wetAndSlimy(ctx, s, tilt, t) {
+  const S = R.TILE;
+  const blob = (k, r, col, alpha) => {
+    const [c, w] = k.split(',').map(Number), p = tilt.project((c + 0.5) * S, (w + 0.5) * S);
+    ctx.save(); ctx.translate(p.x, p.y); ctx.scale(p.f, p.f * tilt.cos); ctx.globalAlpha = alpha;
+    ctx.beginPath();
+    for (let i = 0; i <= 9; i++) {
+      const a = (i / 9) * TAU, b = ((i + 0.5) / 9) * TAU, q = r * (0.9 + hash(c, w, i % 9) * 0.25);
+      if (i) ctx.quadraticCurveTo(Math.cos(a - TAU / 18) * q * 1.12, Math.sin(a - TAU / 18) * q * 1.12, Math.cos(a) * r, Math.sin(a) * r); else ctx.moveTo(r, 0);
+      if (b > 9) break;
+    }
+    ctx.closePath(); ctx.fillStyle = col; ctx.fill(); outline(ctx, col, 1.4);
+    ctx.fillStyle = 'rgba(255,255,255,0.65)'; ctx.beginPath(); ctx.ellipse(-r * 0.35, -r * 0.4, r * 0.32, r * 0.13, -0.5, 0, TAU); ctx.fill();
+    if (R.raining(s)) { const g = (t * 1.4 + hash(c, w)) % 1; ctx.globalAlpha = 1 - g; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(hash(c, w, 2) * 16 - 8, 4, 3 + g * 16, 0, TAU); ctx.stroke(); }
+    ctx.restore();
+  };
+  if (s.puddles) for (const k of s.puddles) if (!R.towerOn(s, ...k.split(',').map(Number))) blob(k, 25, CANDY.blueberry, 0.6);
+  if (s.ride) {
+    const { a, b } = s.ride;
+    const x0 = Math.min(a.x, b.x) - S * 0.42, x1 = Math.max(a.x, b.x) + S * 0.42, y0 = Math.min(a.y, b.y) - S * 0.42, y1 = Math.max(a.y, b.y) + S * 0.42;
+    quad(ctx, tilt, x0, y0, x1, y1); ctx.fillStyle = rgba(CANDY.mint, 0.45); ctx.fill();
+    ctx.setLineDash([10, 8]); ctx.strokeStyle = shade(CANDY.mint, 0.3); ctx.lineWidth = 2; ctx.stroke(); ctx.setLineDash([]);
+  }
+  if (s.slime) for (const [k, left] of s.slime) blob(k, 24, CANDY.lime, Math.min(0.75, 0.15 + left / 14));
+}
+
+/** A shower over everything. */
+function rain(ctx, s, W, H, t) {
+  if (!R.raining(s)) return;
+  ctx.save();
+  ctx.fillStyle = rgba(CANDY.blueberry, 0.14); ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = rgba(CANDY.cream, 0.6); ctx.lineWidth = 2; ctx.lineCap = 'round';
+  for (let i = 0; i < 90; i++) {
+    const v = 1 + hash(i, 6) * 0.5, x = (hash(i, 3) * W * 1.2 - t * 60 * v) % (W * 1.2), y = (hash(i, 4) * H + t * 760 * v) % H;
+    ctx.beginPath(); ctx.moveTo(x < 0 ? x + W * 1.2 : x, y); ctx.lineTo((x < 0 ? x + W * 1.2 : x) - 3, y + 18 * v); ctx.stroke();
+  }
+  ctx.restore();
+}
+
+/** Which way the wind's blowing: curly gusts and flying hankies. */
+function wind(ctx, s, tilt, t) {
+  const v = R.windNow(s);
+  if (Math.abs(v) < 0.15) return;
+  const way = Math.sign(v);
+  ctx.strokeStyle = rgba(CANDY.cream, 0.5); ctx.lineWidth = 2.5; ctx.lineCap = 'round';
+  for (let i = 0; i < 9; i++) {
+    const x = (((hash(i, 51) * s.W + t * v * 70) % s.W) + s.W) % s.W, y = hash(i, 52) * s.H, p = tilt.project(x, y, 20);
+    const L = 34 * p.f * way;
+    ctx.save(); ctx.globalAlpha = Math.sin((x / s.W) * Math.PI);
+    ctx.beginPath(); ctx.moveTo(p.x - L * 1.6, p.y); ctx.quadraticCurveTo(p.x - L * 0.5, p.y - 9 * p.f, p.x + L * 0.4, p.y); ctx.arc(p.x + L * 0.4, p.y - 8 * p.f, 8 * p.f, Math.PI / 2, way > 0 ? -Math.PI * 0.8 : Math.PI * 1.8, way > 0); ctx.stroke();
+    ctx.restore();
+  }
+}
+
+/** The long fall: a deep round-the-corner shaft lined with shelves, all sliding up past you. */
+function shaft(ctx, W, H, t, tilt, s) {
+  const g = ctx.createLinearGradient(0, 0, 0, H);
+  const [a, b, c] = LOOKS.fall.sky; g.addColorStop(0, a); g.addColorStop(0.5, b); g.addColorStop(1, c);
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  for (let i = 0; i < 40; i++) sparkle(ctx, hash(i, 1, 9) * W, (((hash(i, 2, 9) * H - t * (12 + hash(i, 7) * 26)) % H) + H) % H, 1.5 + hash(i, 3, 9) * 2.5, t * 1.5 + i, i % 3 ? CANDY.cream : CANDY.lemon);
+  const rows = 11, gap = 120, slide = (t * 34) % gap;
+  for (const side of [-1, 1]) {
+    for (let j = 0; j < rows; j++) {
+      const y0 = j * gap - slide - gap * 0.5, n = j + Math.floor((t * 34) / gap);
+      const mid = tilt.project(side < 0 ? 0 : s.W, Math.max(0, Math.min(s.H, tilt.unproject(W / 2, y0).y))).x;
+      const inner = mid + side * 6, outer = side < 0 ? 0 : W, wide = Math.abs(outer - inner);
+      if ((side < 0 ? inner - outer : outer - inner) < 8) continue;
+      const x = Math.min(inner, outer);
+      ctx.fillStyle = mix(CANDY.chocolate, CANDY.blackberry, 0.45); ctx.fillRect(x, y0, wide, gap + 1);
+      ctx.fillStyle = mix(CANDY.caramel, CANDY.blackberry, 0.3); ctx.fillRect(x, y0 + gap - 14, wide, 12);
+      ctx.fillStyle = rgba(CANDY.licorice, 0.35); ctx.fillRect(x, y0 + gap - 2, wide, 4);
+      // Jars, books and a cup or two.
+      for (let i = 0, q = x + 8; q < x + wide - 20; i++) {
+        const h = 34 + hash(n, i, side) * 40, w = 14 + hash(n, i, 8) * 18, col = SPRINKLES[Math.floor(hash(n, i, 9) * 5) % 5];
+        rrect(ctx, q, y0 + gap - 14 - h, w, h, hash(n, i, 4) < 0.5 ? 2 : 7); ctx.fillStyle = mix(col, CANDY.blackberry, 0.3); ctx.fill(); outline(ctx, col, 1.2);
+        q += w + 5;
+      }
+    }
+  }
+  const u = Math.min(1.5, Math.max(0.8, W / 900));
+  [['key', 0.3, 0.2], ['cup', 0.68, 0.55], ['spoon', 0.55, 0.85], ['button', 0.42, 0.45], ['door', 0.78, 0.1], ['cup', 0.2, 0.7]].forEach(([kind, fx, fy], i) => {
+    const y = ((((fy * H - t * (30 + i * 7)) % (H + 120)) + H + 120) % (H + 120)) - 60;
+    ctx.save(); ctx.globalAlpha = 0.5; ctx.translate(W * fx, y); ctx.rotate(t * (0.2 + i * 0.06) * (i % 2 ? 1 : -1)); ctx.scale(u * 0.7, u * 0.7); floater(ctx, kind, i); ctx.restore();
+  });
+}
+
+/** A piece of furniture falling along with everything else: somewhere to build. */
+function furniture(ctx, tilt, f, t) {
+  const S = R.TILE, bob = Math.sin(t * 0.9 + f.c * 2 + f.r) * 3;
+  const x0 = f.c * S + 2, y0 = f.r * S + 2, x1 = (f.c + f.w) * S - 2, y1 = (f.r + f.h) * S - 2;
+  const top = { table: CANDY.mint, bed: CANDY.sky, rug: CANDY.strawberry, piano: CANDY.cream, sofa: CANDY.tangerine }[f.kind];
+  const wood = f.kind === 'piano' ? CANDY.darkChocolate : f.kind === 'sofa' ? CANDY.tangerine : f.kind === 'rug' ? CANDY.berryRed : CANDY.caramel;
+  const thick = f.kind === 'rug' ? 6 : 20;
+  ctx.save(); ctx.translate(0, bob);
+  const at = (x, y, h = 0) => tilt.project(x, y, h);
+  const face = (pts, col) => { ctx.beginPath(); pts.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y))); ctx.closePath(); ctx.fillStyle = col; ctx.fill(); outline(ctx, col, 1.4); };
+  // Legs, or a fringe.
+  if (f.kind !== 'rug') for (const x of [x0 + 7, x1 - 7]) { const p = at(x, y1, -thick), q = at(x, y1, -thick - 22); ctx.strokeStyle = shade(wood, 0.35); ctx.lineWidth = 9 * p.f; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(q.x, q.y); ctx.stroke(); ctx.strokeStyle = wood; ctx.lineWidth = 6 * p.f; ctx.stroke(); }
+  else for (let i = 0; i <= f.w * 6; i++) { const p = at(x0 + ((x1 - x0) * i) / (f.w * 6), y1, -4); ctx.strokeStyle = CANDY.lemon; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x + Math.sin(t * 3 + i) * 2, p.y + 9 * p.f); ctx.stroke(); }
+  // A back: a headboard, or the back of the sofa.
+  if (f.kind === 'bed' || f.kind === 'sofa') face([at(x0, y0, 34), at(x1, y0, 34), at(x1, y0), at(x0, y0)], shade(wood, 0.15));
+  face([at(x0, y1), at(x1, y1), at(x1, y1, -thick), at(x0, y1, -thick)], shade(wood, 0.12));
+  face([at(x0, y0), at(x1, y0), at(x1, y1), at(x0, y1)], top);
+  // Each tile is a place to build.
+  for (let c = 0; c < f.w; c++) for (let r = 0; r < f.h; r++) {
+    const ax = f.c * S + c * S + 5, ay = f.r * S + r * S + 5;
+    quad(ctx, tilt, ax, ay, ax + S - 10, ay + S - 10);
+    ctx.fillStyle = (c + r) % 2 ? 'rgba(255,255,255,0.35)' : 'rgba(255,255,255,0.18)'; ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.lineWidth = 1.5; ctx.stroke();
+  }
+  if (f.kind === 'piano') { // the keys, along the front
+    for (let i = 0; i < f.w * 7; i++) { const w = (x1 - x0) / (f.w * 7); face([at(x0 + i * w, y1), at(x0 + (i + 1) * w, y1), at(x0 + (i + 1) * w, y1, -12), at(x0 + i * w, y1, -12)], '#ffffff'); if (i % 7 !== 2 && i % 7 !== 6) { const p = at(x0 + (i + 1) * w, y1); ctx.fillStyle = CANDY.licorice; ctx.fillRect(p.x - 2 * p.f, p.y, 4 * p.f, 7 * p.f); } }
+  }
+  if (f.kind === 'bed') for (let i = 0; i < f.w; i++) { const p = at(f.c * S + (i + 0.5) * S, y0 + 8, 6); rrect(ctx, p.x - 20 * p.f, p.y - 9 * p.f, 40 * p.f, 15 * p.f, 7 * p.f); ctx.fillStyle = '#ffffff'; ctx.fill(); outline(ctx, CANDY.sky, 1.2); }
+  ctx.restore();
+}
+
+/** A snail, its foot at (0, 0), facing way (1 right, -1 left). */
+export function snail(ctx, k, way, t, o = {}) {
+  shadow(ctx, 6 * k, 2 * k, 30 * k, 8 * k, 0.3);
+  ctx.save(); ctx.scale(k * way, k);
+  const body = o.body ?? CANDY.peanut, shell = o.shell ?? CANDY.strawberry, creep = Math.sin(t * 3) * 1.6;
+  if (!o.hide) {
+    // One long foot, a neck, and eyes on stalks.
+    ctx.beginPath(); ctx.moveTo(-30 - creep, 1); ctx.quadraticCurveTo(-18, -9, 0, -8); ctx.lineTo(16, -8); ctx.quadraticCurveTo(20, -26, 28 + creep, -25); ctx.quadraticCurveTo(39 + creep, -23, 35 + creep, -10); ctx.quadraticCurveTo(33, 1, 22, 1); ctx.closePath();
+    ctx.fillStyle = body; ctx.fill(); outline(ctx, body, 1.6);
+    for (const [x, d] of [[25, -2], [32, 3]]) {
+      const ex = x + d + creep + Math.sin(t * 2 + x), ey = -41 + Math.sin(t * 2.4 + x) * 1.5;
+      ctx.strokeStyle = shade(body, 0.35); ctx.lineWidth = 4.4; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(x + creep, -23); ctx.lineTo(ex, ey); ctx.stroke();
+      ctx.strokeStyle = body; ctx.lineWidth = 2.6; ctx.stroke();
+      ball(ctx, ex, ey, 4.6, '#ffffff', { glossy: false, line: 1 });
+      ctx.fillStyle = CANDY.licorice; ctx.beginPath(); ctx.arc(ex + 1.4, ey + 0.4, 2, 0, TAU); ctx.fill();
+    }
+    ctx.strokeStyle = shade(body, 0.55); ctx.lineWidth = 1.3; ctx.beginPath(); ctx.arc(31 + creep, -15, 3, 0.2, 1.8); ctx.stroke();
+    ctx.fillStyle = rgba(CANDY.strawberry, 0.5); ctx.beginPath(); ctx.arc(26 + creep, -14, 2.4, 0, TAU); ctx.fill();
+  }
+  // The shell, a big candy swirl (it wobbles when somebody's inside hiding).
+  ctx.translate(-4, -22 + (o.hide ? 4 : 0)); ctx.rotate(o.hide ? Math.sin(t * 18) * 0.05 : Math.sin(t * 3) * 0.02);
+  ball(ctx, 0, 0, 21, shell, { line: 1.8 });
+  ctx.strokeStyle = rgba(CANDY.cream, 0.9); ctx.lineWidth = 3.6; ctx.lineCap = 'round';
+  ctx.beginPath(); for (let i = 0; i < 44; i++) { const a = i * 0.32, q = 1 + i * 0.41; ctx.lineTo(Math.cos(a) * q, Math.sin(a) * q); } ctx.stroke();
+  gloss(ctx, -8, -10, 10, 0.6);
+  ctx.scale(way, 1);
+  for (let i = 0; i < Math.min(3, o.carry ?? 0); i++) gumdrop(ctx, (i - (o.carry - 1) / 2) * 13, -26, 7, CANDY_COLORS[((o.id ?? 0) + i) % CANDY_COLORS.length]);
+  ctx.restore();
+}
+/** The giant friendly snail, with two saddles on its shell to build on. */
+function giantSnail(ctx, way, t) {
+  snail(ctx, 1.75, way, t * 0.6, { body: CANDY.mint, shell: CANDY.grape });
+  tube(ctx, () => { ctx.beginPath(); ctx.moveTo(-R.RIDE_GAP, -RIDE_H + 4); ctx.quadraticCurveTo(0, -RIDE_H + 12, R.RIDE_GAP, -RIDE_H + 4); }, CANDY.caramel, 6);
+  for (const x of [-R.RIDE_GAP, R.RIDE_GAP]) { oval(ctx, x, -RIDE_H + 5, 24, 10, CANDY.caramel, { glossy: false, line: 1.4 }); oval(ctx, x, -RIDE_H + 1, 24, 10, CANDY.lemon, { glossy: false, line: 1.4 }); }
 }
 
 function shots(ctx, s, tilt) {
@@ -197,7 +404,7 @@ function shots(ctx, s, tilt) {
 
 /** The ground: a slab of layer cake with a checked top. */
 function board(ctx, s, tilt, t, T, dusk) {
-  const S = R.TILE;
+  const S = R.TILE, TILES = lookOf(s).tiles;
   const [ca, cb] = THEMES[s.level.theme] ?? THEMES.grass;
   const a = mix(ca, TILES[0], dusk), b = mix(cb, TILES[1], dusk);
   // The thick front edge: cream, sponge, jam, sponge, with crumbs hanging off.
@@ -225,7 +432,7 @@ function board(ctx, s, tilt, t, T, dusk) {
   // Swirls and buttons sewn into some of the tiles.
   if (dusk > 0.5) for (let r = 0; r < s.rows; r++) for (let c = 0; c < s.cols; c++) {
     const n = hash(c, r, 21);
-    if (n > 0.16 || R.isRock(s, c, r)) continue;
+    if (n > 0.16 || R.isRock(s, c, r) || s.puddles?.has(`${c},${r}`) || s.laneKeys?.has(`${c},${r}`)) continue;
     const p = tilt.project((c + 0.5) * S, (r + 0.5) * S);
     ctx.save(); ctx.globalAlpha = (dusk - 0.5) * 0.9; ctx.translate(p.x, p.y); ctx.scale(p.f, p.f * tilt.cos);
     if (n < 0.08) {
@@ -281,7 +488,7 @@ export function standingAnt(ctx, r, kind, t, o = {}) {
   const k = r / 11, dark = shade(c, 0.35);
   const hx = o.hx ?? 0, away = (o.hy ?? 0) < -0.55;
   const draft = kind === 'unfinished';
-  shadow(ctx, 6 * k, 1 * k, 11 * k, 4.5 * k, o.lift ? 0.15 : 0.3);
+  if (!o.air) shadow(ctx, 6 * k, 1 * k, 11 * k, 4.5 * k, o.lift ? 0.15 : 0.3);
   ctx.save();
   ctx.translate(0, -(o.lift ?? 0));
   if (kind === 'hopper') ctx.translate(0, -Math.abs(Math.sin(t * 7)) * 8 * k);
@@ -290,7 +497,16 @@ export function standingAnt(ctx, r, kind, t, o = {}) {
   if (kind === 'sneaky') ctx.globalAlpha *= 0.6;
   ctx.rotate(hx * 0.1 + Math.sin(t * 8) * 0.05);
   ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-  const step = Math.sin(t * 14);
+  const step = Math.sin(t * (o.air ? 5 : 14));
+  if (o.air) { // down under a parasol, back up on a balloon
+    ctx.rotate(Math.sin(t * 2.2) * 0.12);
+    const col = CANDY_COLORS[(o.id ?? 0) % CANDY_COLORS.length];
+    ctx.strokeStyle = CANDY.cream; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(10, -20); ctx.lineTo(o.air > 0 ? 6 : 12, -60); ctx.stroke();
+    if (o.air > 0) {
+      ctx.beginPath(); ctx.moveTo(-15, -54); ctx.quadraticCurveTo(6, -82, 27, -54); ctx.quadraticCurveTo(20, -59, 13, -54); ctx.quadraticCurveTo(6, -59, -1, -54); ctx.quadraticCurveTo(-8, -59, -15, -54); ctx.closePath();
+      ctx.fillStyle = col; ctx.fill(); outline(ctx, col, 1.2);
+    } else { oval(ctx, 12, -70, 10, 12, col, { line: 1.2 }); }
+  }
   // Back legs, stepping, in little shoes.
   for (const side of [-1, 1]) {
     const lift = Math.max(0, side * step) * 3.5, reach = side * step * hx * 3;
@@ -372,7 +588,8 @@ function flame(ctx, x, y, h, t) {
 /** Something tall and odd, standing on (0, 0). */
 export function thing(ctx, kind, n, t) {
   shadow(ctx, 14, 2, 32, 11, 0.32);
-  if (kind === 'cup') {
+  if (kind === 'house') shellHouse(ctx, n, t);
+  else if (kind === 'cup') {
     // Two teacups that don't match, one in the other, the tea leaning the wrong way.
     const cup = (y, w, h, col, trim) => {
       ctx.strokeStyle = shade(col, 0.35); ctx.lineWidth = 6; ctx.beginPath(); ctx.arc(w * 0.95, y - h * 0.55, h * 0.27, -1.4, 1.4); ctx.stroke();
@@ -434,17 +651,29 @@ export function thing(ctx, kind, n, t) {
     oval(ctx, -6, 0, 12, 5, CANDY.mint, { glossy: false, line: 1.2 });
   }
 }
+/** A snail shell somebody lives in. */
+function shellHouse(ctx, n, t) {
+  const col = [CANDY.bubblegum, CANDY.tangerine, CANDY.sky][n % 3];
+  ctx.beginPath(); ctx.moveTo(-28, 0); ctx.quadraticCurveTo(-32, -34, -10, -42); ctx.quadraticCurveTo(-8, -66, 8, -66); ctx.quadraticCurveTo(20, -64, 15, -46); ctx.quadraticCurveTo(34, -34, 28, 0); ctx.closePath();
+  ctx.fillStyle = col; ctx.fill(); outline(ctx, col, 1.8);
+  ctx.strokeStyle = rgba(CANDY.cream, 0.85); ctx.lineWidth = 3.4; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(-27, -22); ctx.quadraticCurveTo(0, -34, 28, -24); ctx.moveTo(-12, -42); ctx.quadraticCurveTo(4, -50, 16, -44); ctx.stroke();
+  gloss(ctx, -14, -33, 9, 0.5);
+  rrect(ctx, -10, -21, 15, 23, 7); ctx.fillStyle = CANDY.chocolate; ctx.fill(); outline(ctx, CANDY.chocolate, 1.3); ball(ctx, 1, -9, 1.6, CANDY.gold, { glossy: false, line: 0 });
+  ball(ctx, 17, -13, 6, CANDY.lemon, { glossy: false, line: 1.4 }); eyes(ctx, 17, -13, 2.2, 1.4, t + n);
+  ctx.fillStyle = CANDY.cherry; ctx.fillRect(3, -78, 7, 14); steam(ctx, 7, -80, t + n);
+}
 function steam(ctx, x, y, t) {
   ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.lineWidth = 2; ctx.lineCap = 'round';
   for (let i = 0; i < 2; i++) { const s = (t * 0.5 + i * 0.5) % 1; ctx.save(); ctx.globalAlpha *= 1 - s; ctx.beginPath(); ctx.moveTo(x - 4 + i * 8, y - s * 10); ctx.quadraticCurveTo(x + i * 8, y - 5 - s * 10, x - 4 + i * 8, y - 10 - s * 10); ctx.stroke(); ctx.restore(); }
 }
 
 /** Beyond the edge: the sky under the ground, with things drifting in it. */
-function sky(ctx, W, H, t, dusk) {
+function sky(ctx, W, H, t, dusk, look) {
   const g = ctx.createLinearGradient(0, 0, 0, H);
-  g.addColorStop(0, mix(EARTH.grassLight, CANDY.blackberry, dusk));
-  g.addColorStop(0.5, mix(EARTH.grass, mix(CANDY.grape, CANDY.blackberry, 0.45), dusk));
-  g.addColorStop(1, mix(EARTH.grassDark, mix(CANDY.strawberry, CANDY.grape, 0.5), dusk));
+  g.addColorStop(0, mix(EARTH.grassLight, look.sky[0], dusk));
+  g.addColorStop(0.5, mix(EARTH.grass, look.sky[1], dusk));
+  g.addColorStop(1, mix(EARTH.grassDark, look.sky[2], dusk));
   ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
   if (dusk < 0.05) return;
   ctx.save(); ctx.globalAlpha = dusk;

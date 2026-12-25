@@ -3,11 +3,12 @@ import assert from 'node:assert/strict';
 import * as R from '../js/antlab/round.js';
 import { createScene } from '../js/antlab/scene.js';
 import { makeTilt } from '../js/antlab/tilt.js';
-import { standingAnt, thing, TALL, TIP_SECS } from '../js/antlab/under.js';
+import { snail, standingAnt, thing, TALL, TIP_SECS } from '../js/antlab/under.js';
 import { fakeCtx } from './fake-ctx.js';
 
 const byName = (name) => R.LEVELS.findIndex((L) => L.name === name);
 const TIPPING = byName('The Tipping'), OPEN = byName('No Path At All');
+const MELT = byName('Melting Rain'), SNAIL = byName('Snail Town'), FALL = byName('The Long Fall');
 function runWave(s, max = 600) {
   const ev = [];
   for (let t = 0; t < max && s.phase === 'wave'; t += 1 / 30) { R.step(s, 1 / 30); ev.push(...R.takeEvents(s)); }
@@ -152,8 +153,8 @@ test('a tower put down right on top of an ant: it steps out and carries on', () 
   assert.equal(s.stolen, 1);
 });
 
-test('a fair player wins both levels, and doing nothing loses', () => {
-  for (const i of [TIPPING, OPEN]) {
+test('a fair player wins every level, and doing nothing loses', () => {
+  for (const i of [TIPPING, OPEN, MELT, SNAIL, FALL]) {
     for (const opts of [{ seed: 1 }, { seed: 2, tall: true }]) {
       const s = R.newRound(i, opts);
       while (s.phase === 'build') { R.autoBuild(s); R.sendWave(s); runWave(s); }
@@ -205,5 +206,108 @@ test('the scene draws the tipping and the Underneath cleanly, and taps land on t
   }
   for (const kind of Object.keys(R.ANTS)) for (const hy of [1, -1]) standingAnt(ctx, R.ANTS[kind].r, kind, 1, { hx: 0.5, hy, carry: 3, id: 1, hit: hy > 0, chew: hy < 0, lift: 10, doodling: true });
   for (const kind of Object.keys(TALL)) thing(ctx, kind, 2, 1);
+  for (const hide of [true, false]) snail(ctx, 1, -1, 1, { hide, carry: 2, id: 1 });
+  for (const air of [1, -1]) standingAnt(ctx, 11, 'worker', 1, { air, id: 2 });
+  assert.deepEqual(ctx.__bad, []);
+});
+
+test('Melting Rain: out in a shower a lollipop melts down and washes away; under an umbrella it does not', () => {
+  const s = R.newRound(MELT);
+  s.level = { ...s.level, waves: [[['worker', 40, 2]], []], things: [], tough: 99 };
+  s.rockList = []; s.rocks = new Set(); s.sugar = 1000;
+  const wet = R.build(s, 'lollipop', 1, 0), dry = R.build(s, 'lollipop', 14, 9), cannon = R.build(s, 'cannon', 4, 0);
+  R.build(s, 'umbrella', 13, 8);
+  R.upgrade(s, wet);
+  assert.ok(R.dry(s, dry) && !R.dry(s, wet));
+  R.sendWave(s);
+  const ev = [];
+  for (let k = 0; k < 30 * 60 && s.phase === 'wave' && s.towers.includes(wet); k++) { R.step(s, 1 / 30); ev.push(...R.takeEvents(s)); }
+  assert.deepEqual(ev.filter((e) => e.type === 'melted').map((e) => e.gone), [false, true], 'down a level, then away');
+  assert.ok(ev.some((e) => e.type === 'shower' && e.on));
+  assert.ok(s.towers.includes(dry) && s.towers.includes(cannon), 'only bare lollipops melt');
+  assert.ok(!dry.melt);
+  assert.equal(R.canBuildHere(s, 1, 0), true, 'it leaves a gap');
+});
+
+test('Snail Town: snails hide in their shells, and ants hurry along the slime they leave', () => {
+  const t = R.newRound(SNAIL);
+  t.level = { ...t.level, waves: [[['snail', 1, 1], ['worker', 1, 1]]], tough: 1 };
+  R.sendWave(t);
+  for (let k = 0; k < 30 * 8; k++) R.step(t, 1 / 30);
+  const sn = t.ants.find((a) => a.kind === 'snail');
+  assert.ok(t.slime.size >= 3, 'a slimy trail');
+  const [x, hp] = [sn.x, sn.hp];
+  R.hurtAnt(t, sn, 10);
+  assert.equal(hp - sn.hp, 10, 'the first hit counts');
+  R.hurtAnt(t, sn, 10);
+  assert.ok(hp - sn.hp < 13, 'hits on the shell hardly do');
+  R.step(t, 0.5);
+  assert.equal(sn.x, x, 'it stays put in there');
+  R.step(t, 3);
+  assert.notEqual(sn.x, x, 'and peeps out again');
+  // Slime counts as a short cut.
+  const flat = R.trailWith(t);
+  t.slime.clear();
+  assert.ok(flat < R.trailWith(t));
+});
+
+test('Snail Town: two towers ride the giant snail, and nothing goes in its lane', () => {
+  for (const opts of [{}, { seed: 2, tall: true }]) {
+    const s = R.newRound(SNAIL, opts);
+    s.sugar = 500;
+    for (const k of s.laneKeys) assert.equal(R.canBuildHere(s, ...k.split(',').map(Number)), false);
+    assert.equal(R.build(s, 'wafer', R.RIDE, 0), false, 'no walls on a snail');
+    const a = R.build(s, 'lollipop', R.RIDE, 0), b = R.build(s, 'fizzer', R.RIDE + 1, 0);
+    assert.ok(a && b);
+    assert.equal(R.canBuildHere(s, R.RIDE, 0), false);
+    assert.equal(R.canBuildHere(s, R.RIDE + 2, 0), false);
+    const [x, y] = [a.x, a.y];
+    R.sendWave(s);
+    for (let k = 0; k < 30 * 5; k++) R.step(s, 1 / 30);
+    assert.ok(Math.hypot(a.x - x, a.y - y) > 80, 'off they go');
+    assert.equal(a.y, s.ride.y);
+    const scene = createScene();
+    scene.draw(fakeCtx(), s, 1280, 800, 0);
+    const p = scene.tiltView.project(a.x, a.y, 90);
+    assert.deepEqual(scene.toCell(p.x, p.y), [R.RIDE, 0], 'a tap picks the rider');
+  }
+});
+
+test('The Long Fall: always downwards, build only on furniture, and the wind carries ants', () => {
+  for (const opts of [{}, { seed: 1 }, { seed: 2, tall: true }, { seed: 5, tall: true }]) {
+    const s = R.newRound(FALL, opts);
+    assert.ok(s.hill.y < s.basket.y && s.hill.x === s.basket.x);
+    s.sugar = 1000;
+    for (let c = 0; c < s.cols; c++) for (let r = 0; r < s.rows; r++) assert.equal(R.canBuildHere(s, c, r), s.floatKeys.has(`${c},${r}`));
+    assert.ok(![...s.floatKeys].some((k) => s.path.keys.has(k)));
+    for (const k of s.floatKeys) { const [c, r] = k.split(',').map(Number); assert.ok(c >= 0 && r >= 0 && c < s.cols && r < s.rows); }
+    // Wave 2 blows them one way; the forecast says which before it's sent.
+    s.wave = 1;
+    const side = Math.sign(R.windOf(s).force);
+    assert.ok(side);
+    const far = R.openTrails(s)[0].pts.reduce((m, p) => (Math.abs(p.x - s.hill.x) > Math.abs(m) ? p.x - s.hill.x : m), 0);
+    assert.equal(Math.sign(far), side, 'the dots lean with the wind');
+    R.sendWave(s);
+    let lean = 0;
+    for (let k = 0; k < 30 * 120 && s.phase === 'wave'; k++) {
+      R.step(s, 1 / 30);
+      for (const a of s.ants) { lean += a.x - s.hill.x; assert.ok(a.x > 0 && a.x < s.W && a.y >= 0 && a.y <= s.H); }
+    }
+    assert.equal(Math.sign(lean), side);
+    assert.equal(s.stolen, 10, 'and they float home with the candy');
+  }
+});
+
+test('the scene draws rain, snails and the fall cleanly', () => {
+  const ctx = fakeCtx(), scene = createScene();
+  for (const i of [MELT, SNAIL, FALL]) for (const tall of [false, true]) {
+    const s = R.newRound(i, { seed: 3, tall }), [W, H] = tall ? [390, 844] : [1280, 800];
+    scene.reset();
+    s.wave = 5; s.sugar = 300; R.autoBuild(s);
+    if (i === MELT) { s.sugar = 100; const p = R.bestSpots(s)[0]; R.build(s, 'lollipop', p.c, p.r); }
+    scene.picked = 'lollipop'; scene.hover = { c: 1, r: 1 };
+    R.sendWave(s);
+    for (let k = 0; k < 900; k++) { R.step(s, 1 / 30); for (const e of R.takeEvents(s)) scene.onEvent(e, s); scene.update(1 / 30); if (k % 15 === 0) scene.draw(ctx, s, W, H, k * 33); }
+  }
   assert.deepEqual(ctx.__bad, []);
 });

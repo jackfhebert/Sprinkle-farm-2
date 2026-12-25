@@ -16,7 +16,7 @@ export const rgba = (hex, a) => {
 };
 
 export const ANT_COLOR = {
-  worker: CANDY.chocolate, runner: CANDY.cherry, soldier: CANDY.grape, queen: CANDY.strawberry, fire: CANDY.tangerine, flyer: CANDY.sky, jelly: CANDY.lime, bean: CANDY.bubblegum,
+  snail: CANDY.peanut, worker: CANDY.chocolate, runner: CANDY.cherry, soldier: CANDY.grape, queen: CANDY.strawberry, fire: CANDY.tangerine, flyer: CANDY.sky, jelly: CANDY.lime, bean: CANDY.bubblegum,
   tiny: CANDY.caramel, leaf: CANDY.chocolate, digger: EARTH.soil, sneaky: CANDY.blueberry, hopper: CANDY.lime, beetle: CANDY.blueberry, king: CANDY.berryRed,
   unfinished: CANDY.grape, emperor: CANDY.chocolate,
 };
@@ -402,6 +402,17 @@ export function drawTower(ctx, kind, x, y, s, t, opts = {}) {
     rrect(ctx, -9.5, -8, 19, 4, 2); ctx.fillStyle = CANDY.cherry; ctx.fill(); outline(ctx, CANDY.cherry, 0.8);
     ball(ctx, 0, -16, 3.2 + Math.sin(t * 4) * 0.6, '#ffffff', { glossy: false, line: 0 });
     gloss(ctx, -3.5, -21, 5, 0.6);
+  } else if (kind === 'umbrella') {
+    // A big striped umbrella with a candy-cane handle.
+    tube(ctx, () => { ctx.beginPath(); ctx.moveTo(0, 10); ctx.lineTo(0, -28); }, CANDY.cream, 3);
+    const w = 24 + level * 2, col = [CANDY.sky, CANDY.lime, CANDY.grape][level - 1];
+    ctx.beginPath(); ctx.moveTo(-w, -18); ctx.quadraticCurveTo(-w * 0.8, -42, 0, -43); ctx.quadraticCurveTo(w * 0.8, -42, w, -18);
+    for (let i = 4; i > 0; i--) { const a = -w + (i / 4) * 2 * w, b = a - w / 2; ctx.quadraticCurveTo((a + b) / 2, -24, b, -18); }
+    ctx.closePath(); ctx.fillStyle = col; ctx.fill(); outline(ctx, col, 1.5);
+    ctx.save(); ctx.clip(); ctx.fillStyle = 'rgba(255,255,255,0.75)';
+    for (const side of [-1, 1]) { ctx.beginPath(); ctx.moveTo(0, -44); ctx.quadraticCurveTo(side * w * 0.42, -38, side * w * 0.5, -14); ctx.lineTo(0, -14); ctx.quadraticCurveTo(side * w * 0.1, -34, 0, -44); ctx.fill(); }
+    ctx.restore();
+    ball(ctx, 0, -45, 3, CANDY.cherry, { glossy: false, line: 0.8 });
   } else if (kind === 'honey') {
     // A round honey pot with a dipper, honey running over the rim.
     oval(ctx, 0, 0, 14, 12, [CANDY.gold, CANDY.toffee, CANDY.caramel][level - 1], { line: 1.4 });
@@ -555,6 +566,8 @@ export function createScene() {
           break;
         case 'waveDone': if (s?.level.tip && !s.open) shake = 0.35; break;
         case 'tip': this.tip = 0; break;
+        case 'melted': confetti(e.x, e.y, 12, [CANDY.strawberry, CANDY.bubblegum, CANDY.sky], 80); text(e.x, e.y - 34, e.gone ? 'Washed away!' : 'Melting!', CANDY.bubblegum, 17); break;
+        case 'hide': text(e.x, e.y - 26, 'Pop!', CANDY.cream, 13); break;
         case 'win': for (let i = 0; i < 8; i++) confetti(80 + i * 100, 120 + (i % 3) * 120, 16, SPRINKLES, 200); break;
         default: break;
       }

@@ -134,6 +134,9 @@ let bonks = 0; // ants bonked since a candy last got home (for a hint)
 function startTip(s) {
   if (R.isRaid(s)) return RAID_TIPS[s.level.name] ?? 'Pick a path, then send your ants!';
   if (s.level.noBuild) return 'Tap a tower to upgrade it';
+  if (s.level.melt) return 'Rain melts lollipops! ☂️ An umbrella keeps the towers next to it dry';
+  if (s.ride) return 'You can build on the giant snail! 🐌 Pick a tower, then tap a saddle';
+  if (s.level.fall) return 'Everything\'s falling! Build on the furniture. The dots show where ants will float';
   if (s.level.open) return 'No path! Ants walk round your towers. Make them a long way round!';
   if (s.level.tip) return 'A nice, normal picnic. Nothing odd here. Pick a tower!';
   const kinds = R.towerKinds(s);
@@ -246,6 +249,9 @@ const BLURBS = [
   // The Underneath
   'A nice, normal picnic. Or is it?',
   'Your towers are the maze!',
+  'Rain melts lollipops! Bring umbrellas.',
+  'Slow snails, slippery slime, and one big ride.',
+  'Down, down, down, on falling furniture!',
 ];
 const RAID_TIPS = {
   'Your Turn, Ants!': 'Now you\'re the ants! 🐜 Tap an ant below to send it for the candy',
@@ -273,6 +279,7 @@ const NEW_ANT_TIPS = {
   hopper: 'Hopper ants jump right over caramel!',
   beetle: 'Candy beetles! Lollipops bounce off their shells. Try fizzers!',
   king: 'The Giant Ant! 👑 Pop it before it gets the candy!',
+  snail: 'Snails! 🐌 A hit sends them into their shell. Ants zoom along their slime!',
   unfinished: 'Unfinished ants! ✏️ They stop to draw themselves in.',
   emperor: 'The King Ant! ☕ He can\'t be stopped, but he only wants coffee. Stop the others!',
 };
@@ -342,7 +349,7 @@ function status(text, ms = 2200) {
   if (ms) statusTimer = setTimeout(() => $('status').classList.add('fade'), ms);
 }
 
-const SHORT = { fizzer: 'Fizzer', caramel: 'Caramel', fan: 'Mint Fan', cannon: 'Cannon', spinner: 'Spinner', licorice: 'Licorice', lantern: 'Lantern', honey: 'Honey', wafer: 'Wafer' };
+const SHORT = { fizzer: 'Fizzer', caramel: 'Caramel', fan: 'Mint Fan', cannon: 'Cannon', spinner: 'Spinner', licorice: 'Licorice', lantern: 'Lantern', honey: 'Honey', wafer: 'Wafer', umbrella: 'Umbrella' };
 
 function buildDock() {
   $('towers').replaceChildren(...R.TOWER_KINDS.map((kind, i) => {
@@ -403,7 +410,7 @@ $('digBtn').onclick = () => { toggleDig(); $('digBtn').blur(); };
 function pick(kind) {
   scene.picked = scene.picked === kind ? null : kind;
   closePop();
-  if (scene.picked) status(`${R.TOWERS[kind].name}: ${R.TOWERS[kind].say}. Tap the ${kind === 'jawbreaker' ? 'path' : round.open ? 'ground' : 'grass'}!`, 2400);
+  if (scene.picked) status(`${R.TOWERS[kind].name}: ${R.TOWERS[kind].say}. Tap the ${kind === 'jawbreaker' ? 'path' : round.level.fall ? 'furniture' : round.open ? 'ground' : 'grass'}!`, 2400);
   sound.play('tick');
   hud();
 }
@@ -424,7 +431,7 @@ function hud() {
   if (s.level.most) $('towersLeft').textContent = R.towersLeft(s);
   $('lvlName').textContent = `${s.levelIndex + 1}. ${s.level.name}`;
   $('waveLine').textContent = s.phase === 'wave' ? `Wave ${s.wave} of ${s.waves}` : s.wave < s.waves ? `Wave ${s.wave + 1} of ${s.waves} next` : `Wave ${s.wave} of ${s.waves}`;
-  $('nextLine').textContent = s.phase === 'build' ? R.nextWave(s).map((g) => `${g.count} ${antWord(g.kind)}`).join(' · ') : '';
+  $('nextLine').textContent = s.phase === 'build' ? R.nextWave(s).map((g) => `${g.count} ${antWord(g.kind)}`).join(' · ') + windWord(s) : '';
   $('waveBtn').disabled = !R.canSendWave(s) || scene.tipping;
   $('waveBtn').textContent = scene.tipping ? 'Whoaaa!' : s.phase === 'wave' ? 'Here they come!' : s.wave === 0 ? 'Send the ants!' : 'Next wave!';
   for (const b of $('towers').children) {
@@ -433,6 +440,14 @@ function hud() {
     b.hidden = !R.towerKinds(s).includes(b.dataset.kind);
   }
   if (scene.selected) placePop();
+}
+
+/** The Long Fall: which way the next wave's wind blows. */
+function windWord(s) {
+  if (!s.level.winds) return '';
+  const w = R.windOf(s);
+  if (w.turns) return ' · wind ↔ keeps changing';
+  return w.force ? ` · ${Math.abs(w.force) > 1 ? 'strong ' : ''}wind ${w.force > 0 ? '→' : '←'}` : ' · no wind';
 }
 
 function raidHud(s) {
@@ -466,7 +481,8 @@ function drawIcons(t) {
     const g = c.getContext('2d');
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.clearRect(0, 0, c.width, c.height);
-    drawTower(g, b.dataset.kind, 44, 44, 68, b.classList.contains('on') ? t : 0);
+    const tallOne = b.dataset.kind === 'umbrella';
+    drawTower(g, b.dataset.kind, 44, tallOne ? 58 : 44, tallOne ? 58 : 68, b.classList.contains('on') ? t : 0);
   }
 }
 
@@ -507,6 +523,12 @@ function handle(e) {
   if (e.type === 'eaten' && round.open) { status(`They chewed right through your ${R.TOWERS[e.kind].name}!`, 2000); return; }
   if (e.type === 'chomp' && round.open) { status(`They nibbled your ${R.TOWERS[e.kind].name} down a level!`, 2000); return; }
   if (e.type === 'spawn' && e.kind === 'hopper' && round.open && !seen.hopper) { seen.hopper = true; status('Hopper ants! They jump right over your walls!', 3600); }
+  if (e.type === 'shower' && e.on) {
+    const out = round.towers.some((t) => t.kind === 'lollipop' && !R.dry(round, t));
+    status(out ? 'Rain! 🌧️ Your lollipops are melting! Pop up an umbrella' : 'Rain! 🌧️ Everything\'s nice and dry', 2200);
+  }
+  if (e.type === 'melted' && e.gone) status('A lollipop washed away and left a gap!', 2000);
+  if (e.type === 'waveDone' && round.level.winds) { const w = R.windOf(round); status(w.turns ? 'Next, the wind keeps changing its mind!' : w.force ? `Next, the wind blows ${w.force > 0 ? 'right →' : 'left ←'}. Move your towers for free!` : 'Wave done!', 4000); return; }
   if (e.type === 'waveDone' && round.open && e.wave === 1 && !round.level.tip) { status('Wave done! Put wafer walls near your towers, so ants stay close for longer', 4500); return; }
   if (e.type === 'waveDone') status(`Wave done! +${e.sugar} sugar. Build more, then send the next`, 3000);
   if (e.type === 'grab') status(e.left ? `They grabbed a candy! Pop them before they get home` : 'The basket is empty! Get the candies back!', 2000);
@@ -614,6 +636,12 @@ canvas.addEventListener('pointerdown', (e) => {
     status('Not on the path! Build on the grass beside it', 1800);
   } else if (round.level.noBuild) {
     status('No building here! Tap a tower to upgrade it', 2000);
+  } else if (round.ride && c >= R.RIDE) {
+    status(kind === 'wafer' ? 'A wall won\'t stay on a snail!' : 'Not enough sugar yet. Pop some ants!', 1800);
+  } else if (round.laneKeys?.has(`${c},${r}`)) {
+    status('That\'s the giant snail\'s lane! Build on its back instead', 2200);
+  } else if (round.floatKeys && !round.floatKeys.has(`${c},${r}`)) {
+    status('Nothing to stand on there! Build on the furniture', 1800);
   } else if (R.towersLeft(round) < 1 && R.canBuildHere(round, c, r, kind)) {
     status('No more towers on this level! Upgrade or sell one', 2200);
   } else if (!R.inZone(round, c, r)) {

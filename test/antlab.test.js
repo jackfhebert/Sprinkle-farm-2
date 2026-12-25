@@ -36,7 +36,7 @@ test('every level: a path from the anthill to the basket, on the board, in strai
           const [a, b] = [rt.cells[k - 1], rt.cells[k]];
           assert.equal(Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]), 1, L.name);
         }
-        assert.ok(rt.length > 600, `${L.name}: a decent walk`);
+        assert.ok(rt.length > (L.fall ? 500 : 600), `${L.name}: a decent walk`);
         // Every route ends at a basket (most levels have just the one).
         const end = rt.points[rt.points.length - 1];
         assert.ok(s.baskets.some((b) => b.x === end.x && b.y === end.y), L.name);
@@ -44,7 +44,7 @@ test('every level: a path from the anthill to the basket, on the board, in strai
       assert.equal(s.candies, R.CANDIES);
       assert.equal(s.phase, L.raid ? 'plan' : 'build');
       // Plenty of grass to build on.
-      if (!L.noBuild && !L.raid) assert.ok(bestSpots(s).filter((p) => p.n > 0).length >= (L.zone ? 10 : 20), L.name);
+      if (!L.noBuild && !L.raid) assert.ok(bestSpots(s).filter((p) => p.n > 0).length >= (L.fall ? 8 : L.zone ? 10 : 20), L.name);
     }
   }
 });
@@ -836,8 +836,8 @@ function hold(s, ants, secs) {
 }
 
 test('new towers: each turns up on its own level first, and every level keeps the dock small', () => {
-  // (wafer walls are only for the Underneath)
-  for (const kind of R.TOWER_KINDS.filter((k) => !R.CLASSIC.includes(k) && k !== 'wafer')) {
+  // (wafer walls and umbrellas are only for the Underneath)
+  for (const kind of R.TOWER_KINDS.filter((k) => !R.CLASSIC.includes(k) && k !== 'wafer' && k !== 'umbrella')) {
     const first = R.LEVELS.findIndex((L) => (L.only ?? []).includes(kind));
     assert.ok(first >= 14, `${kind} first on level ${first + 1}`);
     assert.ok(R.LEVELS.filter((L) => (L.only ?? []).includes(kind)).length >= 3, `${kind} comes back`);

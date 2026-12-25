@@ -268,6 +268,13 @@ Live at **https://jackfhebert.github.io/Sprinkle-farm-2/**, published from
   the way they'll go. Wafer Walls are cheap and just stand in the way; shut
   the ants out completely and they chew through. Hopper ants jump right over.
   Between waves, packing a tower up gives back all its sugar.
+  Melting Rain: showers melt lollipops a level at a time until they wash
+  away, umbrellas keep the towers round them dry, and puddles slow ants.
+  Snail Town: snails are slow and very tough, hide in their shells when hit,
+  and leave slime that ants hurry along; two towers can ride the giant snail.
+  The Long Fall: ants float down on parasols and back up on balloons, blown
+  about by a wind you're told about before each wave, and towers only go on
+  the falling furniture.
   On the farm, the Sugar Ants disaster asks "Build towers?". Yes sends
   the ants off the farm (dropping the crops they carry) and opens Sugar
   Ants over the farm, which waits, at that farm's level; "Not now" leaves
