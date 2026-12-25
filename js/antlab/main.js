@@ -1,7 +1,8 @@
 // Sugar Ants prototype page: loop, input, sound and HUD.
 import * as R from './round.js';
 import { createScene, drawTower, drawAnt } from './scene.js';
-import { FOLD_SECS } from './under.js';
+import { FOLD_SECS, snail, standingAnt } from './under.js';
+import { antWord, callOut } from './names.js';
 import { createSound } from '../game/sound.js';
 import { APP_VERSION } from '../version.js';
 import { installTouchText } from '../touchtext.js';
@@ -54,12 +55,12 @@ $('soundBtn').onclick = () => {
   $('soundBtn').blur();
 };
 showSound();
-let seenFire = false; // said "Fire ants!" yet this game?
-let seen = {};       // other first-time tips this game
+let seen = {};       // first-time tips this game
+let calling = null;  // the kind of ant coming out now
 const SOUND_FOR = {
   build: 'plant', upgrade: 'unlock', sell: 'buy', pop: 'pop', fizz: 'splash', gust: 'rustle',
   whee: 'whistle', merge: 'fanfare', gulp: 'pop', burp: 'plow', flip: 'rustle', holeMoved: 'whistle', holeHop: 'rustle', puff: 'plow', gravity: 'whistle', send: 'tick', go: 'whistle', home: 'harvest', dizzy: 'pop', tunnel: 'plow', path: 'tick',
-  grab: 'yip', stolen: 'sneak', chomp: 'crunch', eaten: 'crunch', dig: 'plow', newHill: 'plow', bumped: 'buy', saved: 'harvest', wave: 'whistle', waveDone: 'ready', win: 'fanfare', lose: 'sneak',
+  grab: 'yip', loose: 'tick', relay: 'yip', stolen: 'sneak', chomp: 'crunch', eaten: 'crunch', dig: 'plow', newHill: 'plow', bumped: 'buy', saved: 'harvest', wave: 'whistle', waveDone: 'ready', win: 'fanfare', lose: 'sneak',
 };
 
 // ---- Size -------------------------------------------------------------------------------------------
@@ -94,7 +95,7 @@ let result = null;
 
 function start(i = level) {
   clearTimeout(tipTalk);
-  seenFire = false;
+  calling = null;
   seen = {};
   level = i;
   round = R.newRound(level, { tall: tall(), seed: seed() });
@@ -294,18 +295,6 @@ const RAID_TIPS = {
   'The Great Raid': 'Every insect! The great raid. Go go go!',
 };
 const INSECT_SHORT = { tiny: 'Tiny', worker: 'Worker', runner: 'Speedy', soldier: 'Big', leaf: 'Leaf', fire: 'Fire', digger: 'Digger', flyer: 'Flying', beetle: 'Beetle', sneaky: 'Sneaky', jelly: 'Jelly' };
-const NEW_ANT_TIPS = {
-  tiny: 'Tiny ants! So many, so fast. Fizzers splash lots at once!',
-  leaf: 'Leaf ants! 🍃 Their leaf takes the first few hits.',
-  digger: 'Digger ants pop under the ground now and then. Catch them when they pop up!',
-  sneaky: 'Sneaky ants! 🥷 Towers only see them up close.',
-  hopper: 'Hopper ants jump right over caramel!',
-  beetle: 'Candy beetles! Lollipops bounce off their shells. Try fizzers!',
-  king: 'The Giant Ant! 👑 Pop it before it gets the candy!',
-  snail: 'Snails! 🐌 A hit sends them into their shell. Ants zoom along their slime!',
-  unfinished: 'Unfinished ants! ✏️ They stop to draw themselves in.',
-  emperor: 'The King Ant! ☕ He can\'t be stopped, but he only wants coffee. Stop the others!',
-};
 function showLevels() {
   paused = playing && !endAt && $('end').hidden;
   if (embedded) {
@@ -377,8 +366,23 @@ $('restartBtn').onclick = () => { start(level); $('restartBtn').blur(); };
 // ---- HUD ----------------------------------------------------------------------------------------------------
 
 let statusTimer = 0;
-function status(text, ms = 2200) {
-  $('status').textContent = text;
+/** A little picture of an ant, the way it looks on this level. */
+const pics = {};
+function antPic(kind) {
+  const up = Boolean(round.open), key = `${kind}${up}`;
+  if (!pics[key]) {
+    const c = document.createElement('canvas'), g = c.getContext('2d');
+    c.width = c.height = 72;
+    const r = Math.min(17, 9 + R.ANTS[kind].r * 0.5);
+    if (kind === 'snail') { g.translate(36, 58); snail(g, 0.85, 1, 1, {}); } else if (up) { g.translate(36, 66); standingAnt(g, r * 0.88, kind, 1, { hx: 0.4 }); } else drawAnt(g, 34, 40, 0, r, kind, 1, {});
+    pics[key] = c.toDataURL();
+  }
+  const img = new Image();
+  img.src = pics[key]; img.alt = ''; img.className = 'antpic';
+  return img;
+}
+function status(text, ms = 2200, kind = null) {
+  $('status').replaceChildren(...(kind ? [antPic(kind)] : []), text);
   $('status').classList.remove('fade');
   clearTimeout(statusTimer);
   if (ms) statusTimer = setTimeout(() => $('status').classList.add('fade'), ms);
@@ -451,12 +455,6 @@ function pick(kind) {
   hud();
 }
 
-const NAMES = {
-  worker: 'worker', runner: 'speedy', soldier: 'big', queen: 'QUEEN', fire: 'fire', flyer: 'flying', jelly: 'jelly', bean: 'jelly bean',
-  tiny: 'tiny', leaf: 'leaf', digger: 'digger', sneaky: 'sneaky', hopper: 'hopper', beetle: 'beetle', king: 'GIANT', unfinished: 'unfinished',
-};
-/** What the next-wave line calls an ant (any new kind falls back to its own name). */
-const antWord = (kind) => NAMES[kind] ?? R.ANTS[kind]?.name.toLowerCase() ?? 'ant';
 const clock = (secs) => `${Math.floor(secs / 60)}:${String(Math.floor(secs % 60)).padStart(2, '0')}`;
 function hud() {
   const s = round;
@@ -472,7 +470,11 @@ function hud() {
   if (s.level.most) $('towersLeft').textContent = R.towersLeft(s);
   $('lvlName').textContent = `${s.levelIndex + 1}. ${s.level.name}`;
   $('waveLine').textContent = s.level.rocket ? `Countdown: ${s.waves - Math.max(0, s.wave - (s.phase === 'wave' ? 1 : 0))}` : s.phase === 'wave' ? `Wave ${s.wave} of ${s.waves}` : s.wave < s.waves ? `Wave ${s.wave + 1} of ${s.waves} next` : `Wave ${s.wave} of ${s.waves}`;
-  $('nextLine').textContent = s.phase === 'build' ? R.nextWave(s).map((g) => `${g.count} ${antWord(g.kind)}`).join(' · ') + windWord(s) : '';
+  const next = s.phase === 'build' ? R.nextWave(s) : [], line = next.map((g) => `${g.count} ${antWord(g.kind)}`).join(' · ') + (next.length ? windWord(s) : '');
+  if ($('nextLine').dataset.line !== `${s.open}${line}`) {
+    $('nextLine').dataset.line = `${s.open}${line}`;
+    $('nextLine').replaceChildren(...next.flatMap((g, i) => [i ? ' · ' : '', antPic(g.kind), `${g.count} ${antWord(g.kind)}`]), next.length ? windWord(s) : '');
+  }
   $('waveBtn').disabled = !R.canSendWave(s) || scene.tipping;
   $('waveBtn').textContent = scene.tipping ? (scene.folding ? 'Home!' : 'Whoaaa!') : s.phase === 'wave' ? 'Here they come!' : s.wave === 0 ? 'Send the ants!' : 'Next wave!';
   for (const b of $('towers').children) {
@@ -498,6 +500,7 @@ function raidHud(s) {
   $('lvlName').textContent = `${s.levelIndex + 1}. ${s.level.name}`;
   $('waveLine').textContent = s.phase === 'plan' ? 'Plan your raid!' : `${clock(s.raidT)}  ·  ★★★ by ${clock(s.level.par)}`;
   const ways = R.raidRoutes(s).length;
+  delete $('nextLine').dataset.line;
   $('nextLine').textContent = s.phase === 'plan' ? [ways > 1 ? 'Tap a path to pick it' : '', s.tunnelsLeft ? 'Dig tunnels' : '', 'Send ants'].filter(Boolean).join(' · ') : '';
   for (const b of $('insects').children) b.classList.toggle('poor', !R.canSend(s, b.dataset.kind));
   $('digBtn').textContent = `⛏️ Dig ${s.tunnelsLeft}`;
@@ -557,13 +560,18 @@ function handle(e) {
   const name = SOUND_FOR[e.type];
   if (name) sound.play(name);
   if (R.isRaid(round)) return raidEvent(e);
+  if (e.type === 'spawn' && e.kind !== calling) { // every group gets called out as it comes out
+    const say = callOut(round, e.kind, !seen[`ant-${e.kind}`]);
+    calling = e.kind; seen[`ant-${e.kind}`] = true;
+    status(say.text, say.ms, e.kind);
+  }
+  if (e.type === 'wave') calling = null;
   if (e.type === 'wave') status(e.wave === e.of ? 'Last wave!' : `Wave ${e.wave}! Here they come`, 1800);
   if (e.type === 'waveDone' && round.level.tip && !round.open) { status(e.wave === 1 ? `Wave done! +${e.sugar} sugar. Rumble... what was that?` : `+${e.sugar} sugar. The ants are digging a LOT of holes...`, 3400); return; }
   if (e.type === 'tip') { closePop(); status('Whoaaa! One hole too many!', 0); tipTalk = setTimeout(() => { hud(); status('There\'s no path down here! Move your towers for free: tap one, then Pack up', 8000); }, 5200); sound.play('plow'); }
   if (e.type === 'chew' && e.wall && !seen.wall) { seen.wall = true; status('No way round! So they\'re chewing through. Leave a gap!', 4000); }
   if (e.type === 'eaten' && round.open) { status(`They chewed right through your ${R.TOWERS[e.kind].name}!`, 2000); return; }
   if (e.type === 'chomp' && round.open) { status(`They nibbled your ${R.TOWERS[e.kind].name} down a level!`, 2000); return; }
-  if (e.type === 'spawn' && e.kind === 'hopper' && round.open && !round.heights && !seen.hopper) { seen.hopper = true; status('Hopper ants! They jump right over your walls!', 3600); }
   if (e.type === 'shower' && e.on) {
     const out = round.towers.some((t) => t.kind === 'lollipop' && !R.dry(round, t));
     status(out ? 'Rain! 🌧️ Your lollipops are melting! Pop up an umbrella' : 'Rain! 🌧️ Everything\'s nice and dry', 2200);
@@ -573,7 +581,6 @@ function handle(e) {
     if (z && e.kind !== 'wafer') status(z > 0 ? 'A BIG tower! It reaches further and hits harder' : 'A tiny tower! It can\'t reach far, but it\'s super quick', 2600);
   }
   if (e.type === 'size' && !seen[`size${e.size}`]) { seen[`size${e.size}`] = true; status(e.size > 0 ? 'Whoa, that ant got BIG! Big ants are slow and tough' : 'That ant went tiny! Tiny ants are quick, but pop easily', 3000); }
-  if (e.type === 'spawn' && e.kind === 'hopper' && round.heights && !seen.hopper) { seen.hopper = true; status('Hopper ants! They jump straight up the cake!', 3600); }
   if (e.type === 'merge') { status(e.left > 1 ? 'Two black holes merged! Now it\'s hungrier!' : 'They\'re all one big black hole now!', 3200); return; }
   if (e.type === 'whee' && !seen.whee) { seen.whee = true; status('Wheee! Some ants slingshot right around it!', 2600); }
   if (e.type === 'gulp' && !seen.gulp) { seen.gulp = true; status('Slurp! Tap its tummy when the arrow points far from the candy', 3600); }
@@ -585,16 +592,14 @@ function handle(e) {
   if (e.type === 'waveDone' && round.open && e.wave === 1 && !round.level.tip) { status('Wave done! Put wafer walls near your towers, so ants stay close for longer', 4500); return; }
   if (e.type === 'waveDone') status(`Wave done! +${e.sugar} sugar. Build more, then send the next`, 3000);
   if (e.type === 'grab') status(e.left ? `They grabbed a candy! Pop them before they get home` : 'The basket is empty! Get the candies back!', 2000);
+  if (e.type === 'loose' && !seen.loose) { seen.loose = true; status('It dropped the candy! 🍬 Don\'t let the next ant pick it up!', 3200); }
+  if (e.type === 'relay' && !seen.relay) { seen.relay = true; status('The next ant picked it up! Now it carries on home', 3000); }
   if (e.type === 'saved') status('Candy saved!', 1200);
   if (e.type === 'stolen') status(`They got ${e.stolen} home…`, 1600);
-  if (e.type === 'spawn' && e.kind === 'queen') status('The Queen Ant! 👑', 2400);
-  if (e.type === 'spawn' && e.kind === 'fire' && !seenFire) { seenFire = true; status('Fire ants! 🔥 They chew towers next to the path. Pop them fast!', 3600); }
-  if (e.type === 'spawn' && e.kind === 'flyer' && !seen.flyer) { seen.flyer = true; status('Flying ants! 🪽 They fly straight over the grass. Caramel can\'t catch them!', 3600); }
   if (e.type === 'split' && !seen.split) { seen.split = true; status('Jelly ants split into two jelly beans! Pop them too!', 3000); }
   if (e.type === 'newHill') status('Uh oh! A new anthill popped up! Towers in the way were sold back', 4200);
   if (e.type === 'eaten') status(`A fire ant ate your ${R.TOWERS[e.kind].name}!`, 2000);
   if (e.type === 'chomp') status(`A fire ant nibbled your ${R.TOWERS[e.kind].name} down a level!`, 2000);
-  if (e.type === 'spawn' && NEW_ANT_TIPS[e.kind] && !seen[e.kind]) { seen[e.kind] = true; status(NEW_ANT_TIPS[e.kind], 3600); }
   if (e.type === 'rain' && !seen.rain) { seen.rain = true; status('Whoosh! Rain washes the ants back! 🌧️', 2600); }
   if (e.type === 'swap') status('Switcheroo! The anthill and the basket swapped places!', 4000);
   if (e.type === 'wave' && R.isNight(round)) status('Night time! 🌙 Towers can\'t see as far', 2400);

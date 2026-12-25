@@ -4,7 +4,7 @@
 import * as R from './round.js';
 import { CANDY, EARTH, SPRINKLES } from '../art/palette.js';
 import { ball, shade, mix, sparkle, hash, shadow } from '../art/kit.js';
-import { ANT_COLOR, anthill, basket, drawFx, drawTower, hpBar, rgba } from './scene.js';
+import { looseCandy, ANT_COLOR, anthill, basket, drawFx, drawTower, hpBar, rgba } from './scene.js';
 import { homeFarm, shots, snail, stand, standOf, standingAnt, thing, thingKind } from './under.js';
 import { delta, makeGlobe, widthAt } from './globe.js';
 
@@ -47,6 +47,7 @@ export function drawRound(ctx, s, W, H, t, pad, scene, recoil, fx, jolt) {
   const ghost = scene.picked && hv && playing && hv.c >= 0 && hv.r >= 0 && hv.c < s.cols && hv.r < s.rows && !R.towerOn(s, hv.c, hv.r);
   const fits = ghost && R.canBuildHere(s, hv.c, hv.r, scene.picked) && s.sugar >= R.TOWERS[scene.picked].cost && R.towersLeft(s) > 0;
   if (fits) stick((hv.c + 0.5) * S, (hv.r + 0.5) * S, () => { ctx.globalAlpha = 0.7; drawTower(ctx, scene.picked, 0, -4, S, t, { deep: true }); });
+  for (const l of s.loose) stick(l.x, l.y, () => looseCandy(ctx, 0, 0, l, t));
   const back = [];
   for (const a of s.ants) {
     const p = R.antAt(s, a), r = R.ANTS[a.kind].r;

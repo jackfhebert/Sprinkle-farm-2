@@ -156,7 +156,15 @@ export function drawAnt(ctx, x, y, a, r, kind, t, opts = {}) {
     ctx.strokeStyle = shade(EARTH.leaf, 0.3); ctx.lineWidth = 0.9; ctx.beginPath(); ctx.moveTo(-L * 0.8, 0); ctx.lineTo(L * 0.5, 0); ctx.stroke();
     ctx.restore();
   }
-  if (kind === 'queen' || kind === 'king' || kind === 'emperor') {
+  if (kind === 'king') { // the Giant Ant: a champion's belt (only Queens and the King wear crowns)
+    ctx.strokeStyle = CANDY.gold; ctx.lineWidth = 3.4; ctx.beginPath(); ctx.moveTo(-10, -6.6); ctx.quadraticCurveTo(-7.5, 0, -10, 6.6); ctx.stroke();
+    ball(ctx, -8.7, 0, 3, CANDY.lemon, { line: 0.7 });
+  }
+  if (kind === 'hopper') { // little springs on its feet
+    ctx.strokeStyle = CANDY.strawberry; ctx.lineWidth = 1.4;
+    for (const side of [-1, 1]) for (const x of [-7, 5]) { ctx.beginPath(); for (let i = 0; i <= 6; i++) ctx.lineTo(x + (i % 2 ? 2 : -2), side * (9 + i)); ctx.stroke(); }
+  }
+  if (kind === 'queen' || kind === 'emperor') {
     // A little gold crown on her head.
     ctx.save();
     ctx.translate(8.5, 0);
@@ -193,6 +201,14 @@ function coffeeMug(ctx, x, y, u, t, sipping) {
     ctx.stroke();
   }
   ctx.globalAlpha = 1;
+}
+
+/** Candy an ant dropped, waiting on the ground (a soft glow, so you spot it). */
+export function looseCandy(ctx, x, y, l, t) {
+  const glow = 0.35 + 0.2 * Math.sin(t * 5 + l.id);
+  ctx.fillStyle = rgba(CANDY.lemon, glow); ctx.beginPath(); ctx.ellipse(x, y + 2, 17, 9, 0, 0, TAU); ctx.fill();
+  shadow(ctx, x + 1, y + 5, 10, 4, 0.25);
+  for (let i = 0; i < Math.min(3, l.n); i++) gumdrop(ctx, x + (i - (Math.min(3, l.n) - 1) / 2) * 11, y - 2 - Math.abs(Math.sin(t * 3 + l.id + i)) * 2, 7.5, CANDY_COLORS[(l.id + i) % CANDY_COLORS.length]);
 }
 
 /** Candies carried on an ant's back (drawn upright, over the body). */
@@ -569,6 +585,8 @@ export function createScene() {
           fx.push({ kind: 'ring', x: e.x, y: e.y, life: 0, max: 0.4, color: CANDY.lemon, r: 20 });
           text(e.x, e.y - 16, 'Dizzy! Home!', CANDY.lemon, 15);
           break;
+        case 'loose': text(e.x, e.y - 34, 'Dropped it!', CANDY.cream, 15); break;
+        case 'relay': text(e.x, e.y - 34, 'Mine now!', CANDY.tangerine, 17); break;
         case 'dropped': text(e.x, e.y - 34, 'Dropped it!', CANDY.cream, 14); break;
         case 'home': {
           confetti(e.x ?? 60, e.y ?? 60, 14, SPRINKLES, 140);
@@ -714,6 +732,7 @@ export function createScene() {
       // Towers and ants, back to front.
       const things = [
         ...s.towers.map((tw) => ({ y: tw.y, draw: () => drawTower(ctx, tw.kind, tw.x, tw.y, R.TILE, t, { level: tw.level, aim: tw.aim, uses: tw.uses, recoil: recoil[`${tw.x},${tw.y}`] ?? 0, chewed: tw.chewer ? Math.max(0.05, tw.chewed ?? 0) : 0 }) })),
+        ...s.loose.map((l) => ({ y: l.y, draw: () => looseCandy(ctx, l.x, l.y, l, t) })),
         ...s.ants.map((a) => {
           const p = R.antAt(s, a);
           const ang = Math.atan2(p.dy * a.dir, p.dx * a.dir);

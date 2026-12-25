@@ -9,7 +9,7 @@ import { ball, oval, outline, shade, mix, sparkle, hash, shadow, gloss, tube, rr
 import { eyes } from '../art/disasters.js';
 import { makeTilt } from './tilt.js';
 import { space } from './roundworld.js';
-import { ANT_COLOR, CANDY_COLORS, THEMES, anthill, basket, drawFx, drawRock, drawTower, gumdrop, hpBar, rgba } from './scene.js';
+import { ANT_COLOR, CANDY_COLORS, THEMES, anthill, basket, looseCandy, drawFx, drawRock, drawTower, gumdrop, hpBar, rgba } from './scene.js';
 
 const TAU = Math.PI * 2;
 const clamp = (v) => Math.max(0, Math.min(1, v));
@@ -229,6 +229,7 @@ export function drawUnder(ctx, s, W, H, t, pad, scene, recoil, fx, T, jolt) {
       }
     }) });
   }
+  for (const l of s.loose) things.push({ y: l.y, draw: () => behind(l.x, l.y, () => at(l.x, l.y, () => looseCandy(ctx, 0, 0, l, t))) });
   for (const g of s.gulps ?? []) things.push({ y: g.y + 8, draw: () => at(g.x, g.y, () => { const z = g.reach / R.GULP_REACH; ctx.scale(z, z); sleepyHole(ctx, s, t, scene, g); }) });
   for (const a of s.ants) if (a.sling?.r) for (let i = 1; i < 16; i++) { // a sugary comet tail
     const w = a.sling.w - i * 0.1, x = a.sling.g.x + Math.cos(w) * a.sling.r, y = a.sling.g.y + Math.sin(w) * a.sling.r;
@@ -880,7 +881,22 @@ export function standingAnt(ctx, r, kind, t, o = {}) {
     rrect(ctx, hx * 1.5 - 10, -33, 20, 2.6, 1.3); ctx.fillStyle = CANDY.lemon; ctx.fill();
   }
   if (kind === 'fire') flame(ctx, hx * 1.5, -36, 6, t + 1);
-  if (kind === 'queen' || kind === 'king' || kind === 'emperor') {
+  if (kind === 'king') { // a champion's belt
+    ctx.strokeStyle = CANDY.gold; ctx.lineWidth = 3.6; ctx.beginPath(); ctx.moveTo(-hx * 5 - 6.6, -13); ctx.quadraticCurveTo(-hx * 5, -9.5, -hx * 5 + 6.6, -13); ctx.stroke();
+    ball(ctx, -hx * 5, -11.2, 3.2, CANDY.lemon, { line: 0.7 });
+  }
+  if (kind === 'digger') { // a hard hat, and a candy-cane spade over its shoulder
+    const x = hx * 1.5;
+    ctx.strokeStyle = CANDY.cherry; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.moveTo(8, -12); ctx.lineTo(14, -37); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(10.5, -37); ctx.lineTo(18, -36); ctx.quadraticCurveTo(18, -46, 15.5, -47); ctx.quadraticCurveTo(11, -45, 10.5, -37); ctx.closePath(); ctx.fillStyle = EARTH.stone; ctx.fill(); outline(ctx, EARTH.stone, 1);
+    ctx.beginPath(); ctx.arc(x, -32, 7.8, Math.PI, 0); ctx.closePath(); ctx.fillStyle = CANDY.lemon; ctx.fill(); outline(ctx, CANDY.lemon, 1.2);
+    rrect(ctx, x - 10, -33, 20, 2.6, 1.3); ctx.fillStyle = CANDY.lemon; ctx.fill(); outline(ctx, CANDY.lemon, 0.8);
+  }
+  if (kind === 'hopper') { // springs for shoes
+    ctx.strokeStyle = CANDY.strawberry; ctx.lineWidth = 1.7;
+    for (const side of [-1, 1]) { ctx.beginPath(); for (let i = 0; i <= 6; i++) ctx.lineTo(side * 4.5 + (i % 2 ? 3 : -3), -1 + i * 1.5); ctx.stroke(); }
+  }
+  if (kind === 'queen' || kind === 'emperor') {
     const x = hx * 1.5;
     poly(ctx, [[x - 6, -35], [x - 6, -42], [x - 3, -38.5], [x, -43.5], [x + 3, -38.5], [x + 6, -42], [x + 6, -35]], CANDY.gold, 1);
     ball(ctx, x, -37.5, 1.4, CANDY.cherry, { glossy: false, line: 0.5 });

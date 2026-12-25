@@ -3,7 +3,7 @@
 import * as R from './round.js';
 import { CANDY, EARTH } from '../art/palette.js';
 import { ball, mix, oval, outline, shade, hash, shadow, tube } from '../art/kit.js';
-import { anthill, basket, drawFx, drawTower, hpBar, rgba } from './scene.js';
+import { looseCandy, anthill, basket, drawFx, drawTower, hpBar, rgba } from './scene.js';
 import { shots, snail, stand, standOf, standingAnt } from './under.js';
 import { space } from './roundworld.js';
 import { LANES, PLANET, RING_HALF, bridgesOf, heightAt, makeOrbit, seat } from './orbit.js';
@@ -69,6 +69,7 @@ export function drawRings(ctx, s, W, H, t, pad, scene, recoil, fx, jolt) {
     if (rg) patch(p.x, p.y, rg, CANDY.cream);
     put(p.x, p.y, 0, () => { ctx.globalAlpha = 0.7; drawTower(ctx, scene.picked, 0, -4, R.TILE, t, { deep: true }); });
   }
+  for (const l of s.loose) put(l.x, l.y, heightAt(s, l.x, l.y), () => looseCandy(ctx, 0, 0, l, t));
   for (const a of s.ants) {
     const p = R.antAt(s, a), r = R.ANTS[a.kind].r, hx = p.dx * a.dir, h = heightAt(s, p.x, p.y);
     put(p.x, p.y, h, () => {

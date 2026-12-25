@@ -223,8 +223,35 @@ test('popping an ant carrying a candy puts the candy back in the basket', () => 
   carrier.hp = 1;
   ev = [];
   for (let i = 0; i < 120 && s.ants.includes(carrier); i++) { R.step(s, 1 / 30); ev.push(...R.takeEvents(s)); }
+  // It drops the candy where it was (nobody else is about, so it stays there).
+  const drop = ev.find((e) => e.type === 'loose');
+  assert.ok(drop);
+  assert.equal(s.candies + s.stolen + s.loose.reduce((n, l) => n + l.n, 0) + s.ants.reduce((n, a) => n + a.carry, 0), R.CANDIES);
+});
+
+test('dropped candy: the next ant takes it on home from there; leftovers roll back to the basket', () => {
+  const s = R.newRound(0);
+  R.sendWave(s);
+  s.queue = [];
+  const ant = (d) => ({ id: 900 + d, kind: 'worker', hp: 50, max: 50, d, dir: 1, route: 0, carry: 0, slow: 1, hit: 0, blown: 0, wob: 0, bites: 0, chew: null, rest: 0, shield: 0, age: 0 });
+  const p = R.pointAt(s, 300);
+  s.candies -= 2;
+  s.loose = [{ id: 1, x: p.x, y: p.y, n: 1 }];
+  const next = ant(180);
+  s.ants = [next];
+  let ev = [];
+  for (let i = 0; i < 400 && !next.carry; i++) { R.step(s, 1 / 30); ev.push(...R.takeEvents(s)); }
+  assert.ok(ev.some((e) => e.type === 'relay'));
+  assert.equal(next.carry, 1);
+  assert.equal(next.dir, -1, 'and it turns for home without going to the basket');
+  assert.ok(next.d < 320);
+  assert.equal(s.loose.length, 0);
+  // Another one, with nobody left to fetch it: back to the basket when the wave's over.
+  s.loose = [{ id: 2, x: p.x, y: p.y + 400, n: 1 }];
+  s.ants = [];
+  R.step(s, 1 / 30); ev = R.takeEvents(s);
   assert.ok(ev.some((e) => e.type === 'saved'));
-  assert.equal(s.candies, R.CANDIES);
+  assert.equal(s.loose.length, 0);
 });
 
 test('caramel slows ants; a fan blows them back the way they came', () => {

@@ -3,8 +3,9 @@
 // The ants march out of their anthill along a crumb path to the farmer's
 // candy basket, grab a candy each, and carry it back home along the same
 // path. You build candy towers on the grass beside the path, so every ant
-// has to get past them twice. Pop an ant that's carrying a candy and the
-// candy rolls back into the basket.
+// has to get past them twice. Pop an ant that's carrying a candy and it
+// drops the candy there: the next ant along takes it on home, unless you pop
+// them all (then it rolls back into the basket).
 //
 //   Towers: lollipop launcher (one ant, hard), soda fizzer (a splash on a
 //   group), caramel pot (sticky: slows ants near it), peppermint fan (blows
@@ -1901,6 +1902,7 @@ export function newRound(levelIndex = 0, opts = {}) {
     stolen: 0,                 // carried home by ants
     ants: [],
     towers: [],
+    loose: [],                 // candies dropped on the ground: { id, x, y, n }
     shots: [],                 // flying lollipops and soda bottles
     stats: { popped: 0, built: 0, eaten: 0, dug: 0 },
     danger: routes.map(() => 0), // pops on each route (fading after each wave): clever ants avoid them
@@ -2841,6 +2843,7 @@ function tick(s, h) {
   if (s.rings) turnRings(s, h);
   if (s.gulps) blackHoles(s, h);
   moveAnts(s, h);
+  if (s.loose.length) relay(s);
   for (const t of [...s.towers]) fireTower(s, t, h);
   if (s.phase !== 'wave' && s.phase !== 'raid') return;
   moveShots(s, h);
@@ -2849,6 +2852,7 @@ function tick(s, h) {
   // (the King Ant never goes home: the wave is over without him)
   if (s.level.raid) return;
   if (s.phase === 'wave' && !s.queue.length && !s.ants.some((a) => !unstoppable(a))) {
+    rollBack(s);
     if (s.wave >= s.waves) {
       end(s, 'won', 'done');
     } else {
@@ -2867,6 +2871,29 @@ function tick(s, h) {
       for (const sp of [s.level.surprise ?? []].flat()) if (sp.early && sp.wave === s.wave + 1) surpriseHill(s, sp);
     }
   }
+}
+
+/** Dropped candy: the next ant heading out that comes across one takes it home from there. */
+const PICKUP = 30;
+function relay(s) {
+  for (const l of [...s.loose]) {
+    for (const a of s.ants) {
+      if (a.dir < 0 || a.carry || !ANTS[a.kind].carry || grand(a) || a.trip || a.tummy || a.sling || aloft(a)) continue; // (Queens only want the basket)
+      if (gap(s, antAt(s, a), l) > PICKUP) continue;
+      const n = Math.min(ANTS[a.kind].carry, l.n);
+      stopChew(s, a);
+      a.carry = n; a.dir = -1; a.to = null; a.leap = null;
+      l.n -= n;
+      s.events.push({ type: 'relay', id: a.id, n, x: l.x, y: l.y });
+      if (l.n <= 0) break;
+    }
+  }
+  if (s.loose.some((l) => l.n <= 0)) s.loose = s.loose.filter((l) => l.n > 0);
+}
+/** Nobody left to pick them up: they roll back into the basket. */
+function rollBack(s) {
+  for (const l of s.loose) { s.candies += l.n; s.events.push({ type: 'saved', n: l.n, x: l.x, y: l.y, left: s.candies }); }
+  s.loose = [];
 }
 
 function moveAnts(s, h) {
@@ -3183,8 +3210,14 @@ function hurt(s, a, dmg) {
   s.sugar += sugar;
   s.stats.popped += 1;
   s.events.push({ type: 'pop', kind: a.kind, x: p.x, y: p.y, sugar });
-  if (a.carry) {
-    // The candy rolls back into the basket.
+  if (a.carry && !s.level.fall) {
+    // It drops the candy, and the next ant along can pick it up.
+    let { x, y } = p;
+    if (s.craters && a.leap) { x = a.leap.from.x; y = a.leap.from.y; }
+    s.loose.push({ id: nextId++, x, y, n: a.carry });
+    s.events.push({ type: 'loose', n: a.carry, x, y });
+  } else if (a.carry) {
+    // (The Long Fall: it falls straight back into the basket)
     s.candies += a.carry;
     s.events.push({ type: 'saved', n: a.carry, x: p.x, y: p.y, left: s.candies });
   }

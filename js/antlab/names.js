@@ -1,0 +1,42 @@
+// Sugar Ants: what each kind of ant is called on the screen (pure, no DOM).
+// Every group is called out by name as it comes out, so the words always
+// match the ants: a line about it the first time, just its name after that.
+import { ANTS } from './round.js';
+
+/** The next-wave line: "12 speedy". */
+const WORD = {
+  worker: 'worker', runner: 'speedy', soldier: 'big', queen: 'QUEEN', fire: 'fire', flyer: 'flying', jelly: 'jelly', bean: 'jelly bean',
+  tiny: 'tiny', leaf: 'leaf', digger: 'digger', sneaky: 'sneaky', hopper: 'hopper', beetle: 'beetle', king: 'GIANT', unfinished: 'unfinished', emperor: 'KING',
+};
+/** (any new kind falls back to its own name) */
+export const antWord = (kind) => WORD[kind] ?? ANTS[kind]?.name.toLowerCase() ?? 'ant';
+
+/** The first time one comes out on a level: what's special about it. */
+const TIPS = {
+  runner: 'Speedy ants! Red headbands and quick feet.',
+  soldier: 'Big ants! Slow, but hard to pop.',
+  queen: 'The Queen Ant! 👑 She can carry three candies!',
+  fire: 'Fire ants! 🔥 They chew towers next to the path. Pop them fast!',
+  flyer: 'Flying ants! 🪽 They fly straight over the grass. Caramel can\'t catch them!',
+  jelly: 'Jelly ants! Pop one and it splits into two jelly beans.',
+  tiny: 'Tiny ants! So many, so fast. Fizzers splash lots at once!',
+  leaf: 'Leaf ants! 🍃 Their leaf takes the first few hits.',
+  digger: 'Digger ants pop under the ground now and then. Catch them when they pop up!',
+  sneaky: 'Sneaky ants! 🥷 Towers only see them up close.',
+  hopper: 'Hopper ants jump right over caramel!',
+  beetle: 'Candy beetles! Lollipops bounce off their shells. Try fizzers!',
+  king: 'The Giant Ant! 💪 Pop it before it gets the candy!',
+  snail: 'Snails! 🐌 A hit sends them into their shell. Ants zoom along their slime!',
+  unfinished: 'Unfinished ants! ✏️ They stop to draw themselves in.',
+  emperor: 'The King Ant! ☕ He can\'t be stopped, but he only wants coffee. Stop the others!',
+};
+const ONE = { queen: 'The Queen Ant! 👑', king: 'The Giant Ant! 💪', emperor: 'The King Ant! ☕' };
+
+/** What to say when a new kind starts coming out: { text, ms }. first: the first time on this level. */
+export function callOut(s, kind, first) {
+  if (first && kind === 'hopper' && s.open) return { text: s.heights ? 'Hopper ants! They jump straight up the cake!' : 'Hopper ants! They jump right over your walls!', ms: 3600 };
+  if (first && kind === 'fire' && s.open) return { text: 'Fire ants! 🔥 They chew towers next to them. Pop them fast!', ms: 3600 };
+  if (first && kind === 'flyer' && s.open) return { text: 'Flying ants! 🪽 They fly over everything. Caramel can\'t catch them!', ms: 3600 };
+  if (first && TIPS[kind]) return { text: TIPS[kind], ms: 3600 };
+  return { text: ONE[kind] ?? `${ANTS[kind].name}s!`, ms: 2000 };
+}
