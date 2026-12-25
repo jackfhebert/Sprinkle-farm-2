@@ -1090,7 +1090,7 @@ export const LEVELS = Object.freeze([
     ],
   },
   {
-    name: 'Upgrade by Night', sugar: 70, tough: 1.6, noBuild: true, night: true, theme: 'night',
+    name: 'Upgrade by Night', sugar: 70, tough: 4.2, noBuild: true, night: true, theme: 'night',
     prebuilt: [['lollipop', 3, 3], ['lantern', 6, 3], ['fizzer', 9, 3], ['cannon', 12, 6], ['lollipop', 7, 6], ['caramel', 2, 6]],
     path: [[0, 4], [4, 4], [4, 7], [8, 7], [8, 4], [11, 4], [11, 7], [15, 7]],
     waves: [
@@ -1104,7 +1104,7 @@ export const LEVELS = Object.freeze([
   },
   // ---- More puzzles. ----
   {
-    name: 'Only Cannons', more: 1.4, only: ['cannon'], sugar: 70, tough: 2.4,
+    name: 'Only Cannons', more: 1.4, only: ['cannon'], sugar: 70, tough: 4.4,
     path: [[0, 2], [7, 2], [7, 7], [15, 7]],
     waves: [
       w(['worker', 10, 1]),
@@ -1116,7 +1116,7 @@ export const LEVELS = Object.freeze([
     ],
   },
   {
-    name: 'Only Fizzers', dig: 1, more: 1.7, only: ['fizzer'], sugar: 60, tough: 2.4,
+    name: 'Only Fizzers', dig: 1, more: 1.7, only: ['fizzer'], sugar: 60, tough: 6,
     path: [[0, 8], [3, 8], [3, 2], [7, 2], [7, 8], [11, 8], [11, 2], [15, 2]],
     waves: [
       w(['worker', 14, 0.6]),
@@ -1142,7 +1142,7 @@ export const LEVELS = Object.freeze([
     ],
   },
   {
-    name: 'No Upgrades', more: 1.5, only: ['lollipop', 'fizzer', 'caramel', 'spinner', 'cannon'], top: 1, sugar: 70, tough: 1.8,
+    name: 'No Upgrades', more: 1.5, only: ['lollipop', 'fizzer', 'caramel', 'spinner', 'cannon'], top: 1, sugar: 70, tough: 2.9,
     paths: [
       [[0,  1],  [8,  1],  [8,  3],  [15,  3]],
       [[0,  9],  [8,  9],  [8,  7],  [15,  7]],
@@ -1158,7 +1158,7 @@ export const LEVELS = Object.freeze([
     ],
   },
   {
-    name: 'Spin and Stick', dig: 1, more: 1.8, only: ['caramel', 'spinner'], sugar: 60, tough: 2.1,
+    name: 'Spin and Stick', dig: 1, more: 1.8, only: ['caramel', 'spinner'], sugar: 60, tough: 2.7,
     path: [[0, 5], [3, 5], [3, 2], [6, 2], [6, 8], [9, 8], [9, 2], [12, 2], [12, 8], [15, 8]],
     waves: [
       w(['worker', 14, 0.6]),
@@ -1172,7 +1172,7 @@ export const LEVELS = Object.freeze([
   },
   // ---- Weird ones. ----
   {
-    name: 'Stormy Day', dig: 0, smart: false, more: 1.8, only: ['lollipop', 'fizzer', 'fan', 'honey'], theme: 'rain', sugar: 64, tough: 2.4, rain: 3.5, speed: 1.3,
+    name: 'Stormy Day', dig: 0, smart: false, more: 1.8, only: ['lollipop', 'fizzer', 'fan', 'honey'], theme: 'rain', sugar: 64, tough: 3.1, rain: 3.5, speed: 1.3,
     paths: [
       [[0, 1], [6, 1], [6, 5], [15, 5]],
       [[0, 9], [6, 9], [6, 5], [15, 5]],
@@ -1200,8 +1200,9 @@ export const LEVELS = Object.freeze([
       w(['queen', 1, 2], ['soldier', 10, 0.7]),
     ],
   },
+  // grip: beetles hold on, so fans can't keep them on the belt for ages.
   {
-    name: 'The Long Belt', more: 1.8, only: ['lollipop', 'fizzer', 'fan', 'jawbreaker'], most: 7, theme: 'belt', sugar: 64, tough: 3.8, out: 1.8, home: 0.6,
+    name: 'The Long Belt', grip: true, more: 1.8, only: ['lollipop', 'fizzer', 'fan', 'jawbreaker'], most: 7, theme: 'belt', sugar: 64, tough: 5.5, out: 1.8, home: 0.6,
     path: [[0, 1], [14, 1], [14, 4], [1, 4], [1, 7], [15, 7]],
     waves: [
       w(['worker', 12, 0.8]),
@@ -1214,7 +1215,7 @@ export const LEVELS = Object.freeze([
     ],
   },
   {
-    name: 'Five Anthills', smart: true, more: 1.7, only: ['lollipop', 'fizzer', 'caramel', 'cannon', 'spinner'], most: 10, sugar: 90, tough: 1.5,
+    name: 'Five Anthills', smart: true, more: 1.7, only: ['lollipop', 'fizzer', 'caramel', 'cannon', 'spinner'], most: 10, sugar: 90, tough: 1.95,
     paths: [
       [[0, 1], [4, 1], [4, 5], [9, 5], [9, 1], [13, 1], [13, 8], [15, 8]],
       [[0, 3], [4, 3], [4, 5], [9, 5], [9, 1], [13, 1], [13, 8], [15, 8]],
@@ -1233,7 +1234,7 @@ export const LEVELS = Object.freeze([
     ],
   },
   {
-    name: 'Surprise Party', more: 1.2, only: ['lollipop', 'fizzer', 'caramel', 'jawbreaker'], sugar: 90, tough: 0.5,
+    name: 'Surprise Party', more: 1.2, only: ['lollipop', 'fizzer', 'caramel', 'jawbreaker'], sugar: 90, tough: 2.9,
     path: [[0, 5], [15, 5]],
     surprise: [
       { wave: 2, early: true, path: [[0, 1], [8, 1], [8, 5], [15, 5]] },
@@ -1267,7 +1268,7 @@ export const LEVELS = Object.freeze([
     ],
   },
   {
-    name: 'Fire Ant Kitchen', dig: 1, more: 1.8, only: ['lollipop', 'fizzer', 'fan', 'spinner', 'jawbreaker'], theme: 'kitchen', sugar: 80, tough: 1.75,
+    name: 'Fire Ant Kitchen', dig: 1, more: 1.8, only: ['lollipop', 'fizzer', 'fan', 'spinner', 'jawbreaker'], theme: 'kitchen', sugar: 80, tough: 2.05,
     path: [[0, 2], [5, 2], [5, 7], [10, 7], [10, 2], [15, 2]],
     waves: [
       w(['fire', 6, 1.4], ['worker', 10, 0.6]),
@@ -1280,7 +1281,7 @@ export const LEVELS = Object.freeze([
     ],
   },
   {
-    name: 'Two Giants', dig: 1, smart: true, more: 1.4, only: ['lollipop', 'caramel', 'fan', 'cannon', 'spinner'], sugar: 84, tough: 1.1,
+    name: 'Two Giants', dig: 1, smart: true, more: 1.4, only: ['lollipop', 'caramel', 'fan', 'cannon', 'spinner'], sugar: 84, tough: 1.3,
     paths: [
       [[0, 1], [5, 1], [5, 4], [15, 4]],
       [[0, 8], [10, 8], [10, 4], [15, 4]],
@@ -1295,7 +1296,7 @@ export const LEVELS = Object.freeze([
     ],
   },
   {
-    name: 'Everything at Night', dig: 0, more: 1.4, only: ['lollipop', 'fizzer', 'cannon', 'spinner', 'licorice', 'lantern'], theme: 'night', sugar: 84, tough: 1.3, night: true,
+    name: 'Everything at Night', dig: 0, more: 1.4, only: ['lollipop', 'fizzer', 'cannon', 'spinner', 'licorice', 'lantern'], theme: 'night', sugar: 84, tough: 2, night: true,
     paths: [
       [[0,  1],  [7,  1],  [7,  3],  [15,  3]],
       [[0,  9],  [11,  9],  [11,  7],  [15,  7]],
@@ -1329,7 +1330,7 @@ export const LEVELS = Object.freeze([
     ],
   },  // ---- The King Ant: he can't be stopped, and he doesn't need to be. ----
   {
-    name: 'The King Ant', dig: 1, more: 1.25, only: ['lollipop', 'fizzer', 'caramel', 'fan', 'cannon', 'spinner'], sugar: 90, tough: 4,
+    name: 'The King Ant', dig: 1, more: 1.25, only: ['lollipop', 'fizzer', 'caramel', 'fan', 'cannon', 'spinner'], sugar: 90, tough: 4.6,
     path: [[0, 2], [5, 2], [5, 7], [10, 7], [10, 2], [15, 2]],
     waves: [
       w(['worker', 14, 0.6]),
@@ -1446,7 +1447,7 @@ export const LEVELS = Object.freeze([
   // open ground (tipOnly: the towers you can build from then on). things: tall
   // odd things standing about, [col, row] (they pop up at the tip).
   {
-    name: 'The Tipping', theme: 'blanket', tip: 3, sugar: 60, tough: 2.2,
+    name: 'The Tipping', theme: 'blanket', tip: 3, sugar: 60, tough: 3.8,
     only: ['lollipop', 'fizzer', 'caramel', 'cannon', 'spinner'], tipOnly: ['lollipop', 'fizzer', 'caramel', 'cannon', 'spinner', 'wafer'],
     path: [[0, 2], [4, 2], [4, 7], [9, 7], [9, 2], [13, 2], [13, 7], [15, 7]],
     things: [[2, 5], [6, 4], [7, 1], [11, 5], [11, 8], [6, 9]],
@@ -1516,7 +1517,7 @@ export const LEVELS = Object.freeze([
   // floats: falling furniture, [kind, col, row, wide, deep]. winds: for each wave,
   // which way (- is left) and how hard; turn: it changes its mind partway.
   {
-    name: 'The Long Fall', theme: 'night', open: true, fall: true, look: 'fall', sugar: 120, tough: 1.8, speed: 0.5,
+    name: 'The Long Fall', theme: 'night', open: true, fall: true, look: 'fall', sugar: 120, tough: 3.3, speed: 0.5,
     only: ['lollipop', 'fizzer', 'caramel', 'cannon', 'spinner', 'fan'],
     path: [[8, 0], [8, 9]],
     things: [],
@@ -1536,7 +1537,7 @@ export const LEVELS = Object.freeze([
   },
   // grow, shrink: patches of tiles that make things big or small.
   {
-    name: 'Big and Small', theme: 'blanket', open: true, look: 'size', sugar: 95, tough: 2.4,
+    name: 'Big and Small', grip: true, theme: 'blanket', open: true, look: 'size', sugar: 95, tough: 3.6,
     only: ['wafer', 'lollipop', 'fizzer', 'caramel', 'cannon', 'spinner', 'fan'],
     path: [[0, 4], [15, 4]],
     things: [[2, 1], [4, 7], [7, 1], [8, 8], [11, 2], [13, 7]],
@@ -1557,7 +1558,7 @@ export const LEVELS = Object.freeze([
   // stairs: tiles on a layer's edge that go down to the one below. The number at
   // the end of a group is the anthill it comes from.
   {
-    name: 'The Pop-Up Cake', theme: 'grass', open: true, look: 'cake', finale: true, sugar: 140, tough: 1.6,
+    name: 'The Pop-Up Cake', theme: 'grass', open: true, look: 'cake', finale: true, sugar: 140, tough: 3.6,
     only: ['wafer', 'lollipop', 'fizzer', 'caramel', 'cannon', 'spinner', 'fan'],
     paths: [[[0, 9], [7, 9], [7, 5]], [[15, 0], [7, 0], [7, 5]], [[0, 0], [7, 0], [7, 5]], [[15, 9], [7, 9], [7, 5]]],
     layers: [[2, 1, 13, 8], [4, 3, 11, 7], [6, 5, 9, 6]],
@@ -1579,7 +1580,7 @@ export const LEVELS = Object.freeze([
   // ---- The way to space. ----
   // rocket: it's on the anthill. puff: a test-fire every so many seconds.
   {
-    name: 'The Sugar Rocket', theme: 'night', rocket: true, puff: 7, sugar: 100, tough: 2.2,
+    name: 'The Sugar Rocket', theme: 'night', rocket: true, puff: 7, sugar: 100, tough: 4.7,
     only: ['lollipop', 'fizzer', 'caramel', 'fan', 'cannon', 'spinner'],
     path: [[0, 8], [4, 8], [4, 2], [8, 2], [8, 7], [12, 7], [12, 3], [15, 3]],
     waves: [
@@ -1597,7 +1598,7 @@ export const LEVELS = Object.freeze([
   },
   // floaty: the gravity goes off every so many seconds, for so long.
   {
-    name: 'Lift-Off', theme: 'night', open: true, look: 'lift', lift: true, floaty: { every: 15, lasts: 6 }, sugar: 105, tough: 2.3,
+    name: 'Lift-Off', theme: 'night', open: true, look: 'lift', lift: true, floaty: { every: 15, lasts: 6 }, sugar: 105, tough: 3,
     only: ['wafer', 'lollipop', 'fizzer', 'caramel', 'cannon', 'spinner', 'fan'],
     path: [[0, 5], [15, 4]],
     things: [[3, 2], [4, 7], [7, 4], [9, 1], [9, 8], [12, 6]],
@@ -3103,7 +3104,7 @@ function fireTower(s, t, h) {
     for (const a of near) {
       if (!a.blown) {
         stopChew(s, a, true);
-        shove(s, a, st.push * a.slow * (grand(a) || ANTS[a.kind].snail || (s.level.floaty && heavy(a)) ? 0.3 : 1)); // (snails hold on tight)
+        shove(s, a, st.push * a.slow * (grand(a) || ANTS[a.kind].snail || ((s.level.floaty || s.level.grip) && heavy(a)) ? 0.3 : 1)); // (snails hold on tight)
         a.blown = BLOWN_SECS;
       }
       hurt(s, a, st.dmg);

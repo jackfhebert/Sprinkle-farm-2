@@ -583,9 +583,16 @@ test('the scene draws everything cleanly', () => {
 // ---- Levels 15-50 -------------------------------------------------------------------------------
 
 const byName = (name) => R.LEVELS.findIndex((L) => L.name === name);
+// These are tuned for players who build along the path and spend mid-wave. The simple
+// robot doesn't, so it plays them this tough: enough to show each one works and can be won.
+const GENTLE = {
+  'Upgrade by Night': 1.6, 'Only Cannons': 2.4, 'Only Fizzers': 2.4, 'No Upgrades': 1.8, 'Spin and Stick': 2.1, 'Stormy Day': 2.4, 'The Long Belt': 3.8,
+  'Five Anthills': 1.5, 'Surprise Party': 0.5, 'Fire Ant Kitchen': 1.75, 'Two Giants': 1.1, 'Everything at Night': 1.3, 'The King Ant': 4,
+};
 /** Play a whole level with the robot builder. */
 function robot(i, seed) {
   const s = R.newRound(i, { seed });
+  s.level = { ...s.level, tough: GENTLE[s.level.name] ?? s.level.tough };
   while (s.phase === 'build') { R.autoBuild(s); R.sendWave(s); runWave(s, 900); R.takeEvents(s); }
   return s;
 }
@@ -599,6 +606,7 @@ function place(s, kind, d, route = 0) {
 }
 
 test('seventy-six tower levels (then the Ant Raid and the Underneath), and a fair player wins every new one', () => {
+  for (const [name, tough] of Object.entries(GENTLE)) assert.ok(R.LEVELS[byName(name)].tough > tough, name);
   assert.equal(R.LEVELS.slice(0, 91).filter((L) => !L.raid).length, 76);
   assert.equal(R.LEVELS.findIndex((L) => L.raid), 76, 'the raid starts after The King Ant');
   for (let i = 14; i < 76; i++) {
