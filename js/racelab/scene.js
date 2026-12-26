@@ -9,8 +9,14 @@ import { ball, oval, shade, mix, rrect, shadow, sparkle, hash } from '../art/kit
 import { eyes } from '../art/disasters.js';
 
 const TAU = Math.PI * 2;
-export const KART_COLOURS = { pink: CANDY.strawberry, mint: CANDY.mint, lemon: CANDY.lemon, blue: CANDY.blueberry, grape: CANDY.grape };
-const FUR = { bear: CANDY.caramel, bunny: CANDY.cream, frog: CANDY.lime, pig: CANDY.bubblegum, cat: CANDY.tangerine };
+export const KART_COLOURS = { pink: CANDY.strawberry, mint: CANDY.mint, lemon: CANDY.lemon, blue: CANDY.blueberry, grape: CANDY.grape, cocoa: CANDY.chocolate };
+/** Other places to race: what the ground, its speckles and the road look like. */
+const THEMES = {
+  moon: { ground: mix(CANDY.grape, '#ffffff', 0.62), speck: mix(CANDY.grape, '#ffffff', 0.78), road: mix(CANDY.cream, CANDY.grape, 0.22) },
+  beach: { ground: mix(CANDY.lemon, '#ffffff', 0.45), speck: mix(CANDY.caramel, '#ffffff', 0.35), road: CANDY.peanut },
+  floss: { ground: mix(CANDY.bubblegum, '#ffffff', 0.4), speck: mix(CANDY.bubblegum, '#ffffff', 0.7), road: CANDY.peanut },
+};
+const FUR = { bear: CANDY.caramel, bunny: CANDY.cream, frog: CANDY.lime, pig: CANDY.bubblegum, cat: CANDY.tangerine, antking: CANDY.berryRed };
 
 /** A driver's head: a round face with ears, seen from a little above. */
 function drawDriver(ctx, x, y, u, animal, t) {
@@ -36,6 +42,17 @@ function drawDriver(ctx, x, y, u, animal, t) {
   } else if (animal === 'frog') {
     ball(ctx, x - u * 0.3, y - u * 0.42, u * 0.24, fur);
     ball(ctx, x + u * 0.3, y - u * 0.42, u * 0.24, fur);
+  } else if (animal === 'antking') {
+    ctx.strokeStyle = shade(fur, -0.35);
+    ctx.lineWidth = Math.max(1.5, u * 0.09);
+    ctx.lineCap = 'round';
+    for (const sx of [-1, 1]) {
+      ctx.beginPath();
+      ctx.moveTo(x + sx * u * 0.38, y - u * 0.3);
+      ctx.quadraticCurveTo(x + sx * u * 0.7, y - u * 0.5, x + sx * u * 0.75, y - u * 0.9);
+      ctx.stroke();
+      ball(ctx, x + sx * u * 0.75, y - u * 0.92, u * 0.1, fur);
+    }
   } else {
     const ear = animal === 'pig' ? shade(fur, -0.1) : fur;
     ball(ctx, x - u * 0.4, y - u * 0.38, u * 0.2, ear);
@@ -43,19 +60,33 @@ function drawDriver(ctx, x, y, u, animal, t) {
   }
   ball(ctx, x, y, u * 0.52, fur, { glossy: true });
   if (animal === 'pig') oval(ctx, x, y + u * 0.16, u * 0.2, u * 0.13, shade(fur, -0.12));
-  else if (animal !== 'frog') oval(ctx, x, y + u * 0.18, u * 0.2, u * 0.13, CANDY.cream, { line: false });
+  else if (animal !== 'frog' && animal !== 'antking') oval(ctx, x, y + u * 0.18, u * 0.2, u * 0.13, CANDY.cream, { line: false });
   if (animal === 'frog') eyes(ctx, x, y - u * 0.42, u * 0.6, u * 0.11, t);
   else eyes(ctx, x, y - u * 0.06, u * 0.36, u * 0.1, t);
   ctx.fillStyle = shade(fur, -0.55);
   ctx.beginPath();
   ctx.arc(x, y + (animal === 'pig' ? u * 0.16 : u * 0.12), u * 0.05, 0, TAU);
   ctx.fill();
+  if (animal === 'antking') {
+    ctx.beginPath();
+    const w = u * 0.36, by = y - u * 0.4;
+    ctx.moveTo(x - w, by);
+    for (const [dx, dy] of [[-1.1, -0.5], [-0.5, -0.2], [0, -0.62], [0.5, -0.2], [1.1, -0.5], [1, 0]]) ctx.lineTo(x + dx * w, by + dy * u);
+    ctx.closePath();
+    ctx.fillStyle = CANDY.gold;
+    ctx.fill();
+    ctx.strokeStyle = shade(CANDY.gold, -0.35);
+    ctx.lineWidth = Math.max(1, u * 0.07);
+    ctx.lineJoin = 'round';
+    ctx.stroke();
+    ball(ctx, x, by - u * 0.18, u * 0.08, CANDY.cherry);
+  }
 }
 
 /** A little candy kart, pointing along a (radians), with its driver. u is about the kart's half-width. */
-export function drawKart(ctx, x, y, u, a, colour, animal, t, { air = 0, spin = 0, boost = 0 } = {}) {
+export function drawKart(ctx, x, y, u, a, colour, animal, t, { air = 0, spin = 0, boost = 0, airMax = R.AIR_S, high = 1, bubble = 0, sip = 0 } = {}) {
   const c = KART_COLOURS[colour] ?? CANDY.strawberry;
-  const lift = air > 0 ? Math.sin((1 - air / R.AIR_S) * Math.PI) : 0;
+  const lift = air > 0 ? Math.sin((1 - air / airMax) * Math.PI) * high : 0;
   const k = 1 + lift * 0.25;
   shadow(ctx, x + u * 0.3 + lift * u * 0.8, y + u * 0.5 + lift * u * 1.2, u * 1.35, u * 0.9, 0.2);
   ctx.save();
@@ -94,6 +125,33 @@ export function drawKart(ctx, x, y, u, a, colour, animal, t, { air = 0, spin = 0
   ctx.restore();
   // The driver stays upright.
   drawDriver(ctx, x, y - lift * u * 0.6 - u * 0.15 * k, u * 0.72 * k, animal, t);
+  if (sip > 0) {
+    // A coffee break: a mug by the mouth, and steam.
+    const mx = x + u * 0.72, my = y + u * 0.3 + Math.sin(t * 5) * u * 0.05;
+    ctx.strokeStyle = CANDY.cream;
+    ctx.lineWidth = u * 0.1;
+    ctx.beginPath(); ctx.arc(mx + u * 0.3, my, u * 0.14, 0, TAU); ctx.stroke();
+    rrect(ctx, mx - u * 0.26, my - u * 0.28, u * 0.52, u * 0.56, u * 0.1);
+    ctx.fillStyle = CANDY.cream; ctx.fill();
+    ctx.strokeStyle = shade(CANDY.cream, -0.3); ctx.lineWidth = Math.max(1, u * 0.05); ctx.stroke();
+    oval(ctx, mx, my - u * 0.24, u * 0.22, u * 0.08, CANDY.chocolate, { glossy: false, line: false });
+    for (let i = 0; i < 3; i++) {
+      const f = (t * 0.7 + i / 3) % 1;
+      ctx.globalAlpha = (1 - f) * 0.7;
+      ball(ctx, mx + Math.sin(t * 3 + i * 2) * u * 0.1, my - u * (0.4 + f * 0.8), u * (0.08 + f * 0.1), '#ffffff', { line: false });
+    }
+    ctx.globalAlpha = 1;
+  }
+  if (bubble > 0) {
+    const by = y - lift * u * 0.6 - u * 0.1, r = u * 1.75 * k;
+    ctx.globalAlpha = bubble < 1.5 ? 0.45 + 0.4 * Math.sin(t * 16) ** 2 : 0.85;
+    ctx.beginPath(); ctx.arc(x, by, r, 0, TAU);
+    ctx.fillStyle = 'rgba(255,255,255,0.2)'; ctx.fill();
+    ctx.strokeStyle = CANDY.sky; ctx.lineWidth = Math.max(1.5, u * 0.12); ctx.stroke();
+    ctx.beginPath(); ctx.ellipse(x - r * 0.5, by - r * 0.52, r * 0.24, r * 0.1, -0.7, 0, TAU);
+    ctx.fillStyle = '#ffffff'; ctx.fill();
+    ctx.globalAlpha = 1;
+  }
 }
 
 function drawBox(ctx, x, y, u, t, i) {
@@ -149,7 +207,7 @@ function drawPuddle(ctx, p) {
   const r = p.r;
   oval(ctx, p.x, p.y, r * 1.1, r * 0.85, CANDY.toffee, { glossy: false, line: false });
   oval(ctx, p.x, p.y, r, r * 0.75, shade(CANDY.toffee, -0.1), { glossy: false });
-  oval(ctx, p.x - r * 0.35, p.y - r * 0.3, r * 0.34, r * 0.08, 'rgba(255,255,255,0.45)', { glossy: false, line: false, rot: -0.35 });
+  oval(ctx, p.x - r * 0.35, p.y - r * 0.3, r * 0.34, r * 0.08, mix(CANDY.toffee, '#ffffff', 0.45), { glossy: false, line: false, rot: -0.35 });
 }
 
 function drawBumper(ctx, b, i) {
@@ -175,6 +233,133 @@ function drawJump(ctx, j, half) {
   ctx.stroke();
   ctx.fillStyle = 'rgba(255,255,255,0.35)';
   for (let y = -half + 8; y < half - 8; y += 22) ctx.fillRect(-14, y, 28, 9);
+  ctx.restore();
+}
+
+/** A stretch of road with moving arrows: one side whizzes on, the other drags back. */
+function drawBelt(ctx, tr, b, t) {
+  const { half } = tr;
+  for (const side of [-1, 1]) {
+    const on = side * b.fast > 0;
+    const c = on ? CANDY.mint : CANDY.tangerine;
+    ctx.beginPath();
+    for (let i = b.from; i <= b.to; i++) {
+      const p = tr.pts[i % tr.N], o = side * half * 0.5;
+      const x = p.x - Math.sin(p.a) * o, y = p.y + Math.cos(p.a) * o;
+      if (i === b.from) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    ctx.lineCap = 'butt';
+    ctx.lineWidth = half * 0.92;
+    ctx.strokeStyle = shade(c, -0.3);
+    ctx.stroke();
+    ctx.lineWidth = half * 0.92 - 8;
+    ctx.strokeStyle = shade(c, -0.08);
+    ctx.stroke();
+    const slide = (t * 11) % 9;
+    ctx.lineCap = 'round';
+    ctx.lineWidth = 6;
+    ctx.strokeStyle = CANDY.cream;
+    for (let i = b.from; i < b.to - 9; i += 9) {
+      const p = tr.pts[Math.floor(i + (on ? slide : 9 - slide)) % tr.N], o = side * half * 0.5, d = on ? 1 : -1;
+      ctx.save();
+      ctx.translate(p.x - Math.sin(p.a) * o, p.y + Math.cos(p.a) * o);
+      ctx.rotate(p.a);
+      ctx.beginPath(); ctx.moveTo(-6 * d, -13); ctx.lineTo(7 * d, 0); ctx.lineTo(-6 * d, 13); ctx.stroke();
+      ctx.restore();
+    }
+  }
+}
+
+/** A spinning teacup set in the road, seen from above. */
+function drawCup(ctx, c, t, i) {
+  const col = [CANDY.strawberry, CANDY.sky, CANDY.grape, CANDY.mint][i % 4];
+  oval(ctx, c.x, c.y, c.r, c.r, mix(col, '#ffffff', 0.45), { glossy: false });
+  ctx.save();
+  ctx.translate(c.x, c.y);
+  ctx.rotate(t * 2.6 * c.dir);
+  for (let k = 0; k < 6; k++) {
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, c.r * 0.82, (k / 6) * TAU, ((k + 0.5) / 6) * TAU); ctx.closePath();
+    ctx.fillStyle = col; ctx.fill();
+  }
+  ctx.strokeStyle = shade(col, -0.25);
+  ctx.lineWidth = 7;
+  ctx.beginPath(); ctx.arc(c.r * 0.98, 0, 11, -1.4, 1.4); ctx.stroke();
+  ctx.restore();
+  ball(ctx, c.x, c.y, c.r * 0.2, CANDY.cream, { glossy: true });
+}
+
+/** A giant cupcake to eat. */
+function drawCake(ctx, c, t) {
+  const y = c.y + Math.sin(t * 3) * 2;
+  shadow(ctx, c.x + 6, c.y + 20, 24, 8, 0.2);
+  ctx.beginPath(); ctx.moveTo(c.x - 20, y); ctx.lineTo(c.x + 20, y); ctx.lineTo(c.x + 14, y + 22); ctx.lineTo(c.x - 14, y + 22); ctx.closePath();
+  ctx.fillStyle = CANDY.sky; ctx.fill();
+  ctx.strokeStyle = shade(CANDY.sky, -0.32); ctx.lineWidth = 2; ctx.stroke();
+  oval(ctx, c.x, y - 2, 25, 13, CANDY.strawberry);
+  oval(ctx, c.x, y - 13, 17, 11, CANDY.strawberry);
+  ball(ctx, c.x, y - 25, 7, CANDY.cherry, { glossy: true });
+}
+
+/** A candy cannon, pointing at where it will send you. */
+function drawCannon(ctx, c, to, t) {
+  const a = Math.atan2(to.y - c.y, to.x - c.x), kick = c.puff > 0 ? -c.puff * 14 : 0;
+  shadow(ctx, c.x + 6, c.y + 12, 34, 16, 0.22);
+  ctx.save();
+  ctx.translate(c.x, c.y);
+  ctx.rotate(a);
+  for (const wy of [-24, 24]) ball(ctx, -4, wy, 11, CANDY.chocolate);
+  rrect(ctx, -30 + kick, -22, 72, 44, 18);
+  ctx.fillStyle = CANDY.grape; ctx.fill();
+  ctx.strokeStyle = shade(CANDY.grape, -0.32); ctx.lineWidth = 3; ctx.stroke();
+  for (let x = -14; x < 30; x += 18) { ctx.fillStyle = CANDY.lemon; ctx.fillRect(x + kick, -21, 7, 42); }
+  oval(ctx, 40 + kick, 0, 9, 20, CANDY.licorice, { glossy: false });
+  ctx.restore();
+  if (c.puff > 0) for (let i = 0; i < 6; i++) {
+    const f = 1 - c.puff / 0.6, b = a + (i - 2.5) * 0.35;
+    ctx.globalAlpha = 1 - f;
+    ball(ctx, c.x + Math.cos(b) * (50 + f * 50), c.y + Math.sin(b) * (50 + f * 50), 9 + f * 10, CANDY.cream, { line: false });
+    ctx.globalAlpha = 1;
+  }
+}
+
+/** Rails across the road with a cookie tunnel at each end. */
+function drawRails(ctx, tr, end) {
+  ctx.save();
+  ctx.translate(tr.x, tr.y);
+  ctx.rotate(tr.a + Math.PI / 2);
+  for (let x = -end; x < end; x += 18) { rrect(ctx, x, -26, 9, 52, 3); ctx.fillStyle = CANDY.cookie; ctx.fill(); }
+  ctx.fillStyle = CANDY.licorice;
+  ctx.fillRect(-end, -17, end * 2, 4);
+  ctx.fillRect(-end, 13, end * 2, 4);
+  ctx.restore();
+}
+function drawTrain(ctx, tr, end, t) {
+  ctx.save();
+  ctx.translate(tr.x, tr.y);
+  ctx.rotate(tr.a + Math.PI / 2);
+  if (tr.on) {
+    ctx.save();
+    ctx.beginPath(); ctx.rect(-end, -70, end * 2, 140); ctx.clip();
+    const cars = 5, w = R.TRAIN.len / cars;
+    for (let i = cars - 1; i >= 0; i--) {
+      const x = tr.head - (i + 1) * w, c = [CANDY.cherry, CANDY.lemon, CANDY.mint, CANDY.sky, CANDY.grape][i];
+      shadow(ctx, x + w / 2 + 5, 16, w * 0.5, 26, 0.18);
+      rrect(ctx, x + 3, -26, w - 6, 52, 12);
+      ctx.fillStyle = c; ctx.fill();
+      ctx.strokeStyle = shade(c, -0.32); ctx.lineWidth = 3; ctx.stroke();
+      if (i) for (let k = 0; k < 4; k++) ball(ctx, x + 18 + (k % 2) * 24, -10 + Math.floor(k / 2) * 20, 9, [CANDY.strawberry, CANDY.lime, CANDY.tangerine, CANDY.sky][(k + i) % 4]);
+      else { ball(ctx, x + w * 0.7, 0, 9, CANDY.licorice); ball(ctx, x + w * 0.3, 0, 12, CANDY.gold, { glossy: true }); }
+    }
+    ctx.restore();
+  }
+  for (const d of [-1, 1]) {
+    rrect(ctx, d * end - 26, -42, 52, 84, 20);
+    ctx.fillStyle = CANDY.cookie; ctx.fill();
+    ctx.strokeStyle = shade(CANDY.cookie, -0.32); ctx.lineWidth = 4; ctx.stroke();
+    // Warning lights: they blink as the train comes.
+    const soon = tr.on || tr.head > -end - 1.2 * R.TRAIN.speed && tr.head < end;
+    for (const s2 of [-1, 1]) ball(ctx, d * (end - 40), s2 * 44, 8, soon && Math.floor(t * 5) % 2 === (s2 > 0 ? 1 : 0) ? CANDY.cherry : CANDY.cream, { glossy: true });
+  }
   ctx.restore();
 }
 
@@ -241,7 +426,7 @@ export function createScene() {
       pops = pops.filter((p) => p.t < 0.9);
     },
     onEvent(e, s) {
-      if (['boost', 'item', 'bonk', 'boing', 'jump', 'splash'].includes(e.type)) pops.push({ x: s.me.x, y: s.me.y, t: 0, type: e.type });
+      if (['boost', 'item', 'bonk', 'boing', 'jump', 'splash', 'cake', 'cannon', 'land', 'rocket', 'bubble', 'bubblepop'].includes(e.type)) pops.push({ x: s.me.x, y: s.me.y, t: 0, type: e.type });
     },
     /** A screen point on the fairground. */
     toField(x, y) {
@@ -260,7 +445,9 @@ export function createScene() {
       const cy = cam.y - (pad.top - pad.bottom) / 2 / k;
       view = { k, cx: cam.x, cy, W, H };
 
-      ctx.fillStyle = night ? shade(EARTH.grassDark, -0.45) : EARTH.grass;
+      const look = THEMES[s.level.theme];
+      const ground = look?.ground ?? (night ? EARTH.grassDark : EARTH.grass);
+      ctx.fillStyle = night ? shade(ground, -0.45) : ground;
       ctx.fillRect(0, 0, W, H);
       ctx.save();
       ctx.translate(W / 2, H / 2);
@@ -270,7 +457,7 @@ export function createScene() {
       const seen = (x, y) => x > vx0 && x < vx1 && y > vy0 && y < vy1;
 
       // Grass speckles.
-      ctx.fillStyle = EARTH.grassLight;
+      ctx.fillStyle = look ? (night ? shade(look.speck, -0.45) : look.speck) : EARTH.grassLight;
       for (let gx = Math.floor(vx0 / 90) * 90; gx < vx1; gx += 90) {
         for (let gy = Math.floor(vy0 / 90) * 90; gy < vy1; gy += 90) {
           const h = hash(gx, gy);
@@ -304,7 +491,7 @@ export function createScene() {
       ctx.strokeStyle = CANDY.cherry;
       ctx.stroke();
       ctx.setLineDash([]);
-      const roadC = s.level.ice ? mix(CANDY.sky, '#ffffff', 0.55) : CANDY.peanut;
+      const roadC = s.level.ice ? mix(CANDY.sky, '#ffffff', 0.55) : look?.road ?? CANDY.peanut;
       ctx.strokeStyle = roadC;
       ctx.lineWidth = half * 2;
       ctx.stroke();
@@ -345,12 +532,29 @@ export function createScene() {
         }
         ctx.restore();
       }
+      for (const b of s.belts) drawBelt(ctx, tr, b, t);
       // Things on the road.
+      s.cups.forEach((c, i) => { if (seen(c.x, c.y)) drawCup(ctx, c, t, i); });
+      const end = R.railEnd(s);
+      for (const r of s.trains) if (seen(r.x, r.y)) drawRails(ctx, r, end);
       for (const p of s.pads) if (seen(p.x, p.y)) drawPad(ctx, p, t);
       for (const j of s.jumps) if (seen(j.x, j.y)) drawJump(ctx, j, half);
       for (const p of s.puddles) if (seen(p.x, p.y)) drawPuddle(ctx, p);
       s.boxes.forEach((b, i) => { if (b.back <= 0 && seen(b.x, b.y)) drawBox(ctx, b.x, b.y, 16, t, i); });
       s.bumpers.forEach((b, i) => { if (seen(b.x, b.y)) drawBumper(ctx, b, i); });
+      for (const c of s.cakes) if (c.back <= 0 && seen(c.x, c.y)) drawCake(ctx, c, t);
+      for (const c of s.cannons) if (seen(c.x, c.y)) drawCannon(ctx, c, tr.pts[c.to], t);
+      s.rollers.forEach((r, i) => {
+        if (!seen(r.x, r.y)) return;
+        const c = [CANDY.cherry, CANDY.sky, CANDY.lime, CANDY.tangerine][i % 4];
+        shadow(ctx, r.x + 8, r.y + 14, r.r, r.r * 0.5, 0.22);
+        ball(ctx, r.x, r.y, r.r, c, { glossy: true });
+        ctx.save();
+        ctx.translate(r.x, r.y);
+        ctx.rotate(r.side * 3);
+        for (let q = 0; q < 6; q++) ball(ctx, Math.cos(q * 1.047) * r.r * 0.6, Math.sin(q * 1.047) * r.r * 0.6, 3.5, CANDY.cream, { line: false });
+        ctx.restore();
+      });
 
       // Things on the grass.
       for (const o of scenery(s)) {
@@ -366,6 +570,10 @@ export function createScene() {
         } else if (o.kind === 'lamp') {
           shadow(ctx, o.x + 4, o.y + 6, 9, 4, 0.2);
           ball(ctx, o.x, o.y, 8, night ? CANDY.lemon : CANDY.cream, { glossy: true });
+        } else if (s.level.theme === 'moon') {
+          const r = 14 + (o.n % 5) * 5;
+          oval(ctx, o.x, o.y, r, r * 0.8, shade(ground, night ? -0.55 : -0.1), { glossy: false, line: false });
+          oval(ctx, o.x + 2, o.y + 3, r * 0.8, r * 0.6, shade(ground, night ? -0.4 : 0.12), { glossy: false, line: false });
         } else {
           for (let i = 0; i < 5; i++) ball(ctx, o.x + Math.cos(i * 1.26) * 7, o.y + Math.sin(i * 1.26) * 7, 5, o.c, { line: false });
           ball(ctx, o.x, o.y, 4, CANDY.lemon, { line: false });
@@ -379,11 +587,16 @@ export function createScene() {
       }
       const karts = [...s.karts].sort((a, b) => a.y - b.y);
       for (const kt of karts) {
-        drawKart(ctx, kt.x, kt.y, R.KART_R * 1.2, kt.a, kt.colour, kt.animal, t + kt.id, { air: kt.air, spin: kt.spinA, boost: kt.boost });
+        const u = R.KART_R * 1.2 * R.sizeOf(kt), f = kt.fly;
+        drawKart(ctx, kt.x, kt.y, u, kt.a, kt.colour, kt.animal, t + kt.id, {
+          air: f ? Math.max(0.001, 1 - f.t / f.d) : kt.air, airMax: f ? 1 : kt.airMax, high: f ? 2.4 : s.level.moon ? 1.7 : 1,
+          spin: kt.spinA, boost: Math.max(kt.boost, kt.rocket), bubble: kt.bubble, sip: kt.sip,
+        });
       }
+      for (const r of s.trains) if (seen(r.x, r.y)) drawTrain(ctx, r, end, t);
       // "You" marker.
       {
-        const y = me.y - 46 + Math.sin(t * 4) * 3;
+        const y = me.y - 46 * R.sizeOf(me) + Math.sin(t * 4) * 3;
         ctx.fillStyle = CANDY.strawberry;
         ctx.beginPath();
         ctx.moveTo(me.x - 8, y);
@@ -425,6 +638,23 @@ export function createScene() {
         g.addColorStop(1, 'rgba(20,10,40,0.6)');
         ctx.fillStyle = g;
         ctx.fillRect(0, 0, W, H);
+      }
+
+      // Wind: streaks blowing the way it pushes.
+      if (s.gust.k > 0) {
+        ctx.save();
+        ctx.translate(W / 2, H / 2);
+        ctx.rotate(s.gust.a);
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 4;
+        ctx.lineCap = 'round';
+        ctx.globalAlpha = s.gust.k * 0.8;
+        const L = Math.hypot(W, H);
+        for (let i = 0; i < 16; i++) {
+          const x = ((hash(i, 5) * L + t * 520) % L) - L / 2, y = (hash(i, 9) - 0.5) * L;
+          ctx.beginPath(); ctx.moveTo(x - 60, y); ctx.quadraticCurveTo(x - 20, y - 12, x + 40, y); ctx.stroke();
+        }
+        ctx.restore();
       }
 
       // The mini map (bottom left).

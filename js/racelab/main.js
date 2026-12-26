@@ -8,7 +8,7 @@ import { startLab } from '../minilab/shell.js';
 const scene = createScene();
 const held = new Set();
 const LEFT = new Set(['ArrowLeft', 'a']), RIGHT = new Set(['ArrowRight', 'd']), USE = new Set([' ', 'ArrowUp', 'w', 'Enter']);
-const ITEM_WORD = { boost: 'a sprinkle boost', gumball: 'a gumball', syrup: 'a syrup puddle' };
+const ITEM_WORD = { boost: 'a sprinkle boost', gumball: 'a gumball', syrup: 'a syrup puddle', bubble: 'a bubble', rocket: 'a rocket' };
 const $ = (id) => document.getElementById(id);
 
 function showUse(s) {
@@ -34,13 +34,17 @@ startLab({
       stars: s.phase === 'count' ? 3 : R.starsFor(s.place),
     };
   },
-  sounds: { beep: 'tick', go: 'whistle', boost: 'golden', item: 'ready', shoot: 'blast', drop: 'splash', bonk: 'pop', boing: 'pop', jump: 'yip', splash: 'splash', lap: 'ready' },
+  sounds: { beep: 'tick', go: 'whistle', boost: 'golden', item: 'ready', shoot: 'blast', drop: 'splash', bonk: 'pop', boing: 'pop', jump: 'yip', splash: 'splash', lap: 'ready', bubble: 'ready', bubblepop: 'pop', rocket: 'blast', cannon: 'blast', land: 'pop', cake: 'golden', train: 'whistle' },
   onEvent(e, game) {
     if (e.type === 'item') { game.status(`You got ${ITEM_WORD[e.item] ?? 'a prize'}!`, 1600); game.hud(); }
     if (e.type === 'lap') game.status(e.lap === e.of ? 'Last lap!' : `Lap ${e.lap} of ${e.of}`, 1600);
     if (e.type === 'go') game.status('Go go go!', 1000);
     if (e.type === 'bonk' && e.me) game.status('Spinny! Hee hee', 1000);
-    if (['shoot', 'drop', 'boost'].includes(e.type)) game.hud();
+    if (e.type === 'cake') game.status('You\'re HUGE!', 1400);
+    if (e.type === 'coffee') game.status('The Ant King stops for coffee. Go!', 1600);
+    if (e.type === 'cannon') game.status('Ka-boom! Wheeee!', 1000);
+    if (e.type === 'bubblepop') game.status('Pop! The bubble saved you', 1200);
+    if (['shoot', 'drop', 'boost', 'bubble', 'rocket'].includes(e.type)) game.hud();
   },
   endText(e) {
     return {

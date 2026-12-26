@@ -2526,7 +2526,7 @@ export function finishJar(s, result) {
 // level; Not now just means the fair comes back later.
 
 /** How many levels Fair Race has. */
-export const RACE_LEVELS = 15;
+export const RACE_LEVELS = 30;
 /** Reward: this many harvests of your current crop per star (1 to 3). */
 export const RACE_PER_STAR = 15;
 /** The first fair comes this long after the farm can have one (or after the page opens). */

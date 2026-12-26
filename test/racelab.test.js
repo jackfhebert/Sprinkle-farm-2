@@ -9,8 +9,8 @@ const run = (s, secs = 300) => {
   return s;
 };
 
-test('15 levels, each a closed track with room for every racer', () => {
-  assert.equal(R.LEVELS.length, 15);
+test('30 levels, each a closed track with room for every racer', () => {
+  assert.equal(R.LEVELS.length, 30);
   for (const [i, L] of R.LEVELS.entries()) {
     const s = R.newRound(i, 1);
     assert.equal(s.karts.length, L.racers, L.name);
@@ -112,6 +112,63 @@ test('the shortcut level has a bridge, and the robot takes it', () => {
   let used = false;
   for (let n = 0; n < 60 * 120 && s.phase !== 'done'; n++) { R.step(s, 1 / 60); R.takeEvents(s); used ||= R.onBridge(s, s.me.x, s.me.y) && R.nearest(s.track, s.me.x, s.me.y, s.me.idx).d > s.track.half; }
   assert.ok(used);
+});
+
+const at = (name, seed = 1) => { const s = R.newRound(R.LEVELS.findIndex((L) => L.name === name), seed); R.step(s, R.COUNT_S + 0.01); R.takeEvents(s); return s; };
+const put = (s, p) => { s.me.x = p.x; s.me.y = p.y; s.me.a = p.a; s.me.idx = R.nearest(s.track, p.x, p.y, 0).i; for (const k of s.karts) if (!k.me) k.x += 9000; };
+const seenIn = (s, secs) => { const out = []; for (let n = 0; n < secs * 60; n++) { R.step(s, 1 / 60); out.push(...R.takeEvents(s).map((e) => e.type)); } return out; };
+
+test('the later tracks: cakes, cannons, bubbles, rockets, moon jumps and coffee', () => {
+  let s = at('Giant Cupcakes');
+  put(s, s.cakes[0]);
+  s.me.idx = Math.round(0.12 * s.track.N);
+  R.step(s, 1 / 60);
+  assert.ok(R.sizeOf(s.me) > 1.5, 'grew');
+
+  s = at('Candy Cannon');
+  const c = s.cannons[0];
+  put(s, c);
+  s.me.idx = Math.round(0.44 * s.track.N);
+  s.me.prog = s.me.idx;
+  const ev = seenIn(s, 2);
+  assert.ok(ev.includes('cannon') && ev.includes('land'));
+  assert.ok(s.me.prog >= c.to && s.me.prog < s.track.N, 'landed further on, same lap');
+  assert.ok(R.nearest(s.track, s.me.x, s.me.y, s.me.idx).d < s.track.half, 'on the road');
+
+  s = at('Bubble Shield');
+  s.me.item = 'bubble';
+  R.useItem(s);
+  s.puddles.push({ x: s.me.x, y: s.me.y, r: 40, owner: 3, life: 5 });
+  assert.ok(seenIn(s, 0.1).includes('bubblepop'));
+  assert.equal(s.me.spin, 0, 'the bubble took it');
+
+  s = at('Rocket Rush');
+  s.me.item = 'rocket';
+  R.useItem(s);
+  seenIn(s, 1.2);
+  assert.ok(s.me.v > R.MAX * 1.5, 'fast');
+  assert.ok(R.MOON_AIR_S > R.AIR_S * 2);
+
+  s = at('Race the Ant King');
+  assert.equal(s.karts.length, 2);
+  assert.ok(s.karts[1].king && R.sizeOf(s.karts[1]) > 1.4);
+  assert.ok(seenIn(s, 20).filter((e) => e === 'coffee').length >= 2);
+});
+
+test('the train and the rolling gumballs hold you up but never trap you', () => {
+  for (const name of ['Candy Train', 'Rolling Gumballs']) {
+    for (const seed of [4, 5, 6]) {
+      const s = at(name, seed);
+      let still = 0, worst = 0, last = s.me.prog;
+      for (let n = 0; n < 60 * 120 && s.phase !== 'done'; n++) {
+        R.step(s, 1 / 60);
+        still = s.me.prog > last ? 0 : still + 1 / 60;
+        last = Math.max(last, s.me.prog);
+        worst = Math.max(worst, still);
+      }
+      assert.ok(worst < 4.5, `${name}: held for ${worst.toFixed(1)} s`);
+    }
+  }
 });
 
 test('the drawing works for every level, at the start and mid-race', () => {

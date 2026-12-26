@@ -877,7 +877,11 @@ Live at **https://jackfhebert.github.io/Sprinkle-farm-2/**, published from
   grass nudges you back) and every racer finishes; stars come from your
   place. Later levels add syrup, gumdrop bumpers, jelly ramps, an ice cream
   road, a wafer-bridge shortcut, a figure-of-eight, a night race and a
-  three-lap Grand Prix. On the farm it isn't a disaster: once you reach the
+  three-lap Grand Prix. Levels 16-30: floaty jumps on the moon, rolling
+  gumballs, conveyor belts, giant cupcakes that make you huge, a candy
+  cannon, wind, teacups, a train crossing, two new prizes (a bubble shield
+  and a rocket that steers itself), and a race against the Ant King, who is
+  fast but stops for coffee. On the farm it isn't a disaster: once you reach the
   second island, the Farm Fair comes every so often and asks "Race!".
 
   These five share one page shell (`js/minilab/shell.js`: levels, stars,

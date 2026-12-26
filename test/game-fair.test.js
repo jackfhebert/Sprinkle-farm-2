@@ -22,7 +22,7 @@ function until(s, now, ms) {
   return { s, t };
 }
 
-test('Fair Race has 15 levels', () => {
+test('Fair Race has 30 levels', () => {
   assert.equal(G.RACE_LEVELS, LEVELS.length);
 });
 
