@@ -45,7 +45,7 @@ export function createNestPage({ $, status, sound, onWin, save }) {
     if (e.type === 'door') status(`The ${e.kind} door is open!`, 2000);
     if (e.type === 'locked') status(`This door needs the ${e.kind} key 🗝️`, 2600);
     if (e.type === 'notYet') status(`This is the way out! ${e.left} more ${e.left === 1 ? 'candy' : 'candies'} to find first`, 3000);
-    if (e.type === 'lantern') status('Lantern lit! You\'ll come back here', 1600);
+    if (e.type === 'lantern') status('Lantern lit! You\'re safe in its glow', 2200);
     if (e.type === 'caught') status(e.by === 'queen' ? 'The Queen saw you! Back you float. You keep all your candy' : 'Caught! Back you float. You keep all your candy', 2600);
     if (e.type === 'spotted') once('spotted', 'It saw you! Run away, or hide behind a mushroom!');
     if (e.type === 'woke') once('woke', 'You woke it up! Tiptoe past sleepers (hold down)');
@@ -98,9 +98,9 @@ export function createNestPage({ $, status, sound, onWin, save }) {
     /** Back to the last lantern, any time you like. */
     goBack() { if (s?.phase === 'play' && !s.me.bubble) { N.goBack(s); status('Back to the last lantern!', 1600); } },
     key(e, down) {
+      if (!down) return held.delete(e.code); // (by where the key is: its letter can change while it's held)
       const k = KEYS[e.key];
       if (!k) return false;
-      if (!down) { held.delete(e.code); return true; }
       if (!e.repeat) held.set(e.code, k);
       return true;
     },

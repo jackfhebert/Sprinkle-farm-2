@@ -156,3 +156,22 @@ test('the arrow always knows somewhere to go, and never through a locked door', 
   assert.equal(N.found(s), N.CANDIES);
   assert.equal(N.hint(s, 1e9).what, 'out');
 });
+
+test('floating back to a lantern is never a trap: nobody catches you in its glow', () => {
+  N.LANTERNS.forEach((_, i) => {
+    const s = N.newNest({ lantern: i });
+    N.goBack(s);
+    for (let n = 0; n < 60 * 90; n++) N.step(s, { up: n % 200 < 60 }, 1 / 60);
+    assert.equal(s.caught, 0, `lantern ${i}`);
+  });
+  const s = N.newNest({ lantern: 1 });
+  s.me.x += N.HOME + 0.2;
+  assert.equal(N.atHome(s), false, 'a step away, you are on your own again');
+});
+
+test('jumping past a lantern lights it', () => {
+  const s = alone();
+  put(s, 31.5, 9.8, { ground: false });
+  N.step(s, {}, 1 / 60);
+  assert.equal(s.lantern, 1);
+});

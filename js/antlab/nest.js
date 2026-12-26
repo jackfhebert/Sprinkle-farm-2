@@ -14,6 +14,7 @@ const RUN = 5.2, SNEAK = 2.1, CLIMB = 3.8, GRAV = 27, FALL = 15;
 const JUMP = 11.8, BOING = 15.8, BOP = 8.2; // jump; pogo with jump held; pogo without
 const HALF = 0.28, TALL = 1.45, LOW = 0.82;
 export const SIGHT = 5.5, SIGHT_LOW = 3;     // how far an ant sees you, and when you're ducking
+export const HOME = 1.1;                     // how far your lantern's glow keeps you safe
 const NOTICE = 0.55;                         // seconds of being seen before "Hey!"
 const WALK = 1.5, SEEK = 2.5, CHASE = 3.7;
 const DIZZY = 5, BUBBLE = 1.7, SAFE = 1.4;
@@ -51,9 +52,9 @@ const KEY_AT = [['pink', 6, 17], ['blue', 52.5, 16]];
 const CUBES = [[6, 8, 3], [16, 8, 3], [24, 8, 2], [32, 10.6, 3], [42, 12, 2], [50, 12, 3], [52, 10, 3], [36, 20, 3], [19, 20, 2], [13, 20, 4], [5, 20, 3], [41, 20, 3], [51, 22, 3], [56.5, 19, 2], [59, 16, 1], [48, 30, 3], [57, 30, 3], [37.5, 30, 2], [32, 32, 3], [11, 32, 3], [14.5, 30, 1], [17, 28, 2]];
 /** Who lives here: [kind, x, floor, walks from, to, facing]. */
 const FOLK = [
-  ['worker', 16, 8, 13, 17.5, 1], ['sleeper', 23, 8], ['worker', 36, 12, 31, 40, 1],
+  ['worker', 16, 8, 13, 17.5, 1], ['sleeper', 23, 8], ['worker', 37, 12, 34, 40, 1],
   ['guard', 53, 12, 50, 57, 1], ['worker', 62, 12, 58.5, 63.5, -1],
-  ['sleeper', 21, 20], ['sleeper', 26, 20], ['sleeper', 37, 20], ['worker', 7, 20, 5, 11, 1], ['worker', 44, 20, 41, 47, -1],
+  ['sleeper', 21, 20], ['sleeper', 26, 20], ['sleeper', 37, 20], ['worker', 7, 20, 5, 8, 1], ['worker', 43, 20, 41, 44, -1],
   ['worker', 53, 22, 49, 56, 1], ['guard', 60, 22, 58, 63, -1],
   ['guard', 57, 30, 52, 60, 1], ['worker', 48, 30, 45, 51.5, -1],
 ];
@@ -205,9 +206,14 @@ export function sightline(s, a, far = SIGHT) {
   for (let d = 0.5; d < far; d += 0.25) if (solidAt(s, a.x + a.dir * d, a.y - 1.1)) return d;
   return far;
 }
+/** In the glow of your lantern (where you float back to) nobody sees you or catches you. */
+export function atHome(s) {
+  const [x, y] = LANTERNS[s.lantern];
+  return Math.abs(s.me.x - x - 0.5) < HOME && s.me.y <= y + 0.1 && s.me.y > y - 3;
+}
 function sees(s, a) {
   const p = s.me;
-  if (p.hid || p.bubble || p.safe > 0 || a.st === 'sleep' || a.st === 'dizzy') return false;
+  if (p.hid || atHome(s) || p.bubble || p.safe > 0 || a.st === 'sleep' || a.st === 'dizzy') return false;
   const dx = p.x - a.x, dy = p.y - a.y;
   if (a.st !== 'chase' && dx * a.dir < -0.2) return false;
   const far = (p.low ? SIGHT_LOW : SIGHT) + (a.st === 'chase' ? 2 : 0);
@@ -226,7 +232,7 @@ function moveAnt(s, a, h) {
     if (seen) a.t = 2.2;
     if (Math.abs(p.x - a.x) > 0.2 && !p.hid) a.dir = Math.sign(p.x - a.x);
     if (Math.abs(p.x - a.x) > 0.3) go(CHASE);
-    if (a.t <= 0 || p.hid) { a.st = 'huh'; a.t = 1.8; a.see = 0; s.events.push({ type: 'lost', x: a.x, y: a.y }); }
+    if (a.t <= 0 || p.hid || atHome(s)) { a.st = 'huh'; a.t = 1.8; a.see = 0; s.events.push({ type: 'lost', x: a.x, y: a.y }); }
   } else if (a.st === 'seek') {
     if (Math.abs(a.tx - a.x) < 0.25 || !go(SEEK)) { a.st = 'huh'; a.t = 1.8; } else a.dir = Math.sign(a.tx - a.x);
   } else if (a.st === 'awake') {
@@ -235,7 +241,7 @@ function moveAnt(s, a, h) {
   } else if ((a.st === 'huh' || a.st === 'dizzy') && a.t <= 0) { a.st = a.kind === 'sleeper' ? 'sleep' : 'walk'; }
 
   // Touching: a bop on the head, or a bubble ride.
-  if (p.bubble || p.hid || p.safe > 0 || a.st === 'dizzy') return;
+  if (p.bubble || p.hid || p.safe > 0 || atHome(s) || a.st === 'dizzy') return;
   const high = p.low ? LOW : TALL, dx = Math.abs(p.x - a.x);
   if (dx > 0.62 || p.y <= a.y - 1.45 || p.y - high >= a.y) return;
   if (p.vy > 1 && p.y < a.y - 0.75) {
@@ -303,7 +309,8 @@ export function pickUp(s) {
     if (d.open || Math.abs(p.x - d.x - 0.5) > 1.1 || p.y <= d.y || p.y > d.y + d.high) continue;
     if (s.keys.find((k) => k.kind === d.kind).got) { d.open = true; s.lost = 0; s.events.push({ type: 'door', kind: d.kind }); } else if (s.t - s.nagged.locked > 4) { s.nagged.locked = s.t; s.events.push({ type: 'locked', kind: d.kind }); }
   }
-  LANTERNS.forEach(([x, y], i) => { if (i !== s.lantern && Math.abs(p.x - x - 0.5) < 0.6 && Math.abs(p.y - y) < 0.6) { s.lantern = i; s.events.push({ type: 'lantern', x: x + 0.5, y }); } });
+  LANTERNS.forEach(([x, y], i) => { if (i !== s.lantern && Math.abs(p.x - x - 0.5) < 0.6 && p.y < y + 0.6 && p.y > y - 3) { s.lantern = i; // (jumping past lights it too)
+    s.events.push({ type: 'lantern', x: x + 0.5, y }); } });
   if (Math.abs(p.x - CHUTE.x - 0.5) < 0.6 && Math.abs(p.y - CHUTE.y) < 0.4) {
     if (found(s) === CANDIES) { s.phase = 'out'; s.outT = 0; p.pogo = p.low = false; p.x = CHUTE.x + 0.5; s.events.push({ type: 'out' }); } else if (s.t - s.nagged.notYet > 4) { s.nagged.notYet = s.t; s.events.push({ type: 'notYet', left: CANDIES - found(s) }); }
   }
