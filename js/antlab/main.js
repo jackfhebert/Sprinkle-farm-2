@@ -920,10 +920,10 @@ function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
   if (nest.on) {
+    requestAnimationFrame(frame); // (first, so one bad frame can never freeze the game)
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     nest.frame(ctx, W, H, now, dt, paused || document.visibilityState !== 'visible');
     if (endAt && now >= endAt) { endAt = 0; $('end').hidden = false; }
-    requestAnimationFrame(frame);
     return;
   }
   if (playing && !paused && document.visibilityState === 'visible') {

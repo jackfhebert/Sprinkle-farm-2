@@ -8,7 +8,7 @@ const KEYS = {
   ArrowUp: 'up', w: 'up', W: 'up', ' ': 'up', z: 'up', Z: 'up',
   ArrowDown: 'down', s: 'down', S: 'down', x: 'pogo', X: 'pogo', p: 'pogo', P: 'pogo', Shift: 'pogo',
 };
-const SOUND = {
+export const SOUND = {
   jump: 'step', boing: 'whistle', thump: 'crunch', crunch: 'crunch', candy: 'harvest', key: 'unlock', cube: 'tick', door: 'plow', locked: 'rustle', lantern: 'ready',
   spotted: 'yip', lost: 'rustle', bonk: 'pop', clonk: 'crystal', woke: 'yip', hide: 'rustle', caught: 'splash', queen: 'yip', queenLooks: 'whistle', out: 'splash', win: 'fanfare', notYet: 'rustle',
 };
@@ -37,7 +37,7 @@ export function createNestPage({ $, status, sound, onWin, save }) {
   window.addEventListener('blur', () => held.clear());
 
   function handle(e) {
-    if (SOUND[e.type]) sound[SOUND[e.type]]?.();
+    if (SOUND[e.type]) sound.play(SOUND[e.type]);
     scene.show(e, s);
     const left = N.CANDIES - N.found(s);
     if (e.type === 'candy') status(left ? `Got one! ${left} more to find` : 'That\'s ALL the candy! Now get OUT by the Queen\'s fizz chute!', left ? 2000 : 6000);
