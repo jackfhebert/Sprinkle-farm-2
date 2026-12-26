@@ -47,6 +47,12 @@
 // roll, a run through snow, sea and space, a mixed-up run through the odd
 // rules, and the long run home to the nest.
 //
+// Levels 51-65: the Candy Fair (trampolines, conveyor belts, balloons that
+// carry you, magnets that pull in the candy, block towers that need a double
+// jump), then Weather (gusts of wind, a dark wood lit by fireflies, and
+// umbrellas: jump, jump again, then tap once more to glide over a canyon),
+// then all of it mixed with the old rules.
+//
 // Units: x along the track in px (the dino's front-ish middle), h is height
 // above the ground in px (up is +).
 
@@ -88,6 +94,8 @@ export const KINDS = Object.freeze({
   // Space, and the giant dino's field.
   meteor: { w: 44, bottom: 0, top: 42 },
   crop: { w: 40, bottom: 0, top: 36 },
+  // The fair: a tower of blocks, too tall for one jump.
+  tower: { w: 46, bottom: 0, top: 186 },
 });
 /** Things you duck under (or swim under). */
 export const DUCK_KINDS = new Set(['lolly', 'drip', 'igloo']);
@@ -126,6 +134,14 @@ export const CURRENT = 520;
 /** Ice: you slide this much faster. A ski ramp launches you this hard. */
 export const ICE_FAST = 1.4;
 export const SKI_V = 1150, RAMP_LEN = 180, RAMP_UP = 70;
+/** The fair. Trampolines throw you this hard; belts carry you along (or hold you back); balloons; magnets. */
+export const TRAMP_V = 1250;
+export const BELT_ON = 1.32, BELT_BACK = 0.68;
+export const MAGNET_SECS = 7, MAGNET_R = 260;
+/** Weather: gusts (this strong, a wave every so many px); gliding under an umbrella; the light in the dark. */
+export const GUST = 0.3, GUST_LEN = 2600;
+export const GLIDE_V = 130, CANYON = 1.45;
+export const LIGHT = 430;
 /** Twin Dinos: the upstairs floor. Giant dino: this much bigger. Grow and Shrink: sizes and wave. */
 export const TWIN_UP = 300;
 export const GIANT = 1.8;
@@ -240,6 +256,41 @@ export const LEVELS = Object.freeze([
       { theme: 'night', to: Infinity, kinds: ['gumdrop', 'tall', 'lolly', 'puddle'], land: { chance: 0.3, kinds: ['hill'] } },
     ],
   },
+  // ---- The Candy Fair. ----
+  { name: 'Trampoline Town', say: 'Trampolines! Boing, boing, boing!', theme: 'fair', length: 19000, speed: [420, 540], gap: [1.0, 1.5], kinds: ['gumdrop', 'tall', 'lolly', 'puddle'], land: { chance: 0.5, kinds: ['tramp', 'tramp', 'hill'] } },
+  { name: 'Conveyor Belts', say: 'Belts whizz you on, or hold you back!', theme: 'fair', length: 19500, speed: [430, 550], gap: [1.0, 1.5], kinds: ['gumdrop', 'puddle', 'tall', 'lolly'], land: { chance: 0.55, kinds: ['belt'] } },
+  { name: 'Balloon Lift', say: 'Grab a balloon and float up!', theme: 'fair', balloons: true, length: 20000, speed: [430, 550], gap: [1.0, 1.5], kinds: ['gumdrop', 'tall', 'lolly', 'pond'], pairs: 0.3, pairGap: 0.36, second: ['gumdrop', 'lolly'], land: { chance: 0.3, kinds: ['hill', 'gap'] } },
+  { name: 'Tall Towers', say: 'Towers! Jump, then jump again!', theme: 'fair', length: 19500, speed: [430, 550], gap: [1.15, 1.6], kinds: ['tower', 'gumdrop', 'tower', 'lolly', 'puddle'], land: { chance: 0.25, kinds: ['hill'] } },
+  { name: 'Magnet Madness', say: 'A magnet pulls in all the candy!', theme: 'fair', magnets: true, length: 21000, speed: [450, 600], gap: [0.95, 1.45], kinds: ['gumdrop', 'tall', 'lolly', 'gumball', 'marsh'], land: { chance: 0.4, kinds: ['tramp', 'belt', 'bridge'] } },
+  // ---- Weather. ----
+  { name: 'Windy Day', say: 'Whoosh! The wind pushes you about.', theme: 'rain', wind: true, length: 20000, speed: [430, 560], gap: [1.0, 1.5], kinds: ['gumdrop', 'tall', 'lolly', 'puddle'], land: { chance: 0.35, kinds: ['hill', 'gap'] } },
+  { name: 'Umbrella Hop', say: 'Jump, jump, then tap for an umbrella!', theme: 'rain', umbrella: true, length: 20000, speed: [420, 530], gap: [1.1, 1.6], kinds: ['gumdrop', 'puddle', 'lolly', 'tall'], land: { chance: 0.55, kinds: ['canyon', 'canyon', 'hill'] } },
+  { name: 'Firefly Wood', say: 'It\'s dark! The fireflies show the way.', theme: 'night', dark: true, length: 19500, speed: [420, 530], gap: [1.05, 1.55], kinds: ['gumdrop', 'tall', 'lolly', 'puddle', 'marsh'], land: { chance: 0.3, kinds: ['hill', 'bridge'] } },
+  { name: 'Puddle Storm', say: 'Wind and puddles! Splish splash!', theme: 'rain', wind: true, length: 21000, speed: [450, 600], gap: [0.95, 1.45], kinds: ['puddle', 'pond', 'puddle', 'gumball', 'lolly'], pairs: 0.4, pairGap: 0.38, second: ['puddle', 'gumdrop'], land: { chance: 0.35, kinds: ['tramp', 'gap'] } },
+  { name: 'Umbrella Peaks', say: 'Glide from hill to hill!', theme: 'snow', umbrella: true, length: 21000, speed: [430, 550], gap: [1.05, 1.5], kinds: ['gumdrop', 'snowman', 'snowball', 'lolly'], land: { chance: 0.6, kinds: ['canyon', 'hill', 'ramp'] } },
+  // ---- All mixed up again. ----
+  { name: 'The Candy Coaster', say: 'Up, down and all the way round!', theme: 'fair', length: 22000, speed: [450, 580], gap: [1.0, 1.5], kinds: ['gumdrop', 'tall', 'lolly', 'puddle'], land: { chance: 0.55, kinds: ['hill', 'hill', 'belt', 'tramp'] }, turns: [{ at: 4000, a: -90 }, { at: 6500, a: -180 }, { at: 9000, a: -270 }, { at: 11500, a: -360 }, { at: 16000, back: true }] },
+  { name: 'Rewind Towers', say: 'Tall towers, and time goes back!', theme: 'castle', mode: 'rewind', length: 20500, speed: [460, 600], gap: [1.05, 1.5], kinds: ['tower', 'gumdrop', 'marsh', 'lolly', 'gumball'], land: { chance: 0.35, kinds: ['tramp', 'gap'] } },
+  { name: 'The Dark Deep', say: 'Deep, dark sea. Follow the lights!', theme: 'deep', mode: 'swim', dark: true, bubbles: true, length: 18800, speed: [390, 480], gap: [1.15, 1.65], kinds: ['coral', 'fish', 'kelp', 'coral'] },
+  {
+    name: 'Topsy-Turvy Fair', say: 'The fair has gone all odd!', theme: 'fair', clearRooms: true, length: 20800, speed: [430, 540], gap: [1.05, 1.55], kinds: ['gumdrop'],
+    rooms: [
+      { theme: 'fair', mode: 'giant', to: 5300, kinds: ['tower', 'gumdrop', 'crop', 'tall', 'crop'] },
+      { theme: 'lolly', mode: 'flip', to: 10600, kinds: ['gumdrop', 'tall', 'gumdrop'] },
+      { theme: 'fair', mode: 'grow', to: 15900, kinds: ['gumdrop', 'lolly', 'tall'], land: { chance: 0.4, kinds: ['belt'] } },
+      { theme: 'fair', balloons: true, magnets: true, to: Infinity, kinds: ['gumdrop', 'tall', 'pond', 'lolly'], land: { chance: 0.4, kinds: ['tramp'] } },
+    ],
+  },
+  {
+    name: 'The Grand Parade', say: 'Fair, wind, dark and canyons. Go!', theme: 'fair', clearRooms: true, length: 23000, speed: [450, 600], gap: [1.0, 1.5], kinds: ['gumdrop'],
+    rooms: [
+      { theme: 'fair', to: 5000, kinds: ['gumdrop', 'tall', 'lolly'], land: { chance: 0.6, kinds: ['tramp', 'belt'] } },
+      { theme: 'rain', wind: true, umbrella: true, to: 10000, kinds: ['gumdrop', 'puddle', 'lolly'], land: { chance: 0.6, kinds: ['canyon'] } },
+      { theme: 'night', dark: true, to: 15000, kinds: ['gumdrop', 'tall', 'lolly', 'marsh'], land: { chance: 0.3, kinds: ['hill'] } },
+      { theme: 'sunset', to: 20000, kinds: ['tower', 'gumdrop', 'tower', 'gumball'] },
+      { theme: 'fair', balloons: true, magnets: true, to: Infinity, kinds: ['gumdrop', 'tall', 'lolly', 'pond', 'marsh'], land: { chance: 0.4, kinds: ['tramp', 'bridge'] } },
+    ],
+  },
 ]);
 /** Endless: every kind, speeding up as you go, until the dino's too tired. */
 export const ENDLESS = Object.freeze({ name: 'Endless Run', say: 'How far can you go?', theme: 'castle', length: Infinity, speed: [380, 720], ramp: 40000, gap: [1.0, 1.7], kinds: ['gumdrop', 'puddle', 'tall', 'lolly'] });
@@ -306,6 +357,10 @@ export function sizeAt(s) {
 export const currentAt = (s, x) => s.currents.find((c) => c.x0 <= x && x < c.x1)?.push ?? 0;
 /** Ice under x? */
 export const iceAt = (s, x) => s.land.some((f) => f.ice && f.x0 <= x && x < f.x1);
+/** How much a belt under x speeds you up (or holds you back); 1 off a belt. */
+export const beltAt = (s, x) => s.land.find((f) => f.belt && f.x0 <= x && x < f.x1)?.belt ?? 1;
+/** The wind here: more than 1 blows you along, less holds you back. */
+export const windAt = (L, x) => (roomAt(L, x).wind ? 1 + GUST * Math.sin((2 * Math.PI * x) / GUST_LEN) : 1);
 /** Race Mama: how far ahead of you Mama Dino is (px; behind once you're nearly home). */
 export function mamaAhead(s) {
   const p = Math.min(1, s.x / s.level.length);
@@ -347,7 +402,7 @@ export function newRound(index, opts = {}) {
     obstacles: [], candies: [],
     nextX: START_CLEAR, made: 0,
     flip: false, rewinds: 0, rewoundAt: [], snaps: [], snapT: 0, rewinding: null, turned: 0,
-    currents: [], bubbles: [], ride: 0, slide: 1, big: false, small: false, mamaWas: 0, stomps: 0, pillows: 0,
+    currents: [], bubbles: [], ride: 0, magnet: 0, umb: false, slide: 1, big: false, small: false, mamaWas: 0, stomps: 0, pillows: 0,
     rand: rng(opts.seed ?? (endless ? (Date.now() & 0xffff) + 7 : 1000 + index * 97)),
     phase: 'run', t: 0, events: [],
   };
@@ -410,6 +465,15 @@ export function fill(s, ahead = 2600) {
       s.nextX = feature(s, what, from, v) + gap * 0.85;
       continue;
     }
+    // The fair: a balloon to float off with, or a magnet, every few things.
+    const treat = R.balloons && s.made % 5 === 3 ? 'balloon' : R.magnets && s.made % 6 === 2 ? 'magnet' : null;
+    if (treat) {
+      const at = end + gap * 0.5;
+      s.bubbles.push({ x: at, h: 30, got: false, kind: treat });
+      if (treat === 'balloon') for (let q = 0.5; q < 2; q += 0.14) addCandy(s, at + v * q, s.gh + RIDE_H + 34);
+      s.nextX = end + gap;
+      continue;
+    }
     // Sometimes a row of candy on the ground between things.
     if (mode === 'swim' && r() < 0.6) {
       // A bubble to ride (where there are bubbles), or a little line of candy mid-water.
@@ -443,6 +507,31 @@ function feature(s, what, x, v) {
     s.land.push({ x0: x, x1: x + len, h0: s.gh, h1: s.gh, ice: true });
     for (let cx = x + 60; cx < x + len - 40; cx += 50) addCandy(s, cx, s.gh + 16);
     return x + len;
+  }
+  if (what === 'belt') {
+    // A conveyor belt, with something in the way on it. (They take turns: along, then back.)
+    const len = v * (1.9 + r() * 0.5);
+    s.belts = (s.belts ?? 0) + 1;
+    s.land.push({ x0: x, x1: x + len, h0: s.gh, h1: s.gh, belt: s.belts % 2 ? BELT_ON : BELT_BACK });
+    place(s, r() < 0.6 ? 'gumdrop' : 'lolly', x + len * 0.6, v);
+    return x + len;
+  }
+  if (what === 'tramp') {
+    // Two or three trampolines, a bounce apart, with candy up high.
+    const n = 2 + Math.floor(r() * 2), hop = v * ((2 * TRAMP_V) / GRAVITY), half = v * 0.16;
+    for (let i = 0; i < n; i++) {
+      const tx = x + i * hop;
+      s.land.push({ x0: tx, x1: tx + half * 2, h0: s.gh, h1: s.gh, tramp: true });
+      for (const q of [0.3, 0.42, 0.54, 0.66]) addCandy(s, tx + v * q, s.gh + TRAMP_V * q - (GRAVITY * q * q) / 2 + 24);
+    }
+    return x + n * hop;
+  }
+  if (what === 'canyon') {
+    // Too wide for two jumps: glide over under an umbrella.
+    const w = v * CANYON;
+    s.land.push({ x0: x, x1: x + w, h0: s.gh, h1: s.gh, gap: true, canyon: true });
+    [200, 268, 268, 248, 226, 204].forEach((h, i) => addCandy(s, x + v * (0.3 + i * 0.17), s.gh + h));
+    return x + w;
   }
   if (what === 'ramp') {
     // A ski jump: up a little ramp, launched high over a wide gap.
@@ -582,7 +671,7 @@ function place(s, kind, x, v, pair = false, under = false) {
     // Floaty jumps (among the floating rocks) go higher and further, and top out further on.
     const fl = floatyAt(s.level, x) ? 1.6 : 1;
     const mid = (o.meet ?? x) + K.w / 2 + (fl > 1 ? v * 0.3 : 0);
-    const up = (kind === 'tall' || kind === 'snowman' ? 150 : kind === 'pond' ? 130 : 120) * fl;
+    const up = (kind === 'tower' ? 238 : kind === 'tall' || kind === 'snowman' ? 150 : kind === 'pond' ? 130 : 120) * fl;
     // Faster running makes a longer, flatter jump: spread the candy to match.
     const step = (kind === 'pond' ? 40 : 34) * Math.max(1, v / 460) * fl;
     for (let i = -2; i <= 2; i++) addCandy(s, mid + i * step, base + up - i * i * 9);
@@ -600,6 +689,7 @@ export function jump(s) {
   if (s.phase !== 'run' || s.rewinding) return false;
   const mode = modeAt(s.level, s.x);
   if (mode === 'flip') return flip(s);
+  if (s.ride > 0) return false;
   if (mode === 'swim') {
     // A swim stroke: up you go (as often as you like; not while riding a bubble).
     if (s.ride > 0) return false;
@@ -615,6 +705,12 @@ export function jump(s) {
   if (s.jumps < 2) {
     s.vy = DOUBLE_V * jumpScale(s); s.jumps = 2; s.duck = false;
     ev(s, 'jump2');
+    return true;
+  }
+  // One more tap: up goes the umbrella, and down you float.
+  if (!s.umb && !s.pit && roomAt(s.level, s.x).umbrella) {
+    s.umb = true; s.duck = false; s.vy = Math.max(-GLIDE_V, s.vy);
+    ev(s, 'umbrella');
     return true;
   }
   return false;
@@ -667,6 +763,7 @@ function hurt(s, kind, extra = {}) {
 export function setDuck(s, on) {
   if (s.duck === on) return;
   s.duck = on;
+  if (on) s.umb = false;
   if (on && s.phase === 'run') ev(s, 'duck');
 }
 
@@ -683,7 +780,7 @@ const overlaps = (b, o) => b.x1 > o.x && b.x0 < o.x + o.w && (o.ceil
   : b.y1 > (o.base ?? 0) + o.bottom && b.y0 < (o.base ?? 0) + o.top);
 
 function landOn(s, h, bridge = null) {
-  s.h = h; s.vy = 0; s.jumps = 0; s.air = false; s.on = bridge;
+  s.h = h; s.vy = 0; s.jumps = 0; s.air = false; s.on = bridge; s.umb = false;
   ev(s, 'land');
 }
 
@@ -709,7 +806,8 @@ export function step(s, dt) {
   } else if (s.snaps.length) s.snaps = [];
   // Out of Flip Side's room: gravity's back to normal.
   if (s.flip && mode !== 'flip') { s.flip = false; s.air = true; s.vy = 0; }      // melting time: the whole world slows and rushes together
-  if (mode !== 'swim') s.ride = 0;
+  if (mode !== 'swim' && !roomAt(s.level, s.x).balloons) s.ride = 0;
+  s.magnet = Math.max(0, s.magnet - dt);
   // Opposite Day: on the ground, the dino bounces right back up (unless you hold Duck).
   if (mode === 'pogo' && !s.air && !s.duck) {
     s.vy = JUMP_V; s.jumps = 1; s.air = true; s.on = null;
@@ -719,14 +817,14 @@ export function step(s, dt) {
   const base = speedAt(s.level, s.x);
   const slow = s.slowT > 0 ? SLOW_TO + (1 - SLOW_TO) * (1 - s.slowT / SLOW_SECS) : 1;
   // Ice: slide faster (easing back off the ice). The egg rolls faster downhill, slower up.
-  const slideTo = !s.air && iceAt(s, s.x) ? ICE_FAST : 1;
-  s.slide += (slideTo - s.slide) * Math.min(1, dt * (slideTo > s.slide ? 6 : 2.5));
+  const slideTo = s.air ? 1 : iceAt(s, s.x) ? ICE_FAST : beltAt(s, s.x);
+  s.slide += (slideTo - s.slide) * Math.min(1, dt * (Math.abs(slideTo - 1) > Math.abs(s.slide - 1) ? 6 : 2.5));
   let roll = 1;
   if (s.level.egg && !s.air) {
     const a = groundAt(s, s.x - 20), b = groundAt(s, s.x + 20);
     if (a != null && b != null) roll = 1 - Math.max(-0.35, Math.min(0.35, (b - a) / 40)) * 0.6;
   }
-  s.speed = base * slow * s.slide * roll;
+  s.speed = base * slow * s.slide * roll * windAt(s.level, s.x);
   const wasH = s.h;
   s.x += s.speed * dt;
   // In a gap: the far wall stops you.
@@ -749,6 +847,11 @@ export function step(s, dt) {
         s.vy = SPRING_V; s.air = true; s.jumps = 2; s.duck = false;
         ev(s, 'spring');
       }
+      // A trampoline: boing! (Hold Duck to stay down.)
+      if (!s.air && !s.duck && s.land.some((q) => q.tramp && s.x + FOOT_FRONT >= q.x0 && s.x - FOOT_BACK < q.x1)) {
+        s.vy = TRAMP_V; s.air = true; s.jumps = 1;
+        ev(s, 'spring');
+      }
       // The top of a ski jump: whoosh, up and over the gap.
       const rp = !s.air && s.land.find((q) => q.ramp && s.x + FOOT_FRONT >= q.x1 && s.x - FOOT_BACK < q.x1);
       if (rp) {
@@ -763,12 +866,13 @@ export function step(s, dt) {
     s.vy += gravityAt(s) * dt;
     s.h += s.vy * dt;
     if (s.h + DINO.tall >= CEIL) { s.h = CEIL - DINO.tall; s.vy = 0; s.jumps = 0; s.air = false; ev(s, 'land', { ceil: true }); }
-  } else if (s.air && mode === 'swim' && s.ride > 0) {
+  } else if (s.air && s.ride > 0) {
     // Riding a bubble: up it floats, over everything, then pop.
     s.ride -= dt;
     s.vy = 0;
-    s.h += (RIDE_H - s.h) * Math.min(1, dt * 3);
-    if (s.ride <= 0 || s.duck) { s.ride = 0; ev(s, 'bubblePop'); }
+    const up = mode === 'swim' ? RIDE_H : RIDE_H + (standAt(s, s.x) ?? gapAt(s, s.x)?.h0 ?? 0);
+    s.h += (up - s.h) * Math.min(1, dt * 3);
+    if (s.ride <= 0 || s.duck) { s.ride = 0; s.jumps = 1; ev(s, 'bubblePop'); }
   } else if (s.air && mode === 'swim') {
     // Swimming: gentle gravity (or a current), a top speed sinking, the surface above.
     s.vy -= (gravityAt(s) * (s.duck ? FAST_FALL : 1) - currentAt(s, s.x)) * dt;
@@ -780,6 +884,7 @@ export function step(s, dt) {
     if (s.h <= g) landOn(s, g);
   } else if (s.air) {
     s.vy -= gravityAt(s) * (s.duck && s.vy < 200 ? FAST_FALL : 1) * dt;
+    if (s.umb) s.vy = Math.max(-GLIDE_V, s.vy);
     s.h += s.vy * dt;
     // A cave's roof: bonk, softly, and down again.
     const c = ceilAt(s, s.x);
@@ -849,6 +954,15 @@ export function step(s, dt) {
     if (hurt(s, o.kind, { sky: !!o.sky, art: artAt(s.level, o.x) })) return;
     if (s.rewinding) return;
   }
+  // The magnet: candy nearby flies to you.
+  if (s.magnet > 0) {
+    for (const c of s.candies) {
+      const dx = s.x - c.x, dy = s.h + 32 - c.h, d = Math.hypot(dx, dy);
+      if (c.got || d > MAGNET_R || d < 1) continue;
+      const m = Math.min(d, (s.speed + 620) * dt);
+      c.x += (dx / d) * m; c.h += (dy / d) * m;
+    }
+  }
   // Candy.
   const twin = modeAt(s.level, s.x) === 'twin';
   for (const c of s.candies) {
@@ -862,8 +976,10 @@ export function step(s, dt) {
   }
   // Bubbles: swim into one for a ride.
   for (const q of s.bubbles) {
-    if (q.got || q.x < b.x0 - 30 || q.x > b.x1 + 30 || q.h < b.y0 - 40 || q.h > b.y1 + 30) continue;
+    if (q.got || (q.kind && q.x > b.x0 - 30 && q.x < b.x1 + 30 && (s.h - (standAt(s, q.x) ?? 0)) > 130) || q.x < b.x0 - 30 || q.x > b.x1 + 30 || (!q.kind && (q.h < b.y0 - 40 || q.h > b.y1 + 30))) continue;
     q.got = true;
+    if (q.kind === 'magnet') { s.magnet = MAGNET_SECS; ev(s, 'magnet', { cx: q.x, ch: s.h + 40 }); continue; }
+    if (q.kind === 'balloon') { s.ride = RIDE_SECS; s.air = true; s.on = null; s.umb = false; s.duck = false; ev(s, 'balloon', { cx: q.x, ch: s.h + 60 }); continue; }
     if (mode === 'swim') { s.ride = RIDE_SECS; s.air = true; s.on = null; ev(s, 'bubble', { cx: q.x, ch: q.h }); }
   }
   // The flag.
@@ -948,6 +1064,7 @@ export function autoplay(s, greedy = true) {
     return;
   }
   if (mode === 'swim') { swimPlay(s, b); return; }
+  if (s.ride > 0) { setDuck(s, false); return; }
   const pogo = mode === 'pogo';
   let release = false;
   // A jump from the ground (on Opposite Day: let go of Duck, and it bounces).
@@ -970,6 +1087,10 @@ export function autoplay(s, greedy = true) {
       for (let k = 0; k <= 8; k++) low = Math.min(low, marshLift(next, s.t + t + ((t1 - t) * k) / 8));
       if (low > DINO.low + 6) duck = t < 0.42;
       else if (!s.air && t < 0.24 && t > -0.05) hop();
+    } else if (next.kind === 'tower') {
+      // Up, and up again.
+      if (!s.air && t < 0.4 && t > -0.05) hop();
+      else if (s.air && s.jumps === 1 && s.vy < 260 && t < 0.3) jump(s);
     } else if (!s.air && t < (next.kind === 'pond' ? 0.08 : 0.16 + (next.w / s.speed) * 0.15) && t > -0.05) {
       hop();
     }
@@ -982,6 +1103,11 @@ export function autoplay(s, greedy = true) {
       const br = s.bridges.find((p) => p.x1 > s.x + 200 && p.x0 > s.x - 40);
       if (br) { const t = (br.x0 - s.x) / s.speed; if (t < 0.24 && t > -0.1) hop(); }
     }
+  }
+  if (s.air && s.jumps === 2 && s.vy < 0 && !s.umb && !s.pit && roomAt(s.level, s.x).umbrella) {
+    // Not going to make it over? Up with the umbrella.
+    const g = gravityAt(s), edge = gapAt(s, s.x)?.h0;
+    if (edge != null) { const tl = (s.vy + Math.sqrt(s.vy * s.vy + 2 * g * Math.max(0, s.h - edge))) / g; if (standAt(s, s.x + s.speed * tl) == null) jump(s); }
   }
   if (s.air && s.jumps === 1) {
     // Where will we come down? On something, in a gap, or under a marshmallow? Jump again.
@@ -1010,6 +1136,8 @@ export function autoplay(s, greedy = true) {
     if (egg && (standAt(s, xl) != null || s.bridges.some((p) => xl >= p.x0 && xl <= p.x1))) jump(s);
   }
   // Opposite Day: hold Duck on the ground to stay down, until it's time to bounce.
+  // Gliding, and over the ground again: down you come (if nothing's under you).
+  if (s.umb && standAt(s, s.x) != null && standAt(s, s.x + 60) != null && !(next && next.x - b.x1 < s.speed * 0.5)) duck = true;
   if (pogo) duck = s.air ? duck : duck || !release;
   setDuck(s, duck);
 }

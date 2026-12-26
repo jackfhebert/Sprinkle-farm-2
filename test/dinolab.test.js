@@ -39,7 +39,7 @@ test('levels bring in each thing in turn', () => {
 
 test('later levels bring rolling gumballs, pairs, bouncing marshmallows and big ponds', () => {
   const kinds = (i) => { const s = D.newRound(i); D.fill(s, D.LEVELS[i].length); return s.obstacles; };
-  assert.equal(D.LEVELS.length, 50);
+  assert.equal(D.LEVELS.length, 65);
   assert.ok(kinds(5).some((o) => o.kind === 'gumball'));
   assert.ok(kinds(6).some((o) => o.pair), 'pairs');
   assert.ok(kinds(7).some((o) => o.kind === 'marsh'));
@@ -708,4 +708,60 @@ test('Race Mama: Mama is sometimes ahead, and behind you at the end; Egg Roll ro
   e.land.push({ x0: 2000, x1: 3000, h0: 300, h1: 0 });
   run(e, 0.5);
   assert.ok(e.speed > D.speedAt(e.level, e.x) * 1.1, 'whee, downhill');
+});
+
+// ---- Levels 51-65 ------------------------------------------------------------------------------
+
+test('Trampolines throw the dino up high (unless it ducks)', () => {
+  const pad = (s) => s.land.push({ x0: 2100, x1: 2240, h0: 0, h1: 0, tramp: true });
+  const s = bare(P('Trampoline Town')); pad(s);
+  let top = 0;
+  const ev = run(s, 1.2, () => { top = Math.max(top, s.h); });
+  assert.ok(ev.some((e) => e.type === 'spring') && top > 250);
+  const d = bare(P('Trampoline Town')); pad(d); d.duck = true;
+  assert.ok(!run(d, 1.2).some((e) => e.type === 'spring'));
+});
+
+test('Belts and wind: on you go, or held back', () => {
+  for (const [belt, ok] of [[D.BELT_ON, (k) => k > 1.2], [D.BELT_BACK, (k) => k < 0.8]]) {
+    const s = bare(P('Conveyor Belts'));
+    s.land.push({ x0: 1900, x1: 4000, h0: 0, h1: 0, belt });
+    run(s, 1);
+    assert.ok(ok(s.speed / D.speedAt(s.level, s.x)), String(belt));
+  }
+  const L = D.LEVELS[P('Windy Day')];
+  assert.ok(D.windAt(L, D.GUST_LEN / 4) > 1.2 && D.windAt(L, D.GUST_LEN * 0.75) < 0.8);
+  assert.equal(D.windAt(D.LEVELS[0], D.GUST_LEN / 4), 1);
+});
+
+test('A balloon floats you over things; a magnet pulls the candy in', () => {
+  const s = bare(P('Balloon Lift'));
+  s.bubbles.push({ x: 2060, h: 30, got: false, kind: 'balloon' });
+  s.obstacles.push({ kind: 'tower', x: 2500, w: 46, bottom: 0, top: 186, base: 0, hit: false });
+  const ev = run(s, 2);
+  assert.ok(ev.some((e) => e.type === 'balloon'));
+  assert.ok(s.x > 2550 && s.bumps === 0);
+  const m = bare(P('Magnet Madness'));
+  m.bubbles.push({ x: 2060, h: 30, got: false, kind: 'magnet' });
+  m.candies.push({ x: 2400, h: 200, value: 1, got: false });
+  run(m, 1.2);
+  assert.equal(m.got, 1, 'from way up high');
+});
+
+test('Towers need two jumps; the umbrella glides over a canyon', () => {
+  const tower = { kind: 'tower', x: 2200, w: 46, bottom: 0, top: 186, base: 0, hit: false };
+  const one = bare(P('Tall Towers')); one.obstacles.push({ ...tower });
+  run(one, 1, (s, n) => { if (n === 12) D.jump(s); });
+  assert.equal(one.bumps, 1);
+  const two = bare(P('Tall Towers')); two.obstacles.push({ ...tower });
+  run(two, 1, (s, n) => { if (n === 2 || n === 18) D.jump(s); });
+  assert.equal(two.bumps, 0);
+  const over = (taps) => {
+    const s = bare(P('Umbrella Hop'));
+    s.land.push({ x0: 2100, x1: 2100 + D.CANYON * 440, h0: 0, h1: 0, gap: true, canyon: true });
+    run(s, 3, (q) => { if (taps && !q.air && q.x > 2075 && q.x < 2110) D.jump(q); else if (taps > 1 && q.jumps === 1 && q.vy < 250) D.jump(q); else if (taps > 2 && q.jumps === 2 && q.vy < 0 && !q.umb) D.jump(q); });
+    return s.bumps;
+  };
+  assert.equal(over(2), 1, 'two jumps are not enough');
+  assert.equal(over(3), 0, 'the umbrella is');
 });

@@ -86,6 +86,13 @@ const HINTS = {
   pillow: 'Tap while it is up high: drop a pillow!',
   awake: 'Pats send you higher: bounce up to the moon!',
   giant: 'Click the shadow, just as it lands!',
+  sheep: 'Tap each sheep at the top of its jump!',
+  path: 'Tap as it lands, wherever it lands!',
+  sync: 'One tap pats both twins!',
+  hic: 'Hic! Wait for it to come down.',
+  hide: 'Watch the shadow, and tap as it lands!',
+  steady: 'Listen to the tune: pat, pat, pat, pat!',
+  rush: 'It gets quicker with every pat!',
 };
 function start(i = level) {
   if (i !== level) tries = 0;
@@ -99,14 +106,15 @@ function start(i = level) {
   $('intro').hidden = true;
   $('end').hidden = true;
   const L = round.level;
-  $('hint').textContent = HINTS[['giant', 'awake', 'pillow', 'apex', 'alarm', 'stars'].find((k) => L[k]) ?? 'plain'];
+  $('hint').textContent = HINTS[['sheep', 'giant', 'hide', 'path', 'sync', 'hic', 'steady', 'rush', 'awake', 'pillow', 'apex', 'alarm', 'stars'].find((k) => L[k]) ?? 'plain'];
   $('hint').classList.remove('fade');
   setTimeout(() => $('hint').classList.add('fade'), 6000);
   status(L.say, 3600);
   hud();
 }
 
-const BLURBS = ['Pat it to sleep.', 'A sleepy one.', 'Quick bounces.', 'Big and little.', 'Two bunnies!', 'Catch stars.', 'Tick tock!', 'Three bunnies.', 'Babies hop on.', 'The big one!', 'Pat at the top!', 'Pillows!', 'Stay awake!', 'A dreamy hop.', 'It hops away!'];
+const BLURBS = ['Pat it to sleep.', 'A sleepy one.', 'Quick bounces.', 'Big and little.', 'Two bunnies!', 'Catch stars.', 'Tick tock!', 'Three bunnies.', 'Babies hop on.', 'The big one!', 'Pat at the top!', 'Pillows!', 'Stay awake!', 'A dreamy hop.', 'It hops away!',
+  'Hop, hop, hop along.', 'Both at once!', 'Hic!', 'Where did it go?', 'Slow and floaty.', 'One sheep, two sheep...', 'Sing them to sleep.', 'Up on the ceiling!', 'Tick tock tick tock!', 'Quick, quicker!', 'Little hics.', 'Out in the dark.', 'Baa! Baa! Baa!', 'Twice as giant.', 'Everyone to bed!'];
 function showLevels() {
   paused = true;
   const going = round.phase !== 'done' && round.t > 0;
@@ -171,7 +179,7 @@ function hud() {
   $('hearts').innerHTML = '⭐'.repeat(stars) + `<i>${'⭐'.repeat(3 - stars)}</i>`;
   $('lvlName').textContent = `${s.index + 1}. ${L.name}`;
   const live = s.bunnies.filter((b) => !b.gone);
-  const all = L.lanes.length + (L.queue?.length ?? 0);
+  const all = (L.queue ?? L.lanes).length;
   const asleep = all - s.queue.length - live.filter((b) => !b.asleep).length;
   const what = L.awake ? 'Up to the moon!' : all > 1 ? `${asleep} of ${all} asleep` : asleep ? 'Asleep!' : 'Pat it to sleep';
   const miss = s.misses ? plural(s.misses, 'miss', 'misses') : '';
@@ -195,12 +203,13 @@ function handle(e) {
   if (e.type === 'giggle') { sound.play('giggle'); status(['Hee hee! Higher!', 'Missed it! Again...', 'Boing! Try again.'][round.misses % 3], 1000); }
   if (e.type === 'whiff') { sound.play('sneak'); if (e.pillow) status('Not now! When it is up high.', 1000); }
   if (e.type === 'land' && !e.patted && L.pillow) sound.play('step');
-  if (e.type === 'asleep') { sound.play('crystal'); status(['Shh... asleep!', 'Sweet dreams!', 'Night night!'][round.pats % 3], 1200); }
+  if (e.type === 'asleep') { sound.play('crystal'); status(L.sheep ? `${round.pats} sheep...` : ['Shh... asleep!', 'Sweet dreams!', 'Night night!'][round.pats % 3], 1200); }
   if (e.type === 'star') { sound.play('golden'); status('A star!', 700); }
   if (e.type === 'clock') { sound.play('tick'); status('Tick tock! Click the clock!', 1600); }
   if (e.type === 'clockOff') { sound.play('pop'); status('Shh, clock!', 800); }
   if (e.type === 'ring') { sound.play('whistle'); status('Ring ring! Everyone\'s awake!', 1600); }
-  if (e.type === 'arrive') status('Another bunny hops on!', 1000);
+  if (e.type === 'hic') sound.play('yip');
+  if (e.type === 'arrive' && !L.sheep) status('Another bunny hops on!', 1000);
   if (e.type === 'done') finish(e);
   hud();
 }
@@ -216,8 +225,9 @@ function finish(r) {
   setTimeout(() => sound.play('fanfare'), 1500);
   const L = round.level;
   $('endTitle').textContent = L.awake ? (r.stars === 3 ? 'To the moon! Perfect!' : 'To the moon!') : r.stars === 3 ? 'Sweet dreams! Perfect!' : 'Sweet dreams!';
-  const n = L.lanes.length + (L.queue?.length ?? 0);
+  const n = (L.queue ?? L.lanes).length;
   let line = L.awake ? `You bounced all the way up to the moon in ${plural(r.pats, 'pat', 'pats')}!`
+    : L.sheep ? `You counted ${n} sheep, and they're all asleep!`
     : n > 1 ? `All ${n} bunnies are fast asleep!` : 'The Giant Jelly Bunny is fast asleep!';
   if (L.stars) line += ` You caught ${plural(r.starsGot, 'star', 'stars')}.`;
   line += r.misses ? ` ${plural(r.misses, 'miss', 'misses')}: fewer, more stars.` : ' Not one miss!';

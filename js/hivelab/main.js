@@ -23,9 +23,12 @@ startLab({
       stars: R.starsFor(s.time, R.par(s)),
     };
   },
-  sounds: { home: 'giggle', wake: 'tick', wrong: 'pop' },
+  sounds: { home: 'giggle', wake: 'tick', wrong: 'pop', puff: 'rustle', join: 'tick', lured: 'yip', hole: 'pop', paint: 'splash', nap: 'step' },
   onEvent(e, game) {
     if (e.type === 'home') game.hud();
+    if (e.type === 'lured') game.status('A butterfly took a bee! Bring the flower close', 1800);
+    if (e.type === 'nap') game.status('One nodded off! Go close to wake it', 1600);
+    if (e.type === 'home' && game.round.bees.find((b) => b.id === e.id)?.queen) game.status('The Queen is home! Here come the rest', 2200);
     if (e.type === 'wrong') game.status(`That's not its hive! It wants the ${COLOUR_WORD[e.colour] ?? e.colour} one`, 1800);
   },
   endText(e) {

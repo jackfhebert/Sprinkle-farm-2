@@ -1550,7 +1550,7 @@ export function finishRescue(s, result, now = Date.now()) {
 // pet (like catching it), and opens the next level; a nap costs nothing.
 
 /** How many levels Dino Dash has (js/dinolab/round.js LEVELS). */
-export const DASH_LEVELS = 50;
+export const DASH_LEVELS = 65;
 /** Reward: this many harvests of your current crop per star (1 to 3 for a win). */
 export const DASH_PER_STAR = 15;
 
@@ -2815,7 +2815,7 @@ export function finishFog(s, result) {
 // level; there's no losing, and leaving costs nothing.
 
 /** How many levels Hive Herd has. */
-export const HIVE_LEVELS = 15;
+export const HIVE_LEVELS = 30;
 /** Reward: this many harvests of your current crop per star (1 to 3 for a win). */
 export const HIVE_PER_STAR = 15;
 
@@ -3040,7 +3040,7 @@ export function finishMatch(s, result) {
 // costs nothing.
 
 /** How many levels Lullaby Hop has. */
-export const LULL_LEVELS = 15;
+export const LULL_LEVELS = 30;
 /** Reward: this many harvests of your current crop per star (1 to 3 for a win). */
 export const LULL_PER_STAR = 15;
 
@@ -3264,7 +3264,7 @@ export function finishGlide(s, result) {
 // whale, and opens the next level; leaving costs nothing.
 
 /** How many levels Cloud Hop has. */
-export const CLOUD_LEVELS = 15;
+export const CLOUD_LEVELS = 30;
 /** Reward: this many harvests of your current crop per star (1 to 3 for a win). */
 export const CLOUD_PER_STAR = 15;
 

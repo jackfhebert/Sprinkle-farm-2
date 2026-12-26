@@ -16,7 +16,7 @@ import { CANDY, EARTH, SPRINKLES } from '../art/palette.js';
 import { ball, oval, outline, shade, mix, sparkle, hash, shadow, sprinkle, gloss, litFill } from '../art/kit.js';
 import { eyes, smile } from '../art/disasters.js';
 import { PAINT_THEMES, drawBackdrop, drawSoil, drawSkyGap, drawBeatBlock, drawFrame, drawArtThing } from './paintings.js';
-import { WORLD_THEMES, drawWorldBack, drawWorldThing, drawSquashed, drawPillow, drawBubble, drawCurrent, drawIce, drawSkiFlags, drawShelf, drawEgg, drawNest, drawChaser } from './worlds.js';
+import { WORLD_THEMES, drawWorldBack, drawWorldThing, drawSquashed, drawPillow, drawBubble, drawCurrent, drawIce, drawSkiFlags, drawShelf, drawEgg, drawNest, drawChaser, drawTramp, drawBelt, drawBalloon, drawMagnet, drawUmbrella, drawGusts, drawDark, drawFireflies } from './worlds.js';
 
 const TAU = Math.PI * 2;
 const rgba = (hex, a) => {
@@ -308,6 +308,9 @@ export function createScene() {
       if (e.type === 'through') text(e.x, e.h + 110, 'Phew!', CANDY.cream, 22);
       if (e.type === 'ski') { burst(e.x, e.h, 14, ['#ffffff', CANDY.sky, CANDY.cream], 180); text(e.x + 60, e.h + 120, 'Whoosh!', CANDY.cream, 26); }
       if (e.type === 'swim') fx.push({ kind: 'bubbles', x: e.x - 20, h: e.h + 20, life: 0, max: 0.6 });
+      if (e.type === 'balloon') text(e.cx, e.ch + 60, 'Up we go!', CANDY.cream, 24);
+      if (e.type === 'magnet') text(e.cx, e.ch + 60, 'Magnet!', CANDY.cream, 26);
+      if (e.type === 'umbrella') text(e.x + 40, e.h + 130, 'Pop!', CANDY.cream, 24);
       if (e.type === 'bubble') text(e.cx, e.ch + 60, 'Wheee!', CANDY.cream, 24);
       if (e.type === 'bubblePop') burst(e.x, e.h + 40, 10, ['#ffffff', CANDY.sky], 140);
       if (e.type === 'stomp') { burst(e.ox + 20, e.h + 10, 12, SPRINKLES, 200); text(e.ox, e.h + 150, 'Stomp!', CANDY.lemon, 26); }
@@ -593,6 +596,8 @@ export function createScene() {
       // Ice, ski ramps' flags.
       for (const f of s.land) {
         if (X(f.x1) < -40 || X(f.x0) > W + 40) continue;
+        if (f.belt) drawBelt(ctx, X(f.x0), X(f.x1), Y(f.h0), k, t, f.belt > 1);
+        if (f.tramp) drawTramp(ctx, X(f.x0), X(f.x1), Y(f.h0), k, s.air && s.vy > D.TRAMP_V * 0.75 && s.x > f.x0 - 30 && s.x < f.x1 + 90 ? 1 : 0);
         if (f.ice) drawIce(ctx, X(f.x0), X(f.x1), Y(f.h0), k, t);
         if (f.ramp) drawSkiFlags(ctx, X(f.x1) - 6 * k, Y(f.h1), k);
       }
@@ -603,7 +608,10 @@ export function createScene() {
       }
       for (const q of s.bubbles) {
         if (q.got || X(q.x) < -60 || X(q.x) > W + 60) continue;
-        drawBubble(ctx, X(q.x), Y(q.h + 20), t + q.x, 28 * k);
+        const qg = Y(D.groundAt(s, q.x) ?? 0);
+        if (q.kind === 'balloon') drawBalloon(ctx, X(q.x), qg - 8 * k, k, t + q.x);
+        else if (q.kind === 'magnet') drawMagnet(ctx, X(q.x), qg - 34 * k, k * 1.15, t + q.x);
+        else drawBubble(ctx, X(q.x), Y(q.h + 20), t + q.x, 28 * k);
       }
       // Twin Dinos: the upstairs floor.
       {
@@ -688,7 +696,9 @@ export function createScene() {
         else drawRunner(ctx, 0, -up, big, t, { ...look, shadow: 0 });
         ctx.restore();
         // In a bubble.
-        if (s.ride > 0) drawBubble(ctx, X(s.x), Y(s.h + 36), t, 50 * k);
+        if (s.ride > 0) { if (D.modeAt(s.level, s.x) === 'swim') drawBubble(ctx, X(s.x), Y(s.h + 36), t, 50 * k); else for (const [d, c] of [[-16, CANDY.sky], [18, CANDY.lemon], [0, CANDY.cherry]]) drawBalloon(ctx, X(s.x) + d * k, Y(s.h + 62), k, t + d, c); }
+        if (s.umb) drawUmbrella(ctx, X(s.x) + 14 * k, Y(s.h + 40), k * 1.15, t);
+        if (s.magnet > 0 && (s.magnet > 1.5 || Math.sin(t * 9) > 0)) drawMagnet(ctx, X(s.x) + 8 * k, Y(s.h + 98 * D.sizeAt(s)), k * 0.75, t);
       }
       if (D.modeAt(s.level, s.x) === 'twin') {
         // The twin upstairs, doing just what you do.
@@ -705,6 +715,13 @@ export function createScene() {
           dizzy: s.phase === 'tired' || (s.slowT > 0.5), happy: s.phase === 'won',
         });
         ctx.restore();
+      }
+      const here = D.roomAt(s.level, s.x);
+      if (here.wind) drawGusts(ctx, W, pad.top, ground, k, s.x, t, D.windAt(s.level, s.x));
+      if (here.dark) {
+        drawDark(ctx, W, H, X(s.x + 90), Y(s.h * 0.5 + 60), D.LIGHT * k, 1);
+        // fireflies round the things to come, so you can always tell
+        for (const o of s.obstacles) if (!o.hit && o.x > s.x - 60 && X(o.x) < W + 60) drawFireflies(ctx, X(o.x + o.w / 2), Y((o.base ?? 0) + (o.bottom + o.top) / 2), k, t, o.x, 26 + o.w * 0.3);
       }
       for (const p of fx) drawFx(ctx, p, X, Y, k, cam);
       if (s.rewinding && !cam) {

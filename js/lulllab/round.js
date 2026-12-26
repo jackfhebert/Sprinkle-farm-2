@@ -27,6 +27,16 @@
 //           bounces stretch and squash in time.
 //   giant   The Giant Bunny: it hops all over the farm, landing somewhere
 //           new each time. Click where its shadow is, as it lands.
+//
+// Levels 16–30 each bring something new, then mix them up:
+//   path    it hops along from trampoline to trampoline.
+//   sync    the bunnies bounce together: one tap pats them all.
+//   hic     hiccups! Now and then one hangs in the air a moment longer.
+//   hide    it fades away in mid-air: only its shadow shows.
+//   sheep   counting sheep: one pat each, at the top, over the fence.
+//   steady  a choir: every bounce takes the same time, so it's a tune.
+//   ceil    one bunny bounces upside down, off the ceiling.
+//   rush    each pat makes it a bit quicker.
 
 export const W = 12;               // world width (units); the trampolines sit along y = 0
 export const SLEEP_H = 0.16;       // below this it falls asleep
@@ -52,7 +62,26 @@ export const LEVELS = [
   { name: 'You\'re the Bunny', T0: 1.2, win: 0.26, pat: 1.16, lanes: [6], awake: true, say: 'Stay awake! Bounce up to the moon!' },
   { name: 'Dream Hop', T0: 1.4, win: 0.27, pat: 0.8, lanes: [3.5, 8.5], sizes: [1, 0.75], dream: true, say: 'A dream: bounces go slow, then fast!' },
   { name: 'The Giant Bunny', T0: 1.8, win: 0.3, pat: 0.84, lanes: [6], sizes: [1.6], giant: true, say: 'Click its shadow, just as it lands!' },
+  // ---- New bedtimes ----
+  { name: 'Side to Side', T0: 1.4, win: 0.25, pat: 0.82, lanes: [2.5], path: [2.5, 6, 9.5, 6], say: 'It hops along the trampolines!' },
+  { name: 'Twin Bunnies', T0: 1.3, win: 0.22, pat: 0.84, lanes: [3.5, 8.5], sync: true, say: 'Twins! One tap pats them both.' },
+  { name: 'Hiccups!', T0: 1.35, win: 0.24, pat: 0.82, lanes: [6], hic: 0.5, say: 'Hic! It hangs in the air. Wait for it!' },
+  { name: 'Lights Out', T0: 1.4, win: 0.25, pat: 0.82, lanes: [6], hide: true, say: 'It fades away! Watch its shadow.' },
+  { name: 'Moon Bunnies', T0: 2.7, win: 0.24, pat: 0.76, lanes: [3.5, 8.5], sizes: [1, 0.7], moon: true, say: 'Slow, floaty moon bounces. Wait...' },
+  { name: 'Counting Sheep', T0: 1.6, win: 0.24, pat: 0.1, lanes: [2.6], path: [2.6, 9.4], apex: true, sheep: true, queue: [0.8, 0.7, 0.8, 0.9, 0.7, 0.8, 0.75, 0.85, 0.7, 0.9], hop: 0.5, say: 'Tap each sheep at the TOP of its jump!' },
+  { name: 'Bunny Choir', T0: 2, win: 0.2, pat: 0.72, lanes: [1.8, 4.6, 7.4, 10.2], sizes: [1, 0.85, 0.7, 0.55], steady: true, say: 'A bunny choir! Pat, pat, pat, pat.' },
+  { name: 'Ceiling Bunny', T0: 1.4, win: 0.24, pat: 0.8, lanes: [3.5, 8.5], sizes: [0.9, 0.75], ceil: [1], say: 'One bounces on the ceiling!' },
+  { name: 'The Clock Shop', T0: 1.6, win: 0.25, pat: 0.8, lanes: [3.5, 8.5], sizes: [1, 0.8], alarm: 1.6, say: 'So many clocks! Click every one.' },
+  { name: 'Faster, Faster', T0: 1.9, win: 0.21, pat: 0.84, lanes: [6], rush: 0.95, say: 'Every pat makes it quicker!' },
+  // ---- All mixed up ----
+  { name: 'Baby Hiccups', T0: 1.35, win: 0.23, pat: 0.76, lanes: [3.5, 8.5], queue: [0.6, 0.7, 0.55, 0.65, 0.6, 0.7], hic: 0.35, say: 'Hic! Hic! All the babies have them.' },
+  { name: 'Midnight Hop', T0: 1.5, win: 0.24, pat: 0.82, lanes: [2.5], path: [2.5, 9.5, 6], hide: true, stars: 0.5, say: 'Hopping about in the dark!' },
+  { name: 'Sheep Rush', T0: 1.15, win: 0.2, pat: 0.1, lanes: [2.6], path: [2.6, 9.4], apex: true, sheep: true, queue: [0.7, 0.9, 0.6, 0.8, 0.7, 0.55, 0.9, 0.6, 0.8, 0.55, 0.7, 0.9, 0.6, 0.8], hop: 0.15, hic: 0.25, say: 'The sheep are in a hurry!' },
+  { name: 'Two Giants', T0: 2, win: 0.28, pat: 0.8, lanes: [3.5, 8.5], sizes: [1.3, 1], giant: true, say: 'Two of them! Click each shadow.' },
+  { name: 'The Big Goodnight', T0: 1.4, win: 0.23, pat: 0.76, lanes: [2.5, 6, 9.5], queue: [0.9, 0.7, 0.8, 0.6, 1, 0.65, 0.75], jitter: 0.12, hic: 0.2, stars: 0.3, alarm: 9, ceil: [1], say: 'Everybody to bed! Night night, farm.' },
 ];
+
+export const HIC = 0.45;           // a hiccup hangs it in the air this long (s)
 
 export function rng(seed) {
   let a = seed >>> 0;
@@ -78,7 +107,7 @@ export function newRound(index, tries = 1, opts = {}) {
   };
   L.lanes.forEach((x, i) => {
     const size = L.queue ? s.queue.shift() ?? 1 : L.sizes?.[i] ?? 1;
-    s.bunnies.push(newBunny(s, x, i, size, 0.25 + i * 0.37));
+    s.bunnies.push(newBunny(s, x, i, size, L.sync ? 0.25 : L.steady ? 0.25 + (i * L.T0) / L.lanes.length : 0.25 + i * 0.37));
   });
   return s;
 }
@@ -87,7 +116,7 @@ function newBunny(s, x, lane, size, delay = 0) {
   const L = s.level;
   const b = {
     id: s.nextId++, lane, x, home: x, size, H: L.awake ? 0.45 : 1, asleep: false, gone: false,
-    T0: L.T0 * Math.sqrt(size),
+    T0: L.T0 * (L.sync || L.steady ? 1 : Math.sqrt(size)), at0: 0,
     up: 0, T: 1, at: s.t + delay, // in the air from `at` for T seconds (before that: waiting on the trampoline)
     patted: false, pending: 1, missed: false, star: false, landX: x,
     sleepAt: 0, wake: 0,
@@ -106,6 +135,12 @@ function launch(s, b, at) {
   b.patted = false;
   b.missed = false;
   b.star = !!(L.stars && s.rand() < L.stars && b.H > 0.3);
+  b.hic = L.hic && b.H > 0.25 && s.rand() < L.hic ? HIC : 0;
+  if (L.path) {
+    b.fromX = b.landX;
+    b.at0++;
+    b.landX = L.path[b.at0 % L.path.length];
+  }
   if (L.giant) {
     // somewhere new across the farm, not too far
     const from = b.landX;
@@ -117,7 +152,7 @@ function launch(s, b, at) {
 }
 
 function flightTime(s, b) {
-  return b.T0 * Math.sqrt(b.H / s.g);
+  return s.level.steady ? b.T0 : b.T0 * Math.sqrt(b.H / s.g);
 }
 
 /** The time of the moment you're to tap for this bunny now (its landing, or the top). */
@@ -129,7 +164,7 @@ export function targetAt(s, b) {
 export function bunnyPos(s, b) {
   const k = Math.max(0, Math.min(1, (s.t - b.at) / b.T));
   const h = s.t < b.at ? 0 : 4 * b.H * k * (1 - k) * 4;
-  const x = s.level.giant ? b.fromX + (b.landX - b.fromX) * k : b.x;
+  const x = s.level.giant || s.level.path ? b.fromX + (b.landX - b.fromX) * k : b.x;
   return { x, h, k };
 }
 
@@ -166,6 +201,14 @@ export function tap(s, x = null) {
     const d = Math.min(dLate, dNext);
     if (L.giant && Math.abs(x - (dLate < dNext ? b.x : b.landX)) > 1.3 * b.size) continue;
     if (d < bd) { bd = d; best = b; late = dLate < dNext; }
+  }
+  if (L.sync && best && bd <= L.win) {
+    // together: one tap for all of them
+    for (const b of awake) {
+      const dLate = b.lateUntil != null ? s.t - b.at : Infinity, dNext = b.patted ? Infinity : Math.abs(s.t - targetAt(s, b));
+      if (Math.min(dLate, dNext) <= L.win) pat(s, b, bd, dLate < dNext);
+    }
+    return true;
   }
   if (best && bd <= L.win) return pat(s, best, bd, late);
   // a star at the top of a bounce?
@@ -263,16 +306,22 @@ export function step(s, dt) {
     if (b.gone) continue;
     if (b.asleep) {
       // queue levels: an asleep bunny hops off to bed, and the next one hops on
-      if (L.queue && s.t - b.sleepAt > QUEUE_GAP && !b.leaving) {
+      if (L.queue && s.t - b.sleepAt > (L.hop ?? QUEUE_GAP) && !b.leaving) {
         b.leaving = true;
         b.gone = true;
         if (s.queue.length) {
-          const nb = newBunny(s, b.home, b.lane, s.queue.shift(), 0.6);
+          const nb = newBunny(s, b.home, b.lane, s.queue.shift(), L.hop ?? 0.6);
           s.bunnies.push(nb);
           ev(s, { type: 'arrive', id: nb.id, lane: b.lane });
         }
       }
       continue;
+    }
+    // Hic! It hangs at the top for a moment.
+    if (b.hic > 0 && s.t - b.at >= b.T * (L.apex ? 0.3 : 0.5)) {
+      if (b.hic === HIC) ev(s, { type: 'hic', id: b.id });
+      const h = Math.min(dt, b.hic);
+      b.hic -= h; b.at += h;
     }
     // A missed moment: no pat in time. (Backwards: the top went by; else: the landing.)
     const missedTop = L.apex && !b.patted && !b.missed && s.t > targetAt(s, b) + L.win;
@@ -280,7 +329,7 @@ export function step(s, dt) {
     if (missedTop || missedLanding) {
       b.missed = true;
       b.lateUntil = null;
-      s.misses++;
+      if (!L.sync || b.lane === 0) s.misses++; // (twins giggle together: one miss)
       ev(s, { type: 'giggle', id: b.id, misses: s.misses });
       if (L.apex) b.pending *= BOUNCE_UP;
       else {
@@ -312,7 +361,8 @@ function land(s, b) {
   b.pending = 1;
   // Pillow Fort: no pillow this time, a little higher
   if (L.pillow && !patted) b.H = Math.min(1, b.H * 1.05);
-  if (L.giant) b.x = b.landX;
+  if (L.giant || L.path) b.x = b.landX;
+  if (L.rush && patted) b.T0 *= L.rush;
   ev(s, { type: 'land', id: b.id, x: b.x, H: b.H, soft: b.H < 0.4, patted });
   if (!L.awake && b.H < SLEEP_H) { fallAsleep(s, b); return; }
   launch(s, b, at);
@@ -334,7 +384,7 @@ function stepClock(s, dt) {
       let x = 0.8;
       for (let k = 0; k < 20; k++) {
         x = 0.8 + s.rand() * (W - 1.6);
-        if (L.lanes.every((lx) => Math.abs(lx - x) > 1.7)) break;
+        if ((L.path ?? L.lanes).every((lx) => Math.abs(lx - x) > 1.7)) break;
       }
       s.clock = { x, phase: 'tick', t: 0 };
       ev(s, { type: 'clock', x });
@@ -374,7 +424,7 @@ export function progress(s) {
   const L = s.level;
   if (s.phase === 'done') return 1;
   if (L.awake) return Math.min(1, Math.log(s.bunnies[0].H / 0.45) / Math.log(MOON_H / 0.45));
-  const total = L.lanes.length + (L.queue?.length ?? 0);
+  const total = (L.queue ?? L.lanes).length;
   const left = s.queue.length;
   let k = 0;
   for (const b of s.bunnies) {

@@ -22,9 +22,9 @@ function only(i, clouds, bear = {}) {
   return s;
 }
 
-test('fifteen levels: ten plain, then five strange ones', () => {
-  assert.equal(S.LEVELS.length, 15);
-  const odd = S.LEVELS.slice(10);
+test('thirty levels: ten plain, five strange ones, then the wonders', () => {
+  assert.equal(S.LEVELS.length, 30);
+  const odd = S.LEVELS.slice(10, 15);
   assert.ok(odd[0].flip && odd[1].peek && odd[2].side && odd[3].spouts && odd[4].you);
   for (const k of ['flip', 'peek', 'side', 'spouts', 'you']) assert.ok(S.LEVELS.slice(0, 10).every((L) => !L[k]), k);
   for (const L of S.LEVELS) assert.ok(L.say.length < 70, L.name);
@@ -45,11 +45,12 @@ test('every level can be climbed: no gap is taller than a bounce', () => {
   const reach = S.BOUNCE ** 2 / (2 * S.GRAV);
   for (let i = 0; i < S.LEVELS.length; i++) {
     const L = S.LEVELS[i];
-    if (L.you) continue;
+    if (L.you || L.bubble || L.bow) continue; // (those have rides over the big gaps)
     for (const tries of [1, 2, 3, 4, 5]) {
     const s = S.newRound(i, tries);
-    const alts = [0, ...s.clouds.filter((c) => c.kind !== 'rain').map((c) => c.alt), s.top.alt].sort((a, b) => a - b);
-    const hop = L.spouts ? S.SPOUT_V ** 2 / (2 * S.GRAV) : reach;
+    const tags = Array.from({ length: L.tag ?? 0 }, (_, k) => (L.height * (k + 1)) / (L.tag + 1));
+    const alts = [0, L.height, ...tags, ...s.clouds.filter((c) => c.kind !== 'rain').map((c) => c.alt), s.top.alt].sort((a, b) => a - b);
+    const hop = L.grav ? reach / L.grav : L.spouts ? S.SPOUT_V ** 2 / (2 * S.GRAV) : reach;
     for (let k = 1; k < alts.length; k++) assert.ok(alts[k] - alts[k - 1] < hop - 0.3, `${L.name}: ${alts[k - 1]} to ${alts[k]}`);
     }
   }
@@ -180,4 +181,44 @@ test('drawing every level, start to finish, makes no bad canvas calls', async ()
   drawBear(ctx, 50, 50, 30, -0.5, 1, { armsUp: true });
   for (const k of ['puff', 'move', 'pop', 'spring', 'rain', 'spout', 'you']) drawHopCloud(ctx, 60, 60, 80, 30, k, 1, { spouting: true, alpha: 0.5 });
   assert.deepEqual(ctx.__bad, []);
+});
+
+// ---- Levels 16-30 ------------------------------------------------------------------------------
+
+test('a bubble floats you up; a rainbow slides you up and along', () => {
+  const s = only(level('Bubble Ride'), []);
+  s.bubbles = [{ id: 1, x: 6, alt: 3.2, ph: 0, gone: 0 }];
+  assert.ok(run(s, 0.2).some((e) => e.type === 'bubble'));
+  run(s, S.BUBBLE_FOR);
+  assert.ok(s.bear.alt > 8);
+  const r = only(level('Rainbow Rides'), [{ x: 6, alt: 2, kind: 'bow', span: 4 }]);
+  assert.ok(run(r, 0.5).some((e) => e.type === 'bow'));
+  run(r, S.BOW_FOR);
+  assert.ok(r.bear.alt > 6.5 && Math.abs(r.bear.x - 10) < 0.5);
+});
+
+test('lift clouds move, birds fly, blue and pink take turns, shrinking clouds shrink', () => {
+  const lift = { alt: 5, kind: 'lift', ph: 0 };
+  assert.notEqual(S.cloudAlt(lift, 0), S.cloudAlt(lift, 1));
+  assert.notEqual(S.cloudX({ x0: 5, kind: 'bird', v: 1.5 }, 0), S.cloudX({ x0: 5, kind: 'bird', v: 1.5 }, 1));
+  const [a, b] = [0, 1].map((turn) => ({ kind: 'turn', turn, gone: 0 }));
+  for (const t of [0.5, S.TURN + 0.5]) assert.notEqual(S.solid(a, t), S.solid(b, t));
+  const s = only(level('Shrinking Clouds'), [{ x: 6, alt: 2, kind: 'shrink' }]);
+  const w = S.cloudW(s.clouds[0]);
+  run(s, 0.5);
+  assert.ok(S.cloudW(s.clouds[0]) < w);
+  assert.ok(run(s, 3.5).some((e) => e.type === 'pop'));
+});
+
+test('Whale Tag: tag it and it floats off higher; you cannot skip past it', () => {
+  const i = level('Whale Tag'), L = S.LEVELS[i];
+  const s = S.newRound(i);
+  const first = s.top.alt;
+  assert.ok(first < L.height / 2);
+  assert.ok(s.clouds.some((c) => c.alt > first && !S.shown(s, c)));
+  Object.assign(s.bear, { alt: first + 1, vy: 0, best: first });
+  const seen = run(s, 0.6);
+  assert.ok(seen.some((e) => e.type === 'tag'));
+  assert.ok(s.top.alt > first && s.phase === 'play');
+  assert.equal(run(S.newRound(i), 200, true).filter((e) => e.type === 'tag').length, L.tag);
 });

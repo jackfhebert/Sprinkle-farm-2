@@ -20,9 +20,9 @@ const until = (s, t) => {
 };
 const level = (name) => S.LEVELS.findIndex((L) => L.name === name);
 
-test('fifteen levels: ten plain, then five strange ones', () => {
-  assert.equal(S.LEVELS.length, 15);
-  const odd = S.LEVELS.slice(10);
+test('thirty levels: ten plain, five strange ones, then new bedtimes', () => {
+  assert.equal(S.LEVELS.length, 30);
+  const odd = S.LEVELS.slice(10, 15);
   assert.ok(odd[0].apex && odd[1].pillow && odd[2].awake && odd[3].dream && odd[4].giant);
   assert.ok(S.LEVELS.slice(0, 10).every((L) => !L.apex && !L.pillow && !L.awake && !L.dream && !L.giant));
   for (const L of S.LEVELS) assert.ok(L.say.length < 70, L.name);
@@ -238,4 +238,39 @@ test('drawing every level, start to finish, makes no bad canvas calls', async ()
   const p = createScene().toWorld(640, 400);
   assert.ok(Number.isFinite(p.x) && Number.isFinite(p.h));
   assert.deepEqual(ctx.__bad, []);
+});
+
+// ---- Levels 16-30 ------------------------------------------------------------------------------
+
+test('Side to Side hops along; twins share a pat; hiccups hang in the air', () => {
+  const s = S.newRound(level('Side to Side'));
+  const xs = run(s, 60, true).filter((e) => e.type === 'land').map((e) => e.x);
+  assert.deepEqual(xs.slice(0, 5), [6, 9.5, 6, 2.5, 6]);
+  const t = S.newRound(level('Twin Bunnies'));
+  until(t, S.targetAt(t, t.bunnies[0]) - 0.05);
+  S.tap(t);
+  assert.ok(t.bunnies.every((b) => b.patted));
+  until(t, S.targetAt(t, t.bunnies[0]) + 0.01);
+  until(t, S.targetAt(t, t.bunnies[0]) + 0.4);
+  assert.equal(t.misses, 1, 'both missed: one miss');
+  const h = S.newRound(level('Hiccups!'));
+  const b = h.bunnies[0];
+  b.hic = S.HIC;
+  const due = S.targetAt(h, b);
+  const seen = until(h, due - 0.05);
+  assert.ok(seen.some((e) => e.type === 'hic'));
+  assert.ok(Math.abs(S.targetAt(h, b) - due - S.HIC) < 0.05);
+});
+
+test('Counting Sheep: one pat each; the choir keeps time; each pat makes the rush one quicker', () => {
+  const i = level('Counting Sheep'), n = S.LEVELS[i].queue.length;
+  const s = S.newRound(i);
+  assert.equal(run(s, 200, true).filter((e) => e.type === 'pat').length, n);
+  const c = S.newRound(level('Bunny Choir'));
+  const T = c.bunnies[0].T;
+  for (let k = 0; k < 60 * 8; k++) { S.autoplay(c, DT); S.step(c, DT); for (const b of c.bunnies) if (!b.asleep && !b.gone) assert.equal(b.T, T); }
+  const f = S.newRound(level('Faster, Faster'));
+  const T0 = f.bunnies[0].T0;
+  run(f, 5, true);
+  assert.ok(f.bunnies[0].T0 < T0);
 });

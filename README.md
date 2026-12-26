@@ -346,7 +346,10 @@ Live at **https://jackfhebert.github.io/Sprinkle-farm-2/**, published from
   (a bump sends time back two seconds instead of costing a heart; the same
   thing twice lets you through) and The Long Way Home (caves, bends, and a
   wall where it turns right round and runs home the other way).
-  And thirty more (50 in all), five to a world. Snowy Peaks: snowmen,
+  Levels 51-65 are a candy fair (trampolines, conveyor belts, balloons,
+  block towers, a candy magnet), weather (wind, umbrellas to glide over
+  canyons with, a dark wood lit by fireflies) and mixes of it all.
+  Levels 21-50 go five to a world. Snowy Peaks: snowmen,
   slippy ice that speeds you up, rolling snowballs, igloos to duck all
   the way through, and ski ramps that fling you over a gap (with a big
   friendly snowball rolling along behind). Under the Sea: no jumping,
@@ -650,7 +653,10 @@ Live at **https://jackfhebert.github.io/Sprinkle-farm-2/**, published from
   while it's up high, never as it lands), You're the Bunny (pats send you
   higher, up to the moon), Dream Hop (the dream's gravity drifts, so the
   bounces stretch and squash) and The Giant Bunny (it hops across the farm;
-  click its shadow as it lands). On the farm, the Giant Jelly Bunny asks
+  click its shadow as it lands). Fifteen more: hopping from trampoline to
+  trampoline, twins, hiccups, a bunny that fades away, the moon, counting
+  sheep, a choir, a bunny on the ceiling, lots of clocks, one that speeds
+  up, and mixes of them all. On the farm, the Giant Jelly Bunny asks
   "Pat it to sleep?". Yes sends it off to bed with the crops it took given
   back, and opens it over the farm at that farm's next level; a win pays
   15 harvests per star.
@@ -713,7 +719,11 @@ Live at **https://jackfhebert.github.io/Sprinkle-farm-2/**, published from
   levels: Down We Go (everything upside down), Peekaboo Clouds (they only
   show up when you're near), Sideways Sky (gravity pulls sideways), Whale
   Spout (land as a baby whale spouts to shoot way up) and You're the
-  Cloud (move a cloud under the bear). On the farm, the Sky Whale asks
+  Cloud (move a cloud under the bear). Fifteen more: bubbles to float up
+  in, the moon, lift clouds, birds to bounce on, clouds that take turns,
+  rainbows to ride, shrinking clouds, a rocking sky, playing tag with the
+  whale, a sky that goes round a tiny planet, then all of it mixed up. On
+  the farm, the Sky Whale asks
   "Hop up the clouds and pat its nose?". Yes sends it off with the crops
   it slurped given back, and opens it over the farm at that farm's next
   level; a win pays 15 harvests per star.
@@ -851,7 +861,10 @@ Live at **https://jackfhebert.github.io/Sprinkle-farm-2/**, published from
   Stars count time against a par. Later levels: wild flowers that tempt
   bees away, wind, coloured bees for coloured hives, sleepy bees (get close
   to wake them), shy bees, sticky honey, night and a hedge maze. On a tall
-  phone the meadow lies on its side. On the farm, the Gummy Bees ask "Herd
+  phone the meadow lies on its side. Levels 16-30: swinging gates, paint
+  puddles that change a bee's colour, puffing dandelions, hives on snails,
+  rabbit holes, a Queen the bees follow, bee-stealing butterflies, breezy
+  lanes and dozy bees, then mixes. On the farm, the Gummy Bees ask "Herd
   them!".
 
 - **Fair Race** (`race-lab.html`): a prototype kart racing game. Candy karts

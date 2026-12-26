@@ -88,6 +88,14 @@ const HINTS = {
   side: 'Sideways! Move the mouse up and down.',
   spouts: 'Land as a baby whale spouts!',
   you: 'Move your cloud under the bear!',
+  tag: 'Tag the whale! It floats off higher.',
+  round: 'Point where you want the bear to go.',
+  bubble: 'Steer into a bubble to float up!',
+  bow: 'Land on a rainbow to ride it up!',
+  grav: 'Big slow moon bounces!',
+  turn: 'Only land on the bright ones!',
+  bird: 'You can bounce on the birds!',
+  shrink: 'Three bounces and it\'s gone!',
 };
 function start(i = level) {
   if (i !== level) tries = 0;
@@ -101,7 +109,7 @@ function start(i = level) {
   $('intro').hidden = true;
   $('end').hidden = true;
   const L = round.level;
-  $('hint').textContent = HINTS[['you', 'spouts', 'side', 'peek', 'flip', 'rain', 'pop'].find((k) => L[k]) ?? 'plain'];
+  $('hint').textContent = HINTS[['you', 'tag', 'round', 'bubble', 'bow', 'grav', 'turn', 'bird', 'shrink', 'spouts', 'side', 'peek', 'flip', 'rain', 'pop'].find((k) => L[k]) ?? 'plain'];
   keys.clear();
   $('hint').classList.remove('fade');
   setTimeout(() => $('hint').classList.add('fade'), 6000);
@@ -109,7 +117,8 @@ function start(i = level) {
   hud();
 }
 
-const BLURBS = ['Your first hops.', 'Higher!', 'Wobbly clouds.', 'Puffs pop!', 'Springy!', 'Windy.', 'Little clouds.', 'Rain clouds.', 'All sorts!', 'Way up high!', 'Down we go!', 'Peekaboo!', 'Sideways!', 'Whale spouts!', 'You\'re the cloud!'];
+const BLURBS = ['Your first hops.', 'Higher!', 'Wobbly clouds.', 'Puffs pop!', 'Springy!', 'Windy.', 'Little clouds.', 'Rain clouds.', 'All sorts!', 'Way up high!', 'Down we go!', 'Peekaboo!', 'Sideways!', 'Whale spouts!', 'You\'re the cloud!',
+  'Float up in bubbles.', 'Big slow bounces.', 'Up and down.', 'Feathery!', 'Blue, pink, blue, pink.', 'Slide up a rainbow.', 'Smaller and smaller.', 'To and fro.', 'Catch that whale!', 'A tiny planet.', 'And a bit of rain.', 'Down, slowly.', 'Round the rainbows.', 'Which way is up?', 'Everyone\'s here!'];
 function showLevels() {
   paused = true;
   const going = round.phase !== 'done' && round.t > 0;
@@ -191,6 +200,8 @@ function handle(e) {
   if (e.type === 'pop') sound.play('pop');
   if (e.type === 'grab') sound.play('harvest');
   if (e.type === 'splash') sound.play('rustle');
+  if (e.type === 'bubble' || e.type === 'bow') sound.play('unlock');
+  if (e.type === 'tag') { sound.play('giggle'); status(e.left ? 'Tag! It floated off higher!' : 'Tag! One more climb!', 2200); }
   if (e.type === 'fall') { sound.play('whistle'); status('Whoops! Hop back up.', 1400); }
   if (e.type === 'top') { sound.play('giggle'); status('Pat pat! The whale is happy!', 1800); }
   if (e.type === 'done') finish(e);
