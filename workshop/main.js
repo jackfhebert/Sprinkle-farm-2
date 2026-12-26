@@ -4,12 +4,13 @@ import * as wilds from './wilds.js';
 import * as ants from './ants.js';
 import { drawShapeAnt } from './antart.js';
 import { rowsFor, rate, toJsonl, loadLog, saveLog } from './log.js';
+import { CLIENT_ID, getToken, forget } from './signin.js';
 import { pretendFetch } from './pretend.js';
 import { drawAnt } from '../js/antlab/scene.js';
 import { CANDY, EARTH } from '../js/art/palette.js';
 
 const COUNT = 3;
-const KEY = 'sprinkle-workshop-key';
+const CLIENT = 'sprinkle-workshop-client';
 const $ = (id) => document.getElementById(id);
 /** An element with text. Everything Gemini wrote goes in as text, never as HTML. */
 function el(tag, text = '', cls = '') {
@@ -37,8 +38,9 @@ function pickWhat() {
   if (still) frame(0);
 }
 $('what').addEventListener('change', pickWhat);
-$('key').value = sessionStorage.getItem(KEY) ?? '';
-$('key').addEventListener('change', () => sessionStorage.setItem(KEY, $('key').value.trim()));
+$('clientBox').hidden = Boolean(CLIENT_ID);
+$('client').value = CLIENT_ID || (localStorage.getItem(CLIENT) ?? '');
+$('client').addEventListener('change', () => localStorage.setItem(CLIENT, $('client').value.trim()));
 
 function save() {
   if (!saveLog(localStorage, rows)) $('status').textContent = 'This browser would not save the log. Download it before you close the page.';
@@ -140,8 +142,13 @@ function showTry(t) {
 }
 
 async function run(pretend) {
-  const key = $('key').value.trim();
-  if (!pretend && !key) { $('status').textContent = 'Paste a Gemini API key first, or try the pretend one.'; return; }
+  const client = $('client').value.trim();
+  if (!pretend && !client) { $('status').textContent = 'Add your Google client ID first, or try the pretend one.'; return; }
+  let token = null;
+  if (!pretend) {
+    $('status').textContent = 'Signing in...';
+    try { token = await getToken(client); } catch (e) { $('status').textContent = e.message; return; }
+  }
   const model = pretend ? 'pretend' : $('model').value;
   const what = $('what').value, theme = $('theme').value;
   const x = EXPERIMENTS[what];
@@ -150,10 +157,11 @@ async function run(pretend) {
   $('status').textContent = 'Asking...';
   try {
     const r = await generate({
-      key, model, count: COUNT, check: x.check, onTry: showTry,
+      token, model, count: COUNT, check: x.check, onTry: showTry,
       makePrompt: (missing, kept, problems) => x.makePrompt(theme, missing, kept, problems),
       ...(pretend ? { fetchFn: pretendFetch(what) } : {}),
     });
+    if (r.tries.some((t) => t.status === 401)) forget(); // sign in afresh next time
     const cost = costOf(model, r.usage);
     $('status').textContent = `${r.ok ? 'Done' : 'Gave up'}: ${r.items.length} of ${COUNT} in ${(r.ms / 1000).toFixed(1)}s, `
       + `${r.usage.input} + ${r.usage.output} tokens${cost == null ? '' : `, $${cost.toFixed(5)} at the paid price`}.`;

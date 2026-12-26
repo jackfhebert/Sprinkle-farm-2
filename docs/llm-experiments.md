@@ -37,10 +37,11 @@ Table, and art for new Sugar Ants.
 - Replies must match a JSON schema, then pass our own checks (length, format,
   repeats, a small word filter).
 - Up to three tries. Good items are kept; the next try asks only for what's
-  missing and says what was wrong. A bad key stops at once.
+  missing and says what was wrong. A refused call stops at once.
 - Items get 1 to 5 candies. The log lives in the browser and downloads as JSONL.
 - It's at sprinkle.farm/workshop, but nothing links to it and search engines are
-  asked to skip it. It has no key of its own: you paste yours in.
+  asked to skip it. You sign in with Google, and calls are
+  billed to the Cloud project that owns the client ID (`workshop/signin.js`).
 
 Ant art: Gemini sends a list of shapes (ellipses, polygons and lines, each
 labelled leg, wing, head and so on), never code. The checks: palette colours,
@@ -50,7 +51,7 @@ walk. Each one shows up close and at game size behind a plain ant. Whether it
 looks good is what the candies are for.
 
 Open <https://sprinkle.farm/workshop/>. "Pretend" works
-without a key. For real calls, get a key from [AI Studio][studio]. Free-tier
+without signing in. Real calls need a Google client ID, made once. Free-tier
 prompts and replies may be used by Google to improve its products; ours hold
 nothing personal.
 
@@ -71,4 +72,3 @@ nothing personal.
 [terms]: https://ai.google.dev/gemini-api/terms
 [cloud]: https://cloud.google.com/terms/service-terms
 [forum]: https://discuss.ai.google.dev/t/feature-request-let-browser-apps-use-each-signed-in-users-own-gemini-quota-or-subscription-no-developer-billing/215421
-[studio]: https://aistudio.google.com/apikey

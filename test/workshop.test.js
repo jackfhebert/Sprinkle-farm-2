@@ -23,7 +23,7 @@ const items = (...list) => [200, says(JSON.stringify({ items: list }))];
 async function play(script, opts = {}) {
   const sent = [], waits = [];
   const r = await generate({
-    key: 'k', model: 'gemini-3.5-flash-lite', count: 2, check: checkWilds,
+    token: 'k', model: 'gemini-3.5-flash-lite', count: 2, check: checkWilds,
     makePrompt: (...a) => makePrompt('christmas', ...a),
     sleep: async (ms) => { waits.push(ms); },
     fetchFn: async (url, init) => {
@@ -38,12 +38,12 @@ async function play(script, opts = {}) {
 }
 const promptOf = (s) => s.body.contents[0].parts[0].text;
 
-test('a good reply first time: one call, key in a header and not in the address', async () => {
+test('a good reply first time: one call, sign-in token in a header and not in the address', async () => {
   const { r, sent } = await play([items(wild('a sleigh'), wild('a moose'))]);
   assert.equal(r.ok, true);
   assert.deepEqual(r.items.map((i) => i.thing), ['a sleigh', 'a moose']);
   assert.equal(sent.length, 1);
-  assert.equal(sent[0].init.headers['x-goog-api-key'], 'k');
+  assert.equal(sent[0].init.headers.authorization, 'Bearer k');
   assert.ok(sent[0].url.endsWith('/models/gemini-3.5-flash-lite:generateContent'));
   assert.deepEqual(r.usage, { input: 10, output: 5 });
 });
@@ -65,7 +65,7 @@ test('busy, unreachable and unreadable replies are tried again', async () => {
   assert.equal(junk.r.ok, true);
 });
 
-test("a bad key isn't tried again, and we give up after three tries", async () => {
+test("a refused call isn't tried again, and we give up after three tries", async () => {
   const bad = await play([[403, { error: { message: 'bad key' } }]]);
   assert.equal(bad.r.ok, false);
   assert.equal(bad.sent.length, 1);
@@ -212,6 +212,29 @@ test('ant art: the prompt, and the pretend ants', async () => {
     drawShapeAnt(ctx, 0, 0, 0, 1, ant, 1);
     assert.deepEqual(ctx.__bad, [], ant.name);
   }
+});
+
+test('signing in: one popup, then the token is reused; a refusal is a plain message', async () => {
+  const { getToken, forget, signedIn } = await import('../workshop/signin.js');
+  await assert.rejects(getToken('id'), /hasn't loaded/);
+  let popups = 0, reply = { access_token: 'tok', expires_in: '3599' }, granted = true;
+  globalThis.google = { accounts: { oauth2: {
+    hasGrantedAllScopes: () => granted,
+    initTokenClient: (c) => ({ requestAccessToken() { popups++; assert.equal(c.client_id, 'id'); if (reply.type) c.error_callback(reply); else c.callback(reply); } }),
+  } } };
+  try {
+    assert.equal(await getToken('id'), 'tok');
+    assert.equal(await getToken('id'), 'tok');
+    assert.equal(popups, 1);
+    forget();
+    assert.equal(signedIn(), false);
+    granted = false;
+    await assert.rejects(getToken('id'), /Tick the box/);
+    reply = { type: 'popup_closed' };
+    await assert.rejects(getToken('id'), /closed/);
+    reply = { error: 'access_denied' };
+    await assert.rejects(getToken('id'), /access_denied/);
+  } finally { delete globalThis.google; }
 });
 
 test('the workshop page: its script parses and every element it looks up is there', () => {
