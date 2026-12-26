@@ -40,7 +40,7 @@ export function parseReply(body) {
   }
 }
 
-/** Worth trying again? A bad key or a bad request never fixes itself. */
+/** Worth trying again? A bad sign-in or a bad request never fixes itself. */
 export const canRetry = (status) => status === 408 || status === 429 || status >= 500;
 
 /** How long Google asked us to wait, in ms (or null). */
@@ -63,7 +63,7 @@ const realSleep = (ms) => new Promise((r) => { setTimeout(r, ms); });
  * where tries lists what happened each time.
  */
 export async function generate({
-  key, model, count, makePrompt, check,
+  token, model, count, makePrompt, check,
   maxTries = 3, timeout = 60000, fetchFn = (...a) => fetch(...a), sleep = realSleep, onTry = () => {},
 }) {
   const started = Date.now();
@@ -75,7 +75,7 @@ export async function generate({
     try {
       const res = await fetchFn(`${API}/${encodeURIComponent(model)}:generateContent`, {
         method: 'POST',
-        headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
+        headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
         body: JSON.stringify(buildRequest(makePrompt(count - items.length, items, problems))),
         signal: AbortSignal.timeout(timeout),
       });

@@ -10,6 +10,7 @@
 body{margin:0 auto;max-width:760px;padding:20px 16px 60px;background:#fff3d6;color:#3a1d2e;font:16px/1.45 Nunito,system-ui,sans-serif}
 h1{margin:0}
 form{display:grid;gap:12px;margin:16px 0}
+[hidden]{display:none!important}
 label{display:grid;gap:4px;font-weight:700}
 input,select{font:inherit;padding:8px 10px;border:2px solid #e0954a;border-radius:10px;background:#fff;color:inherit;width:100%}
 button{font:inherit;font-weight:800;padding:9px 16px;border:0;border-radius:999px;background:#ffd84a;color:#4a2617;cursor:pointer}
@@ -31,14 +32,14 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px}
 <p>For grown-ups. Gemini makes things for the game, and you rate them. Nothing here goes into the game by itself.</p>
 <form onsubmit="return false">
   <label>What to make <select id="what"></select></label>
-  <label>Gemini API key (forgotten when you close this tab)
-    <input id="key" type="password" autocomplete="off" spellcheck="false">
+  <label id="clientBox">Google client ID (this browser remembers it)
+    <input id="client" autocomplete="off" spellcheck="false" placeholder="....apps.googleusercontent.com">
   </label>
   <label>Model <select id="model"></select></label>
   <label>Theme <select id="theme"></select></label>
   <div class="buttons">
     <button id="go" type="button">Make 3</button>
-    <button id="pretend" type="button">Pretend (no key needed)</button>
+    <button id="pretend" type="button">Pretend (no sign-in)</button>
   </div>
 </form>
 <p id="status" role="status"></p>
@@ -50,6 +51,7 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px}
   <button id="clear" type="button" disabled>Clear log</button>
 </div>
 <ul id="items"></ul>
+<script src="https://accounts.google.com/gsi/client" async></script>
 <script type="module" src="/workshop/main.js"></script>
 </body>
 </html>
