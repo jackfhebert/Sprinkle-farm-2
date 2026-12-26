@@ -1111,6 +1111,8 @@ js/lightson/         Lights On!: round.js (pure rules), world.js (the 3D
                      farmyard, built from code with three.js), main.js
 js/vendor/           three.js (MIT), bundled and minified into one file
 js/art/              all art, drawn in code
+workshop/            grown-ups only, not deployed: Gemini writes content to rate
+                     (see docs/llm-experiments.md)
 test/                unit tests
 docs/PRD-v1.md       what v1 was (retrospective)
 docs/PRD-v2.md       v2: the plan, what was added since (§12), what's next (§13)

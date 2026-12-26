@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Sprinkle Farm workshop (grown-ups only)</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:760px;padding:20px 16px 60px;background:#fff3d6;color:#3a1d2e;font:16px/1.45 Nunito,system-ui,sans-serif}
+h1{margin:0}
+form{display:grid;gap:12px;margin:16px 0}
+label{display:grid;gap:4px;font-weight:700}
+input,select{font:inherit;padding:8px 10px;border:2px solid #e0954a;border-radius:10px;background:#fff;color:inherit;width:100%}
+button{font:inherit;font-weight:800;padding:9px 16px;border:0;border-radius:999px;background:#ffd84a;color:#4a2617;cursor:pointer}
+button:disabled{opacity:.5;cursor:default}
+.buttons{display:flex;flex-wrap:wrap;gap:8px}
+ul,ol{padding:0;list-style:none;display:grid;gap:10px}
+.card,#tries li{background:#fff;border-radius:14px;padding:12px 14px}
+.card p{margin:4px 0}
+.candies button{background:none;padding:2px;font-size:26px;line-height:1.2;filter:grayscale(1);opacity:.45}
+.candies button.on{filter:none;opacity:1}
+.problem{color:#a3243b}
+small{color:#6b3a2a}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px}
+</style>
+</head>
+<body>
+<h1>Workshop</h1>
+<p>For grown-ups. Makes silly demands for the Big Table and lets you rate them. Nothing here goes into the game by itself.</p>
+<form onsubmit="return false">
+  <label>Gemini API key (forgotten when you close this tab)
+    <input id="key" type="password" autocomplete="off" spellcheck="false">
+  </label>
+  <label>Model <select id="model"></select></label>
+  <label>Theme <select id="theme"></select></label>
+  <div class="buttons">
+    <button id="go" type="button" disabled>Make 3 demands</button>
+    <button id="pretend" type="button" disabled>Pretend (no key needed)</button>
+  </div>
+</form>
+<p id="status" role="status"></p>
+<ol id="tries"></ol>
+<h2>Rate them</h2>
+<p id="summary"></p>
+<div class="buttons">
+  <button id="download" type="button" disabled>Download log</button>
+  <button id="clear" type="button" disabled>Clear log</button>
+</div>
+<ul id="items"></ul>
+<script type="module" src="/workshop/main.js"></script>
+</body>
+</html>
