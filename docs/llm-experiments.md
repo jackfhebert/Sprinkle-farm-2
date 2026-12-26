@@ -19,7 +19,7 @@ rate it, and learn which prompts work. Checked against Google's docs on
 ## So: a workshop, then the game
 
 ```
-workshop (grown-up, localhost)       game (sprinkle.farm)
+workshop (the owner's debug page)    game (what kids play)
 theme -> Gemini -> checks -> rate -> pick the best -> plain data in js/
 ```
 
@@ -39,7 +39,8 @@ Table, and art for new Sugar Ants.
 - Up to three tries. Good items are kept; the next try asks only for what's
   missing and says what was wrong. A bad key stops at once.
 - Items get 1 to 5 candies. The log lives in the browser and downloads as JSONL.
-- It isn't deployed, and it only works on localhost.
+- It's at sprinkle.farm/workshop, but nothing links to it and search engines are
+  asked to skip it. It has no key of its own: you paste yours in.
 
 Ant art: Gemini sends a list of shapes (ellipses, polygons and lines, each
 labelled leg, wing, head and so on), never code. The checks: palette colours,
@@ -48,7 +49,7 @@ floating. Our code draws it, moves the legs and adds the eyes, so any ant can
 walk. Each one shows up close and at game size behind a plain ant. Whether it
 looks good is what the candies are for.
 
-Run `npx serve .` and open <http://localhost:3000/workshop>. "Pretend" works
+Open <https://sprinkle.farm/workshop/>. "Pretend" works
 without a key. For real calls, get a key from [AI Studio][studio]. Free-tier
 prompts and replies may be used by Google to improve its products; ours hold
 nothing personal.
