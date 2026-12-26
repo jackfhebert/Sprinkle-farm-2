@@ -30,15 +30,17 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px}
 <body>
 <h1>Workshop</h1>
 <p>For grown-ups. Gemini makes things for the game, and you rate them. Nothing here goes into the game by itself.</p>
+<p id="who"></p>
+<div id="setup" hidden>
+  <p>One-time setup: open <a href="https://shell.cloud.google.com/?show=terminal" target="_blank" rel="noopener">Cloud Shell</a>, run this with your project ID, and open the link it prints.</p>
+  <pre>bash &lt;(curl -s https://sprinkle.farm/workshop/setup.sh) PROJECT_ID</pre>
+</div>
 <form onsubmit="return false">
   <label>What to make <select id="what"></select></label>
-  <label id="clientBox">Google client ID (this browser remembers it)
-    <input id="client" autocomplete="off" spellcheck="false" placeholder="....apps.googleusercontent.com">
-  </label>
   <label>Model <select id="model"></select></label>
   <label>Theme <select id="theme"></select></label>
   <div class="buttons">
-    <button id="go" type="button">Make 3</button>
+    <button id="go" type="button" disabled>Make 3</button>
     <button id="pretend" type="button">Pretend (no sign-in)</button>
   </div>
 </form>
@@ -51,7 +53,6 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px}
   <button id="clear" type="button" disabled>Clear log</button>
 </div>
 <ul id="items"></ul>
-<script src="https://accounts.google.com/gsi/client" async></script>
 <script type="module" src="/workshop/main.js"></script>
 </body>
 </html>

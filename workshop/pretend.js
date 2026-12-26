@@ -1,4 +1,4 @@
-// A pretend Gemini, to try the page without a key: the first call is "busy",
+// A pretend Gemini, to try the page without signing in: the first call is "busy",
 // the second has one good item and one bad one, the third fixes it.
 import { LEGS, FEELERS } from './ants.js';
 
@@ -47,18 +47,17 @@ const REPLIES = {
   ants: [ANTS, { ...ANTS[1], shapes: ANTS[1].shapes.slice(1) }],
 };
 
-export function pretendFetch(what = 'wilds') {
+export function pretendCall(what = 'wilds') {
   const [good, bad] = REPLIES[what];
   let call = 0, given = 0;
-  const reply = (status, body) => ({ ok: status < 400, status, json: async () => body });
   return async () => {
     call++;
     await new Promise((r) => { setTimeout(r, 300); });
-    if (call === 1) return reply(503, { error: { message: 'Pretend: the model is busy' } });
+    if (call === 1) throw Object.assign(new Error('Pretend: the model is busy'), { customErrorData: { status: 503 } });
     const items = call === 2 ? [good[given++], bad] : good.slice(given);
-    return reply(200, {
+    return {
       candidates: [{ finishReason: 'STOP', content: { parts: [{ text: JSON.stringify({ items }) }] } }],
       usageMetadata: { promptTokenCount: 700, candidatesTokenCount: 200 },
-    });
+    };
   };
 }

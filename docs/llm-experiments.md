@@ -40,8 +40,8 @@ Table, and art for new Sugar Ants.
   missing and says what was wrong. A refused call stops at once.
 - Items get 1 to 5 candies. The log lives in the browser and downloads as JSONL.
 - It's at sprinkle.farm/workshop, but nothing links to it and search engines are
-  asked to skip it. You sign in with Google, and calls are
-  billed to the Cloud project that owns the client ID (`workshop/signin.js`).
+  asked to skip it. You sign in with Google through Firebase, and
+  calls are billed to the Firebase project (`workshop/firebase.js`).
 
 Ant art: Gemini sends a list of shapes (ellipses, polygons and lines, each
 labelled leg, wing, head and so on), never code. The checks: palette colours,
@@ -51,7 +51,7 @@ walk. Each one shows up close and at game size behind a plain ant. Whether it
 looks good is what the candies are for.
 
 Open <https://sprinkle.farm/workshop/>. "Pretend" works
-without signing in. Real calls need a Google client ID, made once. Free-tier
+without signing in. For real calls, run `workshop/setup.sh` once in Cloud Shell. Free-tier
 prompts and replies may be used by Google to improve its products; ours hold
 nothing personal.
 
