@@ -18,7 +18,7 @@ export function buildRequest({ system, prompt, schema }) {
     systemInstruction: { parts: [{ text: system }] },
     contents: [{ role: 'user', parts: [{ text: prompt }] }],
     generationConfig: {
-      maxOutputTokens: 4096,
+      maxOutputTokens: 8192,
       thinkingConfig: { thinkingLevel: 'MINIMAL' },
       responseFormat: { text: { mimeType: 'APPLICATION_JSON', schema } },
     },
@@ -64,7 +64,7 @@ const realSleep = (ms) => new Promise((r) => { setTimeout(r, ms); });
  */
 export async function generate({
   key, model, count, makePrompt, check,
-  maxTries = 3, timeout = 30000, fetchFn = (...a) => fetch(...a), sleep = realSleep, onTry = () => {},
+  maxTries = 3, timeout = 60000, fetchFn = (...a) => fetch(...a), sleep = realSleep, onTry = () => {},
 }) {
   const started = Date.now();
   const items = [], tries = [], usage = { input: 0, output: 0 };

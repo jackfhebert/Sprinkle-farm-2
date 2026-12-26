@@ -18,6 +18,7 @@ button:disabled{opacity:.5;cursor:default}
 ul,ol{padding:0;list-style:none;display:grid;gap:10px}
 .card,#tries li{background:#fff;border-radius:14px;padding:12px 14px}
 .card p{margin:4px 0}
+.card canvas{display:block;width:320px;max-width:100%;border-radius:10px;margin:8px 0}
 .candies button{background:none;padding:2px;font-size:26px;line-height:1.2;filter:grayscale(1);opacity:.45}
 .candies button.on{filter:none;opacity:1}
 .problem{color:#a3243b}
@@ -27,15 +28,16 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px}
 </head>
 <body>
 <h1>Workshop</h1>
-<p>For grown-ups. Makes silly demands for the Big Table and lets you rate them. Nothing here goes into the game by itself.</p>
+<p>For grown-ups. Gemini makes things for the game, and you rate them. Nothing here goes into the game by itself.</p>
 <form onsubmit="return false">
+  <label>What to make <select id="what"></select></label>
   <label>Gemini API key (forgotten when you close this tab)
     <input id="key" type="password" autocomplete="off" spellcheck="false">
   </label>
   <label>Model <select id="model"></select></label>
   <label>Theme <select id="theme"></select></label>
   <div class="buttons">
-    <button id="go" type="button" disabled>Make 3 demands</button>
+    <button id="go" type="button" disabled>Make 3</button>
     <button id="pretend" type="button" disabled>Pretend (no key needed)</button>
   </div>
 </form>

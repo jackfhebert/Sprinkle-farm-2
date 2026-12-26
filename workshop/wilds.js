@@ -2,6 +2,7 @@
 // js/strikelab/haggle.js). The prompt, the shape we ask for, and the checks a
 // reply has to pass. Pure: no page, no network.
 import { WILDS } from '../js/strikelab/haggle.js';
+import { norm, textProblems } from './words.js';
 
 /** Bump when the prompt or the checks change, so ratings can be compared. */
 export const EXPERIMENT = 'wilds';
@@ -77,23 +78,11 @@ export function makePrompt(theme, missing, kept = [], problems = []) {
   };
 }
 
-// A backstop, not the safety plan: a grown-up reads every line before it
-// goes in the game.
-const NOT_FOR_KIDS = /\b(kill\w*|dead|die[sd]?|dying|blood\w*|guns?|kni(?:fe|ves)|weapons?|bombs?|drunk|beer|wine|alcohol|drugs?|cigar\w*|hell|damn|stupid|idiots?|hate you|shut up|sexy?)\b/i;
-const MARKUP = /[<>{}]|https?:|www\./i;
-
-const norm = (t) => t.toLowerCase().replace(/^(a|an|the|some)\s+/, '').replace(/[^a-z0-9]+/g, ' ').trim();
-
 /** What's wrong with one item (empty: nothing). */
 export function problemsWith(item, taken = new Set()) {
   if (!item || typeof item !== 'object') return ['not an object'];
   const out = [];
-  const text = (name, v, max) => {
-    if (typeof v !== 'string' || !v.trim()) { out.push(`${name} is missing`); return; }
-    if (v.trim().length > max) out.push(`${name} is ${v.trim().length} characters, the most is ${max}`);
-    if (MARKUP.test(v)) out.push(`${name} has markup or a link in it`);
-    if (NOT_FOR_KIDS.test(v)) out.push(`${name} has a word that's not for young kids`);
-  };
+  const text = (...a) => out.push(...textProblems(...a));
   text('thing', item.thing, LIMITS.thing);
   text('demand', item.demand, LIMITS.demand);
   text('right', item.right, LIMITS.right);

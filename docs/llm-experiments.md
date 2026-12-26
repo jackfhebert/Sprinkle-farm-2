@@ -30,7 +30,8 @@ terms (the ban is on using the *service* in the site), not legal advice.
 
 ## What's built
 
-`workshop/` makes silly demands for the Big Table, three at a time.
+`workshop/` makes two things, three at a time: silly demands for the Big
+Table, and art for new Sugar Ants.
 
 - Nothing free-form goes in the prompt: only a theme from a fixed list.
 - Replies must match a JSON schema, then pass our own checks (length, format,
@@ -39,6 +40,13 @@ terms (the ban is on using the *service* in the site), not legal advice.
   missing and says what was wrong. A bad key stops at once.
 - Items get 1 to 5 candies. The log lives in the browser and downloads as JSONL.
 - It isn't deployed, and it only works on localhost.
+
+Ant art: Gemini sends a list of shapes (ellipses, polygons and lines, each
+labelled leg, wing, head and so on), never code. The checks: palette colours,
+inside the box, one head facing right, six legs, two antennae, nothing
+floating. Our code draws it, moves the legs and adds the eyes, so any ant can
+walk. Each one shows up close and at game size behind a plain ant. Whether it
+looks good is what the candies are for.
 
 Run `npx serve .` and open <http://localhost:3000/workshop>. "Pretend" works
 without a key. For real calls, get a key from [AI Studio][studio]. Free-tier

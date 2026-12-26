@@ -5,6 +5,9 @@ import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { generate, parseReply, askedWait, buildRequest, costOf } from '../workshop/gemini.js';
 import { makePrompt, checkWilds, SCHEMA, THEMES } from '../workshop/wilds.js';
+import { makePrompt as antPrompt, checkAnts, expand, WORKER, LEGS, SCHEMA as ANT_SCHEMA } from '../workshop/ants.js';
+import { drawShapeAnt } from '../workshop/antart.js';
+import { fakeCtx } from './fake-ctx.js';
 import { rowsFor, rate, toJsonl, loadLog, saveLog } from '../workshop/log.js';
 import { pretendFetch } from '../workshop/pretend.js';
 import { WILDS } from '../js/strikelab/haggle.js';
@@ -151,6 +154,64 @@ test('the pretend Gemini shows a retry and a rejected item, then finishes', asyn
   assert.equal(r.ok, true);
   assert.deepEqual(r.tries.map((t) => [t.status, t.good]), [[503, 0], [200, 1], [200, 2]]);
   assert.equal(costOf('pretend', r.usage), null);
+});
+
+const HAT = { part: 'extra', shape: 'polygon', color: 'cherry', mirror: false, points: [[8, -5], [14, 0], [8, 5]] };
+const antOf = (change = (s) => s, more = {}) => ({ name: 'Hat ant', idea: 'It has a hat.', shapes: change([...WORKER.shapes, HAT]), ...more });
+const change = (part, more) => (shapes) => shapes.map((s) => (s.part === part ? { ...s, ...more } : s));
+
+test('ant art: a good ant passes, and draws cleanly at any size, angle and time', () => {
+  const { good, problems } = checkAnts({ items: [antOf()] });
+  assert.deepEqual(problems, []);
+  assert.equal(expand(good[0].shapes).filter((s) => s.part === 'leg').length, 6, 'mirrored legs count twice');
+  const wing = { part: 'wing', shape: 'ellipse', color: 'sky', mirror: true, x: -6, y: 8, rx: 6, ry: 4, turn: 20 };
+  const flying = checkAnts({ items: [antOf((s) => [...s, wing])] }).good[0];
+  for (const ant of [good[0], flying]) for (const [a, k, t] of [[0, 1, 0], [2, 3.4, 1.7], [-1, 0.5, 99]]) {
+    const ctx = fakeCtx();
+    drawShapeAnt(ctx, 50, 50, a, k, ant, t);
+    assert.deepEqual(ctx.__bad, []);
+  }
+});
+
+test('ant art: the checks turn away bad ants', () => {
+  const bad = {
+    'nothing special': antOf((s) => s.slice(0, -1)),
+    'five legs': antOf((s) => [{ ...s[0], mirror: false }, ...s.slice(1)]),
+    'no head': antOf((s) => s.filter((q) => q.part !== 'head')),
+    'two heads': antOf(change('head', { mirror: true })),
+    'no body': antOf((s) => s.filter((q) => q.part !== 'body')),
+    'facing left': antOf(change('head', { x: -8 })),
+    'made-up colour': antOf(change('extra', { color: '#ff0000' })),
+    'a colour from the object itself': antOf(change('extra', { color: 'constructor' })),
+    'outside the box': antOf(change('extra', { points: [[8, 0], [60, 0], [8, 5]] })),
+    'floating': antOf(change('extra', { points: [[-26, -20], [-24, -20], [-25, -18]] })),
+    'round legs': antOf(change('leg', { shape: 'ellipse', x: 0, y: 5, rx: 2, ry: 2 })),
+    'tucked-in legs': antOf(change('leg', { points: [[0, 0], [0, 3]] })),
+    'broken point': antOf(change('extra', { points: [[8, 0], [9, 'x'], [8, 5]] })),
+    'no width': antOf(change('leg', { width: undefined })),
+    'too many shapes': antOf((s) => [...s, ...Array(30).fill(HAT)]),
+    'a name in the game': antOf(undefined, { name: 'Leaf Ant' }),
+    'no shapes': antOf(() => []),
+    'nothing': null,
+  };
+  for (const [name, item] of Object.entries(bad)) {
+    const { good, problems } = checkAnts({ items: [item] });
+    assert.equal(good.length, 0, name);
+    assert.ok(problems.length, name);
+  }
+  assert.equal(LEGS('mint').length, 3);
+});
+
+test('ant art: the prompt, and the pretend ants', async () => {
+  assert.ok(antPrompt('constructor-ish', 2).prompt.startsWith('Design 2 new ants. Theme: anything silly'));
+  assert.equal(antPrompt('space', 1).schema, ANT_SCHEMA);
+  const { r } = await play([], { count: 3, check: checkAnts, makePrompt: (...a) => antPrompt('any', ...a), fetchFn: pretendFetch('ants') });
+  assert.deepEqual(r.tries.map((t) => [t.status, t.good]), [[503, 0], [200, 1], [200, 2]]);
+  for (const ant of r.items) {
+    const ctx = fakeCtx();
+    drawShapeAnt(ctx, 0, 0, 0, 1, ant, 1);
+    assert.deepEqual(ctx.__bad, [], ant.name);
+  }
 });
 
 test('the workshop page: its script parses and every element it looks up is there', () => {
