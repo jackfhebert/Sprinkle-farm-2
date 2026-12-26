@@ -50,8 +50,7 @@ floating. Our code draws it, moves the legs and adds the eyes, so any ant can
 walk. Each one shows up close and at game size behind a plain ant. Whether it
 looks good is what the candies are for.
 
-Open <https://sprinkle.farm/workshop/>. "Pretend" works
-without signing in. For real calls, run `workshop/setup.sh` once in Cloud Shell. Free-tier
+Open <https://sprinkle.farm/workshop/>. For real calls, run `workshop/setup.sh` once in Cloud Shell. Free-tier
 prompts and replies may be used by Google to improve its products; ours hold
 nothing personal.
 

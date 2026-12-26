@@ -5,7 +5,6 @@ import * as ants from './ants.js';
 import { drawShapeAnt } from './antart.js';
 import { rowsFor, rate, toJsonl, loadLog, saveLog } from './log.js';
 import { findConfig, connect } from './firebase.js';
-import { pretendCall } from './pretend.js';
 import { drawAnt } from '../js/antlab/scene.js';
 import { CANDY, EARTH } from '../js/art/palette.js';
 
@@ -154,17 +153,17 @@ function showTry(t) {
   $('tries').append(li);
 }
 
-async function run(pretend) {
-  const model = pretend ? 'pretend' : $('model').value;
+async function run() {
+  const model = $('model').value;
   const what = $('what').value, theme = $('theme').value;
   const x = EXPERIMENTS[what];
-  $('go').disabled = $('pretend').disabled = $('what').disabled = true;
+  $('go').disabled = $('what').disabled = true;
   $('tries').replaceChildren();
   try {
-    if (!pretend) await google.signIn();
+    await google.signIn();
     $('status').textContent = 'Asking...';
     const r = await generate({
-      call: pretend ? pretendCall(what) : google.call, model, count: COUNT, check: x.check, onTry: showTry,
+      call: google.call, model, count: COUNT, check: x.check, onTry: showTry,
       makePrompt: (missing, kept, problems) => x.makePrompt(theme, missing, kept, problems),
     });
     const cost = costOf(model, r.usage);
@@ -180,13 +179,12 @@ async function run(pretend) {
   } catch (e) {
     $('status').textContent = e.message;
   } finally {
-    $('pretend').disabled = $('what').disabled = false;
+    $('what').disabled = false;
     $('go').disabled = !google;
   }
 }
 
-$('go').addEventListener('click', () => run(false));
-$('pretend').addEventListener('click', () => run(true));
+$('go').addEventListener('click', run);
 $('download').addEventListener('click', () => {
   const url = URL.createObjectURL(new Blob([toJsonl(rows)], { type: 'application/x-ndjson' }));
   const a = el('a');
