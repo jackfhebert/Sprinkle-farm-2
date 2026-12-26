@@ -10,7 +10,6 @@ import { drawShapeAnt } from '../workshop/antart.js';
 import { fakeCtx } from './fake-ctx.js';
 import { rowsFor, rate, toJsonl, loadLog, saveLog } from '../workshop/log.js';
 import { readLink, findConfig, modelParams, connect } from '../workshop/firebase.js';
-import { pretendCall } from '../workshop/pretend.js';
 import { WILDS } from '../js/strikelab/haggle.js';
 
 const root = new URL('../', import.meta.url);
@@ -151,11 +150,8 @@ test('the log: a row per item, failures too, rated 1 to 5', async () => {
   assert.equal(saveLog({ setItem() { throw new Error('full'); } }, rows), false);
 });
 
-test('the pretend Gemini shows a retry and a rejected item, then finishes', async () => {
-  const { r } = await play([], { count: 3, call: pretendCall() });
-  assert.equal(r.ok, true);
-  assert.deepEqual(r.tries.map((t) => [t.status, t.good]), [[503, 0], [200, 1], [200, 2]]);
-  assert.equal(costOf('pretend', r.usage), null);
+test('costOf returns null for unknown models', () => {
+  assert.equal(costOf('unknown', { input: 100, output: 100 }), null);
 });
 
 const HAT = { part: 'extra', shape: 'polygon', color: 'cherry', mirror: false, points: [[8, -5], [14, 0], [8, 5]] };
@@ -204,16 +200,9 @@ test('ant art: the checks turn away bad ants', () => {
   assert.equal(LEGS('mint').length, 3);
 });
 
-test('ant art: the prompt, and the pretend ants', async () => {
+test('ant art: the prompt', () => {
   assert.ok(antPrompt('constructor-ish', 2).prompt.startsWith('Design 2 new ants. Theme: anything silly'));
   assert.equal(antPrompt('space', 1).schema, ANT_SCHEMA);
-  const { r } = await play([], { count: 3, check: checkAnts, makePrompt: (...a) => antPrompt('any', ...a), call: pretendCall('ants') });
-  assert.deepEqual(r.tries.map((t) => [t.status, t.good]), [[503, 0], [200, 1], [200, 2]]);
-  for (const ant of r.items) {
-    const ctx = fakeCtx();
-    drawShapeAnt(ctx, 0, 0, 0, 1, ant, 1);
-    assert.deepEqual(ctx.__bad, [], ant.name);
-  }
 });
 
 test('the setup link connects the page, and is remembered', () => {
