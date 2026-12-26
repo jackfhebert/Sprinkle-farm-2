@@ -221,11 +221,13 @@ test('the workshop page: its script parses and every element it looks up is ther
   for (const [, id] of fs.readFileSync(file, 'utf8').matchAll(/\$\('(\w+)'\)/g)) assert.ok(page.includes(`id="${id}"`), id);
 });
 
-test("Gemini stays out of the kids' site: not deployed, and the game never loads it", () => {
-  assert.ok(!fs.readFileSync(new URL('.github/workflows/pages.yml', root), 'utf8').includes('workshop'));
-  const js = new URL('js/', root);
-  for (const f of fs.readdirSync(js, { recursive: true }).filter((n) => n.endsWith('.js'))) {
-    const src = fs.readFileSync(new URL(f.replaceAll('\\', '/'), js), 'utf8');
-    assert.ok(!src.includes('workshop/') && !src.includes('generativelanguage'), f);
+test("the workshop is the owner's debug page: published, but no page or script of the game leads to it", () => {
+  assert.match(fs.readFileSync(new URL('.github/workflows/pages.yml', root), 'utf8'), /cp -r .*\bworkshop\b/);
+  assert.ok(fs.readFileSync(new URL('workshop/index.html', root), 'utf8').includes('content="noindex"'));
+  const files = [...fs.readdirSync(root).filter((f) => /\.(html|xml)$/.test(f)),
+    ...fs.readdirSync(new URL('js/', root), { recursive: true }).filter((f) => f.endsWith('.js')).map((f) => `js/${f.replaceAll('\\', '/')}`)];
+  for (const f of files) {
+    const src = fs.readFileSync(new URL(f, root), 'utf8');
+    assert.ok(!/["'/]workshop\b/.test(src) && !src.includes('generativelanguage'), f);
   }
 });

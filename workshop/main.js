@@ -25,7 +25,6 @@ const EXPERIMENTS = {
   [wilds.EXPERIMENT]: { label: 'Silly demands (Big Table)', ...wilds, check: wilds.checkWilds, theme: 'christmas', show: showWild },
 };
 const rows = loadLog(localStorage);
-const isLocal = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 for (const m of MODELS) $('model').append(new Option(m.id, m.id));
@@ -191,5 +190,3 @@ $('clear').addEventListener('click', () => {
 
 pickWhat();
 frame(0);
-if (isLocal) $('go').disabled = $('pretend').disabled = false;
-else $('status').textContent = 'The workshop only runs on your own computer (localhost).';
