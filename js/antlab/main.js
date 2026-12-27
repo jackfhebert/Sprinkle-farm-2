@@ -129,7 +129,18 @@ function start(i = level) {
   status(startTip(round), 4000);
 }
 
-const nest = createNestPage({ $, status, sound, onWin: nestWon, save: saveNest });
+const nest = createNestPage({ $, status, sound, onWin: nestWon, save: saveNest, extra: (progress.nestExtra = { babies: [], letters: false, ...progress.nestExtra }), keep: saveProgress });
+/** The walk-around map of the anthill, with a door to each sneaking level. */
+function openMap() {
+  playing = true; paused = false; endAt = 0; result = null;
+  $('intro').hidden = $('end').hidden = true;
+  closePop();
+  document.body.classList.remove('raid');
+  $('candyStat').title = 'Stars from under the anthill'; $('sugarStat').title = 'Baby ants you have found';
+  nest.openMap(R.NESTS.map((page, i) => ({ name: N.MAPS[i].name, stars: progress.best[page] ?? 0, open: unlocked(page), baby: progress.nestExtra.babies.includes(i) })), Math.max(0, R.nestOf(level)), (i) => start(R.NESTS[i]));
+}
+canvas.addEventListener('pointerdown', (e) => { if (nest.map && $('end').hidden && $('intro').hidden) nest.tap(W, H, e.clientX, e.clientY); });
+$('mapBtn').onclick = openMap;
 // (Into the Anthill was the only one for a while, so it keeps its own place)
 const savedNest = (which) => (which ? progress.nests?.[which] : progress.nest) ?? null;
 function saveNest(what) {
@@ -145,12 +156,14 @@ function startNest() {
   $('candyStat').title = 'Candies you have found'; $('sugarStat').title = 'Sugar cubes you have picked up';
   nest.start(savedNest(R.nestOf(level)), level + 1, R.nestOf(level));
 }
-const NEST_WHOOSH = ['out of the top of the anthill', 'out of the school chimney', 'up out of the mine'];
+const NEST_WHOOSH = ['out of the top of the anthill', 'out of the school chimney', 'up out of the mine', 'up from the Syrup Caves', 'out of the factory chimney'];
 function nestWon(sum) {
   result = { won: true, why: 'out', stars: sum.stars, kept: N.CANDIES, level };
   if (!embedded) { progress.best[level] = Math.max(progress.best[level] ?? 0, sum.stars); saveProgress(); }
-  $('endTitle').textContent = 'You got it ALL back!';
-  $('endLine').textContent = `Whoosh, ${NEST_WHOOSH[R.nestOf(level)]} with all ${N.CANDIES} candies in ${clock(sum.secs)}! ${sum.caught ? `The ants caught you ${sum.caught === 1 ? 'once' : `${sum.caught} times`}.` : 'And nobody ever caught you!'}${sum.stars < 3 ? ` For 3 stars, get caught ${N.STAR_CAUGHT[0]} times at most.` : ''} You found ${sum.cubes} of ${sum.allCubes} sugar cubes.${embedded ? ' Your farm gets a reward!' : ''}`;
+  $('mapBtn').hidden = embedded;
+  $('endTitle').textContent = N.MAPS[R.nestOf(level)].pieces ? 'Sweet dreams, Your Majesty!' : 'You got it ALL back!';
+  const whoosh = N.MAPS[R.nestOf(level)].pieces ? `The King is asleep at last, and the ants say sorry. They only took your candy because somebody has been taking THEIRS… You did it in ${clock(sum.secs)}!` : `Whoosh, ${NEST_WHOOSH[R.nestOf(level)]} with all ${N.CANDIES} candies in ${clock(sum.secs)}!`;
+  $('endLine').textContent = `${whoosh} ${sum.caught ? `The ants caught you ${sum.caught === 1 ? 'once' : `${sum.caught} times`}.` : 'And nobody ever caught you!'}${sum.stars < 3 ? ` For 3 stars, get caught ${N.STAR_CAUGHT[0]} times at most.` : ''} You found ${sum.cubes} of ${sum.allCubes} sugar cubes.${embedded ? ' Your farm gets a reward!' : ''}`;
   $('endStars').innerHTML = `${'★'.repeat(sum.stars)}<i>${'★'.repeat(3 - sum.stars)}</i>`;
   $('nextBtn').hidden = embedded || level >= COUNT - 1;
   $('againBtn').textContent = 'Play again';
@@ -341,6 +354,9 @@ const BLURBS = [
   'Three anthills. Four baskets. Good luck!',
   'Dress up as an ant, and march past the teachers. Don\'t stop!',
   'All aboard! Ride the mine carts, pull the levers, and DUCK!',
+  'Dark, sticky and full of syrup. And who\'s that in the lake?',
+  'So this is where the hordes come from! Run when the band plays.',
+  'The Ant King can\'t sleep. Can you find his music box?',
 ];
 const RAID_TIPS = {
   'Your Turn, Ants!': 'Now you\'re the ants! 🐜 Tap an ant below to send it for the candy',
@@ -379,6 +395,13 @@ function showLevels() {
       h.className = 'lvhead';
       h.innerHTML = 'Under the anthill 🔦<small>There\'s a trapdoor in the Queen\'s Hall, and it goes down and down</small>';
       out.push(h);
+      if (unlocked(NEST) && !embedded) {
+        const m = document.createElement('button');
+        m.className = 'lv'; m.type = 'button';
+        m.innerHTML = '<b>🗺️ Walk around the anthill</b><span>A door to every place down there</span>';
+        m.onclick = openMap;
+        out.push(m);
+      }
     }
     if (i === NEST) {
       const h = document.createElement('div');
@@ -752,6 +775,7 @@ function finish(e) {
     $('endLine').textContent = `Your ants carried ${sum.home} candies home in ${clock(sum.time)}.${sum.stars < 3 ? ` For 3 stars, do it in ${clock(sum.par)}!` : ''}${sum.eaten ? ` They ate ${sum.eaten} tower${sum.eaten > 1 ? 's' : ''} too!` : ''}`;
     if (embedded) $('endLine').textContent += ' Your farm gets a reward!';
     $('endStars').innerHTML = `${'★'.repeat(sum.stars)}<i>${'★'.repeat(3 - sum.stars)}</i>`;
+    $('mapBtn').hidden = true;
     $('nextBtn').hidden = embedded || level >= COUNT - 1;
     $('againBtn').textContent = 'Play again';
     endAt = performance.now() + 1800;
@@ -770,6 +794,7 @@ function finish(e) {
     : `The ants carried every candy home. Try more towers near the basket, and upgrade them!`;
   if (embedded) $('endLine').textContent += sum.won ? ' Your farm gets a reward!' : ' Nothing is lost on the farm.';
   $('endStars').innerHTML = sum.won ? `${'★'.repeat(sum.stars)}<i>${'★'.repeat(3 - sum.stars)}</i>` : '';
+  $('mapBtn').hidden = true;
   $('nextBtn').hidden = embedded || !sum.won || level >= COUNT - 1;
   $('againBtn').textContent = sum.won ? 'Play again' : 'Try again';
   const folds = sum.won && round.level.finale; // (there's something to watch first)

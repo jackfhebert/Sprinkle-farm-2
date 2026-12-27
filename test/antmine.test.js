@@ -20,6 +20,11 @@ test('The Mine Carts: everything can be reached, and nowhere is a dead end', () 
   assert.ok(all.got.has('notYet') || all.got.has('out'));
 });
 
+test('no carts, no gems: climbing cannot get you everywhere', () => {
+  const walk = explore({ ...N.newNest(null, W).me }, ['pink', 'blue'], { which: W, carts: false });
+  for (const k of ['candy4', 'candy8', 'pink', 'blue']) assert.ok(!walk.got.has(k), k);
+});
+
 test('a cart takes you there and back, and comes when you are waiting for it', () => {
   const s = alone();
   put(s, 14, 9);

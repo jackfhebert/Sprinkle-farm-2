@@ -18,8 +18,8 @@ test('Into the Anthill keeps its place, and the new hordes come after it', () =>
   assert.equal(R.levelOf(110), level('The Horde'));
   assert.equal(R.levelOf(R.NEST_AT), -1);
   assert.deepEqual(NEW.map((n) => R.pageOf(level(n)) + 1), [113, 114, 115, 116, 117]);
-  assert.equal(R.PAGES, 119);
-  assert.deepEqual(R.NESTS.map((p) => R.levelOf(p)), [-1, -1, -1]);
+  assert.equal(R.PAGES, 122);
+  assert.deepEqual(R.NESTS.map((p) => R.levelOf(p)), [-1, -1, -1, -1, -1, -1]);
   for (let p = 0; p < R.PAGES; p++) if (!R.NESTS.includes(p)) assert.equal(R.pageOf(R.levelOf(p)), p);
 });
 

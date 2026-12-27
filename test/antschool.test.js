@@ -61,7 +61,7 @@ test('a costume does not fit through the tiny tunnel', () => {
 });
 
 test('every place has lanterns to be safe at, no first save breaks, and it can be finished', () => {
-  for (const which of [1, 2]) N.MAPS[which].lanterns.forEach((_, i) => {
+  for (let which = 1; which < N.MAPS.length; which++) N.MAPS[which].lanterns.forEach((_, i) => {
     const s = N.newNest({ lantern: i }, which);
     N.goBack(s);
     for (let n = 0; n < 60 * 60; n++) N.step(s, { up: n % 200 < 60 }, H);

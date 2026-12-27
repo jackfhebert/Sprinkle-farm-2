@@ -6,10 +6,19 @@ import * as N from '../js/antlab/nest.js';
 const H = 1 / 60;
 const MOVES = [{}, { left: 1 }, { right: 1 }, { up: 1 }, { up: 1, left: 1 }, { up: 1, right: 1 }, { down: 1 }, { down: 1, left: 1 }, { down: 1, right: 1 }, { pogo: 1 }];
 const RIDING = [{}, { down: 1 }, { up: 1 }, { up: 1, left: 1 }, { up: 1, right: 1 }];
-const WANT = ['candy', 'key', 'cube', 'lantern', 'locked', 'notYet', 'out'];
+const WANT = ['candy', 'key', 'piece', 'baby', 'cube', 'lantern', 'locked', 'notYet', 'out'];
 
-/** from: where to start ({ x, y } and so on). open: the doors that are. */
-export function explore(from, open, { which = 0 } = {}) {
+/** Things that go by the clock (sliding biscuits, the tide) only matter close by: which moment is it there? */
+const BINS = 6;
+function moment(s, p) {
+  const { movers = [], syrup } = s.map;
+  for (const m of movers) if (p.x > Math.min(m.from[0], m.to[0]) - 4 && p.x < Math.max(m.from[0], m.to[0]) + 4 && p.y > Math.min(m.from[1], m.to[1]) - 3 && p.y < Math.max(m.from[1], m.to[1]) + 3) return { period: m.period, bin: Math.floor(s.clock % m.period / m.period * BINS) };
+  if (syrup && syrup.high !== syrup.low && syrup.pools.some(([x, y, w, h]) => p.x > x - 2 && p.x < x + w + 2 && p.y > y - 1 && p.y <= y + h + 0.1)) return { period: syrup.period, bin: Math.floor(s.clock % syrup.period / syrup.period * BINS) };
+  return null;
+}
+
+/** from: where to start ({ x, y } and so on). open: the doors that are. carts: false to leave them out. */
+export function explore(from, open, { which = 0, carts: rolling = true } = {}) {
   const s = N.newNest(null, which);
   s.ants = []; s.me.safe = 0;
   for (const d of s.doors) d.open = open.includes(d.kind);
@@ -20,10 +29,13 @@ export function explore(from, open, { which = 0 } = {}) {
   const half = (n) => Math.round(n * 2);
   const key = (p, carts) => {
     const c = p.cart != null ? carts[p.cart] : null;
-    const flags = (p.ground ? 1 : 0) + (p.low ? 2 : 0) + (p.rope ? 4 : 0) + (p.pogo ? 8 : 0) + (p.was.up && (p.ground || p.cart != null) ? 16 : 0) + (p.dressed ? 32 : 0) + (p.push > 0 ? 64 : 0) + (p.push < 0 ? 128 : 0);
+    const flags = (p.ground ? 1 : 0) + (p.low ? 2 : 0) + (p.rope ? 4 : 0) + (p.pogo ? 8 : 0) + (p.was.up && (p.ground || p.cart != null) ? 16 : 0) + (p.dressed ? 32 : 0) + (p.push > 0 ? 64 : 0) + (p.push < 0 ? 128 : 0) + (p.swim ? 256 : 0);
+    if (p.hang) return `h${p.hang.x},${p.hang.y},${Math.floor(p.hang.t * 4)}`;
+    const when = moment(s, p)?.bin ?? '';
+    if (p.swim) return `s${Math.round(p.x)},${Math.round(p.y)},${Math.sign(Math.round(p.vx / 3))},${Math.sign(Math.round(p.vy / 3))},${when}`;
     if (c) return `c${p.cart},${c.way},${Math.round(c.d)},${c.st === 'idle' ? Math.floor(c.t * 9) : 'go'},${flags}`;
     const beside = p.push ? carts.map((o, i) => (s.map.tracks[i].pace && o.st === 'go' ? Math.round(o.d) : '')).join('/') : '';
-    return `${Math.round(p.x * (p.low ? 4 : 2))},${half(p.y)},${Math.round(p.vx / 3)},${Math.round(p.vy / 5)},${flags},${p.off ?? ''},${beside}`;
+    return `${Math.round(p.x * (p.low ? 4 : 2))},${half(p.y)},${Math.round(p.vx / 3)},${Math.round(p.vy / 5)},${flags},${p.off ?? ''},${beside},${when}`;
   };
   const parked = () => s.map.tracks?.map((tr) => {
     // On foot, every cart has had time to come: it's at whichever stop you're nearer.
@@ -32,8 +44,8 @@ export function explore(from, open, { which = 0 } = {}) {
     return { way, d: near < far(tr.ways[0][0]) ? N.trackLong(tr.ways[way]) : 0, v: 0, dir: 0, st: 'idle', t: 0 };
   }) ?? [];
   const copy = (carts) => carts.map((c) => ({ ...c }));
-  s.carts = parked();
-  const seen = new Map([[key(s.me, s.carts), 0]]), back = [[]], q = [{ me: { ...s.me }, carts: s.carts }], spots = new Set(), got = new Map(), bumps = new Set();
+  s.carts = rolling ? parked() : [];
+  const seen = new Map([[key(s.me, s.carts), 0]]), back = [[]], q = [{ me: { ...s.me }, carts: s.carts, clock: 0 }], spots = new Set(), got = new Map(), bumps = new Set();
   for (let i = 0; i < q.length; i++) {
     // (levers can be either way, so a cart about to set off tries every track)
     const c = q[i].carts[q[i].me.cart];
@@ -41,23 +53,27 @@ export function explore(from, open, { which = 0 } = {}) {
       const carts = copy(q[i].carts); carts[q[i].me.cart].way = way;
       const id = key(q[i].me, carts), was = seen.get(id);
       if (was != null) { back[was].push(i); continue; }
-      seen.set(id, q.length); back.push([i]); q.push({ me: { ...q[i].me }, carts });
+      seen.set(id, q.length); back.push([i]); q.push({ me: { ...q[i].me }, carts, clock: q[i].clock });
     }
     for (const keys of c ? RIDING : MOVES) {
-      s.me = { ...q[i].me }; s.carts = copy(q[i].carts);
+      s.me = { ...q[i].me }; s.carts = copy(q[i].carts); s.clock = q[i].clock; s.crumbs = {}; // (a crumbly biscuit always lasts long enough to jump off)
       if (s.me.cart != null) for (const l of s.map.levers ?? []) if (s.map.tracks[s.me.cart].lever === l.kind) s.levers[l.kind] = s.carts[s.me.cart].way;
-      for (let k = 0; k < 9 && !s.me.bubble; k++) { if (s.me.cart != null || s.me.push) N.moveCarts(s, H); if (!s.me.bubble) N.moveMe(s, keys, H); }
+      for (let k = 0; k < 9 && !s.me.bubble; k++) { s.clock += H; if (s.me.cart != null || s.me.push) N.moveCarts(s, H); if (!s.me.bubble) N.moveMe(s, keys, H); }
       for (const e of s.events) if (e.type === 'caught') bumps.add(e.by);
+      // Standing (or floating) about by something that moves: wait and see.
+      const now = keys === MOVES[0] && (s.me.ground || s.me.swim) && moment(s, s.me);
+      if (now) for (let k = 0; k < 400 && moment(s, s.me)?.bin === now.bin; k++) { s.clock += H; N.moveMe(s, keys, H); }
       s.events.length = 0;
       if (s.me.bubble) continue;
-      if (s.me.ground && s.me.cart == null) s.carts = parked();
+      if (!moment(s, s.me)) s.clock = 0;
+      if (rolling && s.me.ground && s.me.cart == null) s.carts = parked();
       const id = key(s.me, s.carts), was = seen.get(id);
       if (was != null) { back[was].push(i); continue; }
-      seen.set(id, q.length); back.push([i]); q.push({ me: { ...s.me }, carts: s.carts });
+      seen.set(id, q.length); back.push([i]); q.push({ me: { ...s.me }, carts: s.carts, clock: s.clock });
       spots.add(`${Math.floor(s.me.x)},${Math.round(s.me.y)}`);
-      s.nagged = { locked: -9, notYet: -9, gate: -9 }; s.keys.forEach((k) => { k.got = false; });
+      s.nagged = { locked: -9, notYet: -9, gate: -9 }; s.keys.forEach((k) => { k.got = false; }); if (s.baby) s.baby.got = false;
       N.pickUp(s);
-      for (const e of s.events) if (WANT.includes(e.type)) { const k = e.type === 'candy' ? `candy${e.id}` : e.type === 'key' ? e.kind : e.type === 'lantern' ? `lantern${s.lantern}` : e.type; if (!got.has(k)) got.set(k, { ...s.me }); }
+      for (const e of s.events) if (WANT.includes(e.type)) { const k = e.type === 'candy' ? `candy${e.id}` : e.type === 'key' || e.type === 'piece' ? e.kind : e.type === 'lantern' ? `lantern${s.lantern}` : e.type; if (!got.has(k)) got.set(k, { ...s.me }); }
       s.events.length = 0;
     }
   }

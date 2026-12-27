@@ -2,6 +2,7 @@
 // School and the Mine Carts, the cardboard ant costume, and the carts, rails,
 // levers and beams. In drawing units: T to a tile.
 import * as N from './nest.js';
+import { WALLS as DEEP, coat, poster } from './nestdeep.js';
 import { CANDY, EARTH } from '../art/palette.js';
 import { ball, gloss, hash, litFill, mix, outline, oval, rrect, shade, shadow, sparkle, tube } from '../art/kit.js';
 
@@ -16,7 +17,7 @@ const line = (ctx, pts, c, w) => { ctx.strokeStyle = c; ctx.lineWidth = w; ctx.l
 function words(ctx, text, x, y, size, fill, edge) { ctx.font = FONT(size); ctx.textAlign = 'center'; ctx.lineJoin = 'round'; if (edge) { ctx.strokeStyle = edge; ctx.lineWidth = size * 0.2; ctx.strokeText(text, x, y); } ctx.fillStyle = fill; ctx.fillText(text, x, y); }
 
 /** The wall behind the rooms, for each place. */
-export const WALLS = { hill: mix(EARTH.soilDark, CANDY.blackberry, 0.45), school: mix(mix(EARTH.soilDark, CANDY.blueberry, 0.3), CANDY.blackberry, 0.3), mine: mix(EARTH.soilDark, CANDY.licorice, 0.5) };
+export const WALLS = { ...DEEP, hill: mix(EARTH.soilDark, CANDY.blackberry, 0.45), school: mix(mix(EARTH.soilDark, CANDY.blueberry, 0.3), CANDY.blackberry, 0.3), mine: mix(EARTH.soilDark, CANDY.licorice, 0.5) };
 
 // ---- The Ant School ----------------------------------------------------------------------------
 
@@ -68,7 +69,8 @@ export function schoolWalls(ctx, t, seesX) {
     for (let i = 0; i < 9; i++) { const bh = 24 + hash(c, i, h) * 14; ctx.fillStyle = mix(COLORS[Math.floor(hash(i, c, h + 3) * 8)], EARTH.soilDark, 0.25); rrect(ctx, x + 6 + i * 13, y - 5 - bh, 11, bh, 2); ctx.fill(); ctx.fillStyle = rgba(CANDY.cream, 0.6); ctx.fillRect(x + 8 + i * 13, y - bh + 1, 7, 3); }
     ctx.globalAlpha = 1; box(ctx, x, y - 6, 128, 6, 2, EARTH.bark, 1);
   }
-  if (seesX(58)) { box(ctx, 58.5 * T - 46, F(25) + 14, 92, 34, 7, CANDY.sky, 2); words(ctx, 'SHHH!', 58.5 * T, F(25) + 40, 24, '#ffffff', shade(CANDY.sky, 0.5)); }
+  if (seesX(59)) poster(ctx, 59.2 * T, 27 * T);
+  if (seesX(53)) { box(ctx, 53.4 * T - 46, F(25) + 14, 92, 34, 7, CANDY.sky, 2); words(ctx, 'SHHH!', 53.4 * T, F(25) + 40, 24, '#ffffff', shade(CANDY.sky, 0.5)); }
   // The assembly hall: a stage with curtains and gold stars.
   if (seesX(20) || seesX(10) || seesX(30)) flags(ctx, 6 * T, 33 * T, F(23) + 50);
   for (let i = 0; i < 28; i++) if (seesX(5.5 + i)) { const x = (5.5 + i) * T; ctx.fillStyle = i % 2 ? CANDY.berryRed : shade(CANDY.berryRed, 0.18); ctx.beginPath(); ctx.moveTo(x - 25, F(23)); ctx.lineTo(x + 25, F(23)); ctx.lineTo(x + 25, F(23) + 32); ctx.quadraticCurveTo(x, F(23) + 52, x - 25, F(23) + 32); ctx.closePath(); ctx.fill(); }
@@ -84,8 +86,9 @@ function antBox(ctx, x, y, w, h) {
   ctx.strokeStyle = CANDY.cream; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(x, y + h * 0.56, 3.5, 0.3, Math.PI - 0.3); ctx.stroke();
 }
 /** The costume on the farmer (at his feet, facing right or left). */
-export function costume(ctx, p, t) {
+export function costume(ctx, p, t, look) {
   const d = p.dir, sway = Math.sin(p.gait) * 3;
+  if (look === 'coat') { coat(ctx, d, sway); return; }
   // A paper-bag bottom, spare legs on strings, the box, and feelers on a headband.
   oval(ctx, -d * 23, -23, 14, 11, CANDY.cookie, { line: 1.5 });
   for (const s of [-1, 1]) for (const i of [0, 1]) line(ctx, [[s * 15, -31 + i * 8], [s * 24, -28 + i * 9 + s * sway], [s * 26, -20 + i * 9 + s * sway]], CANDY.chocolate, 3.4);
@@ -93,12 +96,13 @@ export function costume(ctx, p, t) {
   for (const s of [-1, 1]) { const wig = Math.sin(t * 7 + s) * 2; line(ctx, [[d * 2 + s * 6, -74], [d * 3 + s * 11 + wig, -90]], CANDY.chocolate, 2.6); ball(ctx, d * 3 + s * 11 + wig, -92, 4.4, CANDY.lemon, { line: 0.9 }); }
 }
 /** One hanging up, ready to wear. */
-export function peg(ctx, x, y, t, worn) {
+export function peg(ctx, x, y, t, worn, look) {
   box(ctx, x - 26, y - 96, 52, 9, 4, EARTH.bark, 1.4); ball(ctx, x, y - 90, 4.5, CANDY.gold, { line: 1 });
   if (worn) return;
   const w = Math.sin(t * 1.6 + x) * 0.05;
   ctx.save(); ctx.translate(x, y - 88); ctx.rotate(w);
   const g = ctx.createRadialGradient(0, 34, 6, 0, 34, 50); g.addColorStop(0, rgba(CANDY.lemon, 0.35)); g.addColorStop(1, rgba(CANDY.lemon, 0)); ctx.fillStyle = g; ctx.fillRect(-50, -16, 100, 100);
+  if (look === 'coat') { line(ctx, [[-12, 24], [0, 0], [12, 24]], CANDY.cream, 2); ctx.translate(0, 66); ctx.scale(0.92, 0.92); coat(ctx, 1); ctx.restore(); return; }
   line(ctx, [[-9, 22], [0, 0], [9, 22]], CANDY.cream, 2);
   for (const s of [-1, 1]) for (const i of [0, 1]) line(ctx, [[s * 15, 32 + i * 9], [s * 23, 38 + i * 9], [s * 23, 47 + i * 9]], CANDY.chocolate, 3.2);
   antBox(ctx, 0, 21, 34, 30);

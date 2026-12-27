@@ -2,15 +2,18 @@
 // lines and sounds, and remembering what you've found.
 import * as N from './nest.js';
 import { createNestScene } from './nestscene.js';
+import { WALLS } from './nestart.js';
+import * as M from './nestmap.js';
 
 const KEYS = {
   ArrowLeft: 'left', a: 'left', A: 'left', ArrowRight: 'right', d: 'right', D: 'right',
   ArrowUp: 'up', w: 'up', W: 'up', ' ': 'up', z: 'up', Z: 'up',
-  ArrowDown: 'down', s: 'down', S: 'down', x: 'pogo', X: 'pogo', p: 'pogo', P: 'pogo', Shift: 'pogo',
+  ArrowDown: 'down', s: 'down', S: 'down', x: 'pogo', X: 'pogo', p: 'pogo', P: 'pogo', Shift: 'pogo', c: 'gum', C: 'gum', f: 'gum', F: 'gum',
 };
 export const SOUND = {
   jump: 'step', boing: 'whistle', thump: 'crunch', crunch: 'crunch', candy: 'harvest', key: 'unlock', cube: 'tick', door: 'plow', locked: 'rustle', lantern: 'ready',
   dressed: 'giggle', undressed: 'rip', antsOnly: 'rustle', hello: 'yip', hmm: 'tick', aboard: 'plow', roll: 'cannon', arrive: 'ready', lever: 'unlock', smash: 'boom',
+  grab: 'step', plop: 'splash', splash: 'splash', bounce: 'whistle', crumbly: 'tick', crumble: 'crunch', monster: 'ufo', forgot: 'giggle', gum: 'pew', gummed: 'pop', splat: 'pop', noGum: 'rustle', blaster: 'unlock', secret: 'fanfare', baby: 'giggle', piece: 'unlock',
   spotted: 'yip', lost: 'rustle', bonk: 'pop', clonk: 'crystal', woke: 'yip', hide: 'rustle', caught: 'splash', queen: 'yip', queenLooks: 'whistle', out: 'splash', win: 'fanfare', notYet: 'rustle',
 };
 
@@ -22,6 +25,7 @@ const LEVERS = {
 /** First-time tips in each place. say(touch, keys): the one that fits what you're playing with. */
 const TIPS = {
   hill(p, once, say, s) {
+    if (p.hang) once('hang', 'You grabbed the ledge! Keep holding to climb up', 3000);
   if (p.x > 7 && p.y === 8) once('mush', say('See its light? Don\'t get in it! Hold the down button at a mushroom to hide', 'See its light? Don\'t get in it! Hold ↓ at a mushroom to hide'), 5000);
   if (p.x > 18.5 && p.x < 23 && p.y === 8) once('sleep', say('Shhh! It\'s asleep. Hold the down button and tiptoe past', 'Shhh! It\'s asleep. Hold ↓ and tiptoe past'), 4500);
   if (p.x > 28 && p.x < 40 && p.y <= 12) once('pogo', say('Too high? Tap the pogo, then hold the pink button for BIG bounces. But it\'s noisy!', 'Too high? Press X for your pogo, then hold Space for BIG bounces. But it\'s noisy!'), 6500);
@@ -45,17 +49,42 @@ const TIPS = {
     if (p.x > 53 && p.x < 59 && p.y === 28) once('bridge', 'The bridge is broken! Ride the cart, then jump to the other one', 4500);
     if (p.x > 64 && p.x < 72 && p.y === 28) once('ventM', 'Hop into the fizz! It blows you up, up, up', 3600);
   },
+  caves(p, once, say, s) {
+    if (p.x > 9 && p.x < 12 && p.y === 9) once('jar', say('Ants can see your light! Hold the down button to cover it up', 'Ants can see your light! Hold ↓ to cover it up'), 5000);
+    if (p.x > 32.5 && p.x < 36 && p.y === 13) once('crumb', 'Crumbly biscuits! Jump off before they break', 4000);
+    if (Math.abs(p.x - 36.5) < 1.4 && p.y === 13) once('ropeC', say('Hold the down button to climb down to the lake', 'Hold ↓ to climb down to the lake'), 4000);
+    if (p.swim) once('swim', say('You\'re swimming! Down dives, and the pink button swims up. Jump at the top', 'You\'re swimming! ↓ dives, Space swims up. Jump out at the top'), 5500);
+    if (p.swim && s.t > 20) once('tide', 'The syrup goes up and down. Wait for it to lift you!', 5000);
+    if (p.x > 67 && p.y === 23) once('beetle', say('A jelly beetle! Land on his back, and hold the pink button for a BIG bounce', 'A jelly beetle! Land on his back, and hold Space for a BIG bounce'), 5000);
+  },
+  factory(p, once, say, s) {
+    if (p.x > 13 && p.y === 9) once('balloon', 'Balloon ants! You can ride on top', 4000);
+    if (p.x > 34 && p.x < 42 && p.y === 18) once('coat', 'A trench coat! Nobody will know it\'s you', 4000);
+    if (p.x > 42 && p.x < 47 && p.y === 11) once('snow', 'Jump on the snowball and ride it!', 4000);
+    if (p.x > 62 && p.y === 11) once('band', 'When the band plays, nobody can hear you. RUN! When it stops, tiptoe', 6000);
+    if (s.gum) once('gum', say('A bubblegum blaster! Tap the pink gum to stick an ant down', 'A bubblegum blaster! Press C to stick an ant down'), 5000);
+  },
+  palace(p, once, say, s) {
+    if (N.pieces(s) === 0 && s.t > 9) once('box', 'The four bits are all over the palace. Look for sparkles', 4500);
+    if (p.x > 70 && p.x < 84 && p.y >= 13) once('bath', 'The Royal Bath! Something shiny is at the bottom', 4000);
+    if (p.x > 53 && p.x < 59 && p.y === 25) once('bed', 'A jelly beetle in the bedroom? Boing!', 3500);
+    if (N.roomAt(s, p.x, p.y)?.[4] === 'The Throne Room') once('king', 'He can\'t sleep! When the bar fills up, HIDE behind a mushroom', 6000);
+  },
 };
+const PIECE = { lid: 'the lid', comb: 'the comb', drum: 'the drum', crank: 'the handle' };
+/** The lullaby, for the King (note numbers, one every third of a second). */
+const TUNE = [4, 2, 4, 7, 4, 2, 4, 7, 5, 4, 2, 0, 2, 4, 0, 0, 4, 5, 7, 7, 5, 4, 5, 8, 7, 5, 4, 2, 0, 2, 0];
 
-/** $: get an element. status, sound, onWin: the page's. saved/save: what to carry on with, and how to keep it. */
-export function createNestPage({ $, status, sound, onWin, save }) {
+/** $: get an element. status, sound, onWin: the page's. save: how to keep where you are. extra: things
+ * to remember for good ({ babies: [maps], letters }), and keep() to do it. */
+export function createNestPage({ $, status, sound, onWin, save, extra = { babies: [], letters: false }, keep = () => {} }) {
   const scene = createNestScene();
   const held = new Map(); // who's holding what: a key, or a finger
-  let s = null, told = {}, touch = matchMedia('(pointer: coarse)').matches, hudAt = 0;
+  let s = null, map = null, pick = null, told = {}, touch = matchMedia('(pointer: coarse)').matches, hudAt = 0, noted = -1, drummed = -1;
   const keys = () => Object.fromEntries([...held.values()].map((k) => [k, true]));
   const once = (id, text, ms = 3600) => { if (told[id]) return; told[id] = true; status(text, ms); };
 
-  function showTouch() { $('nestPad').hidden = !s || !touch; }
+  function showTouch() { $('nestPad').hidden = !s || !touch; if ($('gumBtn')) $('gumBtn').hidden = !s?.map.blasters; }
   for (const b of document.querySelectorAll('#nestPad button')) {
     b.addEventListener('pointerdown', (e) => { e.preventDefault(); b.setPointerCapture?.(e.pointerId); held.set(`f${e.pointerId}`, b.dataset.key); b.classList.add('on'); });
     for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(ev, (e) => { held.delete(`f${e.pointerId}`); b.classList.remove('on'); });
@@ -74,29 +103,37 @@ export function createNestPage({ $, status, sound, onWin, save }) {
     if (SOUND[e.type]) sound.play(SOUND[e.type]);
     scene.show(e, s);
     const left = N.CANDIES - N.found(s);
-    if (e.type === 'candy') status(left ? `Got one! ${left} more to find` : `That's ALL the candy! Now get OUT by the ${s.map.queen ? 'Queen\'s ' : ''}fizz chute!`, left ? 2000 : 6000);
+    if (e.type === 'candy') status(left ? `Got one! ${left} more to find` : N.ready(s) ? (s.map.pieces ? 'That\'s everything! Take it to the music box in the Throne Room 🎵' : `That's ALL the candy! Now get OUT by the ${s.map.queen ? 'Queen\'s ' : ''}fizz chute!`) : `That's all the candy! Now find ${s.map.pieces.length - N.pieces(s)} more of the music box`, left ? 2000 : 6000);
     if (e.type === 'key') status(`A ${e.kind} key! It opens the ${e.kind} door`, 3000);
     if (e.type === 'door') status(`The ${e.kind} door is open!`, 2000);
     if (e.type === 'locked') status(`This door needs the ${e.kind} key 🗝️`, 2600);
-    if (e.type === 'notYet') status(`This is the way out! ${e.left} more ${e.left === 1 ? 'candy' : 'candies'} to find first`, 3000);
+    if (e.type === 'notYet' && s.map.pieces) status(`The music box! It needs ${[e.left && `${e.left} more ${e.left === 1 ? 'candy' : 'candies'}`, e.pieces && `${e.pieces} more ${e.pieces === 1 ? 'bit' : 'bits'}`].filter(Boolean).join(' and ')}`, 3400);
+    else if (e.type === 'notYet') status(`This is the way out! ${e.left} more ${e.left === 1 ? 'candy' : 'candies'} to find first`, 3000);
     if (e.type === 'lantern') status('Lantern lit! You\'re safe in its glow', 2200);
-    if (e.type === 'caught') status(e.by === 'queen' ? 'The Queen saw you! Back you float. You keep all your candy' : e.by === 'beam' ? 'Bonk! Duck under the stripy beams (hold down)' : e.by === 'crash' ? 'Crash! Jump into the other cart before the rails run out' : 'Caught! Back you float. You keep all your candy', 2600);
+    if (e.type === 'caught') status(e.by === 'king' ? 'The King saw you! Back you float. You keep everything' : e.by === 'monster' ? 'Gulp! …Ptooey! He doesn\'t like farmers. Back you float' : e.by === 'queen' ? 'The Queen saw you! Back you float. You keep all your candy' : e.by === 'beam' ? 'Bonk! Duck under the stripy beams (hold down)' : e.by === 'crash' ? 'Crash! Jump into the other cart before the rails run out' : 'Caught! Back you float. You keep all your candy', 2600);
     if (e.type === 'spotted') once('spotted', 'It saw you! Run away, or hide behind a mushroom!');
     if (e.type === 'woke') once('woke', 'You woke it up! Tiptoe past sleepers (hold down)');
     if (e.type === 'clonk') once('clonk', 'Clonk! Helmets are too hard to bop. Sneak past!');
     if (e.type === 'bonk') once('bonk', 'Bop! That one\'s dizzy for a bit', 2000);
     if (e.type === 'hide') once('hide', 'Nobody can see you here!', 2000);
     if (e.type === 'stir') once('stir', 'Shhh! Crackers crunch. Tiptoe! (hold down)');
-    if (e.type === 'queen') status('She\'s waking up! HIDE!', 2200);
-    if (e.type === 'queenSleeps') status('Phew. She\'s asleep again', 1800);
-    if (e.type === 'dressed') once('dressed', 'You\'re an ant now! March slowly right past them. Jump, and it falls off', 5000);
+    if (e.type === 'queen') status(s.map.queen.king ? 'He\'s opening his eyes! HIDE!' : 'She\'s waking up! HIDE!', 2200);
+    if (e.type === 'queenSleeps') status(s.map.queen.king ? 'Phew. He\'s shut his eyes' : 'Phew. She\'s asleep again', 1800);
+    if (e.type === 'dressed') once('dressed', s.map.costume ? 'You\'re three ants in a coat! Walk right past them. Jump, and it falls off' : 'You\'re an ant now! March slowly right past them. Jump, and it falls off', 5000);
     if (e.type === 'undressed') once('undressed', 'Oops, the costume fell off! There are more on the pegs', 3000);
     if (e.type === 'antsOnly') status('Ants only! Find a costume to get in 🐜', 2800);
     if (e.type === 'hmm') once('hmm', 'Teachers are clever! Keep marching while they look at you', 4000);
     if (e.type === 'lever') status(LEVERS[e.kind][e.on], 3200);
     if (e.type === 'aboard') { if (s.map.tracks[e.track].crash) status('These rails are broken! When the other cart comes, JUMP ahead into it!', 4500); else once('aboard', 'Hold on! Duck under stripy beams, and jump for candy', 4000); }
-    if (e.type === 'out') status('Wheeeeee!', 2600);
-    if (['candy', 'key', 'door', 'lantern', 'caught', 'cube', 'lever'].includes(e.type)) save(N.saveOf(s));
+    if (e.type === 'out') { if (s.map.pieces) status('Shhh… listen… 🎵', 4200); else status('Wheeeeee!', 2600); }
+    if (e.type === 'secret') status('A SECRET ROOM! 🤫', 3000);
+    if (e.type === 'baby') { status('You found a lost baby ant! It\'s coming with you', 3600); if (!extra.babies.includes(s.which)) { extra.babies.push(s.which); keep(); } }
+    if (e.type === 'piece') status(N.pieces(s) < s.map.pieces.length ? `You found ${PIECE[e.kind]} of the music box! ${s.map.pieces.length - N.pieces(s)} to go` : 'That\'s the whole music box! 🎵', 3200);
+    if (e.type === 'blaster') status(`Bubblegum! ${N.SHOTS} shots`, 2000);
+    if (e.type === 'gummed') once('gummed', 'Stuck fast! Go, go, go!', 2000);
+    if (e.type === 'noGum') status('No bubblegum left. Look for another blaster', 2000);
+    if (e.type === 'monster') once('monster', 'It\'s Mumbles! Swim away. He forgets things quickly', 4000);
+    if (['candy', 'key', 'door', 'lantern', 'caught', 'cube', 'lever', 'piece', 'baby', 'secret', 'blaster', 'gummed'].includes(e.type)) save(N.saveOf(s));
     if (e.type === 'win') { save(null); onWin(N.summary(s)); }
   }
   /** First-time tips, when you get to the thing they're about. */
@@ -105,23 +142,26 @@ export function createNestPage({ $, status, sound, onWin, save }) {
     if (s.t > 0.6) once('start', s.map.start ?? 'Ants steal, farmers sneak! Find all 10 candies 🍬', 3600);
     if (s.t > 4.6 && N.found(s) === 0) once('move', say('Tap the arrows to walk, and the pink button to jump', 'Arrow keys to walk, Space to jump'), 3400);
     TIPS[s.map.look](p, once, say, s);
+    const [ax, ay] = s.map.alphabet ?? [-99, 0];
+    if (Math.abs(p.x - ax) < 4.5 && Math.abs(p.y - 2 - ay) < 4) { scene.letters = true; if (!extra.letters) { extra.letters = true; keep(); status('Ant writing! Now you can work out what their signs say', 5000); } }
   }
   function hud() {
     $('candies').textContent = N.found(s); $('candyWord').textContent = `OF ${N.CANDIES}`;
     $('sugar').textContent = s.cubes.filter((c) => c.got).length; $('sugarWord').textContent = 'SUGAR';
     $('capStat').hidden = $('spinL').hidden = $('spinR').hidden = true;
-    const have = s.keys.filter((k) => k.got && !s.doors.find((d) => d.kind === k.kind).open).map((k) => `${k.kind} key`);
+    const have = s.keys.filter((k) => k.got && !s.map.pieces?.includes(k.kind) && !s.doors.find((d) => d.kind === k.kind).open).map((k) => `${k.kind} key`);
     const room = s.me.bubble ? null : N.roomAt(s, s.me.x, s.me.y);
     if (room) $('waveLine').textContent = room[4];
-    $('nextLine').dataset.line = 'nest'; $('nextLine').textContent = have.length ? `You have the ${have.join(' and the ')} 🗝️` : s.me.dressed ? 'You\'re dressed as an ant 🐜' : 'Find all the candy, then get out';
+    $('nextLine').dataset.line = 'nest'; $('nextLine').textContent = have.length ? `You have the ${have.join(' and the ')} 🗝️` : N.loud(s) ? 'BOOM BOOM! Nobody can hear you 🥁' : s.gum ? `Bubblegum: ${s.gum}${touch ? '' : ' (press C)'}` : s.map.pieces && !N.ready(s) ? `Music box: ${N.pieces(s)} of ${s.map.pieces.length} 🎵` : s.me.dressed ? 'You\'re dressed as an ant 🐜' : 'Find all the candy, then get out';
   }
 
   return {
     scene,
-    get on() { return Boolean(s); },
+    get on() { return Boolean(s || map); },
     get state() { return s; },
     /** which: the map. number: its level, for the top of the page. */
     start(saved, number, which = 0) {
+      map = null; scene.babies = extra.babies.length; scene.letters = extra.letters;
       s = N.newNest(saved, which); told = {}; held.clear();
       scene.reset(); showTouch();
       document.body.classList.add('nest'); $('dock').hidden = true;
@@ -129,22 +169,52 @@ export function createNestPage({ $, status, sound, onWin, save }) {
       hud();
       if (N.found(s)) { told.start = told.move = true; status(`Welcome back! ${N.CANDIES - N.found(s)} more to find`, 3000); }
     },
-    stop() { s = null; held.clear(); showTouch(); document.body.classList.remove('nest'); $('dock').hidden = false; },
+    /** The walk-around map. doors: [{ name, stars, open, baby }], at: which he's by, go: what to do with the one picked. */
+    openMap(doors, at, go) {
+      s = null; map = M.newMap(doors, at); pick = go; held.clear(); showTouch();
+      document.body.classList.add('nest'); $('dock').hidden = true;
+      $('lvlName').textContent = 'The Anthill'; $('waveLine').textContent = touch ? 'Tap a door to go in' : 'Arrows to walk, Space to go in'; $('nextLine').dataset.line = 'nest'; $('nextLine').textContent = '';
+      $('capStat').hidden = $('spinL').hidden = $('spinR').hidden = true;
+      $('candies').textContent = doors.reduce((n, d) => n + d.stars, 0); $('candyWord').textContent = 'STARS'; $('sugar').textContent = doors.filter((d) => d.baby).length; $('sugarWord').textContent = 'BABIES';
+    },
+    get map() { return map; },
+    /** A tap on the map. */
+    tap(W, H, x, y) { const i = map ? M.doorAt(W, H, x, y) : -1; if (i >= 0 && !M.visit(map, i)) { sound.play('rustle'); status('That door\'s still shut. Finish the one before!', 2200); } },
+    stop() { s = null; map = null; held.clear(); showTouch(); document.body.classList.remove('nest'); $('dock').hidden = false; },
     /** Back to the last lantern, any time you like. */
     goBack() { if (s?.phase === 'play' && !s.me.bubble) { N.goBack(s); status('Back to the last lantern!', 1600); } },
     key(e, down) {
       if (!down) return held.delete(e.code); // (by where the key is: its letter can change while it's held)
       const k = KEYS[e.key];
+      if (map) {
+        if (e.key === ' ' || e.key === 'Enter') { if (!e.repeat) M.visit(map, map.to ?? map.at); return true; }
+        const way = { left: [-1, 0], right: [1, 0], up: [0, -1], down: [0, 1] }[k];
+        if (way && M.push(map, ...way, M.layoutFor(innerWidth, innerHeight))) sound.play('step');
+        return Boolean(way);
+      }
       if (!k) return false;
       if (!e.repeat) held.set(e.code, k);
       return true;
     },
     frame(ctx, W, H, now, dt, paused) {
+      if (map) {
+        const i = paused ? null : M.walk(map, dt, M.layoutFor(W, H));
+        M.drawMap(ctx, map, W, H, now / 1000, WALLS);
+        if (i != null) { sound.play('plow'); pick(i); }
+        return;
+      }
       if (!paused && s.phase !== 'won') {
         const n = Math.max(1, Math.round(dt / (1 / 120)));
         for (let i = 0; i < n; i++) N.step(s, keys(), dt / n);
         for (const e of N.takeEvents(s)) handle(e);
         tips();
+        // The King's lullaby, and the band's big drums.
+        const note = s.phase === 'out' && s.map.pieces ? Math.floor(s.outT / 0.33) : -1;
+        if (note > noted && TUNE[note] != null) sound.play(`note${TUNE[note]}`);
+        noted = note;
+        const beat = N.loud(s) && s.ants.some((a) => a.kind === 'band' && Math.hypot(a.x - s.me.x, a.y - s.me.y) < 22) ? Math.floor(s.t / 0.42) : -1;
+        if (beat > drummed && s.phase === 'play') sound.play(beat % 4 === 3 ? 'pop' : 'step');
+        drummed = beat;
         if (now - hudAt > 120) { hudAt = now; hud(); }
       }
       scene.draw(ctx, s, W, H, now / 1000, paused ? 0 : dt, { top: W <= 560 ? 110 : 60, bottom: touch ? (W < H ? 170 : 40) : 10 });

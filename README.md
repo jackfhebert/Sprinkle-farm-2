@@ -305,6 +305,13 @@ Live at **https://jackfhebert.github.io/Sprinkle-farm-2/**, published from
   Levels 118 and 119 go deeper under the anthill, as the farmer again. In The
   Ant School you dress up as an ant and march past the teachers; in The Mine
   Carts you ride carts, pull levers and duck. They open after Into the Anthill.
+  Then come The Syrup Caves (dark, with a syrup lake that rises and falls, and
+  Mumbles, who chases you and forgets why), The Horde Factory (ride balloons
+  and snowballs, wear a trench coat, run while the band plays, stick ants down
+  with bubblegum) and The Ant King's Throne (find the four bits of his music
+  box and play him to sleep). Every anthill level has ledges to grab, a hidden
+  room, a lost baby ant, and signs in ant writing; the key is in the school
+  library. The Anthill map has a door to each of them.
   On the farm, the Sugar Ants disaster asks "Build towers?". Yes sends
   the ants off the farm (dropping the crops they carry) and opens Sugar
   Ants over the farm, which waits, at that farm's level; "Not now" leaves
