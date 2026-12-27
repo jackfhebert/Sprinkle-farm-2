@@ -302,6 +302,9 @@ Live at **https://jackfhebert.github.io/Sprinkle-farm-2/**, published from
   In Night Horde, Double Trouble (two giant anthills), Moon Horde and Ants
   Everywhere! (three anthills, four baskets) the last wave has to be held off
   for two minutes. New ants: balloon, trench-coat, marching band and snowball.
+  Levels 118 and 119 go deeper under the anthill, as the farmer again. In The
+  Ant School you dress up as an ant and march past the teachers; in The Mine
+  Carts you ride carts, pull levers and duck. They open after Into the Anthill.
   On the farm, the Sugar Ants disaster asks "Build towers?". Yes sends
   the ants off the farm (dropping the crops they carry) and opens Sugar
   Ants over the farm, which waits, at that farm's level; "Not now" leaves

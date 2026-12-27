@@ -1,38 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as N from '../js/antlab/nest.js';
+import { explore } from './nestrobot.js';
 
 const H = 1 / 60;
 const go = (s, keys, secs, until = () => false) => { const ev = []; for (let i = 0; i < secs / H && !until(); i++) { N.step(s, keys, H); ev.push(...N.takeEvents(s)); } return ev; };
 const put = (s, x, y, extra = {}) => Object.assign(s.me, { x, y, vx: 0, vy: 0, ground: true, safe: 0, rope: false, low: false, pogo: false, ...extra });
 const alone = () => { const s = N.newNest(); s.ants = []; s.me.safe = 0; return s; };
-
-/** Try every kind of move from everywhere you can get to: what can the farmer reach on his own feet? */
-function explore(from, open) {
-  const MOVES = [{}, { left: 1 }, { right: 1 }, { up: 1 }, { up: 1, left: 1 }, { up: 1, right: 1 }, { down: 1 }, { down: 1, left: 1 }, { down: 1, right: 1 }, { pogo: 1 }];
-  const s = alone();
-  for (const d of s.doors) d.open = open.includes(d.kind);
-  s.noise = 0; s.queen.x = -99;
-  Object.assign(s.me, from, { was: {} });
-  const key = (p) => [Math.round(p.x * (p.low ? 4 : 2)), Math.round(p.y * 2), Math.round(p.vx / 3), Math.round(p.vy / 5), p.ground, p.low, p.rope, p.pogo, Boolean(p.was.up)].join();
-  const seen = new Set([key(s.me)]), q = [{ ...s.me }], spots = new Set(), got = new Map();
-  for (let i = 0; i < q.length; i++) {
-    for (const keys of MOVES) {
-      s.me = { ...q[i] };
-      for (let k = 0; k < 9; k++) N.moveMe(s, keys, H);
-      s.events.length = 0;
-      const id = key(s.me);
-      if (seen.has(id)) continue;
-      seen.add(id); q.push({ ...s.me });
-      spots.add(`${Math.floor(s.me.x)},${Math.round(s.me.y)}`);
-      s.nagged = { locked: -9, notYet: -9 }; s.keys.forEach((k) => { k.got = false; });
-      N.pickUp(s);
-      for (const e of s.events) if (['candy', 'key', 'cube', 'lantern', 'locked', 'notYet', 'out'].includes(e.type)) { const k = e.type === 'candy' ? `candy${e.id}` : e.type === 'key' ? e.kind : e.type; if (!got.has(k)) got.set(k, { ...s.me }); }
-      s.events.length = 0;
-    }
-  }
-  return { got, spots, cubes: s.cubes.filter((c) => !c.got) };
-}
 
 test('every candy, key and sugar cube can be reached, and there is no getting stuck', () => {
   const start = { ...N.newNest().me };
@@ -81,7 +55,7 @@ test('an ant that sees you gives chase, and touching you is only a bubble ride',
   assert.ok(ev.some((e) => e.type === 'spotted')); assert.ok(ev.some((e) => e.type === 'caught'));
   assert.equal(s.caught, 1);
   go(s, {}, 3);
-  assert.deepEqual([s.me.x, s.me.y], [N.LANTERNS[0][0] + 0.5, 8]);
+  assert.deepEqual([s.me.x, s.me.y], [N.MAPS[0].lanterns[0][0] + 0.5, 8]);
   assert.equal(N.found(s), 1, 'and you keep your candy');
 });
 
@@ -158,7 +132,7 @@ test('the arrow always knows somewhere to go, and never through a locked door', 
 });
 
 test('floating back to a lantern is never a trap: nobody catches you in its glow', () => {
-  N.LANTERNS.forEach((_, i) => {
+  N.MAPS[0].lanterns.forEach((_, i) => {
     const s = N.newNest({ lantern: i });
     N.goBack(s);
     for (let n = 0; n < 60 * 90; n++) N.step(s, { up: n % 200 < 60 }, 1 / 60);

@@ -1427,8 +1427,8 @@ export function finishInvaders(s, result) {
 // next of its levels for this farm; losing costs nothing.
 
 /** How many levels Sugar Ants has (js/antlab/round.js LEVELS, then the one-off in js/antlab/nest.js). */
-export const ANTS_LEVELS = 117;
-export const ANTS_NEST = 111; // (Into the Anthill: this one has no towers)
+export const ANTS_LEVELS = 119;
+export const ANTS_NESTS = [111, 117, 118]; // (Into the Anthill and the ones under it: these have no towers)
 /** Reward: this many harvests of your current crop per star (1 to 3 for a win). */
 export const ANTS_PER_STAR = 15;
 

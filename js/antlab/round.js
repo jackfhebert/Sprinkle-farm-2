@@ -1981,14 +1981,18 @@ export const LEVELS = Object.freeze([
 ]);
 
 /**
- * On the page (and on the farm) Into the Anthill sits right after The Horde,
- * and the levels added since come after it. So a page number isn't always a
- * place in LEVELS: levelOf turns one into the other (-1: it's the anthill).
+ * On the page (and on the farm) the sneaking levels (nest.js) have places of
+ * their own: Into the Anthill sits right after The Horde, and the ones under it
+ * after the newer hordes. So a page number isn't always a place in LEVELS:
+ * levelOf turns one into the other (-1: it's a sneaking level, and nestOf says
+ * which map).
  */
-export const NEST_AT = 111;
-export const PAGES = LEVELS.length + 1;
-export const levelOf = (page) => (page === NEST_AT ? -1 : page > NEST_AT ? page - 1 : page);
-export const pageOf = (index) => (index >= NEST_AT ? index + 1 : index);
+export const NESTS = [111, 117, 118];
+export const NEST_AT = NESTS[0];
+export const PAGES = LEVELS.length + NESTS.length;
+export const nestOf = (page) => NESTS.indexOf(page);
+export const levelOf = (page) => (nestOf(page) >= 0 ? -1 : page - NESTS.filter((n) => n < page).length);
+export const pageOf = (index) => NESTS.reduce((page, n) => (page >= n ? page + 1 : page), index);
 
 // ---- A new round -------------------------------------------------------------------------------
 

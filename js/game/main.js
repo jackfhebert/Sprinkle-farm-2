@@ -1172,8 +1172,8 @@ let antsTimer = 0;
 
 function showAntsOffer(island) {
   const name = ISLANDS[island]?.shape.name ?? 'your';
-  // (this one has no towers: the farmer goes in after them)
-  const sneak = G.antsLevel(game) === G.ANTS_NEST;
+  // (these have no towers: the farmer goes in after them)
+  const sneak = G.ANTS_NESTS.includes(G.antsLevel(game));
   $('antsSub').textContent = sneak ? `They took candy from ${name} island down their giant anthill! Sneak in and get it back?` : `They're marching off with crops from ${name} island! Build candy towers to stop them?`;
   $('antsYes').textContent = sneak ? 'Sneak in!' : 'Build towers!';
   $('antsOffer').hidden = false;

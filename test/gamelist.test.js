@@ -19,9 +19,9 @@ test('level counts and save keys match the games', async () => {
   for (const g of GAME_LIST.filter((q) => q.levels)) {
     const page = read(g.file);
     const dir = page.match(/src="js\/([a-z]+)\/main\.js"/)[1];
-    const { LEVELS } = await import(`../js/${dir}/round.js`);
-    // (Sugar Ants has a one-off after the rest: js/antlab/nest.js)
-    assert.equal(g.levels, LEVELS.length + (g.name === 'Sugar Ants' ? 1 : 0), g.name);
+    const { LEVELS, NESTS = [] } = await import(`../js/${dir}/round.js`);
+    // (Sugar Ants has some without towers too: js/antlab/nest.js)
+    assert.equal(g.levels, LEVELS.length + NESTS.length, g.name);
     assert.ok(read(`js/${dir}/main.js`).includes(`'${g.save}'`), `${g.name} saves under ${g.save}`);
   }
 });

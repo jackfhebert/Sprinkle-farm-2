@@ -41,8 +41,9 @@ const recordLine = (i) => (records()[i] ? `<br>🏆 ${clock(records()[i].secs)} 
 function saveProgress() {
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(progress)); } catch { /* private mode */ }
 }
-// (Endless Horde opens with The Horde: no need to go down the anthill first)
-const unlocked = (i) => i === 0 || (progress.best[i - 1] ?? 0) > 0 || (i === NEST + 1 && (progress.best[NEST - 1] ?? 0) > 0) || params.has('all');
+// (Endless Horde opens with The Horde: no need to go down the anthill first. And
+// the levels under the anthill open once you've been in it, hordes or no hordes)
+const unlocked = (i) => i === 0 || (progress.best[i - 1] ?? 0) > 0 || (i === NEST + 1 && (progress.best[NEST - 1] ?? 0) > 0) || (i === R.NESTS[1] && (progress.best[NEST] ?? 0) > 0) || params.has('all');
 
 // ---- Sound -----------------------------------------------------------------------------------------
 
@@ -90,16 +91,16 @@ const pad = () => ({ top: innerWidth <= 560 ? 130 : $('dock').offsetHeight > 90 
 
 // ---- The round ----------------------------------------------------------------------------------------
 
-// One level is a one-off: the farmer sneaks into the anthill (nest.js). level is
+// In some levels the farmer sneaks into the anthill instead (nest.js). level is
 // its place on the page; R.levelOf turns that into one of the tower levels.
 const NEST = R.NEST_AT, COUNT = R.PAGES;
-const nameOf = (i) => (i === NEST ? N.NAME : R.LEVELS[R.levelOf(i)].name);
+const nameOf = (i) => (R.nestOf(i) >= 0 ? N.MAPS[R.nestOf(i)].name : R.LEVELS[R.levelOf(i)].name);
 let level = Math.max(0, Math.min(COUNT - 1, Number(params.get('level')) || 0));
 // A phone held upright gets the board turned on its side.
 const tall = () => H > W * 1.1;
 // Every game gets its own layout (mirrored or not, rocks somewhere new).
 const seed = () => Math.floor(Math.random() * 1e9);
-let round = R.newRound(level === NEST ? 0 : R.levelOf(level), { tall: tall(), seed: seed() });
+let round = R.newRound(Math.max(0, R.levelOf(level)), { tall: tall(), seed: seed() });
 let playing = false;
 let paused = false;
 let fast = false;
@@ -111,7 +112,7 @@ function start(i = level) {
   calling = null;
   seen = {};
   level = i;
-  if (level === NEST) { startNest(); return; }
+  if (R.nestOf(level) >= 0) { startNest(); return; }
   if (nest.on) nest.stop();
   round = R.newRound(R.levelOf(level), { tall: tall(), seed: seed() });
   scene.reset();
@@ -128,22 +129,30 @@ function start(i = level) {
   status(startTip(round), 4000);
 }
 
-const nest = createNestPage({ $, status, sound, onWin: nestWon, save: (what) => { progress.nest = what; saveProgress(); } });
+const nest = createNestPage({ $, status, sound, onWin: nestWon, save: saveNest });
+// (Into the Anthill was the only one for a while, so it keeps its own place)
+const savedNest = (which) => (which ? progress.nests?.[which] : progress.nest) ?? null;
+function saveNest(what) {
+  const which = R.nestOf(level);
+  if (which) progress.nests = { ...progress.nests, [which]: what }; else progress.nest = what;
+  saveProgress();
+}
 function startNest() {
   playing = true; paused = false; endAt = 0; result = null;
   $('intro').hidden = $('end').hidden = true;
   closePop();
   document.body.classList.remove('raid');
   $('candyStat').title = 'Candies you have found'; $('sugarStat').title = 'Sugar cubes you have picked up';
-  nest.start(progress.nest, NEST + 1);
+  nest.start(savedNest(R.nestOf(level)), level + 1, R.nestOf(level));
 }
+const NEST_WHOOSH = ['out of the top of the anthill', 'out of the school chimney', 'up out of the mine'];
 function nestWon(sum) {
   result = { won: true, why: 'out', stars: sum.stars, kept: N.CANDIES, level };
   if (!embedded) { progress.best[level] = Math.max(progress.best[level] ?? 0, sum.stars); saveProgress(); }
   $('endTitle').textContent = 'You got it ALL back!';
-  $('endLine').textContent = `Whoosh, out of the top of the anthill with all ${N.CANDIES} candies in ${clock(sum.secs)}! ${sum.caught ? `The ants caught you ${sum.caught === 1 ? 'once' : `${sum.caught} times`}.` : 'And nobody ever caught you!'}${sum.stars < 3 ? ` For 3 stars, get caught ${N.STAR_CAUGHT[0]} times at most.` : ''} You found ${sum.cubes} of ${sum.allCubes} sugar cubes.${embedded ? ' Your farm gets a reward!' : ''}`;
+  $('endLine').textContent = `Whoosh, ${NEST_WHOOSH[R.nestOf(level)]} with all ${N.CANDIES} candies in ${clock(sum.secs)}! ${sum.caught ? `The ants caught you ${sum.caught === 1 ? 'once' : `${sum.caught} times`}.` : 'And nobody ever caught you!'}${sum.stars < 3 ? ` For 3 stars, get caught ${N.STAR_CAUGHT[0]} times at most.` : ''} You found ${sum.cubes} of ${sum.allCubes} sugar cubes.${embedded ? ' Your farm gets a reward!' : ''}`;
   $('endStars').innerHTML = `${'★'.repeat(sum.stars)}<i>${'★'.repeat(3 - sum.stars)}</i>`;
-  $('nextBtn').hidden = embedded;
+  $('nextBtn').hidden = embedded || level >= COUNT - 1;
   $('againBtn').textContent = 'Play again';
   endAt = performance.now() + 500;
 }
@@ -330,6 +339,8 @@ const BLURBS = [
   'A giant anthill at each end, and you\'re in the middle!',
   'They\'re coming all the way round the moon!',
   'Three anthills. Four baskets. Good luck!',
+  'Dress up as an ant, and march past the teachers. Don\'t stop!',
+  'All aboard! Ride the mine carts, pull the levers, and DUCK!',
 ];
 const RAID_TIPS = {
   'Your Turn, Ants!': 'Now you\'re the ants! 🐜 Tap an ant below to send it for the candy',
@@ -361,9 +372,15 @@ function showLevels() {
   }
   $('startBtn').hidden = !paused;
   $('startBtn').textContent = 'Keep going';
-  $('levels').replaceChildren(...Array.from({ length: COUNT }, (_, i) => R.LEVELS[R.levelOf(i)] ?? { name: N.NAME, oneOff: true }).flatMap((L, i) => {
+  $('levels').replaceChildren(...Array.from({ length: COUNT }, (_, i) => R.LEVELS[R.levelOf(i)] ?? { name: nameOf(i), sneak: true }).flatMap((L, i) => {
     const out = [];
-    if (L.oneOff) {
+    if (i === R.NESTS[1]) {
+      const h = document.createElement('div');
+      h.className = 'lvhead';
+      h.innerHTML = 'Under the anthill 🔦<small>There\'s a trapdoor in the Queen\'s Hall, and it goes down and down</small>';
+      out.push(h);
+    }
+    if (i === NEST) {
       const h = document.createElement('div');
       h.className = 'lvhead';
       h.innerHTML = 'Down the hole 🕳️<small>You\'re the farmer now! Run, jump, hide and sneak the candy back</small>';

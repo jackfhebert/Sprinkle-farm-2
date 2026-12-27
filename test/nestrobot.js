@@ -1,0 +1,70 @@
+// A robot for the anthill's sneaking levels: it tries every kind of move from
+// everywhere it can get to, on foot, in costume and in mine carts, to find out
+// what the farmer can reach on his own feet. (Nobody else is about.)
+import * as N from '../js/antlab/nest.js';
+
+const H = 1 / 60;
+const MOVES = [{}, { left: 1 }, { right: 1 }, { up: 1 }, { up: 1, left: 1 }, { up: 1, right: 1 }, { down: 1 }, { down: 1, left: 1 }, { down: 1, right: 1 }, { pogo: 1 }];
+const RIDING = [{}, { down: 1 }, { up: 1 }, { up: 1, left: 1 }, { up: 1, right: 1 }];
+const WANT = ['candy', 'key', 'cube', 'lantern', 'locked', 'notYet', 'out'];
+
+/** from: where to start ({ x, y } and so on). open: the doors that are. */
+export function explore(from, open, { which = 0 } = {}) {
+  const s = N.newNest(null, which);
+  s.ants = []; s.me.safe = 0;
+  for (const d of s.doors) d.open = open.includes(d.kind);
+  if (s.queen) s.queen.x = -99;
+  Object.assign(s.me, from, { was: {}, cart: null, off: null });
+  // What makes two moments the same: where you are and how you're moving. Carts only
+  // count when you're in one, or in the air next to one that rolls alongside.
+  const half = (n) => Math.round(n * 2);
+  const key = (p, carts) => {
+    const c = p.cart != null ? carts[p.cart] : null;
+    const flags = (p.ground ? 1 : 0) + (p.low ? 2 : 0) + (p.rope ? 4 : 0) + (p.pogo ? 8 : 0) + (p.was.up && (p.ground || p.cart != null) ? 16 : 0) + (p.dressed ? 32 : 0) + (p.push > 0 ? 64 : 0) + (p.push < 0 ? 128 : 0);
+    if (c) return `c${p.cart},${c.way},${Math.round(c.d)},${c.st === 'idle' ? Math.floor(c.t * 9) : 'go'},${flags}`;
+    const beside = p.push ? carts.map((o, i) => (s.map.tracks[i].pace && o.st === 'go' ? Math.round(o.d) : '')).join('/') : '';
+    return `${Math.round(p.x * (p.low ? 4 : 2))},${half(p.y)},${Math.round(p.vx / 3)},${Math.round(p.vy / 5)},${flags},${p.off ?? ''},${beside}`;
+  };
+  const parked = () => s.map.tracks?.map((tr) => {
+    // On foot, every cart has had time to come: it's at whichever stop you're nearer.
+    if (tr.crash || tr.pace) return { way: 0, d: 0, v: 0, dir: 0, st: 'idle', t: 0 };
+    const far = ([x, y]) => Math.hypot(s.me.x - x, s.me.y - y), ends = tr.ways.map((w) => far(w[w.length - 1])), near = Math.min(...ends), way = ends.indexOf(near);
+    return { way, d: near < far(tr.ways[0][0]) ? N.trackLong(tr.ways[way]) : 0, v: 0, dir: 0, st: 'idle', t: 0 };
+  }) ?? [];
+  const copy = (carts) => carts.map((c) => ({ ...c }));
+  s.carts = parked();
+  const seen = new Map([[key(s.me, s.carts), 0]]), back = [[]], q = [{ me: { ...s.me }, carts: s.carts }], spots = new Set(), got = new Map(), bumps = new Set();
+  for (let i = 0; i < q.length; i++) {
+    // (levers can be either way, so a cart about to set off tries every track)
+    const c = q[i].carts[q[i].me.cart];
+    if (c?.st === 'idle' && !c.d && !c.way) for (let way = 1; way < s.map.tracks[q[i].me.cart].ways.length; way++) {
+      const carts = copy(q[i].carts); carts[q[i].me.cart].way = way;
+      const id = key(q[i].me, carts), was = seen.get(id);
+      if (was != null) { back[was].push(i); continue; }
+      seen.set(id, q.length); back.push([i]); q.push({ me: { ...q[i].me }, carts });
+    }
+    for (const keys of c ? RIDING : MOVES) {
+      s.me = { ...q[i].me }; s.carts = copy(q[i].carts);
+      if (s.me.cart != null) for (const l of s.map.levers ?? []) if (s.map.tracks[s.me.cart].lever === l.kind) s.levers[l.kind] = s.carts[s.me.cart].way;
+      for (let k = 0; k < 9 && !s.me.bubble; k++) { if (s.me.cart != null || s.me.push) N.moveCarts(s, H); if (!s.me.bubble) N.moveMe(s, keys, H); }
+      for (const e of s.events) if (e.type === 'caught') bumps.add(e.by);
+      s.events.length = 0;
+      if (s.me.bubble) continue;
+      if (s.me.ground && s.me.cart == null) s.carts = parked();
+      const id = key(s.me, s.carts), was = seen.get(id);
+      if (was != null) { back[was].push(i); continue; }
+      seen.set(id, q.length); back.push([i]); q.push({ me: { ...s.me }, carts: s.carts });
+      spots.add(`${Math.floor(s.me.x)},${Math.round(s.me.y)}`);
+      s.nagged = { locked: -9, notYet: -9, gate: -9 }; s.keys.forEach((k) => { k.got = false; });
+      N.pickUp(s);
+      for (const e of s.events) if (WANT.includes(e.type)) { const k = e.type === 'candy' ? `candy${e.id}` : e.type === 'key' ? e.kind : e.type === 'lantern' ? `lantern${s.lantern}` : e.type; if (!got.has(k)) got.set(k, { ...s.me }); }
+      s.events.length = 0;
+    }
+  }
+  // Where could you stand and never get back to where you began?
+  const home = new Uint8Array(q.length), todo = [0];
+  home[0] = 1;
+  while (todo.length) for (const j of back[todo.pop()]) if (!home[j]) { home[j] = 1; todo.push(j); }
+  const stuck = [...new Set(q.filter((o, i) => !home[i] && o.me.ground).map((o) => `${Math.floor(o.me.x)},${Math.round(o.me.y)}`))];
+  return { got, spots, bumps, stuck, states: q.length, cubes: s.cubes.filter((c) => !c.got) };
+}
