@@ -25,6 +25,7 @@ export const ANT_COLOR = {
   tiny: CANDY.caramel, leaf: CANDY.chocolate, digger: EARTH.soil, sneaky: CANDY.blueberry, hopper: CANDY.lime, beetle: CANDY.blueberry, king: CANDY.berryRed,
   unfinished: CANDY.grape, emperor: CANDY.chocolate,
   scout: CANDY.mint, builder: CANDY.lemon, ladder: CANDY.peanut, ram: CANDY.chocolate, catapult: CANDY.chocolate,
+  balloon: CANDY.tangerine, coat: CANDY.peanut, band: CANDY.cherry, snowball: CANDY.sky,
 };
 /** How each place looks: two tile colours (a checker), and the edge. */
 export const THEMES = {
@@ -564,8 +565,12 @@ export function createScene() {
         case 'eaten': text(e.x, e.y - 30, 'Eaten up!', CANDY.cherry); confetti(e.x, e.y, 18, [CANDY.cookie, CANDY.tangerine, CANDY.lemon], 150); break;
         case 'split':
           confetti(e.x, e.y, 14, [CANDY.lime, CANDY.bubblegum, '#ffffff'], 140);
-          text(e.x, e.y - 34, 'Splat! Two!', CANDY.lime, 18);
+          text(e.x, e.y - 34, e.kind === 'coat' ? 'Three ants!' : 'Splat! Two!', CANDY.lime, 18);
           break;
+        case 'balloonPop': confetti(e.x, e.y - 40, 16, SPRINKLES, 150); text(e.x, e.y - 60, 'POP!', CANDY.bubblegum, 18); break;
+        case 'rolled': confetti(e.x, e.y, 6, ['#ffffff', CANDY.sky], 80); break;
+        case 'emptied': text(e.x, e.y - 40, 'This one\'s empty!', CANDY.cream, 20); break;
+        case 'burst': confetti(e.x, e.y, 26, ['#ffffff', CANDY.sky, CANDY.cream], 200); text(e.x, e.y - 40, `${e.n} ant${e.n > 1 ? 's' : ''} fell out!`, CANDY.sky, 18); break;
         case 'bumped': text(e.x, e.y - 30, `Moved! +${e.sugar}`, CANDY.cream); confetti(e.x, e.y, 10, [CANDY.cookie, CANDY.gold]); break;
         case 'newHill':
           confetti(e.x, e.y, 30, [EARTH.soil, EARTH.soilLight, EARTH.soilDark, CANDY.cherry], 200);

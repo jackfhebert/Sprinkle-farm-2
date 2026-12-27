@@ -8,6 +8,7 @@ const WORD = {
   worker: 'worker', runner: 'speedy', soldier: 'big', queen: 'QUEEN', fire: 'fire', flyer: 'flying', jelly: 'jelly', bean: 'jelly bean',
   tiny: 'tiny', leaf: 'leaf', digger: 'digger', sneaky: 'sneaky', hopper: 'hopper', beetle: 'beetle', king: 'GIANT', unfinished: 'unfinished', emperor: 'KING',
   scout: 'SCOUT', builder: 'builder', ladder: 'ladder', ram: 'RAM', catapult: 'CATAPULT',
+  balloon: 'balloon', coat: 'trench-coat', band: 'marching band', snowball: 'SNOWBALL',
 };
 /** (any new kind falls back to its own name) */
 export const antWord = (kind) => WORD[kind] ?? ANTS[kind]?.name.toLowerCase() ?? 'ant';
@@ -32,6 +33,10 @@ const TIPS = {
   ladder: 'Ladder ants! 🪜 They climb right over wafer walls.',
   ram: 'Candy cane ram! It smashes straight through wafer walls!',
   catapult: 'Gumball catapult! It knocks towers down a level from far away!',
+  balloon: 'Balloon ants! 🎈 They float over your towers until the balloon pops!',
+  coat: 'Trench-coat ants... Wait a minute. Is that THREE ants in there?!',
+  band: 'Marching band ants! 🥁 Everybody near them goes faster!',
+  snowball: 'Snowball ants! ⛄ They roll up other ants and get bigger and bigger!',
   snail: 'Snails! 🐌 A hit sends them into their shell. Ants zoom along their slime!',
   unfinished: 'Unfinished ants! ✏️ They stop to draw themselves in.',
   emperor: 'The King Ant! ☕ He can\'t be stopped, but he only wants coffee. Stop the others!',

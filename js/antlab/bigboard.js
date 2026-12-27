@@ -32,8 +32,8 @@ export function crumbly(ctx, s, tilt) {
 }
 
 /** A giant anthill, slice on slice of earth, with lit-up windows and a door for each way out. */
-export function mound(ctx, s, tilt, t) {
-  const m = s.mound, n = 30, high = 250, busy = R.isEndless(s) ? Math.sin(t * 22) * 2.2 : 0;
+export function mound(ctx, s, tilt, t, m = s.mound) {
+  const n = 30, high = 250, busy = R.isEndless(s) ? Math.sin(t * 22) * 2.2 : 0;
   const at = (k) => (1 - k) ** 0.62; // how wide it is, k of the way up
   const ring = (k, grow = 0) => {
     ctx.beginPath();

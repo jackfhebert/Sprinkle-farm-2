@@ -35,10 +35,14 @@ function loadProgress() {
   try { return { best: [], ...JSON.parse(localStorage.getItem(SAVE_KEY) || '{}') }; } catch { return { best: [] }; }
 }
 let progress = loadProgress();
+/** The never-ending levels: the longest anybody's lasted, and the most ants squashed. */
+const records = () => progress.records ?? {};
+const recordLine = (i) => (records()[i] ? `<br>🏆 ${clock(records()[i].secs)} · ${records()[i].popped} ants` : '');
 function saveProgress() {
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(progress)); } catch { /* private mode */ }
 }
-const unlocked = (i) => i === 0 || (progress.best[i - 1] ?? 0) > 0 || params.has('all');
+// (Endless Horde opens with The Horde: no need to go down the anthill first)
+const unlocked = (i) => i === 0 || (progress.best[i - 1] ?? 0) > 0 || (i === NEST + 1 && (progress.best[NEST - 1] ?? 0) > 0) || params.has('all');
 
 // ---- Sound -----------------------------------------------------------------------------------------
 
@@ -65,7 +69,7 @@ const SOUND_FOR = {
   raise: 'plow', splash: 'splash', ford: 'splash', plank: 'crunch', planks: 'fanfare', scouted: 'whistle', scoutPopped: 'ready', gate: 'tick', gateStuck: 'crunch', signRead: 'yip', lob: 'whistle', lobbed: 'crunch', smash: 'crunch',
   build: 'plant', upgrade: 'unlock', sell: 'buy', pop: 'pop', fizz: 'splash', gust: 'rustle',
   whee: 'whistle', merge: 'fanfare', gulp: 'pop', burp: 'plow', flip: 'rustle', holeMoved: 'whistle', holeHop: 'rustle', puff: 'plow', gravity: 'whistle', send: 'tick', go: 'whistle', home: 'harvest', dizzy: 'pop', tunnel: 'plow', path: 'tick',
-  grab: 'yip', loose: 'tick', relay: 'yip', stolen: 'sneak', chomp: 'crunch', eaten: 'crunch', dig: 'plow', newHill: 'plow', bumped: 'buy', saved: 'harvest', wave: 'whistle', waveDone: 'ready', win: 'fanfare', lose: 'sneak',
+  balloonPop: 'pop', rolled: 'rustle', burst: 'splash', emptied: 'ready', grab: 'yip', loose: 'tick', relay: 'yip', stolen: 'sneak', chomp: 'crunch', eaten: 'crunch', dig: 'plow', newHill: 'plow', bumped: 'buy', saved: 'harvest', wave: 'whistle', waveDone: 'ready', win: 'fanfare', lose: 'sneak',
 };
 
 // ---- Size -------------------------------------------------------------------------------------------
@@ -86,15 +90,16 @@ const pad = () => ({ top: innerWidth <= 560 ? 130 : $('dock').offsetHeight > 90 
 
 // ---- The round ----------------------------------------------------------------------------------------
 
-// The last level is a one-off: the farmer sneaks into the anthill (nest.js).
-const NEST = R.LEVELS.length, COUNT = NEST + 1;
-const nameOf = (i) => (i === NEST ? N.NAME : R.LEVELS[i].name);
+// One level is a one-off: the farmer sneaks into the anthill (nest.js). level is
+// its place on the page; R.levelOf turns that into one of the tower levels.
+const NEST = R.NEST_AT, COUNT = R.PAGES;
+const nameOf = (i) => (i === NEST ? N.NAME : R.LEVELS[R.levelOf(i)].name);
 let level = Math.max(0, Math.min(COUNT - 1, Number(params.get('level')) || 0));
 // A phone held upright gets the board turned on its side.
 const tall = () => H > W * 1.1;
 // Every game gets its own layout (mirrored or not, rocks somewhere new).
 const seed = () => Math.floor(Math.random() * 1e9);
-let round = R.newRound(level === NEST ? 0 : level, { tall: tall(), seed: seed() });
+let round = R.newRound(level === NEST ? 0 : R.levelOf(level), { tall: tall(), seed: seed() });
 let playing = false;
 let paused = false;
 let fast = false;
@@ -108,7 +113,7 @@ function start(i = level) {
   level = i;
   if (level === NEST) { startNest(); return; }
   if (nest.on) nest.stop();
-  round = R.newRound(level, { tall: tall(), seed: seed() });
+  round = R.newRound(R.levelOf(level), { tall: tall(), seed: seed() });
   scene.reset();
   scene.picked = null;
   playing = true;
@@ -138,7 +143,7 @@ function nestWon(sum) {
   $('endTitle').textContent = 'You got it ALL back!';
   $('endLine').textContent = `Whoosh, out of the top of the anthill with all ${N.CANDIES} candies in ${clock(sum.secs)}! ${sum.caught ? `The ants caught you ${sum.caught === 1 ? 'once' : `${sum.caught} times`}.` : 'And nobody ever caught you!'}${sum.stars < 3 ? ` For 3 stars, get caught ${N.STAR_CAUGHT[0]} times at most.` : ''} You found ${sum.cubes} of ${sum.allCubes} sugar cubes.${embedded ? ' Your farm gets a reward!' : ''}`;
   $('endStars').innerHTML = `${'★'.repeat(sum.stars)}<i>${'★'.repeat(3 - sum.stars)}</i>`;
-  $('nextBtn').hidden = true;
+  $('nextBtn').hidden = embedded;
   $('againBtn').textContent = 'Play again';
   endAt = performance.now() + 500;
 }
@@ -171,6 +176,11 @@ function startTip(s) {
   if (s.level.look === 'river') return 'A syrup river! One bridge. 🌉 Tap the bridge when ants are on it: splash!';
   if (s.level.look === 'clever') return 'These ants remember where they got popped! 🧠 New: gates, cookie crumbs and silly signs';
   if (s.level.look === 'siege') return 'Guard the fort! 🏰 Ladders, battering rams and catapults are coming. Tap the gate to open it';
+  if (s.level.look === 'endless') { const b = records()[level]; return b ? `Record: ${clock(b.secs)} and ${b.popped} ants squashed! Can you beat it? 🏆` : 'Build first, then send them. They\'ll never stop! You can keep building 🐜'; }
+  if (s.level.look === 'nighthorde') return 'It\'s dark! 🌙 Lantern Lollies help towers see. Hold out till the sun comes up!';
+  if (s.level.look === 'double') return 'TWO giant anthills! 😮 Guard both sides of your candy!';
+  if (s.level.look === 'moonhorde') return 'A horde on the moon! 🌝 Turn it with the arrows, and look for the hills';
+  if (s.level.piles) return 'Three anthills, four baskets! 🧺 When one\'s empty, they go on to the next!';
   if (s.level.look === 'horde') return 'That is one BIG anthill! 😮 Three doors, one river. Tap the bridge to dunk them';
   if (s.craters) return 'Hardly any gravity! 🌙 Ants leap from crater to crater. Build on a crater to plug it!';
   if (s.level.waltz) return 'Three black holes pull each other together! 💫 The one that eats most pulls hardest. Tap a tummy for a burp!';
@@ -315,6 +325,11 @@ const BLURBS = [
   'Rams, ladders and catapults against your fort!',
   'The biggest anthill in the world. So. Many. Ants.',
   'Ants as big as you! Get all the candy back.',
+  'They never, ever stop. How long can you last?',
+  'It\'s dark! Hold out until the sun comes up.',
+  'A giant anthill at each end, and you\'re in the middle!',
+  'They\'re coming all the way round the moon!',
+  'Three anthills. Four baskets. Good luck!',
 ];
 const RAID_TIPS = {
   'Your Turn, Ants!': 'Now you\'re the ants! 🐜 Tap an ant below to send it for the candy',
@@ -346,7 +361,7 @@ function showLevels() {
   }
   $('startBtn').hidden = !paused;
   $('startBtn').textContent = 'Keep going';
-  $('levels').replaceChildren(...[...R.LEVELS, { name: N.NAME, oneOff: true }].flatMap((L, i) => {
+  $('levels').replaceChildren(...Array.from({ length: COUNT }, (_, i) => R.LEVELS[R.levelOf(i)] ?? { name: N.NAME, oneOff: true }).flatMap((L, i) => {
     const out = [];
     if (L.oneOff) {
       const h = document.createElement('div');
@@ -366,7 +381,7 @@ function showLevels() {
       h.innerHTML = 'The Underneath 🫖<small>There\'s another world under the picnic, and it has no paths</small>';
       out.push(h);
     }
-    if (L.globe === 'ball') {
+    if (L.globe === 'ball' && i < NEST) {
       const h = document.createElement('div');
       h.className = 'lvhead';
       h.innerHTML = 'Candy space 🪐<small>Whole worlds to spin around</small>';
@@ -376,6 +391,12 @@ function showLevels() {
       const h = document.createElement('div');
       h.className = 'lvhead';
       h.innerHTML = 'The big boards 🏰<small>More room, cleverer ants, and all sorts of ways to trick them</small>';
+      out.push(h);
+    }
+    if (i === NEST + 1) {
+      const h = document.createElement('div');
+      h.className = 'lvhead';
+      h.innerHTML = 'More hordes! 🐜🐜🐜<small>New kinds of ants, new places, and one horde that never ends</small>';
       out.push(h);
     }
     if (L.rocket) {
@@ -389,7 +410,7 @@ function showLevels() {
     b.type = 'button';
     b.disabled = !unlocked(i);
     const best = progress.best[i] ?? 0;
-    b.innerHTML = `<b>${i + 1}. ${L.name}</b><span>${b.disabled ? '🔒 Beat the one before' : BLURBS[i] ?? ''}</span><div class="stars">${'★'.repeat(best)}${'☆'.repeat(3 - best)}</div>`;
+    b.innerHTML = `<b>${i + 1}. ${L.name}</b><span>${b.disabled ? '🔒 Beat the one before' : `${BLURBS[i] ?? ''}${recordLine(i)}`}</span><div class="stars">${'★'.repeat(best)}${'☆'.repeat(3 - best)}</div>`;
     b.onclick = () => start(i);
     out.push(b);
     return out;
@@ -520,9 +541,10 @@ function hud() {
     if ($(id).dataset.say !== say) { $(id).dataset.say = say; $(id).innerHTML = say; $(id).className = s.rings ? `spin flip ring${q}` : 'spin'; $(id).setAttribute('aria-label', s.rings ? `Turn the ${name.toLowerCase()} ring the other way` : q ? 'Spin right' : 'Spin left'); }
   }
   if (s.level.most) $('towersLeft').textContent = R.towersLeft(s);
-  $('lvlName').textContent = `${s.levelIndex + 1}. ${s.level.name}`;
-  $('waveLine').textContent = s.level.rocket ? `Countdown: ${s.waves - Math.max(0, s.wave - (s.phase === 'wave' ? 1 : 0))}` : s.phase === 'wave' ? `Wave ${s.wave} of ${s.waves}${R.isEndless(s) ? ` · ${clock(s.endT)} · ${s.stats.popped} popped` : R.isHorde(s) ? ` · ${s.ants.length + s.queue.length} ants left` : ''}` : s.wave < s.waves ? `Wave ${s.wave + 1} of ${s.waves} next` : `Wave ${s.wave} of ${s.waves}`;
-  const next = s.phase === 'build' ? R.nextWave(s) : [], line = next.map((g) => `${g.count} ${antWord(g.kind)}`).join(' · ') + (next.length ? windWord(s) : '') + (s.phase === 'build' && s.level.endless && s.wave === s.waves - 1 ? 'EVERY ant there is. How long can you hold out?' : '');
+  $('lvlName').textContent = `${R.pageOf(s.levelIndex) + 1}. ${s.level.name}`;
+  const best = s.level.endless && records()[level];
+  $('waveLine').textContent = s.level.rocket ? `Countdown: ${s.waves - Math.max(0, s.wave - (s.phase === 'wave' ? 1 : 0))}` : s.phase === 'wave' ? `${s.waves > 1 ? `Wave ${s.wave} of ${s.waves}` : 'Go!'}${R.holdLeft(s) != null ? ` · hold out ${clock(Math.ceil(R.holdLeft(s)))} more!` : R.isEndless(s) ? ` · ${clock(s.endT)} · ${s.stats.popped} squashed${best ? ` · 🏆 ${clock(best.secs)}` : ''}` : R.isHorde(s) ? ` · ${s.ants.length + s.queue.length} ants left` : ''}` : s.wave < s.waves ? s.waves > 1 ? `Wave ${s.wave + 1} of ${s.waves} next` : 'One wave. It never ends!' : `Wave ${s.wave} of ${s.waves}`;
+  const next = s.phase === 'build' ? R.nextWave(s) : [], line = next.map((g) => `${g.count} ${antWord(g.kind)}`).join(' · ') + (next.length ? windWord(s) : '') + (s.phase === 'build' && s.wave === s.waves - 1 && s.level.endless ? 'EVERY ant there is. How long can you hold out?' : s.phase === 'build' && s.wave === s.waves - 1 && s.level.hold ? `The BIG one! Hold out for ${clock(s.level.hold)}` : '');
   if ($('nextLine').dataset.line !== `${s.open}${line}`) {
     $('nextLine').dataset.line = `${s.open}${line}`;
     $('nextLine').replaceChildren(...next.flatMap((g, i) => [i ? ' · ' : '', antPic(g.kind), `${g.count} ${antWord(g.kind)}`]), next.length ? windWord(s) : line);
@@ -549,7 +571,7 @@ function raidHud(s) {
   $('candies').textContent = `${s.stolen}/${s.goal}`;
   $('sugar').textContent = s.crumbs;
   $('capStat').hidden = true;
-  $('lvlName').textContent = `${s.levelIndex + 1}. ${s.level.name}`;
+  $('lvlName').textContent = `${R.pageOf(s.levelIndex) + 1}. ${s.level.name}`;
   $('waveLine').textContent = s.phase === 'plan' ? 'Plan your raid!' : `${clock(s.raidT)}  ·  ★★★ by ${clock(s.level.par)}`;
   const ways = R.raidRoutes(s).length;
   delete $('nextLine').dataset.line;
@@ -618,7 +640,7 @@ function handle(e) {
     status(say.text, say.ms, e.kind);
   }
   if (e.type === 'wave') calling = null;
-  if (e.type === 'wave' && R.isEndless(round)) { status('They\'re ALL coming! It never stops! How long can you hold out? 🐜', 4600); calling = null; hordeAt = performance.now() + 2400; return; }
+  if (e.type === 'wave' && R.isEndless(round)) { status(round.level.hold ? (R.isNight(round) ? 'They\'re ALL coming! Hold out till the sun comes up! 🌅' : `They're ALL coming! Hold out for ${clock(round.level.hold)}! 🐜`) : 'They\'re ALL coming! It never stops! How long can you hold out? 🐜', 4600); calling = null; hordeAt = performance.now() + 2400; return; }
   if (e.type === 'wave' && e.horde) { status('A HORDE! 🐜🐜🐜 Here they all come!', 2600); calling = 'horde'; hordeAt = performance.now(); return; }
   if (e.type === 'raise') status(e.n > 0 ? 'Splash! They climb out further down, all sticky' : 'The bridge is up! They have to wait', 2200);
   if (e.type === 'ford') { status('Uh oh! They found a shallow spot. Some will wade across there now! 🍪', 5000); return; }
@@ -662,6 +684,10 @@ function handle(e) {
   if (e.type === 'relay' && !seen.relay) { seen.relay = true; status('The next ant picked it up! Now it carries on home', 3000); }
   if (e.type === 'saved') status('Candy saved!', 1200);
   if (e.type === 'stolen') status(`They got ${e.stolen} home…`, 1600);
+  if (e.type === 'split' && e.kind === 'coat') { if (!seen.coats) { seen.coats = true; status('Ha! It was three ants in a coat all along!', 3000); } return; }
+  if (e.type === 'balloonPop' && !seen.balloons) { seen.balloons = true; status('Pop! Down it comes. Now it has to walk', 2600); }
+  if (e.type === 'rolled' && !seen.rolled) { seen.rolled = true; status('It rolled up another ant! Burst it before it gets HUGE!', 3000); }
+  if (e.type === 'emptied' && e.left) { status('That basket\'s empty! They\'re off to the next one!', 3000); return; }
   if (e.type === 'split' && !seen.split) { seen.split = true; status('Jelly ants split into two jelly beans! Pop them too!', 3000); }
   if (e.type === 'newHill') status('Uh oh! A new anthill popped up! Towers in the way were sold back', 4200);
   if (e.type === 'eaten') status(`A fire ant ate your ${R.TOWERS[e.kind].name}!`, 2000);
@@ -696,6 +722,11 @@ function finish(e) {
     progress.best[level] = Math.max(progress.best[level] ?? 0, sum.stars);
     saveProgress();
   }
+  if (sum.held != null) { // (kept from the farm too: a record's a record)
+    sum.best = R.bestOf(records()[level], sum);
+    progress.records = { ...records(), [level]: { secs: sum.best.secs, popped: sum.best.popped } };
+    saveProgress();
+  }
   scene.picked = null;
   closePop();
   if (sum.raid) {
@@ -710,9 +741,11 @@ function finish(e) {
     status('You did it!', 1800);
     return;
   }
-  $('endTitle').textContent = sum.won && round.level.look === 'river' ? 'River saved!' : sum.won && round.level.look === 'clever' ? 'You outsmarted them!' : sum.won && round.level.look === 'siege' ? 'The fort held!' : sum.held != null ? 'They took ALL the candy!' : sum.won && round.level.finale ? 'Home again!' : sum.won && round.level.rocket ? '3, 2, 1...' : sum.won && round.level.lift ? 'You\'re in space!' : sum.won && round.globe === 'ball' ? 'Moon saved!' : sum.won && round.globe ? 'Donut saved!' : sum.won && round.rings ? 'Rings saved!' : sum.won && round.holes ? 'Swirls saved!' : sum.won && round.craters ? 'One giant leap!' : sum.won && round.level.waltz ? 'What a waltz!' : sum.won && round.gulps ? 'Burp! You did it!' : sum.won ? (sum.stolen ? 'Saved!' : 'Every candy saved!') : 'They got the lot!';
+  $('endTitle').textContent = sum.won && round.level.look === 'river' ? 'River saved!' : sum.won && round.level.look === 'clever' ? 'You outsmarted them!' : sum.won && round.level.look === 'siege' ? 'The fort held!' : sum.best && !sum.best.first && (sum.best.longer || sum.best.more) ? 'NEW RECORD! 🏆' : sum.held != null ? 'They took ALL the candy!' : sum.won && R.isNight(round) && round.level.hold ? 'Good morning!' : sum.won && round.level.hold ? 'You held out!' : sum.won && round.level.finale ? 'Home again!' : sum.won && round.level.rocket ? '3, 2, 1...' : sum.won && round.level.lift ? 'You\'re in space!' : sum.won && round.globe === 'ball' ? 'Moon saved!' : sum.won && round.globe ? 'Donut saved!' : sum.won && round.rings ? 'Rings saved!' : sum.won && round.holes ? 'Swirls saved!' : sum.won && round.craters ? 'One giant leap!' : sum.won && round.level.waltz ? 'What a waltz!' : sum.won && round.gulps ? 'Burp! You did it!' : sum.won ? (sum.stolen ? 'Saved!' : 'Every candy saved!') : 'They got the lot!';
   $('endLine').textContent = sum.won
-    ? sum.held != null ? `Wow! You held out for ${clock(sum.held)} and popped ${sum.popped} ants!${sum.stars < 3 ? ` For 3 stars, hold out for ${clock(sum.par)}.` : ''} But the candy is somewhere deep inside that giant anthill now. Somebody will have to go in and get it back...`
+    ? sum.held != null && round.level.pour ? `You held out for ${clock(sum.held)} and squashed ${sum.popped} ants, of ${sum.met} different kinds! ${sum.best.longer || sum.best.more ? '' : 'So close! '}The record is ${clock(sum.best.secs)} and ${sum.best.popped} ants. Who can beat it?`
+    : round.level.hold ? `${R.isNight(round) ? 'The sun came up' : 'Time\'s up'}, and all the ants went home to bed! You kept ${sum.kept} of ${R.CANDIES} candies and squashed ${sum.popped} ants.`
+    : sum.held != null ? `Wow! You held out for ${clock(sum.held)} and popped ${sum.popped} ants!${sum.stars < 3 ? ` For 3 stars, hold out for ${clock(sum.par)}.` : ''} But the candy is somewhere deep inside that giant anthill now. Somebody will have to go in and get it back...`
     : round.level.finale ? `The world folded flat again, and you're home! You kept ${sum.kept} of ${R.CANDIES} candies, and finished the Underneath!`
     : round.level.rocket ? `You kept ${sum.kept} of ${R.CANDIES} candies! But the rocket had just enough fuel. It took off, and it took your picnic with it!`
     : round.level.lift ? `All 100 levels! You kept ${sum.kept} of ${R.CANDIES} candies, and that pink thing is getting very close...`
@@ -725,7 +758,7 @@ function finish(e) {
   const folds = sum.won && round.level.finale; // (there's something to watch first)
   const flies = sum.won && round.level.rocket;
   endAt = performance.now() + (flies ? 3600 : folds ? FOLD_SECS * 1000 + 1500 : 1800);
-  status(sum.held != null ? 'All the candy is gone! Down, down, down into the anthill...' : flies ? 'You did it! But... is it taking off?' : folds ? 'You did it! And now everything is folding flat...' : sum.won ? 'You did it!' : 'Oh no!', folds ? 4500 : 1800);
+  status(sum.held != null ? (round.level.pour ? 'All the candy is gone! What a horde!' : 'All the candy is gone! Down, down, down into the anthill...') : flies ? 'You did it! But... is it taking off?' : folds ? 'You did it! And now everything is folding flat...' : sum.won ? 'You did it!' : 'Oh no!', folds ? 4500 : 1800);
 }
 
 // ---- Input ---------------------------------------------------------------------------------------------------------

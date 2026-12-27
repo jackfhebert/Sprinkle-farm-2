@@ -6,6 +6,7 @@ import { CANDY, EARTH, SPRINKLES } from '../art/palette.js';
 import { ball, shade, mix, sparkle, hash, shadow } from '../art/kit.js';
 import { looseCandy, ANT_COLOR, anthill, basket, drawFx, drawTower, hpBar, rgba } from './scene.js';
 import { homeFarm, shots, snail, stand, standOf, standingAnt, thing, thingKind } from './under.js';
+import { balloonLift } from './crowd.js';
 import { delta, makeGlobe, widthAt } from './globe.js';
 
 const TAU = Math.PI * 2;
@@ -55,10 +56,10 @@ export function drawRound(ctx, s, W, H, t, pad, scene, recoil, fx, jolt) {
     const f = facing(p.x, p.y, (p.dx * a.dir) / widthAt(s, p.y), p.dy * a.dir);
     let up = 0;
     if (R.ANTS[a.kind].hop) for (const tw of s.towers) up = Math.max(up, 1 - R.gap(s, tw, p) / (S * 0.95));
-    const lift = up > 0 ? Math.sin(Math.min(1, up * 1.4) * Math.PI / 2) * 62 : 0;
+    const lift = R.ANTS[a.kind].balloon ? balloonLift(s, a, t) : up > 0 ? Math.sin(Math.min(1, up * 1.4) * Math.PI / 2) * 62 : 0;
     stick(p.x, p.y, () => {
       if (R.ANTS[a.kind].snail) { snail(ctx, r / 19, f.x < 0 ? -1 : 1, t + a.wob * 3, { hide: a.hide > 0, carry: a.carry, id: a.id }); if (a.hp < a.max) hpBar(ctx, 0, -52, 40, a.hp / a.max); return; }
-      standingAnt(ctx, r, a.kind, t + a.wob * 3, { hx: f.x, hy: f.y, lift, air: 0, carry: a.carry, id: a.id, hit: a.hit > 0, chew: Boolean(a.chew), shield: a.shield, doodling: a.doodling });
+      standingAnt(ctx, r, a.kind, t + a.wob * 3, { hx: f.x, hy: f.y, lift, air: 0, carry: a.carry, id: a.id, hit: a.hit > 0, chew: Boolean(a.chew), shield: a.shield, doodling: a.doodling, balloon: a.balloon, rolled: a.rolled });
       if (a.slow < 1) { ctx.fillStyle = rgba(CANDY.caramel, 0.7); ctx.beginPath(); ctx.ellipse(0, 0, r, r * 0.4, 0, 0, TAU); ctx.fill(); }
       if (a.hp < a.max) hpBar(ctx, 0, -r * 4 - lift - (a.carry ? 12 * r / 11 : 0), Math.max(18, r * 2), a.hp / a.max);
     });

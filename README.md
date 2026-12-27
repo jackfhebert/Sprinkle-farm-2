@@ -297,6 +297,11 @@ Live at **https://jackfhebert.github.io/Sprinkle-farm-2/**, published from
   and a last wave that never stops until all the candy is gone).
   Level 112, Into the Anthill, is a one-off platformer: you're the farmer,
   sneaking past ants as big as you to get all 10 candies back.
+  Levels 113–117 are more hordes. Endless Horde never stops: new kinds of ants
+  keep turning up, and it remembers the record (how long, and how many ants).
+  In Night Horde, Double Trouble (two giant anthills), Moon Horde and Ants
+  Everywhere! (three anthills, four baskets) the last wave has to be held off
+  for two minutes. New ants: balloon, trench-coat, marching band and snowball.
   On the farm, the Sugar Ants disaster asks "Build towers?". Yes sends
   the ants off the farm (dropping the crops they carry) and opens Sugar
   Ants over the farm, which waits, at that farm's level; "Not now" leaves
