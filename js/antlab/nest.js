@@ -12,7 +12,7 @@ export const CANDIES = 10;
 export const STAR_CAUGHT = [2, 6]; // caught at most this often for 3 and 2 stars
 
 const RUN = 5.2, SNEAK = 2.1, CLIMB = 3.8, GRAV = 27, FALL = 15;
-const JUMP = 11.8, BOING = 15.8, BOP = 8.2; // jump; pogo with jump held; pogo without
+const JUMP = 11.8, BOING = 15.8, BOP = 8.2, LATE = 0.15; // jump; pogo with jump held; pogo without
 const HALF = 0.28, TALL = 1.45, LOW = 0.82;
 export const SIGHT = 5.5, SIGHT_LOW = 3;     // how far an ant sees you, and when you're ducking
 export const HOME = 1.1;                     // how far your lantern's glow keeps you safe
@@ -75,7 +75,7 @@ export function newNest(saved = null, which = 0) {
     nagged: { locked: -9, notYet: -9, gate: -9 }, // when it last told you
   };
   const [x, y] = map.lanterns[s.lantern];
-  s.me = { x: x + 0.5, y, vx: 0, vy: 0, dir: 1, ground: true, low: false, rope: false, pogo: false, hid: false, bubble: null, safe: SAFE, gait: 0, cut: false, was: {}, dressed: false, cart: null, off: null, push: 0, hang: null, swim: false, on: null };
+  s.me = { x: x + 0.5, y, vx: 0, vy: 0, dir: 1, ground: true, low: false, rope: false, pogo: false, hid: false, bubble: null, safe: SAFE, gait: 0, cut: false, was: {}, dressed: false, cart: null, off: null, push: 0, hang: null, swim: false, on: null, leap: false, since: 9 };
   return s;
 }
 /** What to remember, so nothing you found is ever lost. */
@@ -168,7 +168,13 @@ export function moveMe(s, keys, h) {
   if (swimming(s, keys, side, fresh, h)) return;
 
   if (keys.down && p.pogo) p.pogo = false; // (down puts it away: time to duck, or climb)
-  else if (fresh.pogo) { p.pogo = !p.pogo; p.low = false; undress(s); s.events.push({ type: 'pogo', on: p.pogo }); }
+  else if (fresh.pogo) { p.pogo = !p.pogo; p.leap = false; p.since = 9; p.low = false; undress(s); s.events.push({ type: 'pogo', on: p.pogo }); }
+  // On the pogo, a tap of jump counts whenever it comes: just after a little
+  // bounce it makes it a big one, and in the air it's saved for the next.
+  p.since += h;
+  if (p.pogo && fresh.up) {
+    if (p.since < LATE && p.vy < 0) { p.vy -= BOING - BOP; p.since = 9; s.events.push({ type: 'boing', big: true }); noise(s, 6.5); } else p.leap = true;
+  }
   // Ducking: slow and quiet, and it fits where ants don't.
   const want = keys.down && p.ground;
   p.low = want || (p.low && !roomFor(s, p.x, p.y, TALL));
@@ -217,9 +223,10 @@ export function moveMe(s, keys, h) {
   if (p.ground && s.map.crumbly) for (const dx of [-HALF, HALF]) if (tileAt(s, p.x + dx, p.y + 0.05) === '%') { const n = at(s.map, Math.floor(p.x + dx), Math.floor(p.y + 0.05)); if (s.crumbs[n] == null) { s.crumbs[n] = CRUMBLE; s.events.push({ type: 'crumbly', x: Math.floor(p.x + dx) + 0.5, y: p.y }); } }
   if (p.ground && !p.dressed && !p.pogo && !p.low && (s.map.pegs ?? []).some(([x, y]) => Math.abs(p.x - x - 0.5) < 0.4 && p.y === y)) { p.dressed = true; s.events.push({ type: 'dressed' }); }
   if (p.ground && p.pogo) {
-    p.vy = keys.up ? -BOING : -BOP; p.ground = false; p.cut = true;
-    s.events.push({ type: 'boing', big: Boolean(keys.up) });
-    noise(s, keys.up ? 6.5 : 4);
+    const big = Boolean(keys.up || p.leap);
+    p.vy = big ? -BOING : -BOP; p.ground = false; p.cut = true; p.leap = false; p.since = big ? 9 : 0;
+    s.events.push({ type: 'boing', big });
+    noise(s, big ? 6.5 : 4);
   } else if (p.ground && fell > 13.5) { s.events.push({ type: 'thump' }); noise(s, 4); }
 }
 

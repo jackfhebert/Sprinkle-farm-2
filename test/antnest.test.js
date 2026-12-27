@@ -81,6 +81,19 @@ test('bop an ant and it goes dizzy, but not a guard with a helmet', () => {
   }
 });
 
+test('on the pogo, a quick tap of jump always gives a big bounce, whenever it comes', () => {
+  // Tap for a moment, at every point of a little bounce (they take about half a second).
+  for (let wait = 0; wait < 0.7; wait += 0.05) {
+    const s = N.newNest(null); s.ants = []; put(s, 33, 12, { pogo: true });
+    go(s, {}, 0.05 + wait);
+    let top = 99; const low = () => { top = Math.min(top, s.me.y); return false; };
+    go(s, { up: 1 }, 0.05, low); go(s, {}, 1.3, low);
+    assert.ok(12 - top > 3 && 12 - top < 5, `tapped after ${wait.toFixed(2)}: ${12 - top}`);
+    top = 99; go(s, {}, 0.8); go(s, {}, 1, low);
+    assert.ok(12 - top < 2, 'and then back to little ones');
+  }
+});
+
 test('sleepers: tiptoe past, walk into them and they wake; the pogo wakes them too', () => {
   const near = () => { const s = N.newNest(); s.ants = [s.ants[1]]; put(s, 21, 8); return s; };
   let s = near();
