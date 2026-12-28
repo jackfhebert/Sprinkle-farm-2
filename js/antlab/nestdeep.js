@@ -4,6 +4,7 @@
 import * as N from './nest.js';
 import * as V from './nestsea.js';
 import * as Y from './nesttoy.js';
+import * as Z from './nestfizz.js';
 import { ANT_COLOR } from './scene.js';
 import { standingAnt } from './under.js';
 import { bubble, hexGlyph } from './nestsky.js';
@@ -92,7 +93,8 @@ export function baby(ctx, x, y, t, dir = 1, moving = false) {
 export function movers(ctx, s, t) {
   (s.map.movers ?? []).forEach((m, i) => {
     const q = N.moverAt(s, i), x = q.x * T, y = q.y * T, w = m.wide * T;
-    if (s.map.toy) Y.mover(ctx, s, m, x, y, w, t, i);
+    if (m.rise) Z.mover(ctx, m, x, y, w, s.clock, t);
+    else if (s.map.toy) Y.mover(ctx, s, m, x, y, w, t, i);
     else if (m.look === 'balloon') {
       const c = COLORS[(i * 3 + 1) % 8];
       line(ctx, [[x, y + 84], [x + Math.sin(t * 2) * 4, y + 118]], CANDY.cream, 2); ctx.save(); ctx.translate(x + Math.sin(t * 2) * 5, y + 158); standingAnt(ctx, 11, 'worker', t * 0.4, { hx: 0.5, hy: 0 }); ctx.restore();
@@ -148,7 +150,7 @@ export function gummed(ctx, left, t) {
 
 export function syrup(ctx, s, t) {
   const m = s.map.syrup; if (!m) return;
-  const y = N.tide(s) * T, bath = m.bath, c = m.milk ? '#ffffff' : m.sea ? CANDY.blueberry : bath ? CANDY.sky : m.fizzy ? CANDY.bubblegum : CANDY.toffee;
+  const y = N.tide(s) * T, bath = m.bath, c = m.milk ? '#ffffff' : m.deep ? mix(CANDY.mint, CANDY.sky, 0.5) : m.sea ? CANDY.blueberry : bath ? CANDY.sky : m.fizzy ? CANDY.bubblegum : CANDY.toffee;
   for (const [rx, ry, w, h] of m.pools) {
     const top = Math.max(ry * T, y), bottom = (ry + h) * T; if (top >= bottom) continue;
     const g = ctx.createLinearGradient(0, top, 0, bottom); g.addColorStop(0, rgba(c, 0.5)); g.addColorStop(1, rgba(shade(c, 0.45), 0.68)); ctx.fillStyle = g;

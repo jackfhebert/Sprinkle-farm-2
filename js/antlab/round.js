@@ -88,6 +88,8 @@ import { ARC1 } from './arc1.js';
 import { ARC2 } from './arc2.js';
 import { ARC3 } from './arc3.js';
 import { ARC4 } from './arc4.js';
+import { ARC5 } from './arc5.js';
+import { DROP_HELPERS, aimAt, arrive, dropBuild, dropHit, dropSpot, dropTime, flow as stream, letOut, mopUp, newKit, newStream, openDrop, waiting } from './bazaar.js';
 import { TOY_HELPERS, autoPin, clearShot, fresh, gust, halts, newGame, noise, openBox, roomy, tidyUp, toyHit, toyKinds, toyPace, toyRoute, toyTime, windUp, TINY_REACH } from './toys.js';
 import { FLOATS, RAFT, RAFTS, SEA_HELPERS, atBarge, boarded, bob, calm, footed, idle, isFlat, newTide, raftPoint, sandbag, seaAt, seaKinds, seaTime, setSail, soak, spared, startle, sunk, swim, waits, wetFeet, BAG_SLOW } from './tide.js';
 import { allHome, critterAt, emptyPockets, flop, hustle, HELPERS, nightFall, nightTime, sewSpot, spots as seesIt, stillOut, stopped, stunk, tug, unplug } from './night.js';
@@ -180,6 +182,31 @@ export const ANTS = Object.freeze({
   owl: { name: 'Fog-Owl Lookout', hp: 24, speed: 64, sugar: 5, carry: 1, r: 14, wings: true, crew: true },
   crow: { name: 'Snitch Crow', hp: 11, speed: 74, sugar: 4, carry: 1, r: 12, wings: true, crew: true },
   bat: { name: 'Fog-Bat', hp: 6, speed: 88, sugar: 2, carry: 1, r: 10, wings: true, crew: true },
+  // The Sugar-Microbe Bazaar (arc5.js, bazaar.js). calm: a friend, so don't pop it. bulk 2: chubby.
+  // hue: its colour (magnets pull it). pair: two colours stuck together.
+  dot: { name: 'Tiny Dot', hp: 8, speed: 78, sugar: 1, carry: 1, r: 8, drop: true, calm: true, bulk: 1 },
+  bub: { name: 'Big Bubble', hp: 12, speed: 62, sugar: 1, carry: 1, r: 16, drop: true, calm: true, bulk: 2 },
+  bear: { name: 'Water Bear', hp: 20, speed: 44, sugar: 8, carry: 1, r: 16, drop: true, calm: true, bulk: 2 },
+  parcel: { name: 'Parcel', hp: 10, speed: 80, sugar: 1, carry: 1, r: 12, drop: true, calm: true, bulk: 1 },
+  gemr: { name: 'Ruby Crystal', hp: 10, speed: 72, sugar: 1, carry: 1, r: 12, drop: true, calm: true, bulk: 1, hue: 'r' },
+  gemb: { name: 'Blue Crystal', hp: 10, speed: 72, sugar: 1, carry: 1, r: 12, drop: true, calm: true, bulk: 1, hue: 'b' },
+  gemg: { name: 'Mint Crystal', hp: 10, speed: 72, sugar: 1, carry: 1, r: 12, drop: true, calm: true, bulk: 1, hue: 'g' },
+  gemy: { name: 'Lemon Crystal', hp: 10, speed: 72, sugar: 1, carry: 1, r: 12, drop: true, calm: true, bulk: 1, hue: 'y' },
+  pearlp: { name: 'Pink Pearl', hp: 10, speed: 58, sugar: 1, carry: 1, r: 11, drop: true, calm: true, bulk: 1, hue: 'p' },
+  pearlw: { name: 'White Pearl', hp: 10, speed: 58, sugar: 1, carry: 1, r: 11, drop: true, calm: true, bulk: 1, hue: 'w' },
+  macrorb: { name: 'Ruby-Blue Jelly', hp: 20, speed: 40, sugar: 1, carry: 1, r: 20, drop: true, calm: true, bulk: 2, pair: 'rb' },
+  macrory: { name: 'Ruby-Lemon Jelly', hp: 20, speed: 40, sugar: 1, carry: 1, r: 20, drop: true, calm: true, bulk: 2, pair: 'ry' },
+  macroyb: { name: 'Lemon-Blue Jelly', hp: 20, speed: 40, sugar: 1, carry: 1, r: 20, drop: true, calm: true, bulk: 2, pair: 'yb' },
+  halfr: { name: 'Ruby Drop', hp: 8, speed: 62, sugar: 1, carry: 1, r: 11, drop: true, calm: true, bulk: 1, hue: 'r' },
+  halfb: { name: 'Blue Drop', hp: 8, speed: 62, sugar: 1, carry: 1, r: 11, drop: true, calm: true, bulk: 1, hue: 'b' },
+  halfy: { name: 'Lemon Drop', hp: 8, speed: 62, sugar: 1, carry: 1, r: 11, drop: true, calm: true, bulk: 1, hue: 'y' },
+  tourant: { name: 'Tourist Ant', hp: 8, speed: 66, sugar: 1, carry: 1, r: 12, drop: true, calm: true, bulk: 1, tourist: true },
+  tourbee: { name: 'Tourist Bee', hp: 8, speed: 70, sugar: 1, carry: 1, r: 12, drop: true, calm: true, bulk: 1, tourist: true },
+  bag: { name: 'Suitcase', hp: 14, speed: 54, sugar: 1, carry: 1, r: 14, drop: true, calm: true, bulk: 2 },
+  clump: { name: 'Bubble Clump', hp: 20, speed: 46, sugar: 5, carry: 1, r: 16, drop: true, bulk: 2 },
+  mite: { name: 'Static Mite', hp: 12, speed: 84, sugar: 3, carry: 1, r: 9, drop: true, bulk: 1 },
+  spore: { name: 'Foam Spore', hp: 8, speed: 52, sugar: 1, carry: 1, r: 12, drop: true, calm: true, bulk: 1 },
+  hiccup: { name: 'Hiccup Bubble', hp: 80, speed: 30, sugar: 20, carry: 2, r: 28, drop: true, bulk: 2, boss: true },
   // The Toybox Coup (arc4.js, toys.js): everything with a key in its back.
   mouse: { name: 'Clockwork Mouse', hp: 10, speed: 92, sugar: 3, carry: 1, r: 12, toy: true },
   mechanic: { name: 'Mechanic Mouse', hp: 14, speed: 104, sugar: 6, carry: 1, r: 12, toy: true },
@@ -242,6 +269,13 @@ export const TOWERS = Object.freeze({
   scarecrow: { name: 'Scarecrow', say: 'Boo! Sends them back the way they came', cost: 12, range: 92, every: 3, dmg: 1.5, catch: 4 },
   firefly: { name: 'Firefly Jar', say: 'Fireflies chase them, even in the fog', cost: 15, range: 150, dmg: 3, uses: 3 },
   thread: { name: 'Thread Spool', say: 'Ties them together. Bonk one, bonk them all!', cost: 12, range: 112, every: 3.2, dmg: 1, catch: 4 },
+  // The Sugar-Microbe Bazaar (bazaar.js): these ones sort. They don't pop anybody.
+  sieve: { name: 'Sieve Gate', say: 'Goes on a fork. Tiny ones one way, BIG ones the other', cost: 6, range: 34 },
+  magpost: { name: 'Magnet Post', say: 'Pulls its colour down the nearest way. Tap for a new colour', cost: 8, range: 88 },
+  prism: { name: 'Prism Splitter', say: 'Splits a two-colour jelly into two drops', cost: 12, range: 88, every: 3.2 },
+  amoeba: { name: 'Bouncy Amoeba', say: 'Goes on the path. BOING, three tiles further!', cost: 7, range: 34, every: 0.7 },
+  sponge: { name: 'Squeaky Sponge', say: 'Soaks up foam, soft and safe', cost: 10, range: 100, every: 1.3, dmg: 5 },
+  blower: { name: 'Tissue Blower', say: 'Soothes a tickly nose, or puffs clumps back', cost: 12, range: 120, every: 2.6, dmg: 4, push: 60 },
   // The Toybox Coup (toys.js).
   progbot: { name: 'Program-Bot', say: 'Pick its three picture cards! It loops them', cost: 14, range: 130, every: 0.75, dmg: 9 },
   rubber: { name: 'Rubber Band', say: 'Two pins! The wider, the bigger the TWANG', cost: 12, range: 300, every: 2.4, dmg: 7 },
@@ -2072,6 +2106,7 @@ export const LEVELS = Object.freeze([
   ...ARC2,
   ...ARC3,
   ...ARC4,
+  ...ARC5,
 ]);
 
 /**
@@ -2081,7 +2116,7 @@ export const LEVELS = Object.freeze([
  * levelOf turns one into the other (-1: it's a sneaking level, and nestOf says
  * which map).
  */
-export const NESTS = [111, 117, 118, 119, 120, 121, 133, 134, 135, 136, 148, 149, 150, 151, 163, 164, 165, 166, 167, 179, 180, 181, 182]; // (133 on: The Wax Tax's. 148 on: The Midnight Tailors'. 163 on: The Saltwater Postal Service's. 179 on: The Toybox Coup's)
+export const NESTS = [111, 117, 118, 119, 120, 121, 133, 134, 135, 136, 148, 149, 150, 151, 163, 164, 165, 166, 167, 179, 180, 181, 182, 194, 195, 196]; // (133 on: The Wax Tax's. 148 on: The Midnight Tailors'. 163 on: The Saltwater Postal Service's. 179 on: The Toybox Coup's. 194 on: The Sugar-Microbe Bazaar's)
 export const NEST_AT = NESTS[0];
 export const PAGES = LEVELS.length + NESTS.length;
 export const nestOf = (page) => NESTS.indexOf(page);
@@ -2189,6 +2224,7 @@ export function newRound(levelIndex = 0, opts = {}) {
   const rand = rng(seeded ? opts.seed : 1 + levelIndex);
   let flipX = opts.flipX ?? (seeded && rand() < 0.5);
   let flipY = opts.flipY ?? (seeded && rand() < 0.5);
+  if (base.up) { if (tall) flipX = true; else flipY = false; } // (up has to be up: the dragon's breath)
   if (base.layers && !tall) flipY = false; // (the cake's wide ledges stay at the back, where you can see them)
   if (base.mound && tall) flipX = false; // (the giant anthill goes at the far end)
   if (base.globe) flipX = flipY = false; // (you can turn it yourself)
@@ -2307,6 +2343,7 @@ export function newRound(levelIndex = 0, opts = {}) {
   s.mound = s.mounds[0] ?? null;
   if (base.sea) setSail(s, turned);
   if (base.toy) { openBox(s, turned); s.spare = (q, kind, route, d) => q.ants.push(newAnt(q, kind, route, d)); }
+  if (base.drop) { openDrop(s, turned); s.spare = (q, kind, route, d) => q.ants.push(newAnt(q, kind, route, d)); if (base.points) for (const f of s.forks) s.towers.push({ id: nextId++, kind: 'sieve', c: f.c, r: f.r, x: f.x, y: f.y, level: 1, spent: 0, cool: 0, aim: 0, points: true, flip: false }); }
   if (base.river) riverRun(s, turned);
   if (base.wits) { s.heat = null; s.heatNext = null; s.bumps = new Float32Array(cols * rows); }
   if (base.open) openUp(s, true);
@@ -3145,7 +3182,7 @@ export function pointAt(s, d, route = 0) {
   const k = seg[i] === seg[i - 1] ? 0 : (d - seg[i - 1]) / (seg[i] - seg[i - 1]);
   return { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k, dx: Math.sign(b.x - a.x), dy: Math.sign(b.y - a.y) };
 }
-export const antAt = (s, a) => (a.trip ? tripAt(a) : roams(s, a) ? { x: a.x, y: a.y, dx: (a.hx ?? 0) * a.dir, dy: (a.hy ?? 0) * a.dir } : ANTS[a.kind]?.sea || ANTS[a.kind]?.toy ? seaAt(s, a) : ANTS[a.kind]?.wings ? beeAt(s, a) : ANTS[a.kind]?.crew ? critterAt(s, a) : pointAt(s, a.d, a.route ?? 0));
+export const antAt = (s, a) => (a.trip ? tripAt(a) : roams(s, a) ? { x: a.x, y: a.y, dx: (a.hx ?? 0) * a.dir, dy: (a.hy ?? 0) * a.dir } : ANTS[a.kind]?.sea || ANTS[a.kind]?.toy || ANTS[a.kind]?.drop ? seaAt(s, a) : ANTS[a.kind]?.wings ? beeAt(s, a) : ANTS[a.kind]?.crew ? critterAt(s, a) : pointAt(s, a.d, a.route ?? 0));
 /** Where the King Ant is on his coffee trip (k: 0 on the path, 1 at the coffee). */
 function tripAt(a) {
   const { from, to, k, phase } = a.trip;
@@ -3399,7 +3436,7 @@ export function canBuildHere(s, c, r, kind) {
   if (c >= RIDE) return Boolean(s.ride) && c < RIDE + 2 && r === 0 && !towerOn(s, c, r) && kind !== 'wafer';
   if (c < 0 || r < 0 || c >= s.cols || r >= s.rows) return false;
   if (s.land && !footed(s, c, r, kind)) return false;
-  if (s.shut && !roomy(s, c, r)) return false;
+  if (s.level.drop) { const q = dropSpot(s, c, r, kind); if (q != null) return q; } else if (s.shut && !roomy(s, c, r)) return false;
   if (s.floatKeys && !s.floatKeys.has(`${c},${r}`)) return false;
   if (s.laneKeys?.has(`${c},${r}`) || s.stairs?.has(`${c},${r}`)) return false;
   if (kind === 'jawbreaker') return onPathSpot(s, c, r) && !s.level.noBuild && !towerOn(s, c, r);
@@ -3433,6 +3470,7 @@ export function build(s, kind, c, r) {
   if (c >= RAFT) Object.assign(t, raftPoint(s, c - RAFT)); else if (c >= RIDE) Object.assign(t, ridePoint(s, c - RIDE));
   if (s.rings) Object.assign(t, seat(s, r, c));
   if (s.level.toy) fresh(t);
+  if (s.level.drop) newKit(s, t);
   s.towers.push(t);
   if (s.open) flow(s);
   s.stats.built += 1;
@@ -3495,6 +3533,7 @@ export function sendWave(s) {
   nightFall(s);
   newTide(s);
   newGame(s, s.pickRoute);
+  if (s.level.drop) newStream(s);
   if (isEndless(s)) { s.endT = 0; s.pack = 0; s.met = new Set(); }
   if (s.open) freshTools(s);
   s.events.push({ type: 'wave', wave: s.wave, of: s.waves, ants: s.queue.length, horde: isHorde(s) });
@@ -3575,6 +3614,7 @@ function tick(s, h) {
   nightTime(s, h);
   seaTime(s, h);
   toyTime(s, h);
+  if (s.level.drop) { dropTime(s, h); if (s.stolen >= CANDIES) { end(s, 'lost', 'stolen'); return; } }
   couriers(s, h);
   decoys(s, h);
   royalty(s, h);
@@ -3597,6 +3637,7 @@ function tick(s, h) {
     s.dust = []; s.decoys = []; s.fee = 0;
     calm(s);
     tidyUp(s);
+    if (s.level.drop) mopUp(s);
     if (s.mail) s.mail.out = [];
     if (s.wave >= s.waves) {
       end(s, 'won', 'done');
@@ -3704,6 +3745,7 @@ function moveAnts(s, h) {
     pace *= a.lull ?? 1;
     if (s.level.sea) { if (waits(s, a)) continue; pace *= swim(a); }
     if (s.level.toy) { if (halts(s, a)) continue; pace *= toyPace(s, a); }
+    if (s.level.drop) { if (waiting(s, a, h)) continue; pace *= stream(s, a); }
     if (ANTS[a.kind].crew) pace *= hustle(s, a);
     if (a.tow && alone(s, a)) pace *= WOBBLE;
     if (floating(s)) pace *= FLOAT_SPEED;
@@ -3722,6 +3764,7 @@ function moveAnts(s, h) {
     if (s.grow && roams(s, a)) { const z = sizeAt(s, ...cellOf(s, a)); if (z && z !== (a.size ?? 0) && !towerOn(s, ...cellOf(s, a))) resize(s, a, z); }
     if (ANTS[a.kind].rams && s.open) smash(s, a);
     if (!there) continue;
+    if (s.level.drop) { arrive(s, a); if (s.stolen >= CANDIES) { end(s, 'lost', 'stolen'); return; } continue; }
     if (a.kind === 'moth' && a.dir > 0) { lateFee(s, a); continue; }
     if (a.kind === 'crow' && s.level.cord && a.dir > 0) { unplug(s, a); continue; }
     if (s.level.escort && a.dir > 0) { a.dir = -1; continue; } // (the barn door's shut)
@@ -3853,6 +3896,7 @@ function inRange(s, t, range, deep = false) {
     if (s.level.moon && !seesIt(s, t, a)) return false;
     if (s.level.sea && spared(a)) return false;
     if (a.kind === 'tinbee' && !clearShot(s, t, a)) return false;
+    if (s.level.drop && !aimAt(s, t, a)) return false;
     const p = antAt(s, a);
     // (sneaky ants: only up close, unless a lantern lights them up; a tower
     // always spots one right beside it)
@@ -3885,7 +3929,7 @@ function jawbreak(s, t) {
 function fireTower(s, t, h) {
   if (t.kind === 'jawbreaker') return jawbreak(s, t);
   if (t.kind === 'lamp') return shine(s, t, h);
-  if (t.kind === 'guard' || t.kind === 'boombox' || HELPERS.has(t.kind) || SEA_HELPERS.has(t.kind) || TOY_HELPERS.has(t.kind)) return; // (its knights do the work: truce.js)
+  if (t.kind === 'guard' || t.kind === 'boombox' || HELPERS.has(t.kind) || SEA_HELPERS.has(t.kind) || TOY_HELPERS.has(t.kind) || DROP_HELPERS.has(t.kind)) return; // (its knights do the work: truce.js)
   if (!TOWERS[t.kind].every) return; // caramel, lanterns and honey just sit there
   if (t.dazed) { t.dazed = Math.max(0, t.dazed - h); return; } // (seeing stars)
   if (s.level.moon && stunk(s, t)) return; // (pee-yew!)
@@ -3991,6 +4035,7 @@ function hurt(s, a, dmg, how) {
   if (!s.ants.includes(a) || dmg <= 0 || a.friend || a.cold) return;
   if (ANTS[a.kind].sea) { if (how === 'fizz') startle(s, a); dmg = soak(a, dmg, how); }
   if (ANTS[a.kind].toy) { dmg = toyHit(s, a, dmg, how); if (!dmg) return; }
+  if (ANTS[a.kind].drop) { dmg = dropHit(s, a, dmg, how); if (!dmg) return; }
   if (a.wax > 0) { a.hit = 0.15; chip(s, a, dmg * (how === 'fizz' ? WAX_FIZZ : WAX_SOFT)); return; }
   if (a.shield > 0) {
     // A leaf ant's leaf takes the hit (and gets smaller).
@@ -4037,6 +4082,7 @@ function hurt(s, a, dmg, how) {
   emptyPockets(s, a);
   s.stats.popped += 1;
   s.events.push({ type: 'pop', kind: a.kind, x: p.x, y: p.y, sugar });
+  if (a.inside) letOut(s, a);
   if (a.tow && handOver(s, a)) return;
   if (a.carry && !s.level.fall) {
     // It drops the candy, and the next ant along can pick it up.
@@ -4166,6 +4212,7 @@ function chooseRoute(s) {
   const ground = s.path.routes.map((rt, i) => (rt.air ? -1 : i)).filter((i) => i >= 0);
   const n = ground.length;
   s.walked++;
+  if (s.level.drop) return 0;
   if (s.level.toy) { const r = toyRoute(s, () => ground[Math.floor(s.pickRoute() * n)]); if (r != null) return r; }
   const turn = ground[Math.floor(s.pickRoute() * n)];
   if (!clever(s) || n < 2) return turn;
@@ -4345,6 +4392,7 @@ export function bestSpots(s, range = 100) {
  * lowest ones while there's sugar to spare. (A fair, not clever, player.)
  */
 export function autoBuild(s) {
+  if (s.level.drop) return dropBuild(s, build, upgrade);
   // (it knows lollipops melt, and it likes a ride)
   const kinds = towerKinds(s).filter((k) => !(s.level.melt && k === 'lollipop'));
   if (s.ride) for (const i of [0, 1]) build(s, i ? 'fizzer' : 'lollipop', RIDE + i, 0);

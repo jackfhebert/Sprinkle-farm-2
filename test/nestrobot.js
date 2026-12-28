@@ -13,6 +13,7 @@ const BINS = 6;
 function moment(s, p) {
   for (const m of (s.map.movers ?? [])) {
     if (m.swing) { const [x, y, long, far] = m.swing, w = Math.sin(far) * long; if (Math.abs(p.x - x) < w + 3 && p.y > y + long * Math.cos(far) - 5 && p.y < y + long + 3) return { period: m.period, bin: Math.floor(s.clock % m.period / m.period * 12) }; }
+    if (m.rise && Math.abs(p.x - m.rise[0]) < 5 && p.y < m.rise[1] + 2 && p.y > m.rise[2] - 4) return { period: m.period, bin: Math.floor(s.clock % m.period / m.period * 12) };
     if (m.chime != null && Math.abs(p.x - m.from[0]) < 4.5 && Math.abs(p.y - m.from[1]) < 5.5) return { period: 8, bin: Math.floor(s.clock % 8) };
   }
   const { movers = [], jellies = [], vents = [], syrup } = s.map;
@@ -37,7 +38,7 @@ export function explore(from, open, { which = 0, carts: rolling = true, levers =
   const half = (n) => Math.round(n * 2);
   const key = (p, carts) => {
     const c = p.cart != null ? carts[p.cart] : null;
-    const flags = (p.ground ? 1 : 0) + (p.low ? 2 : 0) + (p.rope ? 4 : 0) + (p.pogo ? 8 : 0) + (p.was.up && (p.ground || p.cart != null) ? 16 : 0) + (p.was.down && s.map.tubes ? 512 : 0) + (p.dressed ? 32 : 0) + (p.tickle ? 1024 * Math.ceil(p.tickle * 3) : 0) + (p.push > 0 ? 64 : 0) + (p.push < 0 ? 128 : 0) + (p.swim ? 256 : 0);
+    const flags = (p.ground ? 1 : 0) + (p.low ? 2 : 0) + (p.rope ? 4 : 0) + (p.pogo ? 8 : 0) + (p.was.up && (p.ground || p.cart != null) ? 16 : 0) + (p.was.down && s.map.tubes ? 512 : 0) + (p.dressed ? 32 : 0) + (p.tickle ? 1024 * Math.ceil(p.tickle * 3) : 0) + (p.push > 0 ? 64 : 0) + (p.push < 0 ? 128 : 0) + (p.swim ? 256 : 0) + (p.size ? 1e5 * (p.size + 2) : 0) + (p.cling ? 1e6 * (p.cling + 2) : 0) + (p.hoop != null ? 1e7 * (p.hoop + 1) : 0);
     if (p.tube) return `t${p.tube.i},${p.tube.dir},${Math.round(p.tube.d)}`;
     if (p.lift) return `e${p.lift.i},${p.lift.to},${Math.round(p.lift.y)}`;
     if (p.slide) return `l${p.slide.i},${Math.round(p.slide.d * 2)},${p.was.up ? 1 : 0}`;
@@ -71,7 +72,7 @@ export function explore(from, open, { which = 0, carts: rolling = true, levers =
       s.me = { ...q[i].me }; s.carts = copy(q[i].carts); s.clock = q[i].clock; s.crumbs = {}; // (a crumbly biscuit always lasts long enough to jump off)
       if (s.me.cart != null) for (const l of s.map.levers ?? []) if (s.map.tracks[s.me.cart].lever === l.kind) s.levers[l.kind] = s.carts[s.me.cart].way;
       for (let k = 0; k < 9 && !s.me.bubble; k++) { s.clock += H; if (s.me.cart != null || s.me.push) N.moveCarts(s, H); if (!s.me.bubble) N.moveMe(s, keys, H); }
-      for (const e of s.events) if (e.type === 'caught') bumps.add(e.by); else if (e.type === 'made' && e.how === 'card') flips.add(e.kind);
+      for (const e of s.events) if (e.type === 'caught') bumps.add(e.by); else if (e.type === 'made' && (e.how === 'card' || e.how === 'plate')) flips.add(e.kind);
       s.made = { ...made }; s.balls = [...balls];
       // Standing (or floating) about by something that moves: wait and see.
       const now = keys === MOVES[0] && (s.me.ground || s.me.swim) && moment(s, s.me);

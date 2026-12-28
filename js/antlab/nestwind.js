@@ -27,19 +27,20 @@ const WOUND = 5.6, RUNS = 8.4; // a toy goes for this long, out of this long
 export function overlay(map) {
   if (!map.spans) return null;
   const over = new Map(), put = (c, r, kind, as) => over.set(r * map.cols + c, { kind, as });
-  for (const { kind, shelf, rope } of map.spans) {
+  for (const { kind, shelf, rope, block } of map.spans) {
+    if (block) for (let i = 0; i < block[2] * block[3]; i++) put(block[0] + i % block[2], block[1] + Math.floor(i / block[2]), kind, '.');
     if (shelf) for (let i = 0; i < shelf[2]; i++) put(shelf[0] + i, shelf[1], kind, '=');
     if (rope) for (let r = rope[1]; r < rope[2]; r++) put(rope[0], r, kind, r === rope[1] ? 'T' : '|');
   }
   return over;
 }
 /** Everything there is to make in a map. */
-export const makings = (map) => [...(map.cranks ?? []), ...(map.balls ?? []), ...(map.cards ?? [])];
+export const makings = (map) => [...(map.cranks ?? []), ...(map.balls ?? []), ...(map.cards ?? []), ...(map.plates ?? [])];
 export function make(s, kind) {
   if (s.made[kind]) return;
   s.made[kind] = true; s.madeAt[kind] = s.t; s.lost = 0;
   const q = makings(s.map).find((o) => o.kind === kind);
-  s.events.push({ type: 'made', kind, how: q.to != null ? 'yarn' : q.w ? 'card' : 'crank', x: q.to ?? q.x, y: q.y });
+  s.events.push({ type: 'made', kind, how: q.to != null ? 'yarn' : s.map.plates ? 'plate' : q.w ? 'card' : 'crank', x: q.to ?? q.x, y: q.y });
 }
 
 // ---- Things that move ---------------------------------------------------------------------------------

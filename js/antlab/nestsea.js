@@ -4,6 +4,7 @@
 import * as N from './nest.js';
 import * as W from './nestwet.js';
 import * as Y from './nesttoy.js';
+import * as Z from './nestfizz.js';
 import { swimmerBody } from './tideart.js';
 import { CANDY, CHARACTER, EARTH, SPRINKLES } from '../art/palette.js';
 import { SEA } from '../art/sea.js';
@@ -103,6 +104,7 @@ export function ladder(ctx, x, top, bottom, t) {
 export function rolling(ctx, s, t, sees) {
   for (const b of W.rollers(s)) {
     if (!sees(b.x, b.y)) continue;
+    if (b.kind === 'foam') { Z.foam(ctx, b, t); continue; }
     if (b.kind === 'wool') { Y.rollingWool(ctx, b); continue; }
     const x = b.x * T, y = b.y * T - 22;
     if (b.kind === 'mail') { // junk mail, going round and round

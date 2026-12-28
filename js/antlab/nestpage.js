@@ -4,11 +4,12 @@ import * as N from './nest.js';
 import { HIDE as NIGHT_HIDE } from './nestnight.js';
 import { HIDE as WET_HIDE } from './nestsea.js';
 import { HIDE as TOY_HIDE } from './nesttoy.js';
+import { HIDE as DROP_HIDE } from './nestfizz.js';
 import { createNestScene } from './nestscene.js';
 import { WALLS } from './nestart.js';
 import * as M from './nestmap.js';
 
-const HIDE = { ...NIGHT_HIDE, ...WET_HIDE, ...TOY_HIDE };
+const HIDE = { ...NIGHT_HIDE, ...WET_HIDE, ...TOY_HIDE, ...DROP_HIDE };
 const KEYS = {
   ArrowLeft: 'left', a: 'left', A: 'left', ArrowRight: 'right', d: 'right', D: 'right',
   ArrowUp: 'up', w: 'up', W: 'up', ' ': 'up', z: 'up', Z: 'up',
@@ -20,7 +21,7 @@ export const SOUND = {
   dressed: 'giggle', undressed: 'rip', antsOnly: 'rustle', hello: 'yip', hmm: 'tick', aboard: 'plow', roll: 'cannon', arrive: 'ready', lever: 'unlock', smash: 'boom',
   grab: 'step', plop: 'splash', splash: 'splash', bounce: 'whistle', crumbly: 'tick', crumble: 'crunch', monster: 'ufo', forgot: 'giggle', gum: 'pew', gummed: 'pop', splat: 'pop', noGum: 'rustle', blaster: 'unlock', secret: 'fanfare', baby: 'giggle', piece: 'unlock',
   tube: 'cannon', tubeOut: 'pop', slide: 'splash', whee: 'whistle', tumble: 'crunch', hopOn: 'pop', achoo: 'ufo', pearl: 'cannon', pearlIn: 'fanfare', music: 'giggle', clerk: 'harvest',
-  made: 'fanfare', noKey: 'rustle', liftGo: 'whistle', liftIn: 'ready', chime: 'crystal', soft: 'step',
+  made: 'fanfare', noKey: 'rustle', liftGo: 'whistle', liftIn: 'ready', chime: 'crystal', soft: 'step', size: 'giggle', cling: 'step', sling: 'cannon', hoop: 'whistle', popped: 'pop',
   spotted: 'yip', lost: 'rustle', bonk: 'pop', clonk: 'crystal', woke: 'yip', hide: 'rustle', caught: 'splash', queen: 'yip', queenLooks: 'whistle', out: 'splash', win: 'fanfare', notYet: 'rustle',
 };
 
@@ -197,8 +198,35 @@ Object.assign(TIPS, {
     if (p.y === 26) once('top', 'That\'s the shrink-ray! The red plug\'s right at the top', 4500);
   },
 });
+Object.assign(TIPS, {
+  globs(p, once, say, s) {
+    if (p.y === 29 && p.x > 7 && p.x < 16) once('up', say('The pink walls up there are STICKY. Jump at one and hold on', 'The pink walls up there are STICKY. Jump at one and hold on'), 4500);
+    if (p.cling) once('cling', say('You\'re stuck on! Tap the pink button, and TWANG, off you go to the other side', 'You\'re stuck on! Press Space, and TWANG, off you go to the other side'), 5500);
+    if (p.x > 17 && p.x < 24 && p.y > 24) once('glob', say('Blood-orange globules! Hold the pink button for a BIG bounce', 'Blood-orange globules! Hold Space for a BIG bounce'), 4500);
+    if (p.swim) once('deep', 'Splosh! It\'s warm. The big bubbles are a moving staircase, so hop on one', 4500);
+    if (p.on != null) once('bubble', 'Going up! It pops at the top, so jump off in time', 4000);
+    if (N.roomAt(s, p.x, p.y)?.[4] === 'The Bubble Loft') once('bears', say('Water Bears like their naps. Tiptoe: hold the down button', 'Water Bears like their naps. Tiptoe: hold ↓'), 4500);
+  },
+  lattice(p, once, say, s) {
+    if (p.x > 15 && p.x < 19 && p.y === 40 && !p.size) once('bars', 'Crystal bars! You\'d fit through if you were tiny. Touch the blue dewdrop', 5000);
+    if (p.size < 0) once('tiny', 'You\'re TINY! Squeeze through the bars. A lantern puts you right again', 5000);
+    if (p.size > 0) once('heavy', 'You\'re puffed up, and HEAVY! Stand on the big button', 5000);
+    if (p.x > 27 && p.x < 34 && p.y === 40 && !s.made.ruby && !p.size) once('plate', 'A big button! It won\'t budge. You need to be heavier: find a pink dewdrop', 5000);
+    if (p.x > 48 && p.y > 34 && p.x < 60) once('mumbles', 'Is that MUMBLES? In a fishbowl? In GLASSES?', 4500);
+    if (p.cling) once('cling', say('Sticky! Tap the pink button to TWANG across to the other side', 'Sticky! Press Space to TWANG across to the other side'), 4500);
+  },
+  spout(p, once, say, s) {
+    if (p.x > 6 && p.x < 14 && p.y === 90) once('ring', 'Jump into a fizz ring, and it shoots you the way the arrows point!', 5000);
+    if (p.hoop != null) once('whee', 'WHEEE! Steer while you\'re flying', 2600);
+    if (p.y === 67) once('geyser', 'The baby dragon\'s hiccups! Stand on a geyser and wait for the next one', 5000);
+    if (p.x > 15 && p.x < 21 && p.y < 54 && p.y > 40) once('cling', say('Sticky pink posts! Jump at one, then TWANG to the other', 'Sticky pink posts! Jump at one, then TWANG to the other'), 5000);
+    if (p.y === 22) once('nearly', 'Nearly at the top! It\'s giggling so much the whole pot\'s shaking', 4000);
+    if (N.ready(s)) once('pour', 'That\'s everything! Into the green fizz at the top, and hold on to your hat', 4500);
+  },
+});
 /** What happens when you make something. */
 const MADE = {
+  ruby: 'CLUNK! The red crystals melted away!', mint: 'CLUNK! The green crystals melted away!', gold: 'CLUNK! The gold crystals melted away!',
   attic: 'Crank, crank, crank... a ladder to the roof!', red: 'Down it rolls... and it\'s a red bridge! 🧶', blue: 'Plop! A blue bridge! 🧶', green: 'And a green bridge! 🧶',
   queen: 'BOING! The Queen of Hearts stands up. Climb her! ♥', jack: 'BOING! Up jumps the Jack. Climb him! ♠', bridge: 'Crank, crank, crank... down comes a pencil ladder!',
 };
@@ -270,7 +298,7 @@ export function createNestPage({ $, status, sound, onWin, save, extra = { babies
     if (e.type === 'duckFirst') status(touch ? 'Hold the down button, then tap the star to play dead' : 'Hold ↓, then press F to play dead', 2600);
     if (e.type === 'glare') once('glare', 'The light\'s on you! Get out of it, quick!', 2600);
     if (e.type === 'aboard') { if (s.map.zips) once('aboard', touch ? 'Wheee! Hold the down button to tuck up under the aprons' : 'Wheee! Hold ↓ to tuck up under the aprons', 4500); else if (s.map.tracks[e.track].crash) status('These rails are broken! When the other cart comes, JUMP ahead into it!', 4500); else once('aboard', 'Hold on! Duck under stripy beams, and jump for candy', 4000); }
-    if (e.type === 'out') { if (s.map.pieces) status('Shhh… listen… 🎵', 4200); else if (s.map.ending) status(s.map.ending === 'party' ? 'Quick, everybody hide! He\'s coming! 🎉' : 'Up you come! What a morning 🌅', 4000); else if (s.map.window) status('It\'s the Burglar! What\'s that, out in the fog? 👀', 5000); else status('Wheeeeee!', 2600); }
+    if (e.type === 'out') { if (s.map.pieces) status('Shhh… listen… 🎵', 4200); else if (s.map.ending) status(s.map.ending === 'tear' ? 'Hold on to your haaaaat! 🫖' : s.map.ending === 'party' ? 'Quick, everybody hide! He\'s coming! 🎉' : 'Up you come! What a morning 🌅', 4000); else if (s.map.window) status('It\'s the Burglar! What\'s that, out in the fog? 👀', 5000); else status('Wheeeeee!', 2600); }
     if (e.type === 'secret') status('A SECRET ROOM! 🤫', 3000);
     if (e.type === 'baby') { status('You found a lost baby ant! It\'s coming with you', 3600); if (!extra.babies.includes(s.which)) { extra.babies.push(s.which); keep(); } }
     if (e.type === 'piece') status(N.pieces(s) < s.map.pieces.length ? `You found ${PIECE[e.kind]} of the music box! ${s.map.pieces.length - N.pieces(s)} to go` : 'That\'s the whole music box! 🎵', 3200);
