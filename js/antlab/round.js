@@ -85,6 +85,8 @@
 import { delta, gap, tileAt, widthAt, wrapX, wrapY } from './globe.js';
 import { SPAN, newRings, seat, turnRings, wayIn } from './orbit.js';
 import { ARC1 } from './arc1.js';
+import { ARC2 } from './arc2.js';
+import { allHome, critterAt, emptyPockets, flop, hustle, HELPERS, nightFall, nightTime, sewSpot, spots as seesIt, stillOut, stopped, stunk, tug, unplug } from './night.js';
 import { beeAt, beeTime, castNet, inAir, inSession, judges, knights, loaded, lullabies, nettable, overhead, pardon, post, setOff, WALK_PACE } from './truce.js';
 import { alone, bounce, chestOf, handOver, snip, tossed, track, waitsForMate, yoke, WOBBLE } from './court.js';
 import { allStamped, decoys, hurry, lateFee, royalty } from './tribunal.js';
@@ -166,6 +168,14 @@ export const ANTS = Object.freeze({
   moth: { name: 'Receipt Moth', hp: 7, speed: 58, sugar: 6, carry: 0, r: 12, wings: true, sneaky: true },
   syrup: { name: 'Fizzy Syrup Blob', hp: 13, speed: 44, sugar: 4, carry: 1, r: 12 },
   judge: { name: 'Judge Hornet', hp: 110, speed: 34, sugar: 25, carry: 2, r: 21, wings: true, boss: true },
+  // The Midnight Tailors (arc2.js, night.js): critters, and then the swoopers after them.
+  fox: { name: 'Cheeky Fox', hp: 13, speed: 56, sugar: 4, carry: 1, r: 14, crew: true },
+  raccoon: { name: 'Masked Raccoon', hp: 15, speed: 46, sugar: 4, carry: 1, r: 14, crew: true },
+  skunk: { name: 'Skunk Sprayer', hp: 20, speed: 38, sugar: 5, carry: 1, r: 14, crew: true },
+  possum: { name: 'Drama Opossum', hp: 12, speed: 46, sugar: 4, carry: 1, r: 14, crew: true, faints: true },
+  owl: { name: 'Fog-Owl Lookout', hp: 24, speed: 64, sugar: 5, carry: 1, r: 14, wings: true, crew: true },
+  crow: { name: 'Snitch Crow', hp: 11, speed: 74, sugar: 4, carry: 1, r: 12, wings: true, crew: true },
+  bat: { name: 'Fog-Bat', hp: 6, speed: 88, sugar: 2, carry: 1, r: 10, wings: true, crew: true },
   emperor: { name: 'King Ant', hp: 300, speed: 24, sugar: 0, carry: 0, r: 48, boss: true, unstoppable: true },
 });
 
@@ -198,7 +208,18 @@ export const TOWERS = Object.freeze({
   lamp: { name: 'Sun-Lamp', say: 'Melts wax armor right off', cost: 11, range: 140, warm: 26 },
   snipper: { name: 'Bramble Snippers', say: 'Snip a tow bee\'s strings, and the chest drops', cost: 11, range: 112, every: 1.1, dmg: 8 },
   shield: { name: 'Wax Shield', say: 'Bees bounce off it, back the way they came', cost: 8, range: 72, every: 0.9, dmg: 9 },
-  boombox: { name: 'Lullaby Boombox', say: 'Makes bees slow and sleepy', cost: 13, range: 126, every: 3.2, slow: 0.55, nap: 3 },
+  // The Midnight Tailors (night.js): spotlights, curtains and other tricks.
+  spot: { name: 'Barn Spotlight', say: 'Sweeps about. Anyone in the beam freezes', cost: 11, range: 135, nap: 1.5 },
+  vent: { name: 'Fan-Vent', say: 'Blows stink right back at them', cost: 12, range: 88, every: 1.8, dmg: 2.5 },
+  curtain: { name: 'Stage Curtain', say: 'They stop and clap for a bit', cost: 12, range: 92, every: 4.5, nap: 2.2, catch: 6 },
+  decoybox: { name: 'Decoy Basket', say: 'They stop to open it. Surprise!', cost: 8, range: 78, nap: 2.6, uses: 6 },
+  button: { name: 'Button Launcher', say: 'Sews a short cut for your friends', cost: 13, range: 124 },
+  yarn: { name: 'Yarn Roller', say: 'Rolls a ball of wool back down the path', cost: 14, range: 96, every: 3.4, dmg: 7 },
+  popcorn: { name: 'Popcorn Kettle', say: 'Fills up while it waits, then POP POP POP!', cost: 13, range: 108, every: 0.9, dmg: 2.9, uses: 8 },
+  scarecrow: { name: 'Scarecrow', say: 'Boo! Sends them back the way they came', cost: 12, range: 92, every: 3, dmg: 1.5, catch: 4 },
+  firefly: { name: 'Firefly Jar', say: 'Fireflies chase them, even in the fog', cost: 15, range: 150, dmg: 3, uses: 3 },
+  thread: { name: 'Thread Spool', say: 'Ties them together. Bonk one, bonk them all!', cost: 12, range: 112, every: 3.2, dmg: 1, catch: 4 },
+  boombox: { name: 'Lullaby Boombox', say: 'Makes flyers slow and sleepy', cost: 13, range: 126, every: 3.2, slow: 0.55, nap: 3 },
 });
 /** A marching band: how far its tune carries, and how much quicker it makes everybody. */
 export const TUNE = 115, TUNE_FAST = 1.45;
@@ -275,6 +296,8 @@ export const RAID = Object.freeze({
   beetle: { cost: 7, say: 'Hard shell, carries 2', carry: 2 },
   sneaky: { cost: 4, say: 'Hard to spot' },
   jelly: { cost: 5, say: 'Splits in two' },
+  possum: { cost: 4, say: 'Plays dead, then runs' },
+  skunk: { cost: 6, say: 'Stink stops the owls' },
 });
 export const RAID_GAP = 0.45;        // seconds between ants leaving the anthill
 export const RAID_HOME_CRUMBS = 1;   // the colony grows: crumbs for each candy brought home
@@ -2004,6 +2027,7 @@ export const LEVELS = Object.freeze([
     ],
   },
   ...ARC1,
+  ...ARC2,
 ]);
 
 /**
@@ -2013,7 +2037,7 @@ export const LEVELS = Object.freeze([
  * levelOf turns one into the other (-1: it's a sneaking level, and nestOf says
  * which map).
  */
-export const NESTS = [111, 117, 118, 119, 120, 121, 133, 134, 135, 136]; // (the last four: The Wax Tax's)
+export const NESTS = [111, 117, 118, 119, 120, 121, 133, 134, 135, 136]; // (133 on: The Wax Tax's)
 export const NEST_AT = NESTS[0];
 export const PAGES = LEVELS.length + NESTS.length;
 export const nestOf = (page) => NESTS.indexOf(page);
@@ -3043,7 +3067,7 @@ function basketsOf(s) {
 }
 
 /** Night and Day: is it night (for this wave, or the next one while building)? */
-export const isNight = (s) => Boolean(s.level.night) && (s.level.raid || s.level.night === 'all' || (s.phase === 'wave' ? s.wave : s.wave + 1) % 2 === 0);
+export const isNight = (s) => s.dark > 0 || Boolean(s.level.night) && (s.level.raid || s.level.night === 'all' || (s.phase === 'wave' ? s.wave : s.wave + 1) % 2 === 0);
 /** One Side Only: can towers go on this tile's side? (the left half, as the level is drawn) */
 export function inZone(s, c, r) {
   if (!s.level.zone) return true;
@@ -3073,7 +3097,7 @@ export function pointAt(s, d, route = 0) {
   const k = seg[i] === seg[i - 1] ? 0 : (d - seg[i - 1]) / (seg[i] - seg[i - 1]);
   return { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k, dx: Math.sign(b.x - a.x), dy: Math.sign(b.y - a.y) };
 }
-export const antAt = (s, a) => (a.trip ? tripAt(a) : roams(s, a) ? { x: a.x, y: a.y, dx: (a.hx ?? 0) * a.dir, dy: (a.hy ?? 0) * a.dir } : ANTS[a.kind]?.wings ? beeAt(s, a) : pointAt(s, a.d, a.route ?? 0));
+export const antAt = (s, a) => (a.trip ? tripAt(a) : roams(s, a) ? { x: a.x, y: a.y, dx: (a.hx ?? 0) * a.dir, dy: (a.hy ?? 0) * a.dir } : ANTS[a.kind]?.wings ? beeAt(s, a) : ANTS[a.kind]?.crew ? critterAt(s, a) : pointAt(s, a.d, a.route ?? 0));
 /** Where the King Ant is on his coffee trip (k: 0 on the path, 1 at the coffee). */
 function tripAt(a) {
   const { from, to, k, phase } = a.trip;
@@ -3416,6 +3440,7 @@ export function sendWave(s) {
   s.waveT = 0;
   s.phase = 'wave';
   postRound(s);
+  nightFall(s);
   if (isEndless(s)) { s.endT = 0; s.pack = 0; s.met = new Set(); }
   if (s.open) freshTools(s);
   s.events.push({ type: 'wave', wave: s.wave, of: s.waves, ants: s.queue.length, horde: isHorde(s) });
@@ -3491,6 +3516,7 @@ function tick(s, h) {
   knights(s, h);
   judges(s, h);
   dusty(s, h);
+  nightTime(s, h);
   couriers(s, h);
   decoys(s, h);
   royalty(s, h);
@@ -3507,7 +3533,7 @@ function tick(s, h) {
   // Wave over?
   // (the King Ant never goes home: the wave is over without him)
   if (s.level.raid) return;
-  if (s.phase === 'wave' && !isEndless(s) && !s.queue.length && !s.ants.some((a) => !unstoppable(a)) && (s.wave < s.waves || allStamped(s))) {
+  if (s.phase === 'wave' && !isEndless(s) && !s.queue.length && !s.ants.some((a) => !unstoppable(a)) && (s.wave < s.waves || allStamped(s)) && !stillOut(s)) {
     rollBack(s);
     pardon(s);
     s.dust = []; s.decoys = []; s.fee = 0;
@@ -3579,7 +3605,7 @@ function moveAnts(s, h) {
     if (s.gulps && roams(s, a) && gulped(s, a, h)) continue;
     if (a.fling && !s.gulps) { tossed(a, h); continue; }
     if (s.level.noFly) track(s, a, h);
-    if (a.held || a.nap || a.stamping || (a.tow && waitsForMate(s, a))) continue; // (a knight's got it, or it's asleep, or it's busy)
+    if (stopped(a) || a.held || a.nap || a.stamping || (a.tow && waitsForMate(s, a))) continue; // (a knight's got it, or it's asleep, or it's busy)
     if (a.bath) { bathing(s, a, h); continue; }
     if (s.open) {
       a.waiting = false;
@@ -3616,6 +3642,7 @@ function moveAnts(s, h) {
     if (a.walks) pace *= WALK_PACE;
     if (ANTS[a.kind].wings) pace *= hurry(s);
     pace *= a.lull ?? 1;
+    if (ANTS[a.kind].crew) pace *= hustle(s, a);
     if (a.tow && alone(s, a)) pace *= WOBBLE;
     if (floating(s)) pace *= FLOAT_SPEED;
     if (bands.length && !ANTS[a.kind].band && bands.some((b) => gap(s, b, p) <= TUNE)) pace *= TUNE_FAST; // (left, right, left, right!)
@@ -3634,6 +3661,9 @@ function moveAnts(s, h) {
     if (ANTS[a.kind].rams && s.open) smash(s, a);
     if (!there) continue;
     if (a.kind === 'moth' && a.dir > 0) { lateFee(s, a); continue; }
+    if (a.kind === 'crow' && s.level.cord && a.dir > 0) { unplug(s, a); continue; }
+    if (s.level.escort && a.dir > 0) { a.dir = -1; continue; } // (the barn door's shut)
+    if (s.level.letters && a.dir > 0) { s.ants = s.ants.filter((o) => o !== a); a.carry = 1; raidHome(s, a); if (s.phase === 'won') return; continue; }
     if (a.fooled) { a.fooled = 0; continue; } // (it's only been sent to the wrong end)
     if (ANTS[a.kind].builds && a.dir > 0 && s.planks && !s.planks.done) { a.building = true; continue; }
     if (ANTS[a.kind].scout) { // it's seen enough
@@ -3757,6 +3787,7 @@ function inRange(s, t, range, deep = false) {
   range = reach(s, t, range);
   return s.ants.filter((a) => {
     if (!deep && isUnder(s, a)) return false;
+    if (s.level.moon && !seesIt(s, t, a)) return false;
     const p = antAt(s, a);
     // (sneaky ants: only up close, unless a lantern lights them up; a tower
     // always spots one right beside it)
@@ -3789,9 +3820,10 @@ function jawbreak(s, t) {
 function fireTower(s, t, h) {
   if (t.kind === 'jawbreaker') return jawbreak(s, t);
   if (t.kind === 'lamp') return shine(s, t, h);
-  if (t.kind === 'guard' || t.kind === 'boombox') return; // (its knights do the work: truce.js)
+  if (t.kind === 'guard' || t.kind === 'boombox' || HELPERS.has(t.kind)) return; // (its knights do the work: truce.js)
   if (!TOWERS[t.kind].every) return; // caramel, lanterns and honey just sit there
   if (t.dazed) { t.dazed = Math.max(0, t.dazed - h); return; } // (seeing stars)
+  if (s.level.moon && stunk(s, t)) return; // (pee-yew!)
   t.cool -= h * (sneezing(s, t) ? DUST_SLOW : 1); // (achoo!)
   if (t.cool > 0) return;
   const st = towerStats(t.kind, t.level);
@@ -3889,7 +3921,7 @@ function moveShots(s, h) {
 export function hurtAnt(s, a, dmg) { hurt(s, a, dmg); }
 
 function hurt(s, a, dmg, how) {
-  if (!s.ants.includes(a) || dmg <= 0) return;
+  if (!s.ants.includes(a) || dmg <= 0 || a.friend) return;
   if (a.wax > 0) { a.hit = 0.15; chip(s, a, dmg * (how === 'fizz' ? WAX_FIZZ : WAX_SOFT)); return; }
   if (a.shield > 0) {
     // A leaf ant's leaf takes the hit (and gets smaller).
@@ -3911,8 +3943,10 @@ function hurt(s, a, dmg, how) {
     if (a.hide > 0) dmg *= SHELL_SOFT;
     else if (!a.tired) { a.hide = SHELL_SECS; a.tired = SHELL_REST; const p = antAt(s, a); s.events.push({ type: 'hide', x: p.x, y: p.y }); }
   }
+  if (a.knot > 0) tug(s, a, dmg); // (tied to its friends)
   a.hp -= dmg;
   a.hit = 0.15;
+  if (ANTS[a.kind].faints && flop(s, a)) return;
   // The King Ant takes the hits, but never goes down (a coffee perks him up).
   if (unstoppable(a)) { a.hp = Math.max(1, a.hp); return; }
   if (a.hp > 0) {
@@ -3931,6 +3965,7 @@ function hurt(s, a, dmg, how) {
   const sugar = Math.round(ANTS[a.kind].sugar * (s.level.rich ?? 1) * sweet);
   if (sweet > 1) s.events.push({ type: 'honey', x: p.x, y: p.y });
   s.sugar += sugar;
+  emptyPockets(s, a);
   s.stats.popped += 1;
   s.events.push({ type: 'pop', kind: a.kind, x: p.x, y: p.y, sugar });
   if (a.tow && handOver(s, a)) return;
@@ -4243,7 +4278,7 @@ export function autoBuild(s) {
   const kinds = towerKinds(s).filter((k) => !(s.level.melt && k === 'lollipop'));
   if (s.ride) for (const i of [0, 1]) build(s, i ? 'fizzer' : 'lollipop', RIDE + i, 0);
   if (s.holes) bestHole(s);
-  const mix = ['net', 'lollipop', 'snipper', 'shield', 'boombox', 'guard', 'cannon', 'lollipop', 'lamp', 'caramel', 'spinner', 'fizzer', 'lantern', 'lollipop', 'licorice', 'fan', 'honey']
+  const mix = ['spot', 'button', 'firefly', 'vent', 'scarecrow', 'popcorn', 'yarn', 'thread', 'decoybox', 'curtain', 'net', 'lollipop', 'snipper', 'shield', 'boombox', 'guard', 'cannon', 'lollipop', 'lamp', 'caramel', 'spinner', 'fizzer', 'lantern', 'lollipop', 'licorice', 'fan', 'honey']
     .filter((k) => kinds.includes(k));
   s.botN ??= 0;
   // Jawbreakers: keep two on the path, where the most routes cross.
@@ -4268,7 +4303,7 @@ export function autoBuild(s) {
       if (!free.length) break;
       const range = TOWERS[kind].range;
       const spot = range < 90 ? free.reduce((a, b) => (near(b, range) > near(a, range) ? b : a)) : free[0];
-      if (!build(s, kind, ...(kind === 'net' ? netSpot(s) : kind === 'shield' ? shieldSpot(s, spot) : [spot.c, spot.r]))) break; // (the round's over)
+      if (!build(s, kind, ...(kind === 'net' ? netSpot(s) : kind === 'shield' ? shieldSpot(s, spot) : kind === 'button' ? (({ c, r }) => [c, r])(sewSpot(s, spots.filter((p) => canBuildHere(s, p.c, p.r))) ?? spot) : [spot.c, spot.r]))) break; // (the round's over)
       s.botN++;
       if (s.towers.length > 6 && s.sugar < 40) break;
     }
@@ -4405,7 +4440,7 @@ function raidHome(s, a) {
   if (!a.carry) return;
   s.stolen += a.carry;
   s.crumbs += RAID_HOME_CRUMBS * a.carry;
-  const h = (s.path.routes[a.route ?? 0] ?? s.path.routes[0]).points[0];
+  const h = s.level.letters ? s.basket : (s.path.routes[a.route ?? 0] ?? s.path.routes[0]).points[0];
   s.events.push({ type: 'home', n: a.carry, home: s.stolen, goal: s.goal, x: h.x, y: h.y - 20 });
   if (s.stolen >= s.goal) end(s, 'won', 'home');
 }
@@ -4474,7 +4509,7 @@ export function autoRaid(s) {
   const kinds = insectKinds(s);
   const chewable = s.towers.some((t) => t.kind !== 'jawbreaker' && s.path.routes[s.pick].cells.some(([c, r]) => Math.abs(c - t.c) + Math.abs(r - t.r) === 1));
   const firesOut = s.ants.filter((a) => a.kind === 'fire').length + s.queue.filter((q) => q.kind === 'fire').length;
-  const order = ['beetle', 'leaf', 'soldier', 'jelly', 'sneaky', 'digger', 'flyer', 'worker', 'runner', 'tiny'].filter((k) => kinds.includes(k));
+  const order = ['skunk', 'possum', 'beetle', 'leaf', 'soldier', 'jelly', 'sneaky', 'digger', 'flyer', 'worker', 'runner', 'tiny'].filter((k) => kinds.includes(k));
   if (kinds.includes('tiny') && s.towers.some((t) => t.kind === 'jawbreaker')) order.unshift('tiny');
   for (let n = 0; n < 40; n++) {
     let kind = null;
