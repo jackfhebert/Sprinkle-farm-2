@@ -53,8 +53,8 @@ export const ARC1 = Object.freeze([
     ],
   },
   {
-    name: 'Honeycomb Overpass', only: ['net', 'guard', 'lollipop', 'cannon', 'fizzer', 'caramel'], hive: true, sugar: 70, tough: 3.8,
-    start: 'Two ways in! 🍯 Bees up on the wax bridges, and ants down below. Those ants still have to work for the bees',
+    name: 'Honeycomb Overpass', only: ['shield', 'net', 'guard', 'lollipop', 'cannon', 'fizzer', 'caramel'], hive: true, sugar: 70, tough: 3.8,
+    start: 'Two ways in! 🍯 Bees up on the wax bridges, ants down below. New tower: Wax Shield. Bees bounce right off it!',
     outro: 'You popped them upstairs AND downstairs! The ants who worked for the bees want to be on your team now. 🐜',
     path: [[0, 8], [4, 8], [4, 5], [10, 5], [10, 8], [13, 8], [13, 4]],
     comb: [[0, 2], [7, 2], [7, 7], [11, 7], [11, 1], [13, 1], [13, 4]],
@@ -69,7 +69,7 @@ export const ARC1 = Object.freeze([
     ],
   },
   {
-    name: 'The Sticky Audit', only: ['boombox', 'net', 'guard', 'lollipop', 'fizzer', 'caramel'], hive: true, moves: 4, sugar: 74, tough: 2.4, speed: 1.15,
+    name: 'The Sticky Audit', only: ['boombox', 'shield', 'net', 'guard', 'lollipop', 'fizzer', 'caramel'], hive: true, moves: 4, sugar: 74, tough: 2.4, speed: 1.15,
     start: 'New tower: Lullaby Boombox! 🎵 It makes bees slow and sleepy. Watch out for the Judge...',
     outro: 'Judge Hornet dropped his stamp and flew off in a huff! 🔨 "This is NOT over!" he buzzed.',
     path: [[0, 1], [5, 1], [5, 5], [10, 5], [10, 2], [14, 2]],
@@ -120,7 +120,7 @@ export const ARC1 = Object.freeze([
     ],
   },
   {
-    name: 'Tether Alley', only: ['snipper', 'net', 'lollipop', 'fizzer', 'guard', 'cannon'], hive: true, sugar: 80, tough: 4, speed: 1.1,
+    name: 'Tether Alley', only: ['snipper', 'shield', 'net', 'lollipop', 'fizzer', 'guard', 'cannon'], hive: true, sugar: 80, tough: 4, speed: 1.1,
     start: 'Tow bees! 📦 Two bees, one big chest of THREE candies. New tower: Bramble Snippers. Snip the strings!',
     outro: 'Snip, snip, hooray! ✂️ At the end of the alley: golden steps, going up and up. The Wax Courthouse!',
     path: [[0, 1], [4, 1], [4, 8], [7, 8], [7, 1], [10, 1], [10, 8], [14, 8]],
@@ -138,7 +138,7 @@ export const ARC1 = Object.freeze([
   {
     name: 'The Wax Courthouse Steps', theme: 'grass', open: true, look: 'court', hive: true, noFly: true, sugar: 120, tough: 3.3,
     only: ['shield', 'lollipop', 'fizzer', 'caramel', 'cannon', 'boombox', 'wafer'],
-    start: 'Court rules: NO FLYING on the steps! 🏛️ New tower: Wax Shield. Bees bounce off it, right back down. Boing!',
+    start: 'Court rules: NO FLYING on the steps! 🏛️ Put Wax Shields by the stairs, and bees bounce right back DOWN. Boing!',
     outro: 'You made it to the top! 🏛️ The door is locked until morning. Shh... who\'s sneaking about in the moonlight?',
     paths: [[[0, 9], [7, 9], [7, 1]], [[15, 9], [7, 9], [7, 1]]],
     layers: [[0, 0, 15, 6], [2, 0, 13, 4], [5, 0, 10, 2]],
@@ -155,7 +155,7 @@ export const ARC1 = Object.freeze([
     ],
   },
   {
-    name: 'Night Audit', hex: true, only: ['lantern', 'lollipop', 'fizzer', 'net', 'guard', 'snipper', 'cannon'], hive: true, theme: 'night', night: 'all', sugar: 92, tough: 2.5, speed: 1.1,
+    name: 'Night Audit', hex: true, only: ['lantern', 'lollipop', 'fizzer', 'net', 'guard', 'snipper', 'shield'], hive: true, theme: 'night', night: 'all', sugar: 92, tough: 2.5, speed: 1.1,
     start: 'So dark! 🌙 Receipt Moths sneak past with a Late Fee. A Lantern Lolly shows you where they are',
     outro: 'Lights on! 🏮 Every sneaky receipt is caught. And one says: "All candy to be collected TOMORROW." Uh-oh!',
     path: [[0, 5], [2, 5], [2, 1], [6, 1], [6, 8], [10, 8], [10, 3], [14, 3]],
@@ -170,7 +170,7 @@ export const ARC1 = Object.freeze([
     ],
   },
   {
-    name: 'Repo-Man\'s Gambit', only: ['lollipop', 'fizzer', 'net', 'guard', 'snipper', 'cannon', 'caramel'], hive: true, decoys: true, sugar: 80, tough: 2.3, speed: 1.35,
+    name: 'Repo-Man\'s Gambit', only: ['lollipop', 'fizzer', 'net', 'guard', 'snipper', 'cannon', 'shield'], hive: true, decoys: true, sugar: 80, tough: 2.3, speed: 1.35,
     start: 'They want it ALL, and fast! 🏃 Tap your candy basket to send out an Ant Decoy. Bees will chase it home!',
     outro: 'They ran off with ants in candy costumes! 🍬🐜 Now for the big one: the Royal Comb Tribunal. Bring your stamps!',
     paths: [
@@ -188,7 +188,7 @@ export const ARC1 = Object.freeze([
     ],
   },
   {
-    name: 'The Royal Comb Tribunal', only: ['net', 'lollipop', 'guard', 'fizzer', 'snipper', 'lamp', 'cannon'], hive: true, couriers: 1, stamps: 5, joins: 8, sugar: 190, tough: 1.5,
+    name: 'The Royal Comb Tribunal', only: ['net', 'lollipop', 'guard', 'fizzer', 'snipper', 'lamp', 'shield'], hive: true, couriers: 1, stamps: 5, joins: 8, sugar: 190, tough: 1.5,
     start: 'The big trial! 👑 Get FIVE stamps into the Queen\'s gavel box. Tap an ant stamper to give it a push!',
     outro: 'The contract is VOID! 🎉 But the Queen Bee opens her vault, and... it\'s empty. Only pink, fizzy syrup. Who took it all?',
     paths: [

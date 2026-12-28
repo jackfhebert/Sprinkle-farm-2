@@ -5,6 +5,7 @@
 // too: tap, drag, the yellow knobs tilt, and the buttons do the rest.
 import * as G from './round.js';
 import { createScene } from './scene.js';
+import { flip, takeOver, tipTo } from './toys.js';
 import { createSound } from '../game/sound.js';
 import { APP_VERSION } from '../version.js';
 import { installTouchText } from '../touchtext.js';
@@ -108,6 +109,8 @@ function doPour() {
   drag = null;
   sel = null;
   G.pour(round);
+  if (!round.auto && round.level.flips) status('Tap to flip it!', 2500);
+  if (!round.auto && round.level.tilts) status('Hold the left or right side to lean!', 2500);
   flush();
   hud();
 }
@@ -123,7 +126,7 @@ function retry() {
   hud();
 }
 
-const BLURBS = ['One plank.', 'Two planks.', 'Draw a bridge.', 'Round the marshmallow.', 'A windy fan.', 'Through the pipe.', 'Two leaks!', 'Milk and white.', 'A spinning lolly.', 'Everything!', 'Bouncy!', 'It falls up!', 'Magic holes.', 'Wobbly gravity.', 'Topsy-turvy!'];
+const BLURBS = ['One plank.', 'Two planks.', 'Draw a bridge.', 'Round the marshmallow.', 'A windy fan.', 'Through the pipe.', 'Two leaks!', 'Milk and white.', 'A spinning lolly.', 'Everything!', 'Bouncy!', 'It falls up!', 'Magic holes.', 'Wobbly gravity.', 'Topsy-turvy!', ...G.LEVELS.slice(15).map((L) => L.blurb)];
 function showLevels() {
   paused = true;
   if (embedded) {
@@ -199,6 +202,9 @@ function hud() {
   $('binBtn').disabled = !building || !(has || s.ink.length);
   $('undoBtn').disabled = !building || !undo.length;
   $('hintBtn').disabled = !building;
+  for (const id of ['tipLeftBtn', 'tipRightBtn']) $(id).hidden = !L.tilts;
+  $('flipBtn').hidden = !L.flips;
+  for (const id of ['tipLeftBtn', 'tipRightBtn', 'flipBtn']) $(id).disabled = s.phase !== 'pour';
   $('pourBtn').textContent = building ? 'Pour!' : 'Try again';
   $('pourBtn').title = building ? 'Pour! (Space)' : 'Move things and pour again (R)';
   $('pourBtn').disabled = s.phase === 'pour' && s.t < 1;
@@ -218,6 +224,9 @@ function handle(e) {
     const now = performance.now();
     if (now - whooshAt > 220) { whooshAt = now; sound.play('pop'); }
   }
+  if (e.type === 'flip') sound.play('pop');
+  if (e.type === 'gate') { sound.play('unlock'); status('Open sesame! 🔑', 1800); }
+  if (e.type === 'crumble') sound.play('rustle');
   if (e.type === 'done') finish(e);
 }
 let whooshAt = 0;
@@ -233,7 +242,7 @@ function finish(r) {
   const pct = Math.round(r.share * 100);
   $('endTitle').textContent = r.stars === 3 ? 'Perfect pour!' : r.won ? 'Yum!' : 'Oops, splat!';
   $('endStars').innerHTML = `${'★'.repeat(r.stars)}<i>${'★'.repeat(3 - r.stars)}</i>`;
-  let line = `${pct}% of the chocolate went in the mould.`;
+  let line = r.got.length > 2 ? `${r.got.filter((n, i) => n >= (round.level.moulds[i].want ?? 1)).length} of ${r.got.length} moflins are full up!` : `${pct}% of the chocolate went in the mould.`;
   if (r.wrong) line += ` ${r.wrong} drops went in the wrong mould.`;
   if (!r.won) line += ' Move the pieces and pour again!';
   else if (r.stars < 3) line += ' Can you catch even more?';
@@ -298,8 +307,28 @@ function takeAway(p) {
   }
 }
 
+// Toys you play with while it pours: tap to flip, hold a side to lean.
+let tipping = null;
+function playFlip() { if (round.phase !== 'pour' || paused) return; takeOver(round); flip(round); flush(); }
+function tip(dir, id = 'key') {
+  if (round.phase !== 'pour' || paused || !round.level.tilts) return;
+  takeOver(round); tipTo(round, dir); tipping = dir ? id : null;
+}
+for (const [id, dir] of [['tipLeftBtn', -1], ['tipRightBtn', 1]]) {
+  $(id).addEventListener('pointerdown', (e) => { e.preventDefault(); tip(dir, e.pointerId); });
+}
+$('flipBtn').addEventListener('pointerdown', (e) => { e.preventDefault(); playFlip(); });
+for (const ev of ['pointerup', 'pointercancel']) window.addEventListener(ev, (e) => { if (e.pointerId === tipping) tip(0); });
+window.addEventListener('blur', () => tip(0));
+window.addEventListener('keyup', (e) => { if (tipping === 'key' && e.key.startsWith('Arrow')) tip(0); });
+
 canvas.addEventListener('pointerdown', (e) => {
   e.preventDefault();
+  if (round.phase === 'pour' && !paused) {
+    if (round.level.flips) playFlip();
+    else if (round.level.tilts) tip(e.clientX < W / 2 ? -1 : 1, e.pointerId);
+    return;
+  }
   if (!building()) return;
   const p = scene.toBoard(e.clientX, e.clientY);
   mouse = p;
@@ -415,7 +444,10 @@ window.addEventListener('keydown', (e) => {
     return;
   }
   const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
-  if (k === ' ' || k === 'Enter') { round.phase === 'build' ? doPour() : retry(); }
+  if (round.phase === 'pour' && round.level.tilts && (k === 'ArrowLeft' || k === 'ArrowRight')) { if (!e.repeat) tip(k === 'ArrowLeft' ? -1 : 1); }
+  else if (round.phase === 'pour' && round.level.flips && (k === ' ' || k === 'f')) { if (!e.repeat) playFlip(); }
+  else if (endAt && (round.level.flips || round.level.tilts)) { /* still tapping away: let the stars come up */ }
+  else if (k === ' ' || k === 'Enter') { round.phase === 'build' ? doPour() : retry(); }
   else if (k === 'r') retry();
   else if (k === 'Escape') { if (sel != null) { sel = null; hud(); } else showLevels(); }
   else if (!building()) return;
@@ -460,7 +492,7 @@ tap('hintBtn', () => {
   G.useHint(round);
   sel = null;
   sound.play('unlock');
-  status('Like this! Now press Pour.', 2500);
+  status(round.level.hint.live ? 'Press Pour and watch! Tap to take over.' : 'Like this! Now press Pour.', 3000);
   hud();
 });
 tap('pourBtn', () => (round.phase === 'build' ? doPour() : retry()));

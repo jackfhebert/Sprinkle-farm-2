@@ -120,6 +120,9 @@ body.embedded .lab{display:none}
   <button class="tool" id="penBtn" type="button" title="Candy pen (P): drag to draw a wall"><span class="em">✏️</span>Pen <span class="ink"><span id="inkFill"></span></span></button>
   <button class="tool" id="leftBtn" type="button" title="Tilt left (Q or mouse wheel)" aria-label="Tilt left"><span class="em">↺</span></button>
   <button class="tool" id="rightBtn" type="button" title="Tilt right (E or mouse wheel)" aria-label="Tilt right"><span class="em">↻</span></button>
+  <button class="tool" id="tipLeftBtn" type="button" hidden title="Hold to lean left (left arrow)"><span class="em">⬅️</span>Lean</button>
+  <button class="tool" id="tipRightBtn" type="button" hidden title="Hold to lean right (right arrow)"><span class="em">➡️</span>Lean</button>
+  <button class="tool" id="flipBtn" type="button" hidden title="Flip it (Space, while it pours)"><span class="em">🔄</span>Flip!</button>
   <button class="tool" id="binBtn" type="button" title="Take it away (Delete or right-click)" aria-label="Take it away"><span class="em">🗑️</span></button>
   <button class="tool" id="undoBtn" type="button" title="Undo (Z)" aria-label="Undo"><span class="em">↶</span></button>
   <button class="tool" id="hintBtn" type="button" title="Show me a way that works"><span class="em">💡</span>Show me</button>
@@ -135,6 +138,7 @@ body.embedded .lab{display:none}
       <li>↻ <b>Scroll the mouse wheel</b> (or <b>Q</b> and <b>E</b>, or the yellow knobs) to tilt it.</li>
       <li>✏️ Some levels have a <b>candy pen</b>: drag to draw a wall.</li>
       <li>🍫 Press <b>Pour!</b> (or <b>Space</b>). Not quite? Move things and pour again.</li>
+      <li>🎪 The later levels have <b>toys</b>! Some are for playing with <b>while it pours</b>.</li>
     </ul>
     <p class="keys"><kbd>Space</kbd> pour · <kbd>R</kbd> try again · <kbd>Z</kbd> undo · <kbd>Delete</kbd> take away · <kbd>P</kbd> pen</p>
     <div class="levels" id="levels"></div>

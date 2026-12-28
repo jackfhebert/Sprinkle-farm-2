@@ -96,7 +96,7 @@ import { ARC7 } from './arc7.js';
 import { ARC8 } from './arc8.js';
 import { ARC9 } from './arc9.js';
 import { ARC10 } from './arc10.js';
-import { FEAST_HELPERS, PAD, clearCourse, feastBuild, feastHit, feastKinds, feastPace, feastRest, feastSpot, feastStop, feastThere, feastTime, newCourse, oneMore, openFeast, resting, seatAt, sitDown, verve } from './picnic.js';
+import { FEAST_HELPERS, PAD, clearCourse, feastBuild, feastHit, feastKinds, feastPace, feastRest, feastSpot, feastStop, feastThere, feastTime, newCourse, oneMore, openFeast, resting, seatAt, sitDown, verve, moreParty } from './picnic.js';
 import { MAPS } from './nestmaps.js';
 import { combSize, combWalk, middle, mid as spotOf, rounded, shiftOf, swoop, under as runsOver } from './layout.js';
 import { SONG_HELPERS, beatHold, clearSong, encore, loudness, newSong, openSong, songBuild, songHit, songKinds, songPace, songRest, songStop, songTime, tuneUp } from './song.js';
@@ -106,7 +106,7 @@ import { TOY_HELPERS, autoPin, clearShot, fresh, gust, halts, newGame, noise, op
 import { FLOATS, RAFT, RAFTS, SEA_HELPERS, atBarge, boarded, bob, calm, footed, idle, isFlat, newTide, raftPoint, sandbag, seaAt, seaKinds, seaTime, setSail, soak, spared, startle, sunk, swim, waits, wetFeet, BAG_SLOW } from './tide.js';
 import { allHome, critterAt, emptyPockets, flop, hustle, HELPERS, nightFall, nightTime, sewSpot, spots as seesIt, stillOut, stopped, stunk, tug, unplug } from './night.js';
 import { beeAt, beeTime, castNet, inAir, inSession, judges, knights, loaded, lullabies, nettable, overhead, pardon, post, setOff, WALK_PACE } from './truce.js';
-import { alone, bounce, chestOf, handOver, snip, tossed, track, waitsForMate, yoke, WOBBLE } from './court.js';
+import { alone, bounce, chestOf, handOver, snip, tossed, track, waitsForMate, yoke, WOBBLE, skipping } from './court.js';
 import { allStamped, decoys, hurry, lateFee, royalty } from './tribunal.js';
 import { chip, couriers, dusty, onMailway, postRound, shine, sneezing, sweep, DUST_SLOW, WAX_FIZZ, WAX_SOFT } from './pollen.js';
 export { delta, gap, inAir };
@@ -3776,6 +3776,7 @@ function tick(s, h) {
     if (s.level.feast) { clearCourse(s); if (s.wave >= s.waves) oneMore(s); }
     if (s.level.drop) mopUp(s);
     if (s.mail) s.mail.out = [];
+    if (s.wave >= s.waves && s.encore) moreParty(s);
     if (s.wave >= s.waves) {
       end(s, 'won', 'done');
     } else {
@@ -3842,6 +3843,7 @@ function moveAnts(s, h) {
     a.slow = grand(a) ? Math.max(slow, 0.75) : slow;
     if (s.gulps && roams(s, a) && gulped(s, a, h)) continue;
     if (a.fling && !s.gulps) { tossed(a, h); continue; }
+    if (a.skip) { skipping(a, h); continue; }
     if (s.level.noFly) track(s, a, h);
     if (stopped(a) || a.held || a.nap || a.stamping || (a.tow && waitsForMate(s, a))) continue; // (a knight's got it, or it's asleep, or it's busy)
     if (a.bath) { bathing(s, a, h); continue; }
@@ -4490,10 +4492,20 @@ export function dig(s, r, d) {
 
 function end(s, phase, why) {
   if (s.phase === 'won' || s.phase === 'lost') return;
+  if (s.encore && phase === 'lost') { phase = 'won'; why = 'partyOver'; } // (you'd already won: it's just bedtime)
   s.phase = phase;
   s.why = why;
   s.shots = [];
   s.events.push({ type: phase === 'won' ? 'win' : 'lose', why });
+}
+
+/** You've won, but nobody wants to go home: the party goes on, a round at a time, for as long as there's candy (picnic.js). */
+export function keepPartying(s) {
+  if (s.phase !== 'won' || !s.level.encore || s.encore) return false;
+  s.encore = { after: s.wave, stars: summary(s).stars, tough: s.level.tough ?? 1 };
+  s.phase = 'build'; s.why = null;
+  moreParty(s);
+  return true;
 }
 
 // ---- Summary ------------------------------------------------------------------------------------
@@ -4518,8 +4530,9 @@ export function summary(s) {
     popped: s.stats.popped,
     waves: s.wave,
     level: s.levelIndex,
+    ...(s.encore && { encores: s.wave - s.encore.after - (s.why === 'partyOver' ? 1 : 0) }),
     // Stars: 3 for keeping every candy, 2 for losing 3 or fewer, else 1.
-    stars: !won ? 0 : s.endT != null && s.level.endless ? 1 + s.level.endless.filter((t) => s.endT >= t).length : s.stolen === 0 ? 3 : s.stolen <= 3 ? 2 : 1,
+    stars: !won ? 0 : s.encore ? s.encore.stars : s.endT != null && s.level.endless ? 1 + s.level.endless.filter((t) => s.endT >= t).length : s.stolen === 0 ? 3 : s.stolen <= 3 ? 2 : 1,
     ...(s.endT != null && s.level.endless && { held: Math.floor(s.endT), par: s.level.endless[1], met: s.met.size }),
   };
 }
@@ -4602,7 +4615,7 @@ export function autoBuild(s) {
 const steady = (s, p, kind) => canBuildHere(s, p.c, p.r, kind) && (FLOATS.has(kind) || !isFlat(s, p.c, p.r));
 /** Beside the way they really walk, not in it, and each one a good way further along than the last. */
 function shieldSpot(s, spot) {
-  const trails = openTrails(s).filter((t) => t.cells), n = s.towers.filter((t) => t.kind === 'shield').length;
+  const trails = (s.open ? openTrails(s) : s.path.routes.filter((rt) => !rt.air)).filter((t) => t.cells), n = s.towers.filter((t) => t.kind === 'shield').length;
   const tr = trails[n % trails.length], cells = new Set(trails.flatMap((t) => t.cells.map((c) => c.join())));
   if (!tr) return [spot.c, spot.r];
   const from = Math.floor(tr.cells.length * [0.75, 0.75, 0.5, 0.5, 0.3, 0.3][n % 6]);

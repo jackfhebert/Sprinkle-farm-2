@@ -444,7 +444,13 @@ Live at **https://jackfhebert.github.io/Sprinkle-farm-2/**, published from
   milk and white chocolate with their own moulds, a spinning lolly, and
   everything at once. Then five weird ones: bouncy chocolate, chocolate
   that falls up, magic holes, gravity that wobbles down, up and down
-  again, and a topsy-turvy finale. "Show me" puts down a way that works (the tests
+  again, and a topsy-turvy finale. Then fifteen with a new toy each: a
+  seesaw, a paddle wheel, a door opened by filling a little cup, a cup on
+  a train, bouncy jelly, crumbling biscuits, a pink shower, a flipper,
+  a fizzy geyser, three hungry moflins, milk and white whisked into
+  swirl, a moon with a pull of its own, chocolate that freezes into a
+  bridge, a table you lean, and a machine with nearly all of them. The
+  flipper and the table are played while it pours. "Show me" puts down a way that works (the tests
   check every level's hint gets 3 stars). `?all` unlocks every level,
   `?level=3&play` jumps straight in.
   On the farm, the Chocolate Flood disaster asks "Catch it?". Yes drains
