@@ -166,15 +166,15 @@ function startNest() {
   $('candyStat').title = 'Candies you have found'; $('sugarStat').title = 'Sugar cubes you have picked up';
   nest.start(savedNest(R.nestOf(level)), level + 1, R.nestOf(level));
 }
-const NEST_WHOOSH = ['out of the top of the anthill', 'out of the school chimney', 'up out of the mine', 'up from the Syrup Caves', 'out of the factory chimney', '', 'off the top of the beanstalk', 'out of the letter box', 'out of the biggest organ pipe', 'up out of the vault', 'out over the hedge', 'off the drying yard', 'up through the stage trapdoor', '', 'out of the sunk ship', 'out of the blowhole', 'out of the biggest oyster', '', ''];
+const NEST_WHOOSH = ['out of the top of the anthill', 'out of the school chimney', 'up out of the mine', 'up from the Syrup Caves', 'out of the factory chimney', '', 'off the top of the beanstalk', 'out of the letter box', 'out of the biggest organ pipe', 'up out of the vault', 'out over the hedge', 'off the drying yard', 'up through the stage trapdoor', '', 'out of the sunk ship', 'out of the blowhole', 'out of the biggest oyster', '', '', 'off the dollhouse roof', 'out of the cuckoo\'s door', 'out of the button tin', ''];
 function nestWon(sum) {
   result = { won: true, why: 'out', stars: sum.stars, kept: N.CANDIES, level };
   if (!embedded) { progress.best[level] = Math.max(progress.best[level] ?? 0, sum.stars); saveProgress(); }
   $('mapBtn').hidden = embedded || R.nestOf(level) >= N.HOMES;
   $('endTitle').textContent = N.MAPS[R.nestOf(level)].pieces ? 'Sweet dreams, Your Majesty!' : 'You got it ALL back!';
   const end = N.MAPS[R.nestOf(level)].ending;
-  const whoosh = end === 'party' ? `They were never locking anybody up. It was Captain Taffybeard's surprise birthday! You did it in ${clock(sum.secs)}!` : end === 'dawn' ? `You're on the pier, and all the mail got through! But those soggy blueprints came from a tiny house... in OUR barn? You did it in ${clock(sum.secs)}!` : N.MAPS[R.nestOf(level)].window ? `The Burglar was never stealing. He was keeping watch! There are SIX glowing sea monsters out in the fog... You did it in ${clock(sum.secs)}!` : N.MAPS[R.nestOf(level)].pieces ? `The King is asleep at last, and the ants say sorry. They only took your candy because somebody has been taking THEIRS… You did it in ${clock(sum.secs)}!` : `Whoosh, ${NEST_WHOOSH[R.nestOf(level)]} with all ${N.CANDIES} candies in ${clock(sum.secs)}!`;
-  $('endLine').textContent = `${whoosh}${N.MAPS[R.nestOf(level)].look === 'vault' ? ' But the bees\' gold is gone, and who was THAT in the tiny wig?' : ''} ${sum.caught ? `The ${N.MAPS[R.nestOf(level)].night ? 'night watch' : N.MAPS[R.nestOf(level)].wet ? { wreck: 'crabs', whale: 'barnacles', whirl: 'gulls' }[N.MAPS[R.nestOf(level)].look] ?? 'pirates' : N.MAPS[R.nestOf(level)].bees ? 'bees' : 'ants'} caught you ${sum.caught === 1 ? 'once' : `${sum.caught} times`}.` : 'And nobody ever caught you!'}${sum.stars < 3 ? ` For 3 stars, get caught ${N.STAR_CAUGHT[0]} times at most.` : ''} You found ${sum.cubes} of ${sum.allCubes} sugar cubes.${embedded ? ' Your farm gets a reward!' : ''}`;
+  const whoosh = end === 'shrunk' ? `POP! Out came the plug... and the shrink-ray went the WRONG WAY! You're smaller than a sugar grain, inside a drop of syrup. And there are lights in here... You did it in ${clock(sum.secs)}!` : end === 'party' ? `They were never locking anybody up. It was Captain Taffybeard's surprise birthday! You did it in ${clock(sum.secs)}!` : end === 'dawn' ? `You're on the pier, and all the mail got through! But those soggy blueprints came from a tiny house... in OUR barn? You did it in ${clock(sum.secs)}!` : N.MAPS[R.nestOf(level)].window ? `The Burglar was never stealing. He was keeping watch! There are SIX glowing sea monsters out in the fog... You did it in ${clock(sum.secs)}!` : N.MAPS[R.nestOf(level)].pieces ? `The King is asleep at last, and the ants say sorry. They only took your candy because somebody has been taking THEIRS… You did it in ${clock(sum.secs)}!` : `Whoosh, ${NEST_WHOOSH[R.nestOf(level)]} with all ${N.CANDIES} candies in ${clock(sum.secs)}!`;
+  $('endLine').textContent = `${whoosh}${N.MAPS[R.nestOf(level)].look === 'vault' ? ' But the bees\' gold is gone, and who was THAT in the tiny wig?' : ''} ${sum.caught ? `The ${N.MAPS[R.nestOf(level)].night ? 'night watch' : N.MAPS[R.nestOf(level)].toy ? 'toys' : N.MAPS[R.nestOf(level)].wet ? { wreck: 'crabs', whale: 'barnacles', whirl: 'gulls' }[N.MAPS[R.nestOf(level)].look] ?? 'pirates' : N.MAPS[R.nestOf(level)].bees ? 'bees' : 'ants'} caught you ${sum.caught === 1 ? 'once' : `${sum.caught} times`}.` : 'And nobody ever caught you!'}${sum.stars < 3 ? ` For 3 stars, get caught ${N.STAR_CAUGHT[0]} times at most.` : ''} You found ${sum.cubes} of ${sum.allCubes} sugar cubes.${embedded ? ' Your farm gets a reward!' : ''}`;
   $('endStars').innerHTML = `${'★'.repeat(sum.stars)}<i>${'★'.repeat(3 - sum.stars)}</i>`;
   $('nextBtn').hidden = embedded || level >= COUNT - 1;
   $('againBtn').textContent = 'Play again';
@@ -430,6 +430,10 @@ const BLURBS = [
   'Bonk a present, and BOING!',
   'Keep the shrink-ray cool, and mind the toy turrets',
   'A giant board game, with giant sugar dice!',
+  'Ride the button lifts, and tiptoe past the teddy bears',
+  'Swinging weights, big gears, and cuckoos. DUCK!',
+  'Roll giant yarn into bridges. And don\'t wake HER!',
+  'BOING on giant cards, all the way up to the red plug',
 ];
 const RAID_TIPS = {
   'Burglar\'s Confession': 'Now you\'re the critters! 💌 Tiptoe past the sleepy owls with letters. Pick a path, dig a tunnel, and go',

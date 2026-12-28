@@ -47,16 +47,22 @@ export function rollers(s) {
 }
 /** By a lantern (or jumping up and down beside one). */
 const holding = ({ me: p, map }) => map.lanterns.some(([x, y]) => Math.abs(p.x - x - 0.5) < 1.2 && p.y <= y + 0.2 && p.y > y - 5);
-function bump(s, h) {
+const steady = (s) => { const p = s.me; return p.oof || p.slide || p.tube || p.swim || p.hang || p.lift || atHome(s) || holding(s); };
+/** Bump! It only knocks you over. */
+export function knockOver(s, way, kind) {
   const p = s.me;
-  p.oof = Math.max(0, (p.oof ?? 0) - h);
-  if (p.oof || p.slide || p.tube || p.swim || p.hang || atHome(s) || holding(s)) return;
+  if (steady(s)) return;
+  Object.assign(p, { oof: OOF, vx: way * 6, vy: -6, cut: true, ground: false, rope: false, pogo: false, low: false, on: null, dir: -way });
+  s.events.push({ type: 'tumble', x: p.x, y: p.y, kind });
+}
+function bump(s) {
+  const p = s.me;
+  if (steady(s)) return;
   for (const b of rollers(s)) {
     if (Math.abs(p.x - b.x) > 0.72 || p.y < b.y - 1 || p.y - (p.low ? 0.8 : 1.4) > b.y - 0.1) continue;
     if (p.vy > 1 && p.y < b.y - 0.5) { p.vy = p.was.up ? -14 : -9; p.cut = true; p.ground = false; p.pogo = false; s.events.push({ type: 'hopOn', x: b.x, y: b.y, kind: b.kind }); return; }
     const way = Math.abs(b.dx) > 0.3 ? Math.sign(b.dx) : Math.sign(p.x - b.x) || 1;
-    Object.assign(p, { oof: OOF, vx: way * 6, vy: -6, cut: true, ground: false, rope: false, pogo: false, low: false, on: null, dir: -way });
-    s.events.push({ type: 'tumble', x: p.x, y: p.y, kind: b.kind });
+    knockOver(s, way, b.kind);
     return;
   }
 }
@@ -130,5 +136,6 @@ export function wetStep(s, keys, h) {
   const push = holding(s) || p.slide || p.tube || p.hang || p.rope || p.swim ? 0 : p.ground ? (p.low ? 0 : lean(s) * (m.tilt?.push ?? 0)) : breath(s) * (m.breath?.push ?? 0);
   if (push && cleared(s, p.x + push * h, p.y - 0.01)) p.x += push * h;
   if (m.soggy && p.rope && !keys.up && !keys.down && '|T'.includes(tileAt(s, p.x, p.y + 0.3))) p.y += SLIP * h;
-  if (m.rollers) bump(s, h);
+  p.oof = Math.max(0, (p.oof ?? 0) - h);
+  if (m.rollers) bump(s);
 }

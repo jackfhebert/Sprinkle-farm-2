@@ -737,6 +737,6 @@ Where things go: levels in `js/antlab/arc3.js`, rules in `js/antlab/tide.js`, ar
 | Batch | Levels | New pieces | Status |
 |---|---|---|---|
 | 1 | *Attic Spark* to *Grandmother's Tabletop* | Wind-up mice that run down, cardboard tanks, marching gingerbread bots, tin bees, jack-in-the-boxes, toy turrets, Captain Gingersnap, the mid-wave ZAP, Program-Bot cards, Rubber Band pins, Domino Rows, Sleepy Bell and the kitten, Winder Drone, Salt Shaker, Fridge Magnet, the heating lens, sugar-cube dice, brass fuses | Built (0.143.0) |
-| 2 | The four adventure levels | | Next |
+| 2 | The four adventure levels | Button lifts, wind-up cranks, sleepy teddies, toys that stop when they run down, pendulums, turning gears, cuckoo perches and pop-out cuckoos, moving belts, yarn balls that unroll into bridges, woolly floors, the giant kitten, cards that flip up, the shrink-ray plug | Built (0.144.0) |
 
-Where things go: levels in `js/antlab/arc4.js`, rules in `js/antlab/toys.js`, art in `js/antlab/toyart.js`, tests in `test/anttoys.test.js` and `test/anttoyplay.test.js` (a robot plays them all).
+Where things go: levels in `js/antlab/arc4.js`, rules in `js/antlab/toys.js`, art in `js/antlab/toyart.js`, tests in `test/anttoys.test.js` and `test/anttoyplay.test.js` (a robot plays them all). The adventure levels: maps in `js/antlab/windmaps.js`, rules in `js/antlab/nestwind.js`, art in `js/antlab/nesttoy.js`, tests in `test/antwind.test.js`, and a robot explores them in `antdoll`, `antclock`, `antgears`, `antyarn` and `antbench`.

@@ -1127,7 +1127,9 @@ js/antlab/           Sugar Ants: round.js (pure rules: path, waves, towers,
                      arc's adventure levels), nestwet.js (their rules),
                      nestsea.js (drawing those);
                      arc4.js (levels), toys.js (wind-up toys, cards, pins
-                     and dominoes), toyart.js (drawing them)
+                     and dominoes), toyart.js (drawing them), windmaps.js (the
+                     arc's adventure levels), nestwind.js (their rules),
+                     nesttoy.js (drawing those)
 js/robotlab/         Robot Rescue: round.js (pure rules: levels, cards,
                      running a program, the fewest-cards solver),
                      scene.js (the board and robot), main.js
