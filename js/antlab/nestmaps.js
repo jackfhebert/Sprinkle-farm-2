@@ -15,6 +15,7 @@ import { SEA } from './seamaps.js';
 import { TOYS } from './windmaps.js';
 import { DROPS } from './dropmaps.js';
 import { INKS } from './inkmaps.js';
+import { DREAMS } from './dreammaps.js';
 
 const ANTHILL = {
   name: 'Into the Anthill', look: 'hill', cols: 69, rows: 37,
@@ -269,4 +270,4 @@ const PALACE = {
 };
 
 export const HOMES = 6; // (the first six are under the anthill, and on its walk-around map)
-export const MAPS = [ANTHILL, SCHOOL, MINE, CAVES, FACTORY, PALACE, ...SKY, ...NIGHT, ...SEA, ...TOYS, ...DROPS, ...INKS];
+export const MAPS = [ANTHILL, SCHOOL, MINE, CAVES, FACTORY, PALACE, ...SKY, ...NIGHT, ...SEA, ...TOYS, ...DROPS, ...INKS, ...DREAMS];
