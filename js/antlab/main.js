@@ -5,6 +5,8 @@ import { createScene, drawTower, drawAnt } from './scene.js';
 import { FOLD_SECS, snail, standingAnt } from './under.js';
 import { catapult, ram } from './bigboard.js';
 import { antWord, callOut } from './names.js';
+import { CARDS, CARD_KINDS, FUSE_TURNS, poke, setCard, setPin, tip } from './toys.js';
+import { icon } from './toyart.js';
 import { FLOATS, isFlat, isLand, lowTide, placeFlag, postTo, pullBag, sneeze } from './tide.js';
 import * as N from './nest.js';
 import { createNestPage } from './nestpage.js';
@@ -70,6 +72,7 @@ let calling = null;  // the kind of ant coming out now
 let hordeAt = -1e9;  // when the last horde set off (its first few seconds are its own)
 const SOUND_FOR = {
   raise: 'plow', splash: 'splash', ford: 'splash', plank: 'crunch', planks: 'fanfare', scouted: 'whistle', scoutPopped: 'ready', gate: 'tick', gateStuck: 'crunch', signRead: 'yip', lob: 'whistle', lobbed: 'crunch', smash: 'crunch',
+  wound: 'tick', sprang: 'plow', fort: 'tick', cork: 'crunch', offEdge: 'whistle', pinned: 'tick', twang: 'plow', card: 'tick', ding: 'ready', toppled: 'crunch', flattened: 'plow', stoodUp: 'tick', clonk: 'plow', woke: 'yip', fur: 'splash', zapped: 'fanfare', shrunk: 'fanfare', spark: 'whistle', twist: 'tick', fuseLit: 'ready', fuseOut: 'fanfare', blew: 'splash', drawUp: 'plow', sweptUp: 'harvest', dice: 'crunch',
   stamped: 'tick', returned: 'whistle', pearl: 'crunch', toot: 'whistle', squawk: 'yip', blown: 'splash', whirled: 'splash', tube: 'whistle', hugged: 'harvest', spotted: 'tick', plop: 'splash', iced: 'tick', thawed: 'harvest', weighed: 'plow', broadside: 'plow', shellPop: 'splash', flagged: 'tick', sorted: 'harvest', wrongDock: 'yip', bigHug: 'fanfare', achoo: 'plow', bag: 'ready', heave: 'splash', bagHome: 'fanfare', bagSank: 'splash', bottle: 'fanfare', tide: 'splash',
   dash: 'rustle', pinch: 'sneak', pocket: 'harvest', stink: 'splash', faint: 'yip', tadaaa: 'harvest', hoot: 'whistle', ventPuff: 'rustle', curtain: 'harvest', yarn: 'rustle', popcorn: 'pop', boo: 'whistle', tied: 'tick', decoyed: 'pop', fakeSack: 'pop', poke: 'pop', snatch: 'yip', hopped: 'tick', delivered: 'harvest', truth: 'fanfare', unplug: 'plow', plug: 'unlock',
   lateFee: 'yip', decoy: 'rustle', tada: 'harvest', push: 'rustle', queenJoins: 'harvest', royalBuzz: 'rustle',
@@ -416,6 +419,17 @@ const BLURBS = [
   'Turn the valves, roll the pearls, and whoosh down the slides',
   'Hide in a barrel. What are those pirates up to?',
   'Rafts, jellyfish and sneezy noses, all the way up to the pier',
+  'Wind-up mice! They stop dead when their key runs down',
+  'Just an easy one on the kitchen table. ZAP!',
+  'Build a robot\'s brain, out of three picture cards',
+  'Blow them right off the end of a ruler',
+  'Tiptoe! Loud towers wake up a VERY big kitten',
+  'Stretch rubber bands between the cookie tins. TWANG!',
+  'Toys like statues, till somebody winds them up',
+  'Bees on coat-hangers. Each one guards one side',
+  'Bonk a present, and BOING!',
+  'Keep the shrink-ray cool, and mind the toy turrets',
+  'A giant board game, with giant sugar dice!',
 ];
 const RAID_TIPS = {
   'Burglar\'s Confession': 'Now you\'re the critters! 💌 Tiptoe past the sleepy owls with letters. Pick a path, dig a tunnel, and go',
@@ -529,6 +543,12 @@ function showLevels() {
       h.innerHTML = 'The Midnight Tailors 🌙<small>Somebody\'s sneaking about with sacks of golden wax. But why?</small>';
       out.push(h);
     }
+    if (L.toy && !R.LEVELS[R.levelOf(i) - 1]?.toy) {
+      const h = document.createElement('div');
+      h.className = 'lvhead';
+      h.innerHTML = 'The Toybox Coup 🧸<small>Every toy in the loft has woken up, and they\'ve built something brass...</small>';
+      out.push(h);
+    }
     if (L.sea && !R.LEVELS[R.levelOf(i) - 1]?.sea) {
       const h = document.createElement('div');
       h.className = 'lvhead';
@@ -596,7 +616,7 @@ function status(text, ms = 2200, kind = null) {
   if (ms) statusTimer = setTimeout(() => $('status').classList.add('fade'), ms);
 }
 
-const SHORT = { buoy: 'Buoy', clam: 'Clam', swirl: 'Swirly Straw', anchor: 'Kraken Hug', octo: 'Octopus', horn: 'Foghorn', bubble: 'Bubbles', postcannon: 'Post-Cannon', lighthouse: 'Lighthouse', cocoa: 'Cocoa', yarn: 'Yarn', popcorn: 'Popcorn', scarecrow: 'Scarecrow', firefly: 'Fireflies', thread: 'Thread', spot: 'Spotlight', vent: 'Fan-Vent', curtain: 'Curtain', decoybox: 'Decoy', button: 'Buttons', fizzer: 'Fizzer', caramel: 'Caramel', guard: 'Guardhouse', net: 'Pollen Net', boombox: 'Boombox', lamp: 'Sun-Lamp', snipper: 'Snippers', shield: 'Shield', fan: 'Mint Fan', cannon: 'Cannon', spinner: 'Spinner', licorice: 'Licorice', lantern: 'Lantern', honey: 'Honey', wafer: 'Wafer', umbrella: 'Umbrella', gate: 'Gate', cookie: 'Crumbs', sign: 'Silly Sign' };
+const SHORT = { progbot: 'Program-Bot', rubber: 'Rubber Band', bell: 'Sleepy Bell', domino: 'Dominoes', drone: 'Drone', salt: 'Salt', magnet: 'Magnet', buoy: 'Buoy', clam: 'Clam', swirl: 'Swirly Straw', anchor: 'Kraken Hug', octo: 'Octopus', horn: 'Foghorn', bubble: 'Bubbles', postcannon: 'Post-Cannon', lighthouse: 'Lighthouse', cocoa: 'Cocoa', yarn: 'Yarn', popcorn: 'Popcorn', scarecrow: 'Scarecrow', firefly: 'Fireflies', thread: 'Thread', spot: 'Spotlight', vent: 'Fan-Vent', curtain: 'Curtain', decoybox: 'Decoy', button: 'Buttons', fizzer: 'Fizzer', caramel: 'Caramel', guard: 'Guardhouse', net: 'Pollen Net', boombox: 'Boombox', lamp: 'Sun-Lamp', snipper: 'Snippers', shield: 'Shield', fan: 'Mint Fan', cannon: 'Cannon', spinner: 'Spinner', licorice: 'Licorice', lantern: 'Lantern', honey: 'Honey', wafer: 'Wafer', umbrella: 'Umbrella', gate: 'Gate', cookie: 'Crumbs', sign: 'Silly Sign' };
 
 function buildDock() {
   $('towers').replaceChildren(...R.TOWER_KINDS.map((kind, i) => {
@@ -663,6 +683,7 @@ function pick(kind) {
   hud();
 }
 
+const DICE_SAY = ['🎲 The table tips: they walk uphill!', '🎲 A ruler moved: one path is shut!', '🎲 Bonus dominoes: TAP them!', '🎲 The kitten rolls over: fur tornado!', '🎲 Marbles everywhere!', '🎲 Sugar! +18'];
 const clock = (secs) => `${Math.floor(secs / 60)}:${String(Math.floor(secs % 60)).padStart(2, '0')}`;
 function hud() {
   if (nest.on) return; // (it does its own)
@@ -754,7 +775,21 @@ function placePop() {
   const cost = R.upgradeCost(t, round);
   $('upBtn').textContent = cost != null ? `Upgrade ${cost} 🧊` : t.level < R.MAX_LEVEL ? 'No more upgrades here' : 'Top level!';
   $('upBtn').disabled = cost == null || round.sugar < cost;
+  const row = $('cardRow'), bot = t.kind === 'progbot', pins = t.kind === 'rubber';
+  row.hidden = !bot && !pins;
+  if (bot && row.dataset.cards !== t.cards.join()) {
+    row.dataset.cards = t.cards.join();
+    row.replaceChildren(...t.cards.map((card, i) => cardButton(card, () => { const now = setCard(round, t, i); status(`${CARDS[now].icon} ${CARD_SAY[now]}`, 2600); flush(); hud(); })));
+  } else if (pins && row.dataset.cards !== 'pin') { row.dataset.cards = 'pin'; const b = document.createElement('button'); b.type = 'button'; b.className = 'card'; b.textContent = '📌 Move the pin'; b.onclick = () => { pinning = scene.selected; closePop(); status('Tap where the other pin goes', 2600); }; row.replaceChildren(b); }
   $('sellBtn').textContent = `${round.open && round.phase === 'build' ? 'Pack up' : 'Sell'} +${R.sellValue(t, round)}`;
+}
+const CARD_SAY = { shoot: 'Shoot! One big bonk', spin: 'Spin! Bonks everybody close', push: 'Shove! Boots them back', boost: 'Boost! The next card is much stronger', rest: 'Wind up! Keeps it quick' };
+function cardButton(card, go) {
+  const b = document.createElement('button'), c = document.createElement('canvas');
+  b.type = 'button'; b.className = 'card'; b.setAttribute('aria-label', `${CARDS[card].name}. Tap for the next card (${CARD_KINDS.length} to pick from)`);
+  c.width = c.height = 68; const g = c.getContext?.('2d'); if (g) icon(g, card, 34, 34, 4.6);
+  b.append(c, CARDS[card].name); b.onclick = go;
+  return b;
 }
 function closePop() {
   scene.selected = null;
@@ -816,6 +851,19 @@ function handle(e) {
   if (e.type === 'flash') first('flash', 'Lightning! ⚡ It lights up everybody under the water', 2600);
   if (e.type === 'bag') status('The brass mailbag! 👜 Quick, tap it to pull it out!', 3000);
   if (e.type === 'bagHome') status(`HEAVE! Got the mailbag! +${e.sugar} sugar`, 2600);
+  if (e.type === 'shrunk') { status(`ZAP! You're button-sized! 🔎 Pencils block the short way, and there are new things to build. +${e.sugar} sugar. Dominoes on the path are drawbridges: TAP!`, 9000); hud(); return; }
+  if (e.type === 'dice') { status(e.dice.map((d) => DICE_SAY[d]).join('  ·  '), 6000); return; }
+  if (e.type === 'rundown') first('rundown', 'Click... It ran down! It\'s hard to hurt while it\'s still. Another mouse can wind it up');
+  if (e.type === 'spilled') first('spilled', 'Sprinkles! Toys go faster if they eat them. TAP to sweep them up');
+  if (e.type === 'sprang') first('sprang', 'BOING! It jumped three tiles ahead!');
+  if (e.type === 'cork') first('cork', 'A toy turret! Its corks make your towers see stars');
+  if (e.type === 'flat') first('flat', 'Cardboard folds flat in the wind. Now it\'s easy to pop!');
+  if (e.type === 'spark') first('spark', 'Honey-lightning! It wound up every mouse at once');
+  if (e.type === 'woke') status('She\'s awake! 🐾 Here comes a BIG paw', 2600);
+  if (e.type === 'zapped') status('ZAP! Your towers are tiny, and can\'t reach far for a bit', 2800);
+  if (e.type === 'fuseLit') status(`A brass fuse is fizzing! TAP it ${FUSE_TURNS} times to unscrew it!`, 4000);
+  if (e.type === 'fuseOut') status(e.left ? `Got it! ${e.left} brass fuse${e.left > 1 ? 's' : ''} to go` : 'All four fuses are out! The shrink-ray\'s switched off!', 3200);
+  if (e.type === 'toppled' && e.chain) first('chain', 'CHAIN! Dominoes knock over other rows they touch, even harder');
   if (e.type === 'bagSank') status('Down it went! Charybdis will burp it up again', 2600);
   if (e.type === 'dash' && !seen.dash) { seen.dash = true; status('Zip! Foxes dash away from lollipops, and hop to another path!', 3000); }
   if (e.type === 'pinch' && !seen.pinch) { seen.pinch = true; status('Yoink! It pocketed some sugar. Pop it to get it back, or spend it first!', 3400); }
@@ -1000,6 +1048,7 @@ for (const [id, way] of [['spinL', -1], ['spinR', 1]]) {
 }
 window.addEventListener('keyup', (e) => { if (nest.on) nest.key(e, false); if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') scene.turning = 0; });
 
+let pinning = null; // (a rubber band that's waiting for its other pin)
 function tap(e) {
   if (nest.on) return;
   if (!playing || scene.tipping || round.phase === 'won' || round.phase === 'lost') return;
@@ -1007,6 +1056,7 @@ function tap(e) {
   scene.hover = { c, r };
   if (R.isRaid(round)) { raidTap(c, r); return; }
   if (round.level.sea && seaTap(e)) return;
+  if (round.level.toy && toyTap(e, c, r)) return;
   for (const g of round.gulps ?? []) {
     // (its tummy is taller than its tiles, and it may be hanging over a tower)
     const p = scene.toScreen(g.x, g.y), f = (p.f ?? 1) * g.reach / R.GULP_REACH;
@@ -1064,6 +1114,8 @@ function tap(e) {
   if (R.build(round, kind, c, r)) {
     flush();
     if (round.flats && isFlat(round, c, r) && !FLOATS.has(kind) && !seen.mud) { seen.mud = true; status('Built on the mud! It\'ll be under water when the tide comes in', 3200); }
+    if (kind === 'rubber') { pinning = round.towers.at(-1); scene.picked = null; status('📌 Now tap where the OTHER pin goes. Stretch it right across the path!', 4000); hud(); return; }
+    if (kind === 'progbot' && !seen.cards) { seen.cards = true; status('🤖 Tap your Program-Bot to pick its three cards!', 3600); }
     // Keep the tower picked while you can afford another.
     if (round.sugar < R.TOWERS[kind].cost) scene.picked = null;
   } else if (kind === 'jawbreaker' && !round.path.keys.has(`${c},${r}`)) {
@@ -1118,6 +1170,24 @@ function tap(e) {
   hud();
 }
 
+const POKES = { fuseCold: 'Tap it when it\'s fizzing!', lensCold: 'It\'s cold just now. It heats up when toys come', puffed: 'Get your breath back!', drawIdle: 'Tap it when toys are on it!', drawRest: 'That domino needs a rest', dominoIdle: 'Tap them when toys are coming!', kitten: 'Shhh. Don\'t wake her!' };
+/** Things on the table to tap: the other pin, dominoes, drawbridges, sprinkles, the lens and the fuses. */
+function toyTap(e, c, r) {
+  const p = scene.toBoard(e.clientX, e.clientY), done = () => { flush(); hud(); return true; };
+  const loose = pinning && round.towers.includes(pinning) ? pinning : null;
+  if (loose) {
+    if (setPin(round, loose, c, r)) { pinning = null; closePop(); return done(); }
+    if (R.towerOn(round, c, r) === loose) { pinning = null; return false; }
+    status('The other pin goes on a free spot, not too far away', 2000); return true;
+  }
+  const t = R.towerOn(round, c, r);
+  if (t?.kind === 'domino' && t.ready && round.phase === 'wave' && !scene.picked && round.ants.length) { tip(round, t); closePop(); return done(); }
+  const got = t || scene.picked ? false : poke(round, p.x, p.y) || (scene.picked ? false : null);
+  if (!got) return false;
+  closePop();
+  if (POKES[got]) { status(POKES[got], 1600); return true; }
+  return done();
+}
 /** Things on the water to tap: the mailbag, a head's nose, the Kraken's docks, a flag for the Captain. */
 function seaTap(e) {
   const p = scene.toBoard(e.clientX, e.clientY), near = (q, far) => Math.hypot(q.x - p.x, q.y - p.y) < far;
