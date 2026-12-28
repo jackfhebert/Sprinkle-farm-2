@@ -5,6 +5,7 @@ import { ANTS } from './round.js';
 
 /** The next-wave line: "12 speedy". */
 const WORD = {
+  dot: 'tiny dot', bub: 'big bubble', bear: 'Water Bear', clump: 'bubble clump', mite: 'static mite', spore: 'foam spore', hiccup: 'HICCUP', tourant: 'tourist ant', tourbee: 'tourist bee',
   mouse: 'wind-up mouse', mechanic: 'mechanic', tank: 'tank-ant', marcher: 'ginger bot', tinbee: 'tin bee', gift: 'present', architect: 'architect', toyturret: 'toy turret', bigbot: 'CAPTAIN',
   barnacle: 'barnacle', kelpbee: 'kelp bee', gull: 'gull', bubblesub: 'bubble-sub', jellyfish: 'jellyfish', kelpdigger: 'kelp-digger', crab: 'crab', admiral: 'ADMIRAL',
   fox: 'fox', raccoon: 'raccoon', skunk: 'skunk', possum: 'opossum', owl: 'owl', crow: 'crow', bat: 'bat',
@@ -18,6 +19,26 @@ export const antWord = (kind) => WORD[kind] ?? ANTS[kind]?.name.toLowerCase() ??
 
 /** The first time one comes out on a level: what's special about it. */
 const TIPS = {
+  dot: 'Tiny Dots! 🟢 They want the TINY stall',
+  bub: 'Big Bubbles! 🫧 They want the BIG stall',
+  bear: 'Water Bear! 🐻 Any stall will do. Don\'t bump it, and it pays extra',
+  parcel: 'Parcels! 📦 Send them to whichever stall is OPEN',
+  gemr: 'Ruby Crystals! 🔴 Six sides. A ruby magnet pulls them',
+  gemb: 'Blue Crystals! 🔵 Shaped like a drop. A blue magnet pulls them',
+  gemg: 'Mint Crystals! 🟢 Shaped like a kite. A mint magnet pulls them',
+  gemy: 'Lemon Crystals! ⭐ Shaped like a star',
+  pearlp: 'Pink Pearls! 🩷 With a swirl. Gently now',
+  pearlw: 'White Pearls! 🤍 With two stripes. Gently now',
+  macrorb: 'Ruby-Blue Jelly! 🔺 Two colours stuck together. Split it with a prism',
+  macrory: 'Ruby-Lemon Jelly! 🔺 Split it, then sort the halves',
+  macroyb: 'Lemon-Blue Jelly! 🔺 Split it, then sort the halves',
+  tourant: 'Tourist Ants! 🐜 All lost. Send them OUT',
+  tourbee: 'Tourist Bees! 🐝 "Is this the way out?"',
+  bag: 'Suitcases! 🧳 They\'re BIG, so they go to BIG',
+  clump: 'Bubble Clumps! 😠 These ones ARE trouble. Pop them!',
+  mite: 'Static Mites! 🧲 They cling to crystals, and magnets work backwards! Pop them off',
+  spore: 'Foam Spores! 🧼 Splash them, and they swell into a wall. Leave them, or use a sponge',
+  hiccup: 'Hiccup Bubble! 🫧 It gulps down everybody it meets. Pop it to let them out!',
   barnacle: 'Barnacle Ants! 🐚 Slow, with a thick shell. Splashes just wash off!',
   kelpbee: 'Kelp Bees! 🐝 They dive under the water, and most towers lose them',
   gull: 'Message Gulls! 🐦 They fly straight at the candy. Loud noises scare them off!',
@@ -75,7 +96,7 @@ const TIPS = {
   unfinished: 'Unfinished ants! ✏️ They stop to draw themselves in.',
   emperor: 'The King Ant! ☕ He can\'t be stopped, but he only wants coffee. Stop the others!',
 };
-const PLURAL = { mouse: 'Clockwork Mouse parade!', mechanic: 'Mechanic Mouse!', gift: 'Presents! 🎁', jellyfish: 'Chilly Jellyfish!', fox: 'Cheeky Foxes!' };
+const PLURAL = { bag: 'Suitcases!',  mouse: 'Clockwork Mouse parade!', mechanic: 'Mechanic Mouse!', gift: 'Presents! 🎁', jellyfish: 'Chilly Jellyfish!', fox: 'Cheeky Foxes!' };
 const ONE = { bigbot: 'Captain Gingersnap! 🍪', queen: 'The Queen Ant! 👑', scout: 'Scout ant! 🔭 Pop it!', king: 'The Giant Ant! 💪', judge: 'Judge Hornet! 🔨', emperor: 'The King Ant! ☕' };
 
 /** What to say when a new kind starts coming out: { text, ms }. first: the first time on this level. */

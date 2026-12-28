@@ -740,3 +740,12 @@ Where things go: levels in `js/antlab/arc3.js`, rules in `js/antlab/tide.js`, ar
 | 2 | The four adventure levels | Button lifts, wind-up cranks, sleepy teddies, toys that stop when they run down, pendulums, turning gears, cuckoo perches and pop-out cuckoos, moving belts, yarn balls that unroll into bridges, woolly floors, the giant kitten, cards that flip up, the shrink-ray plug | Built (0.144.0) |
 
 Where things go: levels in `js/antlab/arc4.js`, rules in `js/antlab/toys.js`, art in `js/antlab/toyart.js`, tests in `test/anttoys.test.js` and `test/anttoyplay.test.js` (a robot plays them all). The adventure levels: maps in `js/antlab/windmaps.js`, rules in `js/antlab/nestwind.js`, art in `js/antlab/nesttoy.js`, tests in `test/antwind.test.js`, and a robot explores them in `antdoll`, `antclock`, `antgears`, `antyarn` and `antbench`.
+
+### Arc 5 build batches
+
+| Batch | Levels | New pieces | Status |
+|---|---|---|---|
+| 1 | *Welcome to the Drop* to *The Teapot Boil* | Paths that fork, stalls and Water Bear shopkeepers, fusses (two mix-ups cost a pearl), Sieve Gate, Magnet, Prism, Amoeba, Sponge, Tissue Blower, foam walls to tap, static mites, dribbling jellies, the Heavy-Sugar Blob, stalls that open and shut, tourists in bubble helmets, stuck booths, the breath that lifts everybody, Hiccup Bubbles, a tickly nose, the boil that slides the stalls about | Built (0.145.0) |
+| 2 | The three adventure levels | | Next |
+
+Where things go: levels in `js/antlab/arc5.js`, rules in `js/antlab/bazaar.js`, art in `js/antlab/dropart.js`, tests in `test/antbazaar.test.js` and `test/antbazaarplay.test.js` (a robot plays them all).
