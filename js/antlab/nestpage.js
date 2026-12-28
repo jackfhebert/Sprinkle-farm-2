@@ -5,11 +5,12 @@ import { HIDE as NIGHT_HIDE } from './nestnight.js';
 import { HIDE as WET_HIDE } from './nestsea.js';
 import { HIDE as TOY_HIDE } from './nesttoy.js';
 import { HIDE as DROP_HIDE } from './nestfizz.js';
+import { HIDE as INK_HIDE } from './nestpaper.js';
 import { createNestScene } from './nestscene.js';
 import { WALLS } from './nestart.js';
 import * as M from './nestmap.js';
 
-const HIDE = { ...NIGHT_HIDE, ...WET_HIDE, ...TOY_HIDE, ...DROP_HIDE };
+const HIDE = { ...NIGHT_HIDE, ...WET_HIDE, ...TOY_HIDE, ...DROP_HIDE, ...INK_HIDE };
 const KEYS = {
   ArrowLeft: 'left', a: 'left', A: 'left', ArrowRight: 'right', d: 'right', D: 'right',
   ArrowUp: 'up', w: 'up', W: 'up', ' ': 'up', z: 'up', Z: 'up',
@@ -21,7 +22,7 @@ export const SOUND = {
   dressed: 'giggle', undressed: 'rip', antsOnly: 'rustle', hello: 'yip', hmm: 'tick', aboard: 'plow', roll: 'cannon', arrive: 'ready', lever: 'unlock', smash: 'boom',
   grab: 'step', plop: 'splash', splash: 'splash', bounce: 'whistle', crumbly: 'tick', crumble: 'crunch', monster: 'ufo', forgot: 'giggle', gum: 'pew', gummed: 'pop', splat: 'pop', noGum: 'rustle', blaster: 'unlock', secret: 'fanfare', baby: 'giggle', piece: 'unlock',
   tube: 'cannon', tubeOut: 'pop', slide: 'splash', whee: 'whistle', tumble: 'crunch', hopOn: 'pop', achoo: 'ufo', pearl: 'cannon', pearlIn: 'fanfare', music: 'giggle', clerk: 'harvest',
-  made: 'fanfare', noKey: 'rustle', liftGo: 'whistle', liftIn: 'ready', chime: 'crystal', soft: 'step', size: 'giggle', cling: 'step', sling: 'cannon', hoop: 'whistle', popped: 'pop',
+  made: 'fanfare', noKey: 'rustle', liftGo: 'whistle', liftIn: 'ready', chime: 'crystal', soft: 'step', size: 'giggle', cling: 'step', sling: 'cannon', hoop: 'whistle', popped: 'pop', rubber: 'cannon', phew: 'harvest', pfft: 'rustle',
   spotted: 'yip', lost: 'rustle', bonk: 'pop', clonk: 'crystal', woke: 'yip', hide: 'rustle', caught: 'splash', queen: 'yip', queenLooks: 'whistle', out: 'splash', win: 'fanfare', notYet: 'rustle',
 };
 
@@ -225,7 +226,36 @@ Object.assign(TIPS, {
   },
 });
 /** What happens when you make something. */
+Object.assign(TIPS, {
+  margin(p, once, say, s) {
+    if (p.x > 13 && !s.made.cherry) once('jar', say('A paint jar! Jump ON TOP of it, and the red platforms get coloured in', 'A paint jar! Jump ON TOP of it, and the red platforms get coloured in'), 5000);
+    if (p.x > 26 && p.x < 40 && !s.made.sky && s.made.cherry) once('blue', 'Those blue ones are still only outlines. There\'s a blue jar in the drawer', 4500);
+    if (p.y === 18 && p.x > 41) once('ruler', 'A ruler! Walk right to the end of it, then jump. BOIIING!', 5000);
+  },
+  roofs(p, once, say, s) {
+    if (p.x > 6 && p.x < 13 && p.y === 22) once('fold', say('A dotted line! Hold the down button on it, and the page folds', 'A dotted line! Hold ↓ on it, and the page folds'), 5000);
+    if (s.made.bridge) once('bridge', 'The wall fell down flat. It\'s a bridge!', 3600);
+    if (p.on != null) once('crane', 'You\'re riding a paper crane!', 3000);
+    if (p.y === 30) once('street', 'Down in the street! Hop up the awnings to get back', 4000);
+  },
+  canyon(p, once, say) {
+    if (p.x > 8 && p.x < 13 && p.y < 13) once('line', 'Cross that pink line, and something BIG wakes up. Keep running, and hop over the bumps!', 5500);
+    if (p.x > 49 && p.x < 60 && p.y < 13) once('phew', 'Phew! Everything behind you\'s been rubbed out... but it draws itself back in', 4500);
+  },
+  ruins(p, once, say) {
+    if (p.x > 18 && p.x < 24 && p.y === 36) once('swap', 'Hop! Red blocks. Hop! Blue blocks. Every JUMP swaps them over', 5500);
+    if (p.x > 45 && p.y > 30) once('mumbles', 'Aww. It\'s the very first Mumbles, on a sticky-note!', 4500);
+    if (p.x < 18 && p.y === 22) once('farm', 'The first farm of all! Everybody was square then', 4500);
+  },
+  stairs(p, once, say, s) {
+    if (p.x > 8 && p.y === 80) once('dryer', 'A hair-dryer! Jump up and bump it with your head. It\'ll dry the paint into steps', 5500);
+    if (N.slippy(s)) once('slick', 'Wheee! Wet paint. It\'s ever so slidy', 3600);
+    if (p.y === 52 && p.x > 20) once('vent', 'Stand in the warm air, and up you go!', 4000);
+    if (p.y === 14) once('corner', 'The last corner of the page... what IS that smudge doing?', 4500);
+  },
+});
 const MADE = {
+  cherry: 'All the red ones are painted in! 🔴', sky: 'All the blue ones are painted in! 🔵', lemon: 'All the yellow ones are painted in! 🟡', bridge: 'Fold! The paper wall\'s a bridge now', stairs: 'Fold! Up pop some paper steps', tower: 'Fold! More steps, up to the cranes', hat: 'Fold! Down comes the great big wall',
   ruby: 'CLUNK! The red crystals melted away!', mint: 'CLUNK! The green crystals melted away!', gold: 'CLUNK! The gold crystals melted away!',
   attic: 'Crank, crank, crank... a ladder to the roof!', red: 'Down it rolls... and it\'s a red bridge! 🧶', blue: 'Plop! A blue bridge! 🧶', green: 'And a green bridge! 🧶',
   queen: 'BOING! The Queen of Hearts stands up. Climb her! ♥', jack: 'BOING! Up jumps the Jack. Climb him! ♠', bridge: 'Crank, crank, crank... down comes a pencil ladder!',
@@ -274,8 +304,10 @@ export function createNestPage({ $, status, sound, onWin, save, extra = { babies
     if (e.type === 'notYet' && s.map.pieces) status(`The music box! It needs ${[e.left && `${e.left} more ${e.left === 1 ? 'candy' : 'candies'}`, e.pieces && `${e.pieces} more ${e.pieces === 1 ? 'bit' : 'bits'}`].filter(Boolean).join(' and ')}`, 3400);
     else if (e.type === 'notYet') status(`This is the way out! ${e.left} more ${e.left === 1 ? 'candy' : 'candies'} to find first`, 3000);
     if (e.type === 'lantern') status('Lantern lit! You\'re safe in its glow', 2200);
-    if (e.type === 'caught') status(e.by === 'lamp' ? 'The lamplight found you! Back you float. You keep everything' : e.by === 'king' ? 'The King saw you! Back you float. You keep everything' : e.by === 'monster' ? 'Gulp! …Ptooey! He doesn\'t like farmers. Back you float' : e.by === 'queen' && s.map.queen.kitten ? 'Pat, pat! She only wants to play. Back you float. You keep everything' : e.by === 'queen' ? 'The Queen saw you! Back you float. You keep all your candy' : e.by === 'beam' ? 'Bonk! Duck under the stripy beams (hold down)' : e.by === 'crash' ? 'Crash! Jump into the other cart before the rails run out' : s.map.look === 'brig' ? 'Shhh! They popped you back outside, very politely. You keep all your candy' : 'Caught! Back you float. You keep all your candy', 2600);
-    if (e.type === 'made') status(MADE[e.kind] ?? 'You did it!', 3600);
+    if (e.type === 'caught') status(e.by === 'rubber' ? 'Squeak! You got a bit rubbed out. Back you float. You keep everything' : e.by === 'lamp' ? 'The lamplight found you! Back you float. You keep everything' : e.by === 'king' ? 'The King saw you! Back you float. You keep everything' : e.by === 'monster' ? 'Gulp! …Ptooey! He doesn\'t like farmers. Back you float' : e.by === 'queen' && s.map.queen.kitten ? 'Pat, pat! She only wants to play. Back you float. You keep everything' : e.by === 'queen' ? 'The Queen saw you! Back you float. You keep all your candy' : e.by === 'beam' ? 'Bonk! Duck under the stripy beams (hold down)' : e.by === 'crash' ? 'Crash! Jump into the other cart before the rails run out' : s.map.look === 'brig' ? 'Shhh! They popped you back outside, very politely. You keep all your candy' : 'Caught! Back you float. You keep all your candy', 2600);
+    if (e.type === 'made') status(e.how === 'dryer' ? 'VRRRR! The paint\'s dry. It\'s a staircase! 💨' : MADE[e.kind] ?? 'You did it!', 3600);
+    if (e.type === 'rubber') status('RUN! 🩷 Here comes the giant rubber!', 2600);
+    if (e.type === 'phew') once('phewed', 'Phew! It\'s rolled away', 2200);
     if (e.type === 'noKey') status('A wind-up box! It needs a gold key to turn it 🗝️', 3000);
     if (e.type === 'tumble') once(`tumble${e.kind}`, e.kind === 'cuckoo' ? 'Cuckoo! You\'re all right. Duck for the next one!' : e.kind === 'swing' ? 'Bonk! You\'re all right. Get on top of it, or run past' : 'Oof! You\'re all right. Jump over the next one!', 2800);
     if (e.type === 'hopOn') once('hopOn', 'Boing! Right on top', 1800);
@@ -298,7 +330,7 @@ export function createNestPage({ $, status, sound, onWin, save, extra = { babies
     if (e.type === 'duckFirst') status(touch ? 'Hold the down button, then tap the star to play dead' : 'Hold ↓, then press F to play dead', 2600);
     if (e.type === 'glare') once('glare', 'The light\'s on you! Get out of it, quick!', 2600);
     if (e.type === 'aboard') { if (s.map.zips) once('aboard', touch ? 'Wheee! Hold the down button to tuck up under the aprons' : 'Wheee! Hold ↓ to tuck up under the aprons', 4500); else if (s.map.tracks[e.track].crash) status('These rails are broken! When the other cart comes, JUMP ahead into it!', 4500); else once('aboard', 'Hold on! Duck under stripy beams, and jump for candy', 4000); }
-    if (e.type === 'out') { if (s.map.pieces) status('Shhh… listen… 🎵', 4200); else if (s.map.ending) status(s.map.ending === 'tear' ? 'Hold on to your haaaaat! 🫖' : s.map.ending === 'party' ? 'Quick, everybody hide! He\'s coming! 🎉' : 'Up you come! What a morning 🌅', 4000); else if (s.map.window) status('It\'s the Burglar! What\'s that, out in the fog? 👀', 5000); else status('Wheeeeee!', 2600); }
+    if (e.type === 'out') { if (s.map.pieces) status('Shhh… listen… 🎵', 4200); else if (s.map.ending) status(s.map.ending === 'clock' ? 'You made it to the corner. But... listen. Tick, tock... 🕰️' : s.map.ending === 'tear' ? 'Hold on to your haaaaat! 🫖' : s.map.ending === 'party' ? 'Quick, everybody hide! He\'s coming! 🎉' : 'Up you come! What a morning 🌅', 4000); else if (s.map.window) status('It\'s the Burglar! What\'s that, out in the fog? 👀', 5000); else status('Wheeeeee!', 2600); }
     if (e.type === 'secret') status('A SECRET ROOM! 🤫', 3000);
     if (e.type === 'baby') { status('You found a lost baby ant! It\'s coming with you', 3600); if (!extra.babies.includes(s.which)) { extra.babies.push(s.which); keep(); } }
     if (e.type === 'piece') status(N.pieces(s) < s.map.pieces.length ? `You found ${PIECE[e.kind]} of the music box! ${s.map.pieces.length - N.pieces(s)} to go` : 'That\'s the whole music box! 🎵', 3200);

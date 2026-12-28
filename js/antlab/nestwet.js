@@ -14,6 +14,7 @@
 // movers with ring: [x, y, wide, high] go round and round. With nose: a sleepy sea dragon: stand on it
 //   and it tickles, and she sneezes you up in the air.
 // ending: 'party' or 'dawn': what happens once you've got everything to the way out.
+import { jarTops } from './nestink.js';
 import { alongTrack, atHome, cleared, moverAt, tileAt, trackLong } from './nest.js';
 
 const TAU = Math.PI * 2;
@@ -33,7 +34,7 @@ export const blows = (s, [, , , period]) => !period || s.clock % period < period
 /** Where a jellyfish is. */
 export const jellyAt = (s, j) => { const k = (1 - Math.cos(s.clock / j.period * TAU)) / 2; return [j.from[0] + (j.to[0] - j.from[0]) * k, j.from[1] + (j.to[1] - j.from[1]) * k]; };
 /** Everything you can bounce on: the ones that stay put, then the jellyfish. */
-export const bouncers = (s) => (s.map.jellies ? [...(s.map.beetles ?? []), ...s.map.jellies.map((j) => jellyAt(s, j))] : s.map.beetles ?? []);
+export const bouncers = (s) => (s.map.jars ? [...(s.map.beetles ?? []), ...jarTops(s.map)] : s.map.jellies ? [...(s.map.beetles ?? []), ...s.map.jellies.map((j) => jellyAt(s, j))] : s.map.beetles ?? []);
 /** The tubes as they are now: each one's points. */
 export const tubesNow = (s) => (s.map.tubes ?? []).map((q) => (q.ways ? q.ways[s.levers[q.lever]] : q));
 

@@ -9,8 +9,9 @@
 import { HOMES, MAPS } from './nestmaps.js';
 import { ENDING, blows, bouncers, landOnSlide, ontoSlide, sliding, tickle, tubesNow, valve, wetStep } from './nestwet.js';
 import { FLASH, beltPush, callLift, flip, isOut, lifting, makings, overlay, pushYarn, windMover, windStep, woolly, wound } from './nestwind.js';
+import { SLIDY, bonkDryer, chase, foldHere, slippy, splosh, springy, swapped } from './nestink.js';
 import { clinging, hoop, pull, riseAt, risen, sizeUp, spring } from './nestdrop.js';
-export { HOMES, MAPS };
+export { HOMES, MAPS, slippy };
 export const CANDIES = 10;
 export const STAR_CAUGHT = [2, 6]; // caught at most this often for 3 and 2 stars
 
@@ -54,6 +55,7 @@ function carve(m) {
   for (const d of m.doors) for (let r = d.y; r < d.y + d.high; r++) g[at(m, d.x, r)] = 'D';
   for (const [x, top, bottom] of m.ropes) for (let r = top; r < bottom; r++) g[at(m, x, r)] = r === top ? 'T' : '|';
   for (const [x, y, w] of m.shelves) for (let c = x; c < x + w; c++) g[at(m, c, y)] = '=';
+  for (const [x, y, w, odd] of m.swaps ?? []) for (let c = x; c < x + w; c++) g[at(m, c, y)] = odd ? 'b' : 'a';
   for (const [x, y, w] of m.crumbly ?? []) for (let c = x; c < x + w; c++) g[at(m, c, y)] = '%';
   for (const [x, y, w] of m.crackers) for (let c = x; c < x + w; c++) g[at(m, c, y)] = '~';
   return g;
@@ -123,7 +125,7 @@ export function solidAt(s, x, y) {
 }
 const isRope = (k) => k === '|' || k === 'T';
 const isShelf = (k) => k === '=' || k === 'T';
-const holds = (s, x, y) => { const k = tileAt(s, x, y); return isShelf(k) || (k === '%' && !((s.crumbs[at(s.map, Math.floor(x), Math.floor(y))] ?? 0) < 0)); };
+const holds = (s, x, y) => { const k = tileAt(s, x, y); return isShelf(k) || swapped(k, s.me) || (k === '%' && !((s.crumbs[at(s.map, Math.floor(x), Math.floor(y))] ?? 0) < 0)); };
 /** Is there room for you with your feet here? */
 function roomFor(s, x, y, high) {
   for (const dx of [-HALF, HALF]) for (let up = 0.02; ; up += 0.7) { const u = Math.min(up, high); if (solidAt(s, x + dx, y - u)) return false; if (u === high) break; }
@@ -219,11 +221,11 @@ export function moveMe(s, keys, h) {
   if (p.low && p.dressed && !roomFor(s, p.x, p.y, TALL)) undress(s);
   const high = p.low ? LOW : TALL;
 
-  const top = p.low ? SNEAK : p.dressed ? MARCH : RUN, push = p.ground ? 40 : 26;
+  const top = p.low ? SNEAK : p.dressed ? MARCH : RUN, push = !p.ground ? 26 : s.map.slick && slippy(s) ? SLIDY : 40;
   if (p.ground) p.push = 0;
   const goal = p.push ? p.push + side * 2.6 : side * top; // (jumping out of a cart, you fly along with it)
   p.vx += Math.max(-push * h, Math.min(push * h, goal - p.vx));
-  if (fresh.up && p.ground && !p.low && !p.pogo) { p.vy = -JUMP * spring(p); p.ground = false; p.cut = false; undress(s); s.events.push({ type: 'jump' }); }
+  if (fresh.up && p.ground && !p.low && !p.pogo) { p.vy = -JUMP * spring(p) * (s.map.rulers ? springy(s) : 1); p.ground = false; p.cut = false; if (s.map.swaps) p.odd = !p.odd; undress(s); s.events.push({ type: 'jump' }); }
   if (!keys.up && !p.cut && p.vy < -4 && !p.pogo) { p.vy *= 0.5; p.cut = true; } // (a little tap: a little hop)
   p.vy = Math.min(FALL, p.vy + GRAV * pull(s) * h);
   const vent = s.map.vents.find(([x, y, n, period]) => Math.abs(p.x - x - 0.5) < 0.6 && p.y <= y + 0.01 && p.y > y - n && blows(s, [x, y, n, period]));
@@ -252,6 +254,7 @@ export function moveMe(s, keys, h) {
     }
     for (const [i, [x, y]] of bouncers(s).entries()) if (p.vy > 1 && Math.abs(p.x - x) < 0.9 && p.y <= y - 0.85 && ny >= y - 0.95) { // a jelly beetle: boing!
       p.y = y - 0.95; p.vy = keys.up ? -20 : -15.5; p.cut = true; p.pogo = false;
+      if (s.map.jars) splosh(s, x, y);
       s.events.push({ type: 'bounce', x, y, i });
       return;
     }
@@ -262,6 +265,8 @@ export function moveMe(s, keys, h) {
   if (p.vy < 0) p.on = null;
   p.y = ny;
   if (s.map.movers) tickle(s, h);
+  if (s.map.dryers) bonkDryer(s);
+  if (s.map.creases && p.low && p.ground) foldHere(s);
   if (p.ground && s.map.crumbly) for (const dx of [-HALF, HALF]) if (tileAt(s, p.x + dx, p.y + 0.05) === '%') { const n = at(s.map, Math.floor(p.x + dx), Math.floor(p.y + 0.05)); if (s.crumbs[n] == null) { s.crumbs[n] = CRUMBLE; s.events.push({ type: 'crumbly', x: Math.floor(p.x + dx) + 0.5, y: p.y }); } }
   if (p.ground && !p.dressed && !p.pogo && !p.low && (s.map.pegs ?? []).some(([x, y]) => Math.abs(p.x - x - 0.5) < 0.4 && p.y === y)) { p.dressed = true; s.events.push({ type: 'dressed' }); }
   const soft = p.ground && s.map.wool ? woolly(s, fell, keys.up) : 0;
@@ -547,7 +552,7 @@ export function goBack(s) { bubbleUp(s, 'you'); s.events.length = 0; }
 function bubbleUp(s, by) {
   const p = s.me, [x, y] = s.map.lanterns[s.lantern];
   p.bubble = { t: 0, x0: p.x, y0: p.y, x1: x + 0.5, y1: y };
-  Object.assign(p, { vx: 0, vy: 0, pogo: false, rope: false, low: false, hid: false, dressed: false, cart: null, push: 0, hang: null, swim: false, on: null, tube: null, slide: null, lift: null, tickle: 0, faint: false, glare: 0, size: 0, cling: 0, hoop: null });
+  Object.assign(p, { vx: 0, vy: 0, pogo: false, rope: false, low: false, hid: false, dressed: false, cart: null, push: 0, hang: null, swim: false, on: null, tube: null, slide: null, lift: null, tickle: 0, faint: false, glare: 0, size: 0, cling: 0, hoop: null, odd: false });
   if (['ant', 'lamp', 'queen', 'king', 'monster'].includes(by)) s.caught += 1; // (a bump in a mine cart is nobody catching you)
   for (const a of s.ants) if (a.st === 'chase' || a.st === 'seek') { a.st = 'huh'; a.t = 1.5; a.see = 0; }
   s.events.push({ type: 'caught', by });
@@ -648,6 +653,7 @@ export function step(s, keys, h) {
     if (p.ground && !p.low && Math.abs(p.vx) > 1 && tileAt(s, p.x, p.y + 0.1) === '~') { if ((p.crunch = (p.crunch ?? 0) - h) <= 0) { p.crunch = 0.34; s.events.push({ type: 'crunch', x: p.x, y: p.y }); noise(s, 5); } }
     pickUp(s);
   }
+  if (s.map.chases) { const by = chase(s, h); if (by) bubbleUp(s, by); }
   wetStep(s, keys, h);
   if (s.map.toy) windStep(s, h);
   for (const k of Object.keys(s.crumbs)) { const was = s.crumbs[k]; s.crumbs[k] -= h; if (was > 0 && s.crumbs[k] <= 0) s.events.push({ type: 'crumble', x: (k % s.map.cols) + 0.5, y: Math.floor(k / s.map.cols) }); if (s.crumbs[k] < -MEND) delete s.crumbs[k]; }

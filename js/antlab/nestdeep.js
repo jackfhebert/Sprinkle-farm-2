@@ -5,6 +5,7 @@ import * as N from './nest.js';
 import * as V from './nestsea.js';
 import * as Y from './nesttoy.js';
 import * as Z from './nestfizz.js';
+import * as I from './nestpaper.js';
 import { ANT_COLOR } from './scene.js';
 import { standingAnt } from './under.js';
 import { bubble, hexGlyph } from './nestsky.js';
@@ -94,6 +95,7 @@ export function movers(ctx, s, t) {
   (s.map.movers ?? []).forEach((m, i) => {
     const q = N.moverAt(s, i), x = q.x * T, y = q.y * T, w = m.wide * T;
     if (m.rise) Z.mover(ctx, m, x, y, w, s.clock, t);
+    else if (m.look === 'crane') I.mover(ctx, x, y, w, i, t, N.moverAt(s, i, s.clock + 0.05).x >= q.x ? 1 : -1);
     else if (s.map.toy) Y.mover(ctx, s, m, x, y, w, t, i);
     else if (m.look === 'balloon') {
       const c = COLORS[(i * 3 + 1) % 8];

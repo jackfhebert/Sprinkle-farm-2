@@ -35,12 +35,12 @@ export function overlay(map) {
   return over;
 }
 /** Everything there is to make in a map. */
-export const makings = (map) => [...(map.cranks ?? []), ...(map.balls ?? []), ...(map.cards ?? []), ...(map.plates ?? [])];
-export function make(s, kind) {
+export const makings = (map) => [...(map.cranks ?? []), ...(map.balls ?? []), ...(map.cards ?? []), ...(map.plates ?? []), ...(map.jars ?? []), ...(map.creases ?? []), ...(map.dryers ?? [])];
+export function make(s, kind, how = null) {
   if (s.made[kind]) return;
   s.made[kind] = true; s.madeAt[kind] = s.t; s.lost = 0;
   const q = makings(s.map).find((o) => o.kind === kind);
-  s.events.push({ type: 'made', kind, how: q.to != null ? 'yarn' : s.map.plates ? 'plate' : q.w ? 'card' : 'crank', x: q.to ?? q.x, y: q.y });
+  s.events.push({ type: 'made', kind, how: how ?? (q.to != null ? 'yarn' : s.map.plates ? 'plate' : q.w ? 'card' : 'crank'), x: q.to ?? q.x, y: q.y });
 }
 
 // ---- Things that move ---------------------------------------------------------------------------------
