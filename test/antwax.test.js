@@ -7,8 +7,8 @@ import { createScene } from '../js/antlab/scene.js';
 import { fakeCtx } from './fake-ctx.js';
 
 const level = (name) => R.LEVELS.findIndex((L) => L.name === name);
-const DAWN = level('Fine Print at Dawn'), FENCE = level('The Meadow Fence'), OVER = level('Honeycomb Overpass'), AUDIT = level('The Sticky Audit');
-const ALL = [DAWN, FENCE, OVER, AUDIT];
+const DAWN = level('Fine Print at Dawn'), FENCE = level('The Meadow Fence'), OVER = level('Honeycomb Overpass'), AUDIT = level('The Sticky Audit'), WIND = level('Pollen Crosswind'), TWICE = level('Double-Signed Contract'), ALLEY = level('Tether Alley'), STEPS = level('The Wax Courthouse Steps');
+const ALL = [DAWN, FENCE, OVER, AUDIT, WIND, TWICE, ALLEY, STEPS];
 const round = (i) => R.newRound(i, { flipX: false, flipY: false });
 const at = (s, a) => R.antAt(s, a);
 /** Run until something's true (or give up), collecting events. */
@@ -23,8 +23,8 @@ const play = (i, seed, only) => {
 };
 
 test('The Wax Tax starts right after The Ant King, in the story\'s order, and moves nobody\'s stars', () => {
-  assert.deepEqual(ALL.map((i) => R.pageOf(i) + 1), [123, 124, 125, 126]);
-  assert.deepEqual(ARC1.map((L) => L.name), ['Fine Print at Dawn', 'The Meadow Fence', 'Honeycomb Overpass', 'The Sticky Audit']);
+  assert.deepEqual(ALL.map((i) => R.pageOf(i) + 1), ALL.map((_, k) => 123 + k));
+  assert.deepEqual(ARC1.map((L) => L.name), ['Fine Print at Dawn', 'The Meadow Fence', 'Honeycomb Overpass', 'The Sticky Audit', 'Pollen Crosswind', 'Double-Signed Contract', 'Tether Alley', 'The Wax Courthouse Steps']);
   assert.equal(R.NESTS.at(-1), 121, 'The Ant King\'s Throne is still page 122');
 });
 
@@ -211,4 +211,100 @@ test('the boombox slows bees (even flying ones) and sends one to sleep, once eac
   const d = a.d; run(s, 1); assert.equal(a.d, d, 'fast asleep');
   const more = run(s, 60, () => a.dir < 0);
   assert.equal(a.dir, -1); assert.ok(!more.some((e) => e.type === 'nap'));
+});
+
+/** Just this one on the board. */
+const lone = (s, kind, wave = 1) => { s.wave = wave - 1; R.sendWave(s); s.queue = [{ kind, at: 0 }, { kind: 'bee', at: 1e9 }]; R.step(s, 1 / 30); R.takeEvents(s); return s.ants[0]; };
+
+test('pollen makes towers sneeze (half speed), drifts with the wind, and a fan clears it', () => {
+  const s = round(WIND); s.sugar = 999;
+  const t = R.build(s, 'lollipop', 2, 3), a = lone(s, 'bomber'); a.hp = 1e6;
+  run(s, 10, () => s.dust.length);
+  const d = s.dust[0], y = d.y; assert.ok(d);
+  run(s, 1); assert.notEqual(d.y, y);
+  const shots = (dust) => { t.cool = 0; let n = 0; for (let i = 0; i < 300; i++) { a.d = 100; a.shake = -99; s.dust = dust ? [{ x: t.x, y: t.y, t: 9, seed: 1 }] : []; R.step(s, 1 / 30); n += R.takeEvents(s).filter((e) => e.type === 'shoot').length; } return n; };
+  const clear = shots(false), sneezy = shots(true);
+  assert.ok(sneezy >= 4 && sneezy < clear * 0.65, `${sneezy} of ${clear}`);
+  assert.ok(R.build(s, 'fan', 2, 2)); s.dust = [{ x: t.x, y: t.y, t: 9, seed: 1 }];
+  a.d = 0;
+  const ev = run(s, 4, (e) => e.some((x) => x.type === 'swept'));
+  assert.ok(ev.some((x) => x.type === 'swept')); assert.equal(s.dust.length, 0);
+});
+
+test('wax armour: keeps it on foot and soaks up hits, until fizz or a Sun-Lamp gets it off', () => {
+  const s = round(WIND), a = lone(s, 'drone'), wax = a.wax, hp = a.hp;
+  assert.ok(wax > 0 && !R.inAir(a));
+  R.hurtAnt(s, a, 5);
+  assert.equal(a.hp, hp); assert.ok(a.wax > wax - 2);
+  s.sugar = 999; assert.ok(R.build(s, 'lamp', 2, 3));
+  const ev = run(s, 20, () => !a.wax);
+  assert.ok(ev.some((e) => e.type === 'waxOff')); assert.equal(a.hp, hp, 'the lamp only warms the wax');
+  assert.ok(R.inAir(a), 'light enough to fly');
+  R.hurtAnt(s, a, 5); assert.equal(a.hp, hp - 5);
+  // Fizz.
+  const s2 = round(WIND); s2.sugar = 999; assert.ok(R.build(s2, 'fizzer', 2, 3));
+  const b = lone(s2, 'drone'), ev2 = run(s2, 30, () => !b.wax || b.dir < 0);
+  assert.ok(ev2.some((e) => e.type === 'fizz' && e.n)); assert.ok(b.wax < wax * 0.8);
+});
+
+test('couriers: the trail is kept clear, a bump sends one back, and a stamp cancels bees', () => {
+  for (const [tall, seed] of [[false, 1], [true, 2], [false, 3]]) {
+    const s = R.newRound(TWICE, { tall, seed });
+    for (const k of s.mail.keys) { const [c, r] = k.split(',').map(Number); assert.ok(!R.canBuildHere(s, c, r, 'net') && !s.rockList.some((p) => p.join() === k) && c >= 0 && r >= 0 && c < s.cols && r < s.rows); }
+  }
+  const s = round(TWICE), a = lone(s, 'bee'); a.hp = 1e6;
+  assert.equal(s.mail.out.length, 2);
+  // Out of everybody's way, it gets there.
+  const ev = []; for (let i = 0; i < 30 * 40 && !s.mail.posted; i++) { a.d = 0; a.hp = 1e6; R.step(s, 1 / 30); ev.push(...R.takeEvents(s)); }
+  assert.equal(s.mail.posted, 1);
+  assert.ok(ev.some((e) => e.type === 'cancelled') && !s.ants.includes(a), 'and off goes the bee');
+  // In the way, it's bumped back to the door, and tries again.
+  const s2 = round(TWICE), b = lone(s2, 'bee'); b.hp = 1e6;
+  const hold2 = () => { const [x, y] = [9.5 * R.TILE, 4.5 * R.TILE]; let best = 0; for (let d = 0; d < 900; d += 4) { const p = R.pointAt(s2, d, b.route), q = R.pointAt(s2, best, b.route); if (Math.hypot(p.x - x, p.y - y) < Math.hypot(q.x - x, q.y - y)) best = d; } return best; };
+  b.route = 0; const spot = hold2(); let bumped = 0;
+  for (let i = 0; i < 30 * 40; i++) { b.d = spot; R.step(s2, 1 / 30); bumped += R.takeEvents(s2).filter((e) => e.type === 'bumpedMail').length; }
+  assert.ok(bumped >= 2); assert.equal(s2.mail.posted, 0); assert.equal(s2.mail.out.length, 2, 'nobody is lost');
+});
+
+test('tow bees: they keep together and share one chest; pop one and the other wobbles on with it', () => {
+  const s = round(ALLEY), a = lone(s, 'tow'), b = s.ants[1];
+  assert.equal(s.ants.length, 2); assert.equal(a.tow, b.tow);
+  a.hp = b.hp = 1e6;
+  run(s, 3, () => { a.nap = 1; return false; }); // one nods off, so the other waits
+  assert.ok(Math.abs(a.d - b.d) < 8);
+  a.nap = 0;
+  run(s, 90, () => a.carry || b.carry); run(s, 0.3);
+  assert.equal(a.carry + b.carry, 3); assert.equal(s.candies, R.CANDIES - 3);
+  const [full, other] = a.carry ? [a, b] : [b, a];
+  R.hurtAnt(s, full, 1e7);
+  assert.equal(other.carry, 3); assert.equal(s.loose.length, 0);
+  const d = other.d; run(s, 1); const slow = d - other.d;
+  assert.ok(slow > 5 && slow < 32, `${slow}`);
+  R.hurtAnt(s, other, 1e7);
+  assert.equal(s.loose[0].n, 3, 'dropped at last');
+});
+
+test('snippers go for the strings: the chest drops, and they are two ordinary bees', () => {
+  const s = round(ALLEY); s.sugar = 999;
+  assert.ok(R.build(s, 'snipper', 2, 2));
+  const a = lone(s, 'tow'), b = s.ants[1]; a.hp = b.hp = 1e6;
+  const ev = run(s, 20, () => !a.tow);
+  assert.ok(ev.some((e) => e.type === 'snip' && e.string)); assert.ok(!b.tow);
+  run(s, 90, () => a.carry && b.carry);
+  assert.equal(a.carry + b.carry, 2);
+});
+
+test('the courthouse steps: no flying, and a Wax Shield bounces each bee back once each way', () => {
+  for (const tall of [false, true]) {
+    const s = R.newRound(STEPS, { tall, seed: 3 }); s.sugar = 999;
+    const a = lone(s, 'bee'); a.hp = 1e6;
+    assert.ok(!R.inAir(a)); assert.equal(s.stairs.size, 5); assert.equal(R.layerAt(s, ...R.cellAt(s.baskets[0].x, s.baskets[0].y)), 3);
+    run(s, 6);
+    const [c, r] = R.cellAt(a.x, a.y), spot = [[0, 1], [0, -1], [1, 0], [-1, 0]].map(([p, q]) => [c + p, r + q]).find(([p, q]) => R.canBuildHere(s, p, q, 'shield'));
+    assert.ok(spot && R.build(s, 'shield', ...spot));
+    let ev = run(s, 4, (e) => e.some((x) => x.type === 'boing'));
+    assert.ok(ev.some((e) => e.type === 'boing')); assert.ok(a.fling);
+    ev = run(s, 90, () => a.dir < 0);
+    assert.ok(a.dir < 0, 'it still gets there'); assert.ok(!ev.some((e) => e.type === 'boing'), 'just the once on the way up');
+  }
 });

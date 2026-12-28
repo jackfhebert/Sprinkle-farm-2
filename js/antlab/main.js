@@ -68,6 +68,7 @@ let calling = null;  // the kind of ant coming out now
 let hordeAt = -1e9;  // when the last horde set off (its first few seconds are its own)
 const SOUND_FOR = {
   raise: 'plow', splash: 'splash', ford: 'splash', plank: 'crunch', planks: 'fanfare', scouted: 'whistle', scoutPopped: 'ready', gate: 'tick', gateStuck: 'crunch', signRead: 'yip', lob: 'whistle', lobbed: 'crunch', smash: 'crunch',
+  snip: 'crunch', boing: 'yip', waxOff: 'crunch', bumpedMail: 'yip', posted: 'harvest', swept: 'rustle', dust: 'rustle',
   net: 'rustle', clash: 'tick', nap: 'tick', stamp: 'crunch', candyMoved: 'plow', pardon: 'ready',
   build: 'plant', upgrade: 'unlock', sell: 'buy', pop: 'pop', fizz: 'splash', gust: 'rustle',
   whee: 'whistle', merge: 'fanfare', gulp: 'pop', burp: 'plow', flip: 'rustle', holeMoved: 'whistle', holeHop: 'rustle', puff: 'plow', gravity: 'whistle', send: 'tick', go: 'whistle', home: 'harvest', dizzy: 'pop', tunnel: 'plow', path: 'tick',
@@ -216,6 +217,7 @@ function startTip(s) {
   if (s.level.rocket) return 'The ants built a rocket! 🚀 Your candy is the fuel. When it puffs, they all rush along!';
   if (s.level.floaty) return 'We\'re flying! 🚀 When the gravity goes off, ants float over your walls. Hits push them back!';
   if (s.grow) return 'Pink makes things BIG, blue makes them tiny. Towers too! Tiny ants slip through little gaps';
+  if (s.level.look === 'court') return 'The candy is at the top of the steps! 🏛️ Put Wax Shields by the stairs. Boing!';
   if (s.heights) return 'The candy is on top of the cake! 🎂 Ants use the stairs. Towers higher up see further';
   if (s.level.fall) return 'Everything\'s falling! Build on the furniture. The dots show where ants will float';
   if (s.level.open) return 'No path! Ants walk round your towers. Make them a long way round!';
@@ -364,6 +366,10 @@ const BLURBS = [
   'Bees fly right over the wall. Pull them down!',
   'Bees up on the bridges, ants down below!',
   'Judge Hornet moves the candy!',
+  'Sneezy pollen and wax armor! Achoo!',
+  'Help the ant couriers post their stamps!',
+  'Tow bees and their big wax chests!',
+  'Up the honeycomb stairs! Bounce the bees back down',
 ];
 const RAID_TIPS = {
   'Your Turn, Ants!': 'Now you\'re the ants! 🐜 Tap an ant below to send it for the candy',
@@ -422,7 +428,7 @@ function showLevels() {
       h.innerHTML = 'Ant Raid: now you\'re the ants! 🐜<small>Pick your insects, pick the path, dig tunnels, and carry the candy home</small>';
       out.push(h);
     }
-    if ((L.open || L.tip) && !(R.LEVELS[i - 1]?.open || R.LEVELS[i - 1]?.tip)) {
+    if ((L.open || L.tip) && !L.hive && !(R.LEVELS[i - 1]?.open || R.LEVELS[i - 1]?.tip)) {
       const h = document.createElement('div');
       h.className = 'lvhead';
       h.innerHTML = 'The Underneath 🫖<small>There\'s another world under the picnic, and it has no paths</small>';
@@ -513,7 +519,7 @@ function status(text, ms = 2200, kind = null) {
   if (ms) statusTimer = setTimeout(() => $('status').classList.add('fade'), ms);
 }
 
-const SHORT = { fizzer: 'Fizzer', caramel: 'Caramel', guard: 'Guardhouse', net: 'Pollen Net', boombox: 'Boombox', fan: 'Mint Fan', cannon: 'Cannon', spinner: 'Spinner', licorice: 'Licorice', lantern: 'Lantern', honey: 'Honey', wafer: 'Wafer', umbrella: 'Umbrella', gate: 'Gate', cookie: 'Crumbs', sign: 'Silly Sign' };
+const SHORT = { fizzer: 'Fizzer', caramel: 'Caramel', guard: 'Guardhouse', net: 'Pollen Net', boombox: 'Boombox', lamp: 'Sun-Lamp', snipper: 'Snippers', shield: 'Shield', fan: 'Mint Fan', cannon: 'Cannon', spinner: 'Spinner', licorice: 'Licorice', lantern: 'Lantern', honey: 'Honey', wafer: 'Wafer', umbrella: 'Umbrella', gate: 'Gate', cookie: 'Crumbs', sign: 'Silly Sign' };
 
 function buildDock() {
   $('towers').replaceChildren(...R.TOWER_KINDS.map((kind, i) => {
@@ -710,6 +716,13 @@ function handle(e) {
   if (e.type === 'wave') status(e.wave === e.of ? 'Last wave!' : `Wave ${e.wave}! Here they come`, 1800);
   if (e.type === 'wave' && round.level.dew && e.wave === round.level.dew + 1) { status('The sun dried their wings! ☀️ Now they fly in. But bees with candy still have to walk', 5000); calling = 'bee'; return; }
   if (e.type === 'net' && !seen.net) { seen.net = true; status('Gotcha! Now it has to walk for a bit. Quick, pop it!', 3000); }
+  if (e.type === 'snip' && e.string) status('Snip! ✂️ The strings are cut, so the big chest is gone', 2200);
+  if (e.type === 'wobble' && !seen.wobble) { seen.wobble = true; status('Now it has the whole chest on its own. Wobble, wobble... so slow!', 2800); }
+  if (e.type === 'boing' && !seen.boing) { seen.boing = true; status('Boing! Back down the steps it goes', 2200); }
+  if (e.type === 'waxOff' && !seen.waxOff) { seen.waxOff = true; status('Crack! The wax is off. Now it can fly, but it\'s easy to pop', 2800); }
+  if (e.type === 'bumpedMail') status('A bee bumped your courier! It\'ll try again. Clear the way! 📬', 2400);
+  if (e.type === 'posted') status(`Stamp posted! CANCELLED! 📮 +${e.sugar} sugar`, 2200);
+  if (e.type === 'swept' && !seen.swept) { seen.swept = true; status('Whoosh! The fan blew the pollen away', 2200); }
   if (e.type === 'nap' && !seen.nap) { seen.nap = true; status('Shhh... one fell asleep! 😴 Pop it while it naps', 2800); }
   if (e.type === 'stamp') status(seen.stamp ? 'STAMP! Another bit of grass you can\'t use' : 'STAMP! You can\'t build there now. Pop the Judge to rub it off!', 3000), seen.stamp = true;
   if (e.type === 'pardon') status('The stamps all rubbed off! You can build there again', 2400);
@@ -951,6 +964,8 @@ function tap(e) {
     status('Leave the ants one way through!', 1800);
   } else if (round.gulps?.[0].spots.some((p) => p[0] === c && p[1] === r)) {
     status('That\'s where the burps land! Build beside it', 1800);
+  } else if (round.mail?.keys.has(`${c},${r}`)) {
+    status('That\'s the mail trail! Leave it clear for your couriers', 1800);
   } else if (round.stamps?.some((p) => p[0] === c && p[1] === r)) {
     status('The Judge stamped that! Pop him to rub it off', 1800);
   } else if (round.wall?.some((p) => p[0] === c && p[1] === r)) {

@@ -19,6 +19,8 @@
 // wave's over. Nobody else sets off while he's at it.
 import { ANTS, TILE, antAt, aloft, canBuildHere, delta, gap, hurtAnt, isUnder, pointAt, routeLength, towerStats } from './round.js';
 
+import { TOW_APART } from './court.js';
+
 export const WALK_PACE = 0.7;       // a bee on foot goes at this much of its flying speed
 export const GLIDE_SECS = 0.45;     // coming down, or going up
 export const NET_WIDE = 62;         // a net catches bees this close to the one it's thrown at (px: a bit over a tile)
@@ -37,7 +39,7 @@ export function beeAt(s, a) {
     const [from, to] = [rt.points[0], rt.points[rt.points.length - 1]], len = Math.hypot(to.x - from.x, to.y - from.y) || 1;
     p.dx = (to.x - from.x) / len; p.dy = (to.y - from.y) / len;
   }
-  const side = ((a.id % 3) - 1) * IN_LINE, k = a.glide ? a.glide.t / GLIDE_SECS : 0;
+  const side = a.tow && a.lane ? a.lane * TOW_APART : ((a.id % 3) - 1) * IN_LINE, k = a.glide ? a.glide.t / GLIDE_SECS : 0;
   return { ...p, x: p.x - p.dy * side + (a.glide?.dx ?? 0) * k, y: p.y + p.dx * side + (a.glide?.dy ?? 0) * k };
 }
 
@@ -77,8 +79,10 @@ export function land(s, a, secs) {
   s.events.push({ type: 'landed', id: a.id });
 }
 
+/** Up it goes, if it's on foot. */
+export function takeWing(s, a) { if (a.walks && !s.level.noFly) { change(s, a, 0); s.events.push({ type: 'takeOff', id: a.id }); } }
 /** A bee sets off: on foot, if its wings are wet. */
-export function setOff(s, a) { a.walks = s.wave <= (s.level.dew ?? 0) ? Infinity : 0; }
+export function setOff(s, a) { a.walks = s.level.noFly || a.wax > 0 || s.wave <= (s.level.dew ?? 0) ? Infinity : 0; }
 /** It's got a candy: too heavy to fly with wet wings. */
 export function loaded(s, a) { if (s.level.dew) land(s, a, Infinity); }
 /** A bee's own clock: gliding, and when it can fly again. */

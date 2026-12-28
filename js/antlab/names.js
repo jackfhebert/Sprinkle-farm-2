@@ -8,7 +8,7 @@ const WORD = {
   worker: 'worker', runner: 'speedy', soldier: 'big', queen: 'QUEEN', fire: 'fire', flyer: 'flying', jelly: 'jelly', bean: 'jelly bean',
   tiny: 'tiny', leaf: 'leaf', digger: 'digger', sneaky: 'sneaky', hopper: 'hopper', beetle: 'beetle', king: 'GIANT', unfinished: 'unfinished', emperor: 'KING',
   scout: 'SCOUT', builder: 'builder', ladder: 'ladder', ram: 'RAM', catapult: 'CATAPULT',
-  balloon: 'balloon', coat: 'trench-coat', band: 'marching band', snowball: 'SNOWBALL', bee: 'worker bee', judge: 'JUDGE HORNET',
+  balloon: 'balloon', coat: 'trench-coat', band: 'marching band', snowball: 'SNOWBALL', bee: 'worker bee', judge: 'JUDGE HORNET', bomber: 'pollen-bomber', drone: 'wax-armor', tow: 'tether-tow',
 };
 /** (any new kind falls back to its own name) */
 export const antWord = (kind) => WORD[kind] ?? ANTS[kind]?.name.toLowerCase() ?? 'ant';
@@ -39,6 +39,9 @@ const TIPS = {
   snowball: 'Snowball ants! ⛄ They roll up other ants and get bigger and bigger!',
   bee: 'Worker bees! 🐝 Up in the air, only lollipops can reach them. On foot, anything can!',
   judge: 'Judge Hornet! 🔨 He stamps the grass so you can\'t build there. Pop him and the stamps rub off!',
+  tow: 'Tether-Tow Bees! 📦 Two bees, one chest of THREE candies. Snip the strings, or pop one to slow the other!',
+  bomber: 'Pollen-Bomber Bees! 🤧 Their dust makes towers sneeze and slow down. Mint Fans blow it away!',
+  drone: 'Wax-Armor Drones! Melt the wax with a Sun-Lamp, or crack it with fizz!',
   snail: 'Snails! 🐌 A hit sends them into their shell. Ants zoom along their slime!',
   unfinished: 'Unfinished ants! ✏️ They stop to draw themselves in.',
   emperor: 'The King Ant! ☕ He can\'t be stopped, but he only wants coffee. Stop the others!',
