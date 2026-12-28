@@ -181,7 +181,7 @@ export const ARC3 = Object.freeze([
   {
     name: 'The Soggy Blueprint', ...CHILLY, look: 'dock', only: ['cocoa', 'lollipop', 'horn', 'anchor'], sugar: 116, tough: 2.9,
     start: 'A storm! ⛈️ Warm the shivery barnacles, and keep the gulls off the last mail crate!',
-    outro: 'The crate is safe, and so is everybody else! ⛈️ There\'s a soggy blueprint inside. It\'s a BELL. A really big one...',
+    outro: 'The crate is safe, and so is everybody else! ⛈️ There\'s a soggy blueprint inside. Whose are all these?',
     paths: [
       [[0, 1], [5, 1], [5, 4], [10, 4], [10, 7], [14, 7]],
       [[0, 8], [7, 8], [7, 6], [10, 6], [10, 7], [14, 7]],
@@ -202,7 +202,7 @@ export const ARC3 = Object.freeze([
   {
     name: 'The Six-Headed Harbor', ...CHILLY, look: 'dock', size: [22, 13], only: ['cocoa', 'buoy', 'octo', 'postcannon', 'bubble', 'swirl'], sugar: 170, tough: 3,
     start: 'Everything at once! 🌀 Towers ride round Charybdis on rafts, Scylla sneezes, and there are THREE mail docks',
-    outro: 'Everybody\'s warm, and all the mail got through! 📮 And inside the brass mailbag: a map, up, up into the clouds... ☁️',
+    outro: 'Everybody\'s warm, and all the mail got through! 📮 And inside the brass mailbag: MORE soggy blueprints. Who sent them? 🤔',
     piles: [4, 3, 3],
     paths: [
       [[0, 2], [5, 2], [5, 1], [14, 1], [14, 3], [20, 3]],

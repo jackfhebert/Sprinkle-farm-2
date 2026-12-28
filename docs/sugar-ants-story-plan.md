@@ -728,6 +728,6 @@ Where things go: levels in `js/antlab/arc2.js`, rules in `js/antlab/night.js`, a
 | 1 | *Harbor of Stamps* to *Bubble-Sub Blockade* | Water and land, tide, lily pads, the sailing barge, Captain Taffybeard's flag, all eight swimmers, Buoy, Stamp Octopus, Clicky Clam, Lighthouse, Bubble Wand, Foghorn, Post-Cannon, Swirly Straw | Built (0.141.0) |
 | 2 | *Kraken Mail Sorting* to *The Soggy Blueprint* | The Kraken's letters, Kraken Hug, the bottle, Cocoa Kettle, shivery bugs, Scylla's sneezing heads, lightning | Built (0.141.0) |
 | 3 | *The Six-Headed Harbor* | Charybdis and her rafts, three mail docks, the brass mailbag | Built (0.141.0) |
-| 4 | The five adventure levels | | Next |
+| 4 | The five adventure levels | Rocking deck, rolling barrels, soggy ladders, Snorkel Straw, the whale's breath, barnacle trampolines, gramophones, bubble geyser, water slides, valves and pearls, hiding in a barrel, rafts, sneezy noses, the birthday party, the pier at dawn | Built (0.142.0) |
 
-Where things go: levels in `js/antlab/arc3.js`, rules in `js/antlab/tide.js`, art in `js/antlab/tideart.js`, tests in `test/antsea.test.js`.
+Where things go: levels in `js/antlab/arc3.js`, rules in `js/antlab/tide.js`, art in `js/antlab/tideart.js`, tests in `test/antsea.test.js`. The adventure levels: maps in `js/antlab/seamaps.js`, rules in `js/antlab/nestwet.js`, art in `js/antlab/nestsea.js`, tests in `test/antwreck.test.js`, `test/antpearl.test.js` and `test/antwhirl.test.js`.

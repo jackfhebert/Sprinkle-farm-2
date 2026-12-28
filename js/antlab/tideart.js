@@ -181,6 +181,8 @@ function admiral(ctx, t) {
   tube(ctx, () => { ctx.beginPath(); ctx.moveTo(18, 0); ctx.lineTo(29, -4); }, CANDY.gold, 4);
 }
 const BODY = { barnacle: sailor, kelpbee: bee, gull, bubblesub: sub, jellyfish: jelly, kelpdigger: digger, crab, admiral };
+/** Just the creature, where the pen is. */
+export const swimmerBody = (ctx, kind, t, o = {}) => BODY[kind](ctx, t, o);
 export function drawSwimmer(ctx, x, y, a, r, kind, t, o = {}) {
   const k = r / (kind === 'admiral' ? 17 : 13), dir = Math.cos(a) < -0.15 ? -1 : 1, still = o.busy > 0;
   if (o.cold) x += Math.sin(t * 34) * 1.3;

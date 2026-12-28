@@ -11,16 +11,19 @@ const WANT = ['candy', 'key', 'piece', 'baby', 'cube', 'lantern', 'locked', 'not
 /** Things that go by the clock (sliding biscuits, the tide) only matter close by: which moment is it there? */
 const BINS = 6;
 function moment(s, p) {
-  const { movers = [], syrup } = s.map;
-  for (const m of movers) if (p.x > Math.min(m.from[0], m.to[0]) - 4 && p.x < Math.max(m.from[0], m.to[0]) + 4 && p.y > Math.min(m.from[1], m.to[1]) - 3 && p.y < Math.max(m.from[1], m.to[1]) + 3) return { period: m.period, bin: Math.floor(s.clock % m.period / m.period * BINS) };
+  const { movers = [], jellies = [], vents = [], syrup } = s.map;
+  for (const m of movers) if (m.ring) { const [x, y, w, h] = m.ring; if (Math.abs(p.x - x) < w + 4 && Math.abs(p.y - y) < h + 3) return { period: m.period, bin: Math.floor(s.clock % m.period / m.period * 12) }; }
+  for (const v of vents) if (v[3] && Math.abs(p.x - v[0]) < 3 && p.y <= v[1] && p.y > v[1] - v[2]) return { period: v[3], bin: Math.floor(s.clock % v[3] / v[3] * BINS) };
+  for (const m of [...movers.filter((q) => !q.ring && !q.nose), ...jellies]) if (p.x > Math.min(m.from[0], m.to[0]) - 4 && p.x < Math.max(m.from[0], m.to[0]) + 4 && p.y > Math.min(m.from[1], m.to[1]) - 3 && p.y < Math.max(m.from[1], m.to[1]) + 3) return { period: m.period, bin: Math.floor(s.clock % m.period / m.period * BINS) };
   if (syrup && syrup.high !== syrup.low && syrup.pools.some(([x, y, w, h]) => p.x > x - 2 && p.x < x + w + 2 && p.y > y - 1 && p.y <= y + h + 0.1)) return { period: syrup.period, bin: Math.floor(s.clock % syrup.period / syrup.period * BINS) };
   return null;
 }
 
-/** from: where to start ({ x, y } and so on). open: the doors that are. carts: false to leave them out. */
-export function explore(from, open, { which = 0, carts: rolling = true } = {}) {
+/** within: [top, bottom], for a tall map: only try things between those rows (going out of the top or bottom isn't being stuck).
+ * from: where to start ({ x, y } and so on). open: the doors that are. carts: false to leave them out. */
+export function explore(from, open, { which = 0, carts: rolling = true, levers = {}, within = null } = {}) {
   const s = N.newNest(null, which);
-  s.ants = []; s.me.safe = 0;
+  s.ants = []; s.me.safe = 0; Object.assign(s.levers, levers);
   for (const d of s.doors) d.open = open.includes(d.kind);
   if (s.queen) s.queen.x = -99;
   Object.assign(s.me, from, { was: {}, cart: null, off: null });
@@ -29,8 +32,9 @@ export function explore(from, open, { which = 0, carts: rolling = true } = {}) {
   const half = (n) => Math.round(n * 2);
   const key = (p, carts) => {
     const c = p.cart != null ? carts[p.cart] : null;
-    const flags = (p.ground ? 1 : 0) + (p.low ? 2 : 0) + (p.rope ? 4 : 0) + (p.pogo ? 8 : 0) + (p.was.up && (p.ground || p.cart != null) ? 16 : 0) + (p.was.down && s.map.tubes ? 512 : 0) + (p.dressed ? 32 : 0) + (p.push > 0 ? 64 : 0) + (p.push < 0 ? 128 : 0) + (p.swim ? 256 : 0);
+    const flags = (p.ground ? 1 : 0) + (p.low ? 2 : 0) + (p.rope ? 4 : 0) + (p.pogo ? 8 : 0) + (p.was.up && (p.ground || p.cart != null) ? 16 : 0) + (p.was.down && s.map.tubes ? 512 : 0) + (p.dressed ? 32 : 0) + (p.tickle ? 1024 * Math.ceil(p.tickle * 3) : 0) + (p.push > 0 ? 64 : 0) + (p.push < 0 ? 128 : 0) + (p.swim ? 256 : 0);
     if (p.tube) return `t${p.tube.i},${p.tube.dir},${Math.round(p.tube.d)}`;
+    if (p.slide) return `l${p.slide.i},${Math.round(p.slide.d * 2)},${p.was.up ? 1 : 0}`;
     if (p.hang) return `h${p.hang.x},${p.hang.y},${Math.floor(p.hang.t * 4)}`;
     const when = moment(s, p)?.bin ?? '';
     if (p.swim) return `s${Math.round(p.x)},${Math.round(p.y)},${Math.sign(Math.round(p.vx / 3))},${Math.sign(Math.round(p.vy / 3))},${when}`;
@@ -46,7 +50,8 @@ export function explore(from, open, { which = 0, carts: rolling = true } = {}) {
   }) ?? [];
   const copy = (carts) => carts.map((c) => ({ ...c }));
   s.carts = rolling ? parked() : [];
-  const seen = new Map([[key(s.me, s.carts), 0]]), back = [[]], q = [{ me: { ...s.me }, carts: s.carts, clock: 0 }], spots = new Set(), got = new Map(), bumps = new Set();
+  let down = false; // (did it ever drop out of the bottom?)
+  const fell = new Set(), seen = new Map([[key(s.me, s.carts), 0]]), back = [[]], q = [{ me: { ...s.me }, carts: s.carts, clock: 0 }], spots = new Set(), got = new Map(), bumps = new Set();
   for (let i = 0; i < q.length; i++) {
     // (levers can be either way, so a cart about to set off tries every track)
     const c = q[i].carts[q[i].me.cart];
@@ -63,9 +68,10 @@ export function explore(from, open, { which = 0, carts: rolling = true } = {}) {
       for (const e of s.events) if (e.type === 'caught') bumps.add(e.by);
       // Standing (or floating) about by something that moves: wait and see.
       const now = keys === MOVES[0] && (s.me.ground || s.me.swim) && moment(s, s.me);
-      if (now) for (let k = 0; k < 400 && moment(s, s.me)?.bin === now.bin; k++) { s.clock += H; N.moveMe(s, keys, H); }
+      if (now) for (let k = 0; k < 400 && (s.me.ground || s.me.swim) && moment(s, s.me)?.bin === now.bin; k++) { s.clock += H; N.moveMe(s, keys, H); }
       s.events.length = 0;
       if (s.me.bubble) continue;
+      if (within && (s.me.y > within[1] || s.me.y < within[0])) { fell.add(i); if (s.me.y > within[1]) down = true; continue; }
       if (!moment(s, s.me)) s.clock = 0;
       if (rolling && s.me.ground && s.me.cart == null) s.carts = parked();
       const id = key(s.me, s.carts), was = seen.get(id);
@@ -80,8 +86,8 @@ export function explore(from, open, { which = 0, carts: rolling = true } = {}) {
   }
   // Where could you stand and never get back to where you began?
   const home = new Uint8Array(q.length), todo = [0];
-  home[0] = 1;
+  home[0] = 1; for (const i of fell) if (!home[i]) { home[i] = 1; todo.push(i); }
   while (todo.length) for (const j of back[todo.pop()]) if (!home[j]) { home[j] = 1; todo.push(j); }
   const stuck = [...new Set(q.filter((o, i) => !home[i] && o.me.ground).map((o) => `${Math.floor(o.me.x)},${Math.round(o.me.y)}`))];
-  return { got, spots, bumps, stuck, states: q.length, cubes: s.cubes.filter((c) => !c.got) };
+  return { got, down, spots, bumps, stuck, states: q.length, cubes: s.cubes.filter((c) => !c.got) };
 }
