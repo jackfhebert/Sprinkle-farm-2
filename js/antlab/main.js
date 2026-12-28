@@ -183,6 +183,7 @@ const NEST_WHOOSH = ['out of the top of the anthill', 'out of the school chimney
 function nestWon(sum) {
   result = { won: true, why: 'out', stars: sum.stars, kept: N.CANDIES, level };
   if (!embedded) { progress.best[level] = Math.max(progress.best[level] ?? 0, sum.stars); saveProgress(); }
+  $('partyBtn').hidden = true;
   $('mapBtn').hidden = embedded || R.nestOf(level) >= N.HOMES;
   $('endTitle').textContent = N.MAPS[R.nestOf(level)].pieces ? 'Sweet dreams, Your Majesty!' : 'You got it ALL back!';
   const end = N.MAPS[R.nestOf(level)].ending;
@@ -732,6 +733,8 @@ if (embedded) {
 }
 $('helpBtn').onclick = () => { if ($('end').hidden) showLevels(); $('helpBtn').blur(); };
 $('againBtn').onclick = () => start(level);
+/** The party goes on: same towers, same candy, and more guests, till it's all been eaten. */
+$('partyBtn').onclick = () => { if (!R.keepPartying(round)) return; endAt = 0; result = null; $('end').hidden = true; flush(); hud(); };
 $('nextBtn').onclick = () => start(level + 1);
 $('restartBtn').onclick = () => { if (nest.on) nest.goBack(); else start(level); $('restartBtn').blur(); };
 
@@ -844,7 +847,7 @@ function hud() {
   if (s.level.most) $('towersLeft').textContent = R.towersLeft(s);
   $('lvlName').textContent = `${R.pageOf(s.levelIndex) + 1}. ${s.level.name}`;
   const best = s.level.endless && records()[level];
-  $('waveLine').textContent = s.level.rocket ? `Countdown: ${s.waves - Math.max(0, s.wave - (s.phase === 'wave' ? 1 : 0))}` : s.phase === 'wave' ? `${s.waves > 1 ? `Wave ${s.wave} of ${s.waves}` : 'Go!'}${R.holdLeft(s) != null ? ` · hold out ${clock(Math.ceil(R.holdLeft(s)))} more!` : R.isEndless(s) ? ` · ${clock(s.endT)} · ${s.stats.popped} squashed${best ? ` · 🏆 ${clock(best.secs)}` : ''}` : R.isHorde(s) ? ` · ${s.ants.length + s.queue.length} ants left` : ''}` : s.wave < s.waves ? s.waves > 1 ? `Wave ${s.wave + 1} of ${s.waves} next` : 'One wave. It never ends!' : `Wave ${s.wave} of ${s.waves}`;
+  $('waveLine').textContent = s.encore ? `Encore ${s.wave - s.encore.after + (s.phase === 'wave' ? 0 : 1)}: ${s.encore.name}` : s.level.rocket ? `Countdown: ${s.waves - Math.max(0, s.wave - (s.phase === 'wave' ? 1 : 0))}` : s.phase === 'wave' ? `${s.waves > 1 ? `Wave ${s.wave} of ${s.waves}` : 'Go!'}${R.holdLeft(s) != null ? ` · hold out ${clock(Math.ceil(R.holdLeft(s)))} more!` : R.isEndless(s) ? ` · ${clock(s.endT)} · ${s.stats.popped} squashed${best ? ` · 🏆 ${clock(best.secs)}` : ''}` : R.isHorde(s) ? ` · ${s.ants.length + s.queue.length} ants left` : ''}` : s.wave < s.waves ? s.waves > 1 ? `Wave ${s.wave + 1} of ${s.waves} next` : 'One wave. It never ends!' : `Wave ${s.wave} of ${s.waves}`;
   if (s.level.feast) feastHud(s);
   $('trayBtn').hidden = !s.level.trays;
   const next = s.phase === 'build' ? R.nextWave(s) : [], line = next.map((g) => `${g.count} ${antWord(g.kind)}`).join(' · ') + (next.length ? windWord(s) : '') + (s.phase === 'build' && s.wave === s.waves - 1 && s.level.endless ? 'EVERY ant there is. How long can you hold out?' : s.phase === 'build' && s.wave === s.waves - 1 && s.level.hold ? `The BIG one! Hold out for ${clock(s.level.hold)}` : '');
@@ -1016,7 +1019,7 @@ function handle(e) {
   if (e.type === 'net' && !seen.net) { seen.net = true; status('Gotcha! Now it has to walk for a bit. Quick, pop it!', 3000); }
   if (e.type === 'snip' && e.string) status('Snip! ✂️ The strings are cut, so the big chest is gone', 2200);
   if (e.type === 'wobble' && !seen.wobble) { seen.wobble = true; status('Now it has the whole chest on its own. Wobble, wobble... so slow!', 2800); }
-  if (e.type === 'boing' && !seen.boing) { seen.boing = true; status('Boing! Back down the steps it goes', 2200); }
+  if (e.type === 'boing' && !seen.boing) { seen.boing = true; status(round.level.noFly ? 'Boing! Back down the steps it goes' : 'Boing! Back it goes, the way it came', 2200); }
   if (e.type === 'waxOff' && !seen.waxOff) { seen.waxOff = true; status('Crack! The wax is off. Now it can fly, but it\'s easy to pop', 2800); }
   if (e.type === 'bumpedMail') status('A bee bumped your courier! It\'ll try again. Clear the way! 📬', 2400);
   if (e.type === 'posted' && round.level.stamps) { status(e.posted >= round.level.stamps ? 'That\'s all FIVE stamps! 🎉 Now keep your candy safe!' : `STAMP! 🔨 ${e.posted} of ${round.level.stamps} in the gavel box!`, 2600); return; }
@@ -1211,7 +1214,7 @@ function finish(e) {
     if (round.level.letters) { $('endTitle').textContent = 'Knock knock!'; $('endLine').textContent = `${round.level.outro} You did it in ${clock(sum.time)}.${sum.stars < 3 ? ` For 3 stars, do it in ${clock(sum.par)}!` : ''}`; }
     if (embedded) $('endLine').textContent += ' Your farm gets a reward!';
     $('endStars').innerHTML = `${'★'.repeat(sum.stars)}<i>${'★'.repeat(3 - sum.stars)}</i>`;
-    $('mapBtn').hidden = true;
+    $('mapBtn').hidden = $('partyBtn').hidden = true;
     $('nextBtn').hidden = embedded || level >= COUNT - 1;
     $('againBtn').textContent = 'Play again';
     endAt = performance.now() + 1800;
@@ -1235,6 +1238,13 @@ function finish(e) {
     : round.level.paper ? 'They walked off with all the candy! Paint the outlines early on, near where they come in.'
     : round.level.drop ? 'All the pearls rolled away in the muddle! Look at where each fork goes, and build your sorting towers first.'
     : round.level.escort ? `The ${foes()} got every parcel. Try more towers by the start of the path, where your friends set out!` : `The ${foes()} carried every ${goods() === 'parcels' ? 'parcel' : 'candy'} home. Try more towers near the ${round.level.barn ? 'barn' : 'basket'}, and upgrade them!`;
+  const best = progress.encores?.[level] ?? 0;
+  if (sum.encores != null) {
+    if (sum.encores > best) { progress.encores = { ...progress.encores, [level]: sum.encores }; saveProgress(); }
+    $('endTitle').textContent = sum.encores > best && best ? 'NEW RECORD! 🏆' : 'What a party!';
+    $('endLine').textContent = `The candy's all gone, everybody's full, and nobody wants to go home. You did ${sum.encores} ${sum.encores === 1 ? 'encore' : 'encores'}! ${sum.encores > best ? '' : `The record is ${best}.`}`;
+  } else if (sum.won && round.level.encore && !embedded) $('endLine').textContent += ` The band wants to play on! ${best ? `Your record is ${best} ${best === 1 ? 'encore' : 'encores'}.` : 'How many encores can you do?'}`;
+  $('partyBtn').hidden = embedded || !sum.won || !round.level.encore || sum.encores != null;
   if (embedded) $('endLine').textContent += sum.won ? ' Your farm gets a reward!' : ' Nothing is lost on the farm.';
   $('endStars').innerHTML = sum.won ? `${'★'.repeat(sum.stars)}<i>${'★'.repeat(3 - sum.stars)}</i>` : '';
   $('mapBtn').hidden = true;
@@ -1480,6 +1490,7 @@ function feastTips(e) {
   if (e.type === 'tide10') first(`tide10${e.up}`, e.up ? 'TIDE\'S IN! Paddling\'s slow. Only buoys work down there' : 'Tide\'s out! Everything on the sand works again', 3200);
   if (e.type === 'doodle') status('Scribble scribble! Everybody goes the long way round', 2400);
   if (e.type === 'lift10') status('Up goes the bridge! Everybody queues, very nicely', 2400);
+  if (e.type === 'encore') status(`Encore ${e.n}: ${e.name}! 🎉`, 3800);
   if (e.type === 'oneMore') status(`${e.left} more photos to go! Somebody else has turned up 📸`, 3800);
 }
 /** On stage: a claw, a prism beetle, a snipped string, or the maestro himself. */

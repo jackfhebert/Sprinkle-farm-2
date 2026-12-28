@@ -29,7 +29,7 @@ import { phase as beatPhase } from './song.js';
 import { POD_COLORS, drawFlyer, drawSkyBoard, drawSkyOver, onBack, podRound, podThings, podTower } from './podart.js';
 import { TOY_COLORS, drawToy, drawToyBoard, drawToyOver, drawToybox, toyOpts, toyRound, toyThings, toyTower } from './toyart.js';
 import { GLIDE_SECS, NET_WIDE } from './truce.js';
-import { chests } from './court.js';
+import { chests, skipHeight } from './court.js';
 import { canDecoy, DECOY_COST } from './tribunal.js';
 import { courierAt, DUST_WIDE, sneezing } from './pollen.js';
 import { drawHive } from '../hivelab/scene.js';
@@ -1048,7 +1048,7 @@ export function createScene() {
         ...s.towers.flatMap((tw) => (tw.knights ?? []).map((n) => ({ y: n.y, draw: () => drawKnight(ctx, n, t + n.i) }))),
         ...s.loose.map((l) => ({ y: l.y, draw: () => looseCandy(ctx, l.x, l.y, l, t) })),
         ...s.ants.map((a) => {
-          const p = R.antAt(s, a); if (a.boing && (s.level.song || s.level.feast)) { const q = flung(a); p.x += q.x; p.y += q.y; }
+          const p = R.antAt(s, a); if (a.boing && (s.level.song || s.level.feast)) { const q = flung(a); p.x += q.x; p.y += q.y; } if (a.skip) p.y -= skipHeight(a);
           const ang = Math.atan2(p.dy * a.dir, p.dx * a.dir) + (a.rewind ? Math.PI : 0);
           if (R.isUnder(s, a) && s.level.sea) return { y: p.y - 100, draw: () => drawSunk(ctx, p.x, p.y, R.ANTS[a.kind].r, a.kind, t + a.wob * 3) };
           if (R.isUnder(s, a)) return { y: p.y - 100, draw: () => mound(ctx, p.x, p.y, R.ANTS[a.kind].r, t + a.wob * 3) };

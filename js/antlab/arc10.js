@@ -154,7 +154,7 @@ export const ARC10 = Object.freeze([
     ],
   },
   {
-    name: 'The 100-Table Banquet', ...FEAST, look: 'banquet', only: ['guard10', 'bot10', 'buoy10', 'pickle'], sugar: 76, tough: 2.6, size: [24, 14], curvy: true, bell: 78, stock: true, captain: [11, 6], cheer: 'whales', hops: 1, crowd: 18,
+    name: 'The 100-Table Banquet', ...FEAST, look: 'banquet', only: ['guard10', 'bot10', 'buoy10', 'pickle'], sugar: 76, tough: 2.6, size: [24, 14], curvy: true, bell: 78, stock: true, captain: [11, 6], cheer: 'whales', hops: 1, crowd: 18, encore: true,
     trays: [['guard10', 'bot10', 'buoy10', 'paint10', 'net10', 'sieve10'], ['oven', 'pickle', 'camera', 'lamp10', 'drum10', 'rooster10', 'chime10']],
     bridge: 0.46, whales: [[6, 7, 1.2, 26], [17, 7, 1.2, 22]], doodle: [2, 9], patches: [[9, 3, 'big'], [14, 10, 'big'], [9, 10, 'small'], [14, 3, 'small'], [4, 5, 'big'], [20, 8, 'small']],
     start: 'One HUNDRED tables! 🎉 Whales to build on, a DRAWBRIDGE to lift, a CRAYON to scribble with, and one very polite Platypus. ENJOY!',

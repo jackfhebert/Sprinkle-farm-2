@@ -359,3 +359,15 @@ test('the Queen Bee hurries her bees, then changes sides when the syrup comes up
   assert.ok(s2.royal.ours);
   const ev2 = run(s2, 12); assert.ok(ev2.some((e) => e.type === 'royalHelp') && !ev2.some((e) => e.type === 'royalBuzz')); assert.ok(b.hp < 1e6);
 });
+
+test('a Wax Shield by a path: bees (and tow bees, chest and all) bounce back along it, once each way per shield', () => {
+  assert.ok(R.LEVELS.filter((L) => L.only?.includes('shield')).length >= 7);
+  const put = (s, a) => { const p = R.antAt(s, a), [c, r] = R.cellAt(p.x, p.y), spot = [[0, 1], [0, -1], [1, 0], [-1, 0]].map(([u, v]) => [c + u, r + v]).find(([u, v]) => R.canBuildHere(s, u, v, 'shield')); assert.ok(spot && R.build(s, 'shield', ...spot)); };
+  for (const [i, kind] of [[OVER, 'bee'], [ALLEY, 'tow'], [GAMBIT, 'bee']]) {
+    const s = R.newRound(i, { seed: 3 }); s.sugar = 999; const a = lone(s, kind); a.hp = 1e6; if (a.kind === 'tow') for (const o of s.ants) o.hp = 1e6;
+    run(s, 40, () => a.d > 200 && !R.inAir(a)); if (R.inAir(a)) continue;
+    put(s, a); const before = a.d, ev = run(s, 0.9, () => false); assert.ok(ev.some((e) => e.type === 'boing'), R.LEVELS[i].name); assert.ok(a.d < before - 40, 'sent back'); assert.equal(a.skip, null);
+    if (kind === 'tow') assert.ok(s.ants.length === 2 && Math.abs(s.ants[0].d - s.ants[1].d) < 30, 'both of them');
+    const later = run(s, 120, () => a.dir < 0 || !s.ants.includes(a)); assert.ok(a.dir < 0, 'it still gets there'); assert.ok(!later.some((e) => e.type === 'boing'), 'just the once on the way in');
+  }
+});

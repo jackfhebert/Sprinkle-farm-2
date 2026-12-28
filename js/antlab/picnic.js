@@ -267,6 +267,23 @@ export function oneMore(s) {
   if (!s.level.photos || s.feast.photos >= s.level.photos || s.waves > 11) return false; s.level = { ...s.level, waves: [...s.level.waves, s.level.waves.at(-1)] }; s.waves += 1; tell(s, 'oneMore', mid(s), { left: s.level.photos - s.feast.photos }); return true;
 }
 
+/** After the last wave of a party that goes on (encore): one more round, with a guest list of its own. Each lot's a bit bigger and tougher. */
+export const PARTY = [
+  ['The Big Bear Hug', [['bear10', 22, 0.35]]],
+  ['Pyjama Parade', [['bee10', 14, 0.3], ['sheep10', 14, 0.3]]],
+  ['Snail Stampede', [['snail10', 14, 0.6]]],
+  ['Kraken Conga', [['kraken10', 18, 0.5]]],
+  ['Tardi Party', [['tardi10', 26, 0.3]]],
+  ['TWO Platypuses', [['platypus', 2, 5], ['bear10', 12, 0.5]]],
+  ['EVERYBODY', [['bear10', 8, 0.4], ['tardi10', 8, 0.4], ['bee10', 8, 0.4], ['snail10', 5, 0.7], ['kraken10', 8, 0.5], ['sheep10', 8, 0.4], ['platypus', 1, 1]]],
+];
+export function moreParty(s) {
+  const n = s.wave - s.encore.after, [name, guests] = PARTY[n % PARTY.length], more = 1 + n * 0.1;
+  const wave = guests.map(([kind, count, gap]) => [kind, kind === 'platypus' ? count : Math.round(count * more), gap]);
+  s.level = { ...s.level, tough: s.encore.tough * (1.15 + n * 0.18), waves: [...s.level.waves, wave] }; s.waves = s.level.waves.length;
+  s.encore.name = name; tell(s, 'encore', mid(s), { n: n + 1, name });
+}
+
 // ---- A robot that builds (for the tests) -------------------------------------------------------------------------------------------
 export function feastBuild(s, build, upgrade) {
   const L = s.level, lane = s.path.cells.map(([c, r]) => spot(s, c, r)), plan = L.relay ? L.relay[turnOf(s)].plan : L.plan; s.botN ??= 0;

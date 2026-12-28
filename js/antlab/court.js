@@ -6,7 +6,8 @@
 //   one, and the other wobbles on very slowly with the whole chest.
 //   Bramble Snippers: garden shears that go for the strings first. Snip! The
 //   chest drops, and they're two ordinary bees.
-//   Wax Shield: a tilted shield. Bees who come close bounce off it, back the way they came.
+//   Wax Shield: a tilted shield. Bees who come close bounce off it, back the way they came: down the steps,
+//   or (on a path) back along it. Tow bees go together, chest and all.
 import { ANTS, antAt, gap, inAir, isUnder, routeLength } from './round.js';
 
 export const WOBBLE = 0.45;         // how fast one tow bee goes with the whole chest
@@ -14,6 +15,7 @@ export const TOW_APART = 15;        // how far each is from the middle (px)
 export const SLACK = 3;             // one can get this far ahead of the other
 export const TRACK_EVERY = 0.4, TRACK_KEEP = 9; // bees remember where they've just been
 export const BOUNCE_SECS = 0.6;
+export const SKIP_BACK = 120;       // how far back along a path a shield sends a bee (px)
 
 export const mate = (s, a) => (a.tow ? s.ants.find((o) => o !== a && o.tow === a.tow) : null);
 /** Two of them set off together. */
@@ -75,21 +77,39 @@ export function track(s, a, h) {
 export function bounce(s, t, st, hurt) {
   let to = null, close = st.range;
   for (const a of s.ants) {
-    if (!ANTS[a.kind].wings || ANTS[a.kind].boss || inAir(a) || a.fling || !a.track?.length || isUnder(s, a) || a.bounced?.has(`${t.id}:${a.dir}`)) continue;
+    if (!ANTS[a.kind].wings || ANTS[a.kind].boss || inAir(a) || a.fling || a.skip || (s.open && !a.track?.length) || isUnder(s, a) || a.bounced?.has(`${t.id}:${a.dir}`)) continue;
     const d = gap(s, t, antAt(s, a));
     if (d <= close) { close = d; to = a; }
   }
   if (!to) return false;
   (to.bounced ??= new Set()).add(`${t.id}:${to.dir}`);
+  if (!s.open) {
+    for (const a of [to, mate(s, to)]) if (a) a.skip = { from: a.d, to: Math.max(0, Math.min(routeLength(s, a) - 1, a.d - to.dir * SKIP_BACK)), t: 0 };
+    return boing(s, t, st, hurt, to);
+  }
   const back = to.track[0];
   to.track = [];
   to.nap = 0; to.k = 0; to.to = null;
   to.fling = { x: back.x, y: back.y, fx: to.x, fy: to.y, t: 0, whee: true };
-  t.aim = Math.atan2(to.y - t.y, to.x - t.x);
-  s.events.push({ type: 'boing', x: to.x, y: to.y, tx: t.x, ty: t.y });
+  return boing(s, t, st, hurt, to);
+}
+function boing(s, t, st, hurt, to) {
+  const p = antAt(s, to);
+  t.aim = Math.atan2(p.y - t.y, p.x - t.x);
+  s.events.push({ type: 'boing', x: p.x, y: p.y, tx: t.x, ty: t.y });
   hurt(s, to, st.dmg);
   return true;
 }
+/** Bouncing back along a path. */
+export function skipping(a, h) {
+  const q = a.skip;
+  q.t += h;
+  const k = Math.min(1, q.t / BOUNCE_SECS);
+  a.d = q.from + (q.to - q.from) * k;
+  if (k >= 1) a.skip = null;
+}
+/** How high up it is, mid-bounce (px). */
+export const skipHeight = (a) => (a.skip ? Math.sin(Math.min(1, a.skip.t / BOUNCE_SECS) * Math.PI) * 34 : 0);
 /** On its way through the air. */
 export function tossed(a, h) {
   const f = a.fling;
