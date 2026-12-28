@@ -21,6 +21,7 @@ import { DROP_COLORS, HUE, HUE_NAME, drawDropBoard, drawDropOver, drawMicrobe, d
 import { PAPER_COLORS, drawDoodle, drawHole, drawPageBoard, drawPageOver, drawRook, faded, pageRound, pageThings, pageTower, paperOpts } from './paperart.js';
 import { DREAM_COLORS, PALS, dreamThings, dreamTower, drawGate, drawNightBoard, drawNightOver, drawSleeper, lendAnts, nightRound, sleepOver } from './dreamart.js';
 import { asleep } from './dream.js';
+import { POD_COLORS, drawFlyer, drawSkyBoard, drawSkyOver, onBack, podRound, podThings, podTower } from './podart.js';
 import { TOY_COLORS, drawToy, drawToyBoard, drawToyOver, drawToybox, toyOpts, toyRound, toyThings, toyTower } from './toyart.js';
 import { GLIDE_SECS, NET_WIDE } from './truce.js';
 import { chests } from './court.js';
@@ -43,6 +44,7 @@ export const ANT_COLOR = {
   ...DROP_COLORS,
   ...PAPER_COLORS,
   ...DREAM_COLORS,
+  ...POD_COLORS,
   barnacle: EARTH.stone, kelpbee: CANDY.lime, gull: '#ffffff', bubblesub: CANDY.sky, jellyfish: CANDY.sky, kelpdigger: EARTH.leaf, crab: CANDY.cherry, admiral: CANDY.blueberry,
   fox: CHARACTER.fox, raccoon: EARTH.stone, skunk: CANDY.licorice, possum: EARTH.stone, owl: EARTH.bark, crow: CHARACTER.shadowBand, bat: CANDY.grape,
   snail: CANDY.peanut, worker: CANDY.chocolate, runner: CANDY.cherry, soldier: CANDY.grape, queen: CANDY.strawberry, fire: CANDY.tangerine, flyer: CANDY.sky, jelly: CANDY.lime, bean: CANDY.bubblegum,
@@ -72,6 +74,7 @@ export function drawAnt(ctx, x, y, a, r, kind, t, opts = {}) {
   const c = ANT_COLOR[kind] ?? CANDY.chocolate;
   const k = r / 11;
   if (R.ANTS[kind]?.crew) { const at = drawCritter(ctx, x, y, a, r, kind, t, opts); if (opts.carry) for (let i = 0; i < opts.carry; i++) drawGoods(ctx, at.x + i * 7, at.y - i * 5, 0.9, opts); return; }
+  if (R.ANTS[kind]?.pod) { drawFlyer(ctx, x, y, a, r, kind, t, opts); return; }
   if (R.ANTS[kind]?.dream) {
     const who = PALS[(opts.id ?? 0) % PALS.length]; if (kind === 'pal') drawAnt(ctx, x, y, a, r, who, t, { id: opts.id, painted: 'r' }); else drawSleeper(ctx, x, y, a, r, kind, t, opts);
     for (let i = 0; i < (opts.carry ?? 0); i++) gumdrop(ctx, x - 15 + i * 8, y - r * 0.6 - i * 5, 6.5, CANDY_COLORS[((opts.id ?? 0) + i) % CANDY_COLORS.length]); return;
@@ -356,13 +359,13 @@ export function drawTower(ctx, kind, x, y, s, t, opts = {}) {
   if (kind === 'wafer') return waferWall(ctx, x, y, k, level, chewed);
   if (!opts.deep) shadow(ctx, x + 3 * k, y + 14 * k, 22 * k, 9 * k, 0.25);
   // A round cookie pad.
-  if (!FLAT.has(kind) && !FLOATS.has(kind)) oval(ctx, x, y + 10 * k, 22 * k, 11 * k, CANDY.cookie, { glossy: false, line: 1.4 * k });
+  if (!FLAT.has(kind) && !FLOATS.has(kind) && !['chime', 'rod', 'cushion'].includes(kind)) oval(ctx, x, y + 10 * k, 22 * k, 11 * k, CANDY.cookie, { glossy: false, line: 1.4 * k });
   ctx.fillStyle = rgba(CANDY.chocolate, 0.5);
-  if (!FLAT.has(kind) && !FLOATS.has(kind)) for (let i = 0; i < 5; i++) { ctx.beginPath(); ctx.arc(x + (hash(i, 3) - 0.5) * 30 * k, y + 10 * k + (hash(i, 5) - 0.5) * 12 * k, 1.8 * k, 0, TAU); ctx.fill(); }
+  if (!FLAT.has(kind) && !FLOATS.has(kind) && !['chime', 'rod', 'cushion'].includes(kind)) for (let i = 0; i < 5; i++) { ctx.beginPath(); ctx.arc(x + (hash(i, 3) - 0.5) * 30 * k, y + 10 * k + (hash(i, 5) - 0.5) * 12 * k, 1.8 * k, 0, TAU); ctx.fill(); }
   ctx.save();
   ctx.translate(x, y);
   ctx.scale(k, k);
-  if (dreamTower(ctx, kind, t, opts)) { /* (for waking people up: dreamart.js) */ } else if (pageTower(ctx, kind, t, opts)) { /* (out of the pencil case: paperart.js) */ } else if (dropTower(ctx, kind, t, opts)) { /* (a stall at the Bazaar: dropart.js) */ } else if (toyTower(ctx, kind, t, opts)) { /* (out of the toybox: toyart.js) */ } else if (seaTower(ctx, kind, t, opts)) { /* (a seaside tower: tideart.js) */ } else if (nightTower(ctx, kind, t, opts)) { /* (a Night Shift tower: nightart.js) */ } else if (kind === 'lollipop') {
+  if (podTower(ctx, kind, t, opts)) { /* (up in the clouds: podart.js) */ } else if (dreamTower(ctx, kind, t, opts)) { /* (for waking people up: dreamart.js) */ } else if (pageTower(ctx, kind, t, opts)) { /* (out of the pencil case: paperart.js) */ } else if (dropTower(ctx, kind, t, opts)) { /* (a stall at the Bazaar: dropart.js) */ } else if (toyTower(ctx, kind, t, opts)) { /* (out of the toybox: toyart.js) */ } else if (seaTower(ctx, kind, t, opts)) { /* (a seaside tower: tideart.js) */ } else if (nightTower(ctx, kind, t, opts)) { /* (a Night Shift tower: nightart.js) */ } else if (kind === 'lollipop') {
     const lean = Math.cos(opts.aim ?? 0) * 0.25;
     ctx.rotate(lean);
     tube(ctx, () => { ctx.beginPath(); ctx.moveTo(0, 10); ctx.lineTo(0, -12); }, CANDY.cream, 3.4);
@@ -589,6 +592,25 @@ export function createScene() {
           if (big) shake = 0.4;
           break;
         }
+        case 'whaleHome': text(e.x, e.y - 40, `Home! +${e.sugar}`, CANDY.lemon, 17); confetti(e.x, e.y, 18, SPRINKLES, 170); break;
+        case 'crumbs': text(e.x, e.y - 26, { bump: 'BUMP!', stray: 'Lost!', bonk: 'BONK!', bored: 'Off for a nap!', baby: 'Waaah!' }[e.why], CANDY.cherry, 17); confetti(e.x, e.y, 12, [CANDY.bubblegum, CANDY.sky, '#ffffff'], 130); if (e.why === 'bonk') shake = 0.2; break;
+        case 'sneeze': text(e.x, e.y - 34, 'ACHOO!', CANDY.lime, 20); confetti(e.x, e.y, 9, [CANDY.sky, '#ffffff'], 150); break;
+        case 'dusted': text(e.x, e.y - 30, 'Shoo! +1', CANDY.lime, 13); break;
+        case 'docked': text(e.x, e.y - 34, e.n > 1 ? 'Ting-a-ling!' : 'Feather duster!', CANDY.lemon, 15); break;
+        case 'grounded': text(e.x, e.y - 42, '+1', CANDY.lemon, 14); break;
+        case 'frizzed': text(e.x, e.y - 34, 'Frizzy!', CANDY.lemon, 15); break;
+        case 'smoothed': text(e.x, e.y - 30, 'All smooth', CANDY.mint, 13); break;
+        case 'zoom': text(e.x, e.y - 30, 'Wheee!', CANDY.lemon, 14); break;
+        case 'yeehaw': text(e.x, e.y, e.n ? `YEE-HAW! +${e.n}` : 'YEE-HAW!', CANDY.lemon, 34); shake = 0.35; confetti(e.x, e.y, 50, SPRINKLES, 300); break;
+        case 'boingCloud': text(e.x, e.y - 30, 'BOING!', CANDY.bubblegum, 17); break;
+        case 'parcel': text(e.x, e.y - 48, `Parcel! +${e.sugar}`, CANDY.lemon, 14); confetti(e.x, e.y, 22, SPRINKLES, 170); break;
+        case 'tug': text(e.x, e.y - 20, 'Tug!', CANDY.vanilla, 15); break;
+        case 'untangled': text(e.x, e.y - 20, `Untangled! +${e.sugar}`, CANDY.mint, 16); confetti(e.x, e.y, 14, ['#ffffff', CANDY.sky], 120); break;
+        case 'foundMama': text(e.x, e.y - 24, 'Mama!', CANDY.bubblegum, 16); break;
+        case 'speakUp': text(e.x, e.y - 84, 'Eh? Speak up!', CANDY.vanilla, 17); break;
+        case 'heardYou': text(e.x, e.y - 84, 'Oh! THAT way!', CANDY.mint, 18); break;
+        case 'baa': text(e.x, e.y - 20, 'Baa!', CANDY.vanilla, 13); break;
+        case 'archOpen': text(e.x, e.y - 50, 'The arch is OPEN!', CANDY.lemon, 22); shake = 0.3; confetti(e.x, e.y, 40, SPRINKLES, 260); break;
         case 'cockadoodle': if (crowed > 0) break; crowed = 1.4; text(e.x, e.y - 48, e.echo ? '...doodle-doo...' : 'COCK-A-DOODLE-DOO!', e.echo ? CANDY.sky : CANDY.lemon, 13); break;
         case 'slipped': text(e.x, e.y - 30, 'Slipped under!', CANDY.tangerine, 14); break;
         case 'nodded': text(e.x, e.y - 34, 'Hummm... zzz', CANDY.grape, 15); break;
@@ -914,8 +936,8 @@ export function createScene() {
       view.oy = pad.top + (H - pad.top - pad.bottom - s.H * k) / 2;
       // Grass all round.
       const g = ctx.createLinearGradient(0, 0, W, H);
-      g.addColorStop(0, s.level.dream ? nightRound(s.level.look)[0] : s.level.paper ? pageRound(s.level.look)[0] : s.level.drop ? dropRound(s.level.look)[0] : s.level.toy ? toyRound(s.level.look)[0] : s.level.sea ? SEA.deep : EARTH.grassLight);
-      g.addColorStop(1, s.level.dream ? nightRound(s.level.look)[1] : s.level.paper ? pageRound(s.level.look)[1] : s.level.drop ? dropRound(s.level.look)[1] : s.level.toy ? toyRound(s.level.look)[1] : s.level.sea ? SEA.mid : EARTH.grassDark);
+      g.addColorStop(0, s.level.pod ? podRound(s.level.look)[0] : s.level.dream ? nightRound(s.level.look)[0] : s.level.paper ? pageRound(s.level.look)[0] : s.level.drop ? dropRound(s.level.look)[0] : s.level.toy ? toyRound(s.level.look)[0] : s.level.sea ? SEA.deep : EARTH.grassLight);
+      g.addColorStop(1, s.level.pod ? podRound(s.level.look)[1] : s.level.dream ? nightRound(s.level.look)[1] : s.level.paper ? pageRound(s.level.look)[1] : s.level.drop ? dropRound(s.level.look)[1] : s.level.toy ? toyRound(s.level.look)[1] : s.level.sea ? SEA.mid : EARTH.grassDark);
       ctx.fillStyle = g;
       ctx.fillRect(0, 0, W, H);
       ctx.save();
@@ -954,10 +976,10 @@ export function createScene() {
         if (s.level.rook) drawRook(ctx, this.selected.x, this.selected.y, R.reach(s, this.selected), CANDY.cream); else ring(ctx, this.selected.x, this.selected.y, R.reach(s, this.selected), CANDY.cream);
       }
       // Anthill and basket.
-      (s.hills ?? [s.hill]).forEach((h, i) => { if (s.level.dream) drawGate(ctx, h.x, h.y, t); else if (s.level.paper) drawHole(ctx, h.x, h.y, t); else if (s.level.drop) drawStraw(ctx, h.x, h.y, t); else if (s.level.toy) drawToybox(ctx, h.x, h.y, t); else if (s.level.sea) { if (!s.path.routes.every((rt) => rt.air || rt.points[0] !== h)) drawReefGate(ctx, h.x, h.y, t); } else if (s.level.moon) drawBurrow(ctx, h.x, h.y, t); else if (s.level.hive && !(s.level.comb && i === 0)) hive(ctx, h.x, h.y, t, s, i === 0 || Boolean(s.level.comb)); else if (!s.level.rocket) anthill(ctx, h.x, h.y, t, s, i === 0 && !s.level.comb); });
+      (s.hills ?? [s.hill]).forEach((h, i) => { if (s.level.pod) return; if (s.level.dream) drawGate(ctx, h.x, h.y, t); else if (s.level.paper) drawHole(ctx, h.x, h.y, t); else if (s.level.drop) drawStraw(ctx, h.x, h.y, t); else if (s.level.toy) drawToybox(ctx, h.x, h.y, t); else if (s.level.sea) { if (!s.path.routes.every((rt) => rt.air || rt.points[0] !== h)) drawReefGate(ctx, h.x, h.y, t); } else if (s.level.moon) drawBurrow(ctx, h.x, h.y, t); else if (s.level.hive && !(s.level.comb && i === 0)) hive(ctx, h.x, h.y, t, s, i === 0 || Boolean(s.level.comb)); else if (!s.level.rocket) anthill(ctx, h.x, h.y, t, s, i === 0 && !s.level.comb); });
       const bs = s.baskets ?? [s.basket];
       if (s.level.cord) drawCord(ctx, s, t);
-      if (s.level.drop) { /* (stalls, not a basket: dropart.js) */ } else if (s.level.barn || s.level.letters) drawBarn(ctx, s.basket.x, s.basket.y, t, { dark: s.dark > 0, n: s.level.letters ? s.stolen : Math.min(s.run?.home ?? 0, s.level.panels ?? 0), of: s.level.panels, letters: s.level.letters });
+      if (s.level.drop || s.level.pod) { /* (stalls, not a basket: dropart.js) */ } else if (s.level.barn || s.level.letters) drawBarn(ctx, s.basket.x, s.basket.y, t, { dark: s.dark > 0, n: s.level.letters ? s.stolen : Math.min(s.run?.home ?? 0, s.level.panels ?? 0), of: s.level.panels, letters: s.level.letters });
       else if (s.barge) { /* (it's with everybody else, below: it sails) */ } else bs.forEach((b, i) => { if (s.level.sea) drawBoat(ctx, b.x, b.y, t); basket(ctx, b.x, b.y, Math.floor(s.candies / bs.length) + (i < s.candies % bs.length ? 1 : 0), t); });
       // Towers and ants, back to front.
       const things = [
@@ -966,8 +988,9 @@ export function createScene() {
         ...(s.level.drop ? dropThings(ctx, s, t) : []),
         ...(s.level.paper ? pageThings(ctx, s, t) : []),
         ...(s.level.dream ? dreamThings(ctx, s, t) : []),
+        ...(s.level.pod ? podThings(ctx, s, t) : []),
         ...(s.barge ? [{ y: s.barge.y + 10, draw: () => { drawBoat(ctx, s.barge.x, s.barge.y, t, { weigh: s.barge.weigh }); basket(ctx, s.barge.x, s.barge.y, s.candies, t); } }] : []),
-        ...s.towers.map((tw) => ({ y: tw.y, draw: () => drawTower(ctx, tw.kind, tw.x, tw.y, R.TILE, t, { now: s.time, level: tw.level, aim: tw.aim, uses: tw.uses, tw, bag: isBag(s, tw), playing: (tw.playing || tw.pouring || tw.beam || tw.kind === 'popcorn' || tw.kind === 'firefly') && s.phase === 'wave', recoil: recoil[`${tw.x},${tw.y}`] ?? 0, chewed: tw.chewer ? Math.max(0.05, tw.chewed ?? 0) : 0 }) })),
+        ...s.towers.map((tw) => ({ y: tw.y, draw: () => drawTower(ctx, tw.kind, tw.x, tw.y, R.TILE, t, { now: s.time, tiers: s.level.tiers, level: tw.level, aim: tw.aim, uses: tw.uses, tw, bag: isBag(s, tw), playing: (tw.playing || tw.pouring || tw.beam || tw.kind === 'popcorn' || tw.kind === 'firefly') && s.phase === 'wave', recoil: recoil[`${tw.x},${tw.y}`] ?? 0, chewed: tw.chewer ? Math.max(0.05, tw.chewed ?? 0) : 0 }) })),
         ...(s.level.owls ? s.towers.map((tw) => ({ y: tw.y + 1, draw: () => drawPerch(ctx, tw.x, tw.y, t) })) : []),
         ...(s.run?.out ?? []).filter((c) => c.wait <= 0).map((c) => ({ y: runnerAt(s, c).y + 1, draw: () => drawRunner(ctx, s, c, t) })),
         ...(s.level.comb ? [{ y: 5000, draw: () => drawBridges(ctx, s) }] : []), // (over whoever's on the ground, and under the bees)
@@ -983,6 +1006,7 @@ export function createScene() {
           if (R.isUnder(s, a) && s.level.sea) return { y: p.y - 100, draw: () => drawSunk(ctx, p.x, p.y, R.ANTS[a.kind].r, a.kind, t + a.wob * 3) };
           if (R.isUnder(s, a)) return { y: p.y - 100, draw: () => mound(ctx, p.x, p.y, R.ANTS[a.kind].r, t + a.wob * 3) };
           const glide = a.glide ? a.glide.t / GLIDE_SECS : 0, lift = !R.ANTS[a.kind].wings ? 0 : R.inAir(a) ? 1 - glide : glide;
+          if (s.level.pod) return { y: p.y + (R.ANTS[a.kind].r > 20 ? 400 : 440), draw: () => { drawFlyer(ctx, p.x, p.y, Math.atan2(p.dy, p.dx), R.ANTS[a.kind].r, a.kind, t, { id: a.id, still: Boolean(a.on), left: a.left, tug: s.time - (a.tug ?? -9), sneezing: a.dash > 0 }); onBack(ctx, s, a, p, t); } };
           return { y: p.y + (s.level.comb && lift > 0.5 ? 6000 : lift * 40), draw: () => {
             const r = R.ANTS[a.kind].r;
             const wob = Math.sin(t * 9 + a.wob * 6) * 1.2;
@@ -1027,6 +1051,7 @@ export function createScene() {
       if (s.level.drop) { drawWays(ctx, s, t); drawDropOver(ctx, s, t); }
       if (s.level.paper) drawPageOver(ctx, s, t);
       if (s.level.dream) drawNightOver(ctx, s, t);
+      if (s.level.pod) drawSkyOver(ctx, s, t);
       if (s.level.stamps) { const p = s.mail.route.points.at(-1); drawStampCount(ctx, { x: Math.min(p.x, s.W - s.level.stamps * 13 - 40), y: p.x > s.W - s.level.stamps * 13 - 40 ? p.y + 34 : p.y }, s.mail.posted, s.level.stamps); }
       if (canDecoy(s)) for (const b of s.baskets ?? [s.basket]) { ctx.font = '800 15px "Baloo 2",system-ui,sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 4; ctx.strokeStyle = CANDY.licorice; ctx.fillStyle = CANDY.lemon; const y = b.y - 46 - Math.abs(Math.sin(t * 3)) * 5; ctx.strokeText(`TAP! Decoy ${DECOY_COST}`, Math.min(b.x, s.W - 52), y); ctx.fillText(`TAP! Decoy ${DECOY_COST}`, Math.min(b.x, s.W - 52), y); }
       if (s.level.rocket) rocket(ctx, s.hill.x, s.hill.y + 14, t, { fuel: s.stolen / R.CANDIES, fire: this.fire, up: this.launch });
@@ -1044,6 +1069,7 @@ function board(ctx, s, t) {
   if (s.level.drop) { drawDropBoard(ctx, s, t); return; }
   if (s.level.paper) { drawPageBoard(ctx, s, t); return; }
   if (s.level.dream) { drawNightBoard(ctx, s, t); return; }
+  if (s.level.pod) { drawSkyBoard(ctx, s, t); return; }
   const T = R.TILE;
   const theme = s.level.theme ?? 'grass';
   const [ca, cb, edge] = THEMES[theme] ?? THEMES.grass;
