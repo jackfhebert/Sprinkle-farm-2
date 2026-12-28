@@ -13,6 +13,7 @@ export const KIT = {
   jelly: { name: 'Jelly', icon: '🟢', len: 240 },
   fan: { name: 'Fan', icon: '🌀', len: 110 },
   magnet: { name: 'Magnet', icon: '🧲', len: 84 },
+  ice: { name: 'Ice', icon: '🧊', len: 84 },
 };
 export const kindOf = (p) => p.kind ?? 'plank';
 export const kitOf = (L) => L.kit ?? { plank: L.planks ?? 0 };

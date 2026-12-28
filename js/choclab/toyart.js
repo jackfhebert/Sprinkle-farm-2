@@ -2,6 +2,8 @@
 // light from the top-left, darker outlines, soft shadows.
 import * as T from './toys.js';
 import * as K from './tricks.js';
+import * as F from './fizz.js';
+import * as S from './snap.js';
 import { CANDY, EARTH } from '../art/palette.js';
 import { ball, gloss, hash, mix, outline, rrect, shade, shadow, sparkle } from '../art/kit.js';
 import { eyes, smile } from '../art/disasters.js';
@@ -15,6 +17,8 @@ const tube = (ctx, pts, color, w) => { line(ctx, pts, shade(color, 0.4), w + 3);
 /** Behind everything: rails, showers, the frosty air, and up-draughts. */
 export function drawToysBehind(ctx, s, t) {
   const L = s.level;
+  if (L.soda) drawSoda(ctx, s, t);
+  for (const q of L.candles ?? []) drawCandle(ctx, q, t);
   for (const m of L.moulds) if (m.ride) {
     const y = m.y + m.h + 14, x0 = m.x - 10, x1 = m.x + m.w + m.ride.far + 10;
     for (let x = x0; x < x1; x += 34) { ctx.fillStyle = CANDY.cookie; ctx.fillRect(x, y - 3, 14, 10); }
@@ -22,7 +26,7 @@ export function drawToysBehind(ctx, s, t) {
   }
   for (const f of L.fans ?? []) if (f.up) drawFizz(ctx, f, t);
   for (const q of L.scales ?? []) drawRope(ctx, s, q);
-  for (const p of s.planks) if (p.kind === 'fan') breeze(ctx, p, t); else if (p.kind === 'magnet') hum(ctx, p, t);
+  for (const p of s.planks) if (p.kind === 'fan') breeze(ctx, p, t); else if (p.kind === 'magnet') hum(ctx, p, t); else if (p.kind === 'ice') { ctx.fillStyle = rgba(CANDY.sky, 0.3); ctx.beginPath(); ctx.arc(p.x, p.y, F.ICE, 0, TAU); ctx.fill(); for (let i = 0; i < 5; i++) { const a = i * 1.3 + t * 0.4; flake(ctx, p.x + Math.cos(a) * 58, p.y + Math.sin(a) * 58, 8, t + i); } }
   for (const q of L.frosts ?? []) {
     const cx = (q.x0 + q.x1) / 2, cy = (q.y0 + q.y1) / 2;
     ctx.fillStyle = rgba(CANDY.sky, 0.45); rrect(ctx, q.x0, q.y0, q.x1 - q.x0, q.y1 - q.y0, 26); ctx.fill();
@@ -97,6 +101,10 @@ export function drawPlaced(ctx, p, ends, t, glow) {
   if (p.kind === 'jelly') return drawJelly(ctx, x0, y0, x1, y1, t);
   shadow(ctx, p.x + 5, p.y + 42, 30, 7, 0.18);
   ctx.save(); ctx.translate(p.x, p.y);
+  if (p.kind === 'ice') {
+    ctx.fillStyle = mix(CANDY.sky, '#ffffff', 0.5); rrect(ctx, -30, -28, 60, 58, 12); ctx.fill(); outline(ctx, shade(CANDY.sky, 0.35), 2.5);
+    ctx.fillStyle = rgba('#ffffff', 0.7); rrect(ctx, -23, -21, 20, 12, 5); ctx.fill(); eyes(ctx, 0, 0, 20, 5, t); smile(ctx, 0, 12, 8); ctx.restore(); return;
+  }
   if (p.kind === 'fan') {
     ctx.rotate(p.a); ctx.fillStyle = CANDY.sky; rrect(ctx, -34, -38, 34, 76, 14); ctx.fill(); outline(ctx, shade(CANDY.sky, 0.4), 2.5);
     ctx.fillStyle = CANDY.cream; ctx.beginPath(); ctx.ellipse(2, 0, 13, 36, 0, 0, TAU); ctx.fill(); outline(ctx, shade(CANDY.sky, 0.4), 2.5);
@@ -121,8 +129,71 @@ function drawSleeper(ctx, q, nap, t) {
   ctx.restore();
   if (!up) for (let i = 0; i < 3; i++) { const k = (t * 0.4 + i / 3) % 1; ctx.globalAlpha = 1 - k; label(ctx, 'z', p.x + q.r * 0.7 + k * 30, p.y - q.r - k * 46, 18 + k * 14, CANDY.cream); ctx.globalAlpha = 1; }
 }
+// ---- Levels 41 to 50 ----------------------------------------------------------------------------------------------------
+function drawSoda(ctx, s, t) {
+  const q = s.level.soda, y = F.surface(s), w = q.x1 - q.x0, floor = B_FLOOR;
+  ctx.fillStyle = rgba(CANDY.strawberry, 0.5); ctx.beginPath(); ctx.moveTo(q.x0, floor + 8); ctx.lineTo(q.x0, y);
+  for (let i = 0; i <= 24; i++) ctx.lineTo(q.x0 + w * i / 24, y + Math.sin(t * 2.4 + i * 0.9) * 3);
+  ctx.lineTo(q.x1, floor + 8); ctx.closePath(); ctx.fill();
+  line(ctx, Array.from({ length: 25 }, (_, i) => [q.x0 + 6 + (w - 12) * i / 24, y + Math.sin(t * 2.4 + i * 0.9) * 3]), rgba('#ffffff', 0.8), 4);
+  for (let i = 0; i < Math.round(w / 32); i++) { const k = (hash(i, 5) + t * (0.12 + hash(i, 8) * 0.12)) % 1; ctx.fillStyle = rgba('#ffffff', 0.55); ctx.beginPath(); ctx.arc(q.x0 + 14 + hash(i, 1) * (w - 28), floor - k * (floor - y - 8), 3 + hash(i, 3) * 4, 0, TAU); ctx.fill(); }
+  const top = q.y - 20 - q.rise; for (const x of [q.x0, q.x1]) { tube(ctx, [[x, top], [x, floor + 6]], mix(CANDY.sky, '#ffffff', 0.5), 12); line(ctx, [[x - 3, top + 8], [x - 3, floor - 20]], rgba('#ffffff', 0.7), 3); }
+}
+const B_FLOOR = 676;
+/** A candle on a cupcake case, with its warm patch. */
+function drawCandle(ctx, q, t) {
+  const cx = (q.x0 + q.x1) / 2, y = q.y1 - 8, r = Math.min(q.x1 - q.x0, q.y1 - q.y0);
+  const g = ctx.createRadialGradient(cx, (q.y0 + q.y1) / 2, 6, cx, (q.y0 + q.y1) / 2, r * 0.8); g.addColorStop(0, rgba(CANDY.lemon, 0.6)); g.addColorStop(1, rgba(CANDY.tangerine, 0.12)); ctx.fillStyle = g; rrect(ctx, q.x0, q.y0, q.x1 - q.x0, q.y1 - q.y0, 26); ctx.fill();
+  ctx.setLineDash([3, 12]); ctx.lineCap = 'round'; ctx.strokeStyle = rgba(CANDY.tangerine, 0.8); ctx.lineWidth = 4; ctx.stroke(); ctx.setLineDash([]);
+  ctx.fillStyle = CANDY.bubblegum; rrect(ctx, cx - 12, y - 62, 24, 62, 6); ctx.fill(); outline(ctx, shade(CANDY.bubblegum, 0.4), 2); for (const d of [14, 32, 50]) line(ctx, [[cx - 11, y - d], [cx + 11, y - d - 8]], CANDY.cream, 4);
+  const f = Math.sin(t * 9) * 3; for (const [c, k] of [[CANDY.tangerine, 1], [CANDY.lemon, 0.55]]) { ctx.fillStyle = c; ctx.beginPath(); ctx.moveTo(cx - 13 * k, y - 78); ctx.quadraticCurveTo(cx - 12 * k, y - 98 * 1, cx + f * k, y - 78 - 44 * k); ctx.quadraticCurveTo(cx + 13 * k, y - 96, cx + 13 * k, y - 78); ctx.arc(cx, y - 78, 13 * k, 0, Math.PI); ctx.fill(); }
+}
+function drawFizzToys(ctx, s, t, wafer) {
+  const L = s.level;
+  for (const r of L.rafts ?? []) { const q = F.raftNow(s, r); wafer(ctx, q.x0, q.y0, q.x1, q.y1, 14, CANDY.cookie); for (const k of [0.15, 0.85]) ball(ctx, q.x0 + (q.x1 - q.x0) * k, q.y0 + (q.y1 - q.y0) * k + 16, 13, CANDY.cherry, { line: 2 }); }
+  for (const b of L.belts ?? []) {
+    const dir = F.beltDir(s, b), n = Math.hypot(b.x1 - b.x0, b.y1 - b.y0), ux = (b.x1 - b.x0) / n, uy = (b.y1 - b.y0) / n, on = s.phase === 'pour' ? s.t : s.phase === 'build' ? t * 0.4 : 0;
+    line(ctx, [[b.x0, b.y0], [b.x1, b.y1]], shade(CANDY.grape, 0.45), 26); line(ctx, [[b.x0, b.y0], [b.x1, b.y1]], CANDY.grape, 21);
+    for (let d = ((on * b.speed * dir * 0.5) % 44 + 44) % 44; d < n; d += 44) { const x = b.x0 + ux * d, y = b.y0 + uy * d, k = dir * 7; line(ctx, [[x - ux * k - uy * 7, y - uy * k + ux * 7], [x + ux * k, y + uy * k], [x - ux * k + uy * 7, y - uy * k - ux * 7]], CANDY.cream, 4); }
+    for (const [x, y] of [[b.x0, b.y0], [b.x1, b.y1]]) ball(ctx, x, y, 15, CANDY.lemon, { line: 2 });
+    if (b.flip) { const x = (b.x0 + b.x1) / 2, y = (b.y0 + b.y1) / 2 + 40; ball(ctx, x, y, 24, CANDY.berryRed, { line: 2 }); label(ctx, 'TAP', x, y + 1, 14, CANDY.cream); }
+  }
+  for (const q of L.bubbles ?? []) { ctx.fillStyle = CANDY.mint; rrect(ctx, q.x - 26, q.y + 20, 52, B_FLOOR - q.y - 16, 8); ctx.fill(); outline(ctx, shade(CANDY.mint, 0.4), 2.5); ctx.fillStyle = CANDY.lemon; rrect(ctx, q.x - 34, q.y + 14, 68, 14, 7); ctx.fill(); outline(ctx, shade(CANDY.lemon, 0.4), 2); }
+}
+function drawBubbles(ctx, s, t) {
+  for (const b of s.bubbles ?? []) {
+    const wob = Math.sin(t * 5 + b.id) * 2; ctx.fillStyle = rgba(CANDY.sky, 0.25); ctx.beginPath(); ctx.ellipse(b.x, b.y, b.r + wob, b.r - wob, 0, 0, TAU); ctx.fill(); ctx.strokeStyle = rgba(CANDY.blueberry, 0.7); ctx.lineWidth = 3; ctx.stroke();
+    ctx.strokeStyle = rgba('#ffffff', 0.9); ctx.lineWidth = 4; ctx.lineCap = 'round'; ctx.beginPath(); ctx.arc(b.x, b.y, b.r * 0.74, Math.PI * 1.08, Math.PI * 1.42); ctx.stroke();
+  }
+}
+// ---- Levels 51 to 60 ----------------------------------------------------------------------------------------------------
+const DOTS = [CANDY.bubblegum, CANDY.mint, CANDY.lemon, CANDY.sky, CANDY.grape, CANDY.tangerine];
+function drawSnapToys(ctx, s, t, wafer) {
+  const L = s.level;
+  (L.dominoes ?? []).forEach((q, i) => {
+    const k = s.toppled?.[i] ?? 0, d = S.doorNow(q, k), open = S.doorOpen(q, k);
+    const last = S.dominoNow(q, 0, q.n - 1); ctx.setLineDash([5, 11]); line(ctx, [[last[2], last[3]], [(q.door.x0 + q.door.x1) / 2, (q.door.y0 + q.door.y1) / 2]], rgba(CANDY.lemon, 0.7), 4); ctx.setLineDash([]);
+    if (open < 1) wafer(ctx, d.x0, d.y0, d.x1, d.y1, 16, CANDY.grape);
+    for (let j = q.n - 1; j >= 0; j--) { const [x0, y0, x1, y1] = S.dominoNow(q, k, j), c = DOTS[j % DOTS.length]; line(ctx, [[x0, y0], [x1, y1]], shade(c, 0.4), 17); line(ctx, [[x0, y0], [x1, y1]], c, 13); for (const u of [0.25, 0.75]) { ctx.fillStyle = CANDY.cream; ctx.beginPath(); ctx.arc(x0 + (x1 - x0) * u, y0 + (y1 - y0) * u, 3.6, 0, TAU); ctx.fill(); } }
+  });
+  (L.bridges ?? []).forEach((q, i) => {
+    const st = s.sagging?.[i] ?? { load: 0, at: 0.5, off: 0 }, p = S.bridgeNow(q, st), hot = q.max ? st.load / q.max : 0, sh = hot > 0.75 && !st.off ? Math.sin(t * 50) * 2 : 0, pts = p.map(([x, y]) => [x, y + sh]);
+    tube(ctx, pts, CANDY.licorice, 11); ctx.setLineDash([6, 12]); line(ctx, pts, CANDY.cherry, 5); ctx.setLineDash([]);
+    for (const [x, y] of [[q.x0, q.y0], [q.x1, q.y1]]) { ctx.fillStyle = CANDY.cookie; rrect(ctx, x - 9, y - 8, 18, 46, 6); ctx.fill(); outline(ctx, shade(CANDY.cookie, 0.4), 2); ball(ctx, x, y, 9, hot > 0.75 && !st.off ? CANDY.cherry : CANDY.lemon, { line: 2 }); }
+  });
+  (L.hung ?? []).forEach((q, i) => { const [x0, y0, x1, y1] = S.hungNow(q, s.hang?.[i] ?? { side: 0, k: 0 }), cut = s.hang?.[i]?.side; if (cut) { const side = -cut, x = side < 0 ? x0 : x1, y = side < 0 ? y0 : y1; tube(ctx, [[x, 0], [x, y]], ROPE, 5); } wafer(ctx, x0, y0, x1, y1, 14, CANDY.cookie); });
+  if (s.hang?.length || L.spouts.some((sp) => sp.bag)) S.strings(s).map((q) => { tube(ctx, [[q.x0, q.y0], [q.x1, q.y1]], ROPE, 5); return q; }).forEach((q, i) => {
+    const x = q.x0 + (q.x1 - q.x0) * 0.5, y = q.y0 + (q.y1 - q.y0) * 0.5;
+    ball(ctx, x, y, 21, CANDY.cream, { glossy: false, line: 2 }); if (q.bag == null) label(ctx, String(i + 1), x, y + 1, 22, CANDY.berryRed); else { ctx.save(); ctx.translate(x, y); ctx.strokeStyle = CANDY.berryRed; ctx.lineWidth = 3; for (const d of [-1, 1]) { ctx.beginPath(); ctx.moveTo(-d * 7, -11); ctx.lineTo(d * 5, 6); ctx.stroke(); ctx.beginPath(); ctx.arc(d * 6, 9, 4, 0, TAU); ctx.stroke(); } ctx.restore(); }
+  });
+  L.spouts.forEach((sp, i) => { if (!sp.bag || s.cut?.[i]) return; const b = S.bagNow(sp, s.phase === 'build' ? 0 : s.t); ball(ctx, b.x, b.y, 74, CANDY.chocolate, { line: 3 }); ctx.fillStyle = CANDY.bubblegum; rrect(ctx, b.x - 26, b.y - 88, 52, 24, 9); ctx.fill(); outline(ctx, shade(CANDY.bubblegum, 0.4), 2.5); eyes(ctx, b.x, b.y - 8, 28, 7, t); smile(ctx, b.x, b.y + 16, 16); });
+}
+/** Popping candy fizzes before it goes. */
+function drawPoppers(ctx, s, t) { for (const d of s.drops) if (d.pops) { const hot = d.fuse > 0 ? 1 - d.fuse / S.BANG.fuse : 0; ball(ctx, d.x, d.y, 9 + hot * 4 * Math.abs(Math.sin(t * 30)), hot > 0.5 ? CANDY.cherry : CANDY.grape, { line: 1.6 }); sparkle(ctx, d.x + 7, d.y - 9, 7, t * 9 + d.x, CANDY.lemon); } }
 function drawTricks(ctx, s, t, wafer) {
   const L = s.level;
+  drawSnapToys(ctx, s, t, wafer);
+  drawFizzToys(ctx, s, t, wafer);
   (L.sleepers ?? []).forEach((q, i) => drawSleeper(ctx, q, s.naps?.[i], t));
   (L.lifts ?? []).forEach((q, i) => {
     const k = s.lifted?.[i] ?? 0, c = K.liftCup(q, k), g = K.liftGate(q, k), top = Math.min(q.gate.y0, q.cup.y) - 150, cx = c.x + c.w / 2;
@@ -190,6 +261,10 @@ export function drawToysFront(ctx, s, t, B) {
     for (let i = 0; i < 14; i++) { const k = (hash(i, 6) + t * 0.9) % 1, x = q.x0 + 8 + hash(i, 2) * (w - 16), y = q.y0 + k * (q.y1 - q.y0); line(ctx, [[x, y], [x, y + 13]], rgba(col, 0.85), 5); }
     ctx.fillStyle = CANDY.sky; rrect(ctx, q.x0 - 8, q.y0 - 22, w + 16, 24, 11); ctx.fill(); outline(ctx, shade(CANDY.sky, 0.4), 2.5); gloss(ctx, cx - w * 0.2, q.y0 - 12, 12, 0.6);
   }
+  drawBubbles(ctx, s, t);
+  drawPoppers(ctx, s, t);
+  const cold = s.drops.filter((d) => d.cold); // (a frosty sheen on cold chocolate)
+  if (cold.length) { ctx.fillStyle = rgba(CANDY.sky, 0.38); ctx.beginPath(); for (const d of cold) { ctx.moveTo(d.x + 8, d.y); ctx.arc(d.x, d.y, 8, 0, TAU); } ctx.fill(); for (const d of cold) if (d.src != null && hash(Math.round(d.y / 40), Math.round(d.x / 30)) > 0.85) sparkle(ctx, d.x, d.y - 3, 5, t * 4 + d.x, '#ffffff'); }
   const ice = s.drops.filter((d) => d.ice);
   if (ice.length) { ctx.fillStyle = rgba(CANDY.sky, 0.55); ctx.beginPath(); for (const d of ice) { ctx.moveTo(d.x + 9, d.y); ctx.arc(d.x, d.y, 9, 0, TAU); } ctx.fill(); for (const d of ice) if (hash(d.x, d.y) > 0.75) sparkle(ctx, d.x, d.y - 4, 6, t * 4 + d.x, '#ffffff'); }
   if (L.tilts) {

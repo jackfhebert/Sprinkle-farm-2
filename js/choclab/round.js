@@ -22,6 +22,10 @@
 
 import { TOY_LEVELS } from './toylevels.js';
 import { TRICK_LEVELS } from './tricklevels.js';
+import { FIZZ_LEVELS } from './fizzlevels.js';
+import { SNAP_LEVELS } from './snaplevels.js';
+import { inBag, outOfBag } from './snap.js';
+import { BELT_GRIP, COLD } from './fizz.js';
 import { KIT, MAGNET, kindOf, kitLeft } from './tricks.js';
 import { afterBumps, batchOf, jellyWall, mouldsNow, pouredBy, pullOn, push, setUp, stir, toyStep, toyWalls } from './toys.js';
 
@@ -170,6 +174,8 @@ export const LEVELS = Object.freeze([
   },
   ...TOY_LEVELS,
   ...TRICK_LEVELS,
+  ...FIZZ_LEVELS,
+  ...SNAP_LEVELS,
 ]);
 
 // ---- Building --------------------------------------------------------------------------------
@@ -346,22 +352,23 @@ export function step(s) {
   s.t += DT;
   // New drops from each spout.
   for (const [k, sp] of L.spouts.entries()) {
-    const want = sp.batches ? pouredBy(sp, s.t, EMIT_RATE) : Math.min(sp.n, Math.floor(s.t * EMIT_RATE));
+    const want = sp.bag ? outOfBag(s, sp, k) : sp.batches ? pouredBy(sp, s.t, EMIT_RATE) : Math.min(sp.n, Math.floor(s.t * EMIT_RATE));
     const have = s.drops.filter((d) => d.src === k).length + (s.lost?.[k] ?? 0);
     for (let i = have; i < want; i++) {
-      s.drops.push({ x: sp.x + (s.rand() - 0.5) * 10, y: sp.y, vx: sp.vx + (s.rand() - 0.5) * 30, vy: sp.vy, c: sp.batches ? batchOf(sp, i) : sp.c, src: k });
+      s.drops.push({ x: sp.x + (s.rand() - 0.5) * 10, y: sp.y, vx: sp.vx + (s.rand() - 0.5) * 30, vy: sp.vy, c: sp.batches ? batchOf(sp, i) : sp.c, src: k, ...(sp.cold && { cold: true }), ...(sp.pops && { pops: true }), ...(sp.bag && inBag(s, sp, k, i)) });
       s.made++;
     }
   }
   const ds = s.drops;
   const g = gravityAt(L, s.t);
   toyStep(s);
+  for (let i = ds.length - 1; i >= 0; i--) if (ds[i].gone) { s.lost[ds[i].src] = (s.lost[ds[i].src] ?? 0) + 1; ds.splice(i, 1); } // (popped)
   // Move.
   for (const d of ds) {
     if (d.ice) { d.px = d.x; d.py = d.y; continue; }
     if (d.air > 0) d.air -= DT;
     pullOn(s, d);
-    d.vy += g * DT;
+    if (d.in == null) d.vy += g * DT;
     for (const f of L.fans ?? []) {
       if (d.x > f.x0 && d.x < f.x1 && d.y > f.y0 && d.y < f.y1) { d.vx += f.fx * DT; d.vy += f.fy * DT; }
     }
@@ -381,10 +388,10 @@ export function step(s) {
     }
   }
   const W = walls(s);
-  const bounce = L.bounce ?? WALL_BOUNCE, touching = L.biscuits || L.frosts || L.sleepers ? [] : null;
+  const bounce = L.bounce ?? WALL_BOUNCE, touching = L.biscuits || L.frosts || L.sleepers || L.dominoes || L.spouts.some((sp) => sp.pops) ? [] : null;
   for (let it = 0; it < ITER; it++) {
     pushApart(ds, L.mix);
-    for (const d of ds) if (!d.ice) hitWalls(d, W, bounce, touching);
+    for (const d of ds) if (!d.ice && d.in == null) hitWalls(d, W, bounce, touching);
   }
   if (touching) afterBumps(s, touching);
   // Speed from how far each drop really moved, so a pile comes to rest;
@@ -418,7 +425,7 @@ export function step(s) {
   const moving = ds.filter(fast).length > Math.max(2, ds.length * 0.03);
   const wobbling = L.wobble && s.t < L.wobble.secs;
   s.quiet = allOut && !moving && !wobbling ? s.quiet + DT : 0;
-  if (allOut && (s.quiet > 0.6 || s.t > (L.secs ?? 16) + (L.wobble?.secs ?? 0))) finish(s);
+  if (allOut && ((s.quiet > 0.6 && !ds.some((d) => d.fuse > 0)) || s.t > (L.secs ?? 16) + (L.wobble?.secs ?? 0))) finish(s);
 }
 
 function pushApart(ds, mix) {
@@ -440,7 +447,7 @@ function pushApart(ds, mix) {
         for (const j of c) {
           if (j <= i) continue;
           const b = ds[j];
-          if (a.air > 0 || b.air > 0) continue;
+          if (a.air > 0 || b.air > 0 || a.in !== b.in) continue;
           let dx = b.x - a.x, dy = b.y - a.y;
           let d2 = dx * dx + dy * dy;
           if (d2 >= R2 * R2) continue;
@@ -489,6 +496,7 @@ function hitWalls(d, W, bouncy, touching) {
     // The wall's own speed there (a spinning lolly flicks things).
     let wx = 0, wy = 0;
     if (w.spin) { const om = w.spin.speed; wx = -om * (py - w.spin.y); wy = om * (px - w.spin.x); d.kick = true; }
+    if (w.belt) { [wx, wy] = w.belt; d.kick = true; }
     if (w.rotor) { const om = w.rotor.om; wx = -om * (py - w.q.y); wy = om * (px - w.q.x); }
     const rvx = d.vx - wx, rvy = d.vy - wy;
     const vn = rvx * nx + rvy * ny;
@@ -499,9 +507,9 @@ function hitWalls(d, W, bouncy, touching) {
     }
     if (vn < 0) {
       if (w.rotor) { push(w, px, py, nx, ny, -vn); if (Math.abs(w.rotor.om) > 0.6) d.kick = true; }
-      const tvx = rvx - vn * nx, tvy = rvy - vn * ny;
-      d.vx = wx + tvx * (1 - WALL_SLIP) - vn * nx * bounce;
-      d.vy = wy + tvy * (1 - WALL_SLIP) - vn * ny * bounce;
+      const tvx = rvx - vn * nx, tvy = rvy - vn * ny, slip = w.belt ? BELT_GRIP : d.cold ? COLD.grip : WALL_SLIP;
+      d.vx = wx + tvx * (1 - slip) - vn * nx * bounce;
+      d.vy = wy + tvy * (1 - slip) - vn * ny * bounce;
       // A real bounce (bouncy levels): keep the new speed this step.
       if (bounce > 0.2 && vn < -120) d.kick = true;
     }
@@ -521,7 +529,7 @@ export function tally(s) {
     const i = moulds.findIndex((mm) => inMould(mm, d)), m = moulds[i];
     if (!m || d.ice) continue;
     if (m.want && got[i] >= m.want) continue; // (this one's had enough)
-    if (!m.c || m.c === d.c) { good++; got[i]++; } else wrong++;
+    if (d.pops) wrong++; else if (!m.c || m.c === d.c) { good++; got[i]++; } else wrong++;
   }
   return { total, good, wrong, got, spilled: s.spilled, share: Math.min(1, good / total) };
 }

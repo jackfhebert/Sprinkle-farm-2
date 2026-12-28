@@ -120,12 +120,13 @@ body.embedded .lab{display:none}
   <button class="tool" id="jellyBtn" type="button" hidden title="Jelly: chocolate bounces off it"><span class="em">🟢</span>Jelly <small id="jellyLeft">1 left</small></button>
   <button class="tool" id="fanBtn" type="button" hidden title="Fan: turn it to choose which way it blows"><span class="em">🌀</span>Fan <small id="fanLeft">1 left</small></button>
   <button class="tool" id="magnetBtn" type="button" hidden title="Magnet: pulls the chocolate its way"><span class="em">🧲</span>Magnet <small id="magnetLeft">1 left</small></button>
+  <button class="tool" id="iceBtn" type="button" hidden title="Ice: chocolate near it goes thick and slow"><span class="em">🧊</span>Ice <small id="iceLeft">1 left</small></button>
   <button class="tool" id="penBtn" type="button" title="Candy pen (P): drag to draw a wall"><span class="em">✏️</span>Pen <span class="ink"><span id="inkFill"></span></span></button>
   <button class="tool" id="leftBtn" type="button" title="Tilt left (Q or mouse wheel)" aria-label="Tilt left"><span class="em">↺</span></button>
   <button class="tool" id="rightBtn" type="button" title="Tilt right (E or mouse wheel)" aria-label="Tilt right"><span class="em">↻</span></button>
   <button class="tool" id="tipLeftBtn" type="button" hidden title="Hold to lean left (left arrow)"><span class="em">⬅️</span>Lean</button>
   <button class="tool" id="tipRightBtn" type="button" hidden title="Hold to lean right (right arrow)"><span class="em">➡️</span>Lean</button>
-  <button class="tool" id="flipBtn" type="button" hidden title="Flip it (Space, while it pours)"><span class="em">🔄</span>Flip!</button>
+  <button class="tool" id="flipBtn" type="button" hidden title="Flip it (Space, while it pours)"><span class="em">🔄</span><span id="flipWord">Flip!</span></button>
   <button class="tool" id="binBtn" type="button" title="Take it away (Delete or right-click)" aria-label="Take it away"><span class="em">🗑️</span></button>
   <button class="tool" id="undoBtn" type="button" title="Undo (Z)" aria-label="Undo"><span class="em">↶</span></button>
   <button class="tool" id="hintBtn" type="button" title="Show me a way that works"><span class="em">💡</span>Show me</button>
