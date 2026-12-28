@@ -1,0 +1,126 @@
+// Choc Drop: drawing the toys in levels 16 to 30 (rules in toys.js). Board px. PRD §8.0: palette colours only,
+// light from the top-left, darker outlines, soft shadows.
+import * as T from './toys.js';
+import { CANDY, EARTH } from '../art/palette.js';
+import { ball, gloss, hash, mix, outline, rrect, shade, shadow, sparkle } from '../art/kit.js';
+import { eyes, smile } from '../art/disasters.js';
+
+const TAU = Math.PI * 2;
+const rgba = (hex, a) => { const n = parseInt(hex.slice(1), 16); return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`; };
+const label = (ctx, text, x, y, size, color) => { ctx.font = `800 ${size}px "Baloo 2", system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = color; ctx.fillText(text, x, y); };
+const line = (ctx, pts, color, w) => { ctx.lineCap = ctx.lineJoin = 'round'; ctx.strokeStyle = color; ctx.lineWidth = w; ctx.beginPath(); pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.stroke(); };
+const tube = (ctx, pts, color, w) => { line(ctx, pts, shade(color, 0.4), w + 3); line(ctx, pts, color, w); };
+
+/** Behind everything: rails, showers, the frosty air, and up-draughts. */
+export function drawToysBehind(ctx, s, t) {
+  const L = s.level;
+  for (const m of L.moulds) if (m.ride) {
+    const y = m.y + m.h + 14, x0 = m.x - 10, x1 = m.x + m.w + m.ride.far + 10;
+    for (let x = x0; x < x1; x += 34) { ctx.fillStyle = CANDY.cookie; ctx.fillRect(x, y - 3, 14, 10); }
+    line(ctx, [[x0, y], [x1, y]], shade(EARTH.stone, 0.35), 5);
+  }
+  for (const f of L.fans ?? []) if (f.up) drawFizz(ctx, f, t);
+  for (const q of L.frosts ?? []) {
+    const cx = (q.x0 + q.x1) / 2, cy = (q.y0 + q.y1) / 2;
+    ctx.fillStyle = rgba(CANDY.sky, 0.45); rrect(ctx, q.x0, q.y0, q.x1 - q.x0, q.y1 - q.y0, 26); ctx.fill();
+    ctx.setLineDash([3, 12]); ctx.lineCap = 'round'; ctx.strokeStyle = CANDY.cream; ctx.lineWidth = 5; ctx.stroke(); ctx.setLineDash([]);
+    for (let i = 0; i < 6; i++) flake(ctx, q.x0 + hash(i, 4) * (q.x1 - q.x0), q.y0 + ((hash(i, 9) + t * 0.12) % 1) * (q.y1 - q.y0), 9 + hash(i, 2) * 6, t + i);
+    if (!s.iced?.some(Boolean)) flake(ctx, cx, cy, 24, t * 0.4);
+  }
+}
+function flake(ctx, x, y, r, a) {
+  for (let i = 0; i < 3; i++) { const q = a + i * TAU / 6, dx = Math.cos(q) * r, dy = Math.sin(q) * r; line(ctx, [[x - dx, y - dy], [x + dx, y + dy]], '#ffffff', Math.max(2, r * 0.18)); }
+}
+/** A shaken-up soda bottle: bubbles all the way up. */
+function drawFizz(ctx, f, t) {
+  const w = f.x1 - f.x0, h = f.y1 - f.y0, cx = (f.x0 + f.x1) / 2;
+  const g = ctx.createLinearGradient(0, f.y1, 0, f.y0); g.addColorStop(0, rgba(CANDY.mint, 0.6)); g.addColorStop(1, rgba(CANDY.mint, 0));
+  ctx.fillStyle = g; ctx.fillRect(f.x0, f.y0, w, h);
+  for (let i = 0; i < 22; i++) {
+    const k = (hash(i, 5) + t * (0.35 + hash(i, 8) * 0.3)) % 1, r = 4 + hash(i, 3) * 8;
+    ctx.globalAlpha = 1 - k * 0.8; ctx.fillStyle = rgba('#ffffff', 0.6); ctx.beginPath(); ctx.arc(f.x0 + 10 + hash(i, 1) * (w - 20) + Math.sin(t * 4 + i) * 5, f.y1 - k * h, r, 0, TAU); ctx.fill(); ctx.strokeStyle = CANDY.mint; ctx.lineWidth = 2; ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+  // The top of the bottle, poking up from the ground.
+  shadow(ctx, cx + 5, f.y1 + 34, w * 0.5, 8, 0.2);
+  ctx.fillStyle = CANDY.sky; rrect(ctx, cx - w * 0.32, f.y1 + 2, w * 0.64, 36, 9); ctx.fill(); outline(ctx, shade(CANDY.sky, 0.4), 2.5);
+  ctx.fillStyle = CANDY.cream; ctx.fillRect(cx - w * 0.32 + 2, f.y1 + 14, w * 0.64 - 4, 12); label(ctx, 'FIZZ', cx, f.y1 + 21, 13, shade(CANDY.berryRed, 0.1));
+}
+
+/** The moulds' trimmings: train wheels, and hungry moflins behind a cup of their own. */
+export function drawCup(ctx, m, got, t) {
+  if (m.ride) {
+    for (const k of [0.2, 0.8]) { const x = m.x + m.w * k, y = m.y + m.h + 6; ball(ctx, x, y, 14, CANDY.berryRed, { glossy: false, line: 2 }); const a = m.x / 14; line(ctx, [[x - Math.cos(a) * 9, y - Math.sin(a) * 9], [x + Math.cos(a) * 9, y + Math.sin(a) * 9]], CANDY.cream, 3); }
+    const x = m.x + m.w + 16, y = m.y + 34; // (a chimney, going puff)
+    ctx.fillStyle = CANDY.berryRed; rrect(ctx, x - 9, y, 20, 60, 5); ctx.fill(); outline(ctx, shade(CANDY.berryRed, 0.4), 2); ctx.fillStyle = CANDY.lemon; rrect(ctx, x - 13, y - 8, 28, 12, 5); ctx.fill(); outline(ctx, shade(CANDY.lemon, 0.4), 2);
+    for (let i = 0; i < 3; i++) { const k = (t * 0.6 + i / 3) % 1; ctx.fillStyle = rgba('#ffffff', 0.7 * (1 - k)); ctx.beginPath(); ctx.arc(x + Math.sin(k * 5 + i) * 6, y - 14 - k * 50, 6 + k * 10, 0, TAU); ctx.fill(); }
+  }
+  if (m.want) {
+    const col = { pink: CANDY.bubblegum, gold: CANDY.lemon, blue: CANDY.sky }[m.face] ?? CANDY.mint, full = got >= m.want, cx = m.x + m.w / 2, y = m.y + m.h * 0.62 - (full ? Math.abs(Math.sin(t * 7)) * 5 : 0);
+    ball(ctx, cx, y, 40, col, { line: 2 }); eyes(ctx, cx, y - 6, 16, 5, t);
+    if (full) { smile(ctx, cx, y + 10, 12); sparkle(ctx, cx + 44, y - 40, 11, t * 5, CANDY.lemon); } else { ctx.fillStyle = CANDY.darkChocolate; ctx.beginPath(); ctx.ellipse(cx, y + 14, 9, 7 + Math.sin(t * 5) * 2, 0, 0, TAU); ctx.fill(); }
+    ctx.fillStyle = CANDY.cream; rrect(ctx, cx - 40, m.y + m.h - 4, 80, 26, 12); ctx.fill(); outline(ctx, shade(col, 0.4), 2); label(ctx, full ? 'YUM!' : `${got}/${m.want}`, cx, m.y + m.h + 10, 17, CANDY.darkChocolate);
+  }
+}
+
+/** The solid toys. wafer: the scene's own wafer drawing. */
+export function drawToys(ctx, s, t, wafer) {
+  const L = s.level, turn = s.turn ?? [], n = L.seesaws?.length ?? 0;
+  (L.wheels ?? []).forEach((q, i) => {
+    const a0 = turn[n + i]?.a ?? 0; ctx.strokeStyle = shade(CANDY.caramel, 0.3); ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(q.x, q.y, q.r * 0.6, 0, TAU); ctx.stroke();
+    for (let k = 0; k < q.n; k++) { const a = a0 + k * TAU / q.n; wafer(ctx, q.x, q.y, q.x + Math.cos(a) * q.r, q.y + Math.sin(a) * q.r, 12, k % 2 ? CANDY.bubblegum : CANDY.cookie); }
+    ball(ctx, q.x, q.y, 20, CANDY.lemon, { line: 2 });
+  });
+  (L.seesaws ?? []).forEach((q, i) => {
+    const a = turn[i]?.a ?? q.start, dx = Math.cos(a) * q.len / 2, dy = Math.sin(a) * q.len / 2;
+    ctx.fillStyle = CANDY.berryRed; ctx.beginPath(); ctx.moveTo(q.x, q.y); ctx.lineTo(q.x + 34, q.y + 62); ctx.lineTo(q.x - 34, q.y + 62); ctx.closePath(); ctx.fill(); outline(ctx, shade(CANDY.berryRed, 0.4), 2.5);
+    wafer(ctx, q.x - dx, q.y - dy, q.x + dx, q.y + dy, 14, CANDY.cookie); ball(ctx, q.x, q.y, 11, CANDY.lemon, { line: 2 });
+  });
+  (L.gates ?? []).forEach((g, i) => {
+    const open = s.open?.[i] ?? 0, d = T.gateNow(g, open), c = g.cup, got = s.phase === 'build' ? 0 : s.drops.filter((q) => T.inCup(c, q)).length;
+    ctx.setLineDash([5, 11]); line(ctx, [[c.x + c.w / 2, c.y + 10], [(g.x0 + g.x1) / 2, (g.y0 + g.y1) / 2]], rgba(CANDY.lemon, 0.8), 4); ctx.setLineDash([]);
+    if (open < 1) { wafer(ctx, d.x0, d.y0, d.x1, d.y1, 16, CANDY.grape); if (!open) { const x = (g.x0 + g.x1) / 2, y = (g.y0 + g.y1) / 2; ball(ctx, x, y, 17, CANDY.lemon, { line: 2 }); ctx.fillStyle = CANDY.darkChocolate; ctx.beginPath(); ctx.arc(x, y - 3, 4.5, 0, TAU); ctx.fill(); ctx.fillRect(x - 2, y - 2, 4, 10); } }
+    ctx.fillStyle = rgba(CANDY.lemon, 0.45); ctx.fillRect(c.x, c.y, c.w, c.h);
+    for (const [x0, y0, x1, y1] of T.cupWalls(c)) tube(ctx, [[x0, y0], [x1, y1]], CANDY.lemon, 9);
+    label(ctx, open ? 'OPEN!' : `${Math.max(0, g.need - got)}`, c.x + c.w / 2, c.y + c.h + 19, 20, CANDY.darkChocolate);
+  });
+  for (const [x0, y0, x1, y1] of L.jellies ?? []) {
+    const wob = Math.sin(t * 6 + x0) * 2.5; shadow(ctx, (x0 + x1) / 2 + 6, Math.max(y0, y1) + 24, Math.abs(x1 - x0) / 2 + 12, 7, 0.18);
+    tube(ctx, [[x0, y0 + wob * 0.4], [(x0 + x1) / 2, (y0 + y1) / 2 - wob * 0.6], [x1, y1 + wob * 0.4]], CANDY.lime, 25);
+    line(ctx, [[x0, y0 - 6], [x0 + (x1 - x0) * 0.6, y0 + (y1 - y0) * 0.6 - 6]], rgba('#ffffff', 0.55), 5);
+    eyes(ctx, (x0 + x1) / 2, (y0 + y1) / 2 - 3, 14, 4, t);
+  }
+  (L.biscuits ?? []).forEach((b, i) => {
+    const hp = s.hp?.[i] ?? b.hp; if (hp <= 0) return; const worn = 1 - hp / b.hp, shake = worn > 0.6 ? Math.sin(t * 50 + i) * 1.6 : 0;
+    wafer(ctx, b.x0, b.y0 + shake, b.x1, b.y1 + shake, 14, CANDY.caramel);
+    for (let k = 1; k <= Math.ceil(worn * 6); k++) { const q = k / 7, x = b.x0 + (b.x1 - b.x0) * q, y = b.y0 + (b.y1 - b.y0) * q + shake; line(ctx, [[x - 4, y - 7], [x + 3, y - 1], [x - 3, y + 7]], CANDY.darkChocolate, 2.5); }
+  });
+  for (const f of L.flips ?? []) {
+    const a = T.flipAngle(s, f), dx = Math.cos(a) * f.len / 2, dy = Math.sin(a) * f.len / 2;
+    ctx.fillStyle = rgba(CANDY.lemon, 0.25 + 0.15 * Math.sin(t * 5)); ctx.beginPath(); ctx.arc(f.x, f.y, 52, 0, TAU); ctx.fill();
+    wafer(ctx, f.x - dx, f.y - dy, f.x + dx, f.y + dy, 14, CANDY.bubblegum); ball(ctx, f.x, f.y, 24, CANDY.berryRed, { line: 2 }); label(ctx, 'TAP', f.x, f.y + 1, 14, CANDY.cream);
+  }
+  for (const m of L.moons ?? []) {
+    for (let i = 1; i <= 3; i++) { ctx.setLineDash([4, 14]); ctx.lineDashOffset = t * 20; ctx.strokeStyle = rgba(CANDY.grape, 0.4 - i * 0.09); ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(m.x, m.y, m.r + i * 26 - ((t * 10) % 26) + 13, 0, TAU); ctx.stroke(); ctx.setLineDash([]); }
+    ball(ctx, m.x, m.y, m.r, mix(CANDY.lemon, CANDY.cream, 0.45), { line: 2.5 });
+    for (const [u, v, r] of [[-0.5, 0.45, 0.16], [0.52, -0.42, 0.13], [0.5, 0.5, 0.1], [-0.2, -0.62, 0.09]]) { ctx.fillStyle = rgba(CANDY.caramel, 0.4); ctx.beginPath(); ctx.arc(m.x + u * m.r, m.y + v * m.r, r * m.r, 0, TAU); ctx.fill(); }
+    eyes(ctx, m.x, m.y - m.r * 0.08, m.r * 0.38, m.r * 0.09, t); smile(ctx, m.x, m.y + m.r * 0.2, m.r * 0.26);
+  }
+}
+
+/** In front of the chocolate: showers, frozen shine, and the big leaning arrow. */
+export function drawToysFront(ctx, s, t, B) {
+  const L = s.level;
+  for (const q of L.showers ?? []) {
+    const cx = (q.x0 + q.x1) / 2, w = q.x1 - q.x0, col = q.c === 'pink' ? CANDY.strawberry : CANDY.cream;
+    ctx.fillStyle = rgba(col, 0.22); ctx.fillRect(q.x0, q.y0, w, q.y1 - q.y0);
+    for (let i = 0; i < 14; i++) { const k = (hash(i, 6) + t * 0.9) % 1, x = q.x0 + 8 + hash(i, 2) * (w - 16), y = q.y0 + k * (q.y1 - q.y0); line(ctx, [[x, y], [x, y + 13]], rgba(col, 0.85), 5); }
+    ctx.fillStyle = CANDY.sky; rrect(ctx, q.x0 - 8, q.y0 - 22, w + 16, 24, 11); ctx.fill(); outline(ctx, shade(CANDY.sky, 0.4), 2.5); gloss(ctx, cx - w * 0.2, q.y0 - 12, 12, 0.6);
+  }
+  const ice = s.drops.filter((d) => d.ice);
+  if (ice.length) { ctx.fillStyle = rgba(CANDY.sky, 0.55); ctx.beginPath(); for (const d of ice) { ctx.moveTo(d.x + 9, d.y); ctx.arc(d.x, d.y, 9, 0, TAU); } ctx.fill(); for (const d of ice) if (hash(d.x, d.y) > 0.75) sparkle(ctx, d.x, d.y - 4, 6, t * 4 + d.x, '#ffffff'); }
+  if (L.tilts) {
+    const a = (s.lean ?? 0) * T.LEAN; ball(ctx, B.w - 60, 70, 34, CANDY.cream, { glossy: false, line: 2 });
+    ctx.save(); ctx.translate(B.w - 60, 70); ctx.rotate(-a); line(ctx, [[0, -16], [0, 12]], CANDY.berryRed, 6); ctx.fillStyle = CANDY.berryRed; ctx.beginPath(); ctx.moveTo(-10, 10); ctx.lineTo(10, 10); ctx.lineTo(0, 24); ctx.closePath(); ctx.fill(); ctx.restore();
+  }
+}

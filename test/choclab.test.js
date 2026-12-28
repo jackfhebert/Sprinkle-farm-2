@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import * as C from '../js/choclab/round.js';
 
 test('every level can be solved for 3 stars with its hint, and none is solved with nothing placed', () => {
-  assert.equal(C.LEVELS.length, 15);
+  assert.equal(C.LEVELS.length, 30);
   for (const [i, L] of C.LEVELS.entries()) {
     assert.ok((L.hint.planks ?? []).length <= L.planks, `${L.name}: hint uses too many planks`);
     assert.ok((L.hint.ink ?? []).reduce((n, st) => n + C.strokeLen(st), 0) <= L.ink, `${L.name}: hint uses too much pen`);

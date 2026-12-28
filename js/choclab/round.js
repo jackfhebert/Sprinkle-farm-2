@@ -15,7 +15,12 @@
 // into the sky), magic holes (in one, out the other), gravity that wobbles
 // down, up and down again before settling, and a topsy-turvy finale.
 //
+// Levels 16 to 30 each bring a toy (toys.js): some are played while it pours.
+//
 // Units: px on a board BOARD.w x BOARD.h, y down. Time in seconds.
+
+import { TOY_LEVELS } from './toylevels.js';
+import { afterBumps, batchOf, mouldsNow, pouredBy, pullOn, push, setUp, stir, toyStep, toyWalls } from './toys.js';
 
 export const BOARD = Object.freeze({ w: 1200, h: 700 });
 /** The crops: chocolate that gets this low has spilled. */
@@ -160,6 +165,7 @@ export const LEVELS = Object.freeze([
     wobble: { period: 4, secs: 8 }, lid: true, bounce: 0.3, planks: 3, ink: 0,
     hint: { planks: [{ x: 142, y: 403, a: 0.5 }, { x: 1160, y: 477, a: -0.52 }, { x: 699, y: 256, a: 0.05 }] },
   },
+  ...TOY_LEVELS,
 ]);
 
 // ---- Building --------------------------------------------------------------------------------
@@ -178,14 +184,17 @@ export function rng(seed) {
 
 export function newRound(index) {
   const level = LEVELS[index];
-  return {
+  const s = {
     index, level,
     planks: [],      // { x, y, a } wafer planks placed
     ink: [],         // strokes: [[x, y], ...]
     phase: 'build',  // build -> pour -> done
     drops: [], spilled: 0, made: 0, t: 0, quiet: 0,
+    auto: null,      // what "Show me" does while it pours: [[when, 'flip'] or [when, 'tip', which way], ...]
     events: [],
   };
+  setUp(s);
+  return s;
 }
 
 export function takeEvents(s) {
@@ -251,6 +260,7 @@ export function useHint(s) {
   if (s.phase !== 'build') return;
   s.planks = (s.level.hint.planks ?? []).map((p) => ({ ...p }));
   s.ink = (s.level.hint.ink ?? []).map((st) => st.map((p) => [...p]));
+  s.auto = s.level.hint.live ?? null;
 }
 
 // ---- The board's solid bits ---------------------------------------------------------------------
@@ -271,12 +281,13 @@ export function spinnerEnds(sp, t) {
 export function walls(s) {
   const L = s.level, out = [];
   for (const [x0, y0, x1, y1] of L.walls ?? []) out.push({ x0, y0, x1, y1, w: WALL_W });
-  for (const m of L.moulds) for (const [x0, y0, x1, y1] of mouldWalls(m)) out.push({ x0, y0, x1, y1, w: 12 });
+  for (const m of mouldsNow(s)) for (const [x0, y0, x1, y1] of mouldWalls(m)) out.push({ x0, y0, x1, y1, w: 12 });
   for (const p of s.planks) { const [x0, y0, x1, y1] = plankEnds(p); out.push({ x0, y0, x1, y1, w: PLANK_W }); }
   for (const st of s.ink) for (let i = 1; i < st.length; i++) out.push({ x0: st[i - 1][0], y0: st[i - 1][1], x1: st[i][0], y1: st[i][1], w: PEN_W });
   // A marshmallow: a wall that's just a fat dot.
   for (const m of L.marshmallows ?? []) out.push({ x0: m.x, y0: m.y, x1: m.x, y1: m.y, w: m.r * 2 });
   for (const sp of L.spinners ?? []) { const [x0, y0, x1, y1] = spinnerEnds(sp, s.t); out.push({ x0, y0, x1, y1, w: 14, spin: sp }); }
+  out.push(...toyWalls(s));
   // A lid on top.
   if (L.lid) out.push({ x0: -200, y0: -10, x1: BOARD.w + 200, y1: -10, w: 20 });
   // The sides of the board.
@@ -294,6 +305,8 @@ export function pour(s) {
   s.made = 0;
   s.t = 0;
   s.quiet = 0;
+  s.lost = [];
+  setUp(s);
   s.rand = rng(4242 + s.index);
   s.events.push({ type: 'pour' });
   return true;
@@ -306,6 +319,8 @@ export function again(s) {
   s.spilled = 0;
   s.made = 0;
   s.t = 0;
+  s.auto = null;
+  setUp(s);
 }
 
 const EMIT_RATE = 70; // drops a second from each spout
@@ -322,17 +337,21 @@ export function step(s) {
   s.t += DT;
   // New drops from each spout.
   for (const [k, sp] of L.spouts.entries()) {
-    const want = Math.min(sp.n, Math.floor(s.t * EMIT_RATE));
+    const want = sp.batches ? pouredBy(sp, s.t, EMIT_RATE) : Math.min(sp.n, Math.floor(s.t * EMIT_RATE));
     const have = s.drops.filter((d) => d.src === k).length + (s.lost?.[k] ?? 0);
     for (let i = have; i < want; i++) {
-      s.drops.push({ x: sp.x + (s.rand() - 0.5) * 10, y: sp.y, vx: sp.vx + (s.rand() - 0.5) * 30, vy: sp.vy, c: sp.c, src: k });
+      s.drops.push({ x: sp.x + (s.rand() - 0.5) * 10, y: sp.y, vx: sp.vx + (s.rand() - 0.5) * 30, vy: sp.vy, c: sp.batches ? batchOf(sp, i) : sp.c, src: k });
       s.made++;
     }
   }
   const ds = s.drops;
   const g = gravityAt(L, s.t);
+  toyStep(s);
   // Move.
   for (const d of ds) {
+    if (d.ice) { d.px = d.x; d.py = d.y; continue; }
+    if (d.air > 0) d.air -= DT;
+    pullOn(s, d);
     d.vy += g * DT;
     for (const f of L.fans ?? []) {
       if (d.x > f.x0 && d.x < f.x1 && d.y > f.y0 && d.y < f.y1) { d.vx += f.fx * DT; d.vy += f.fy * DT; }
@@ -353,15 +372,16 @@ export function step(s) {
     }
   }
   const W = walls(s);
-  const bounce = L.bounce ?? WALL_BOUNCE;
+  const bounce = L.bounce ?? WALL_BOUNCE, touching = L.biscuits || L.frosts ? [] : null;
   for (let it = 0; it < ITER; it++) {
-    pushApart(ds);
-    for (const d of ds) hitWalls(d, W, bounce);
+    pushApart(ds, L.mix);
+    for (const d of ds) if (!d.ice) hitWalls(d, W, bounce, touching);
   }
+  if (touching) afterBumps(s, touching);
   // Speed from how far each drop really moved, so a pile comes to rest;
   // but never faster than it was going (pushes mustn't make splashes).
   for (const d of ds) {
-    if (d.kick) continue;
+    if (d.kick || d.ice) continue;
     const vx = (d.x - d.px) / DT, vy = (d.y - d.py) / DT;
     const was = Math.hypot(d.vx, d.vy), now = Math.hypot(vx, vy);
     const k = now > was && now > 0 ? was / now : 1;
@@ -371,7 +391,6 @@ export function step(s) {
 
   // Spilled onto the crops?
   let spilledNow = 0;
-  s.lost ??= [];
   for (let i = ds.length - 1; i >= 0; i--) {
     const d = ds[i];
     if (d.y > FLOOR || (L.gravity < 0 && d.y < SKY)) {
@@ -390,10 +409,10 @@ export function step(s) {
   const moving = ds.filter(fast).length > Math.max(2, ds.length * 0.03);
   const wobbling = L.wobble && s.t < L.wobble.secs;
   s.quiet = allOut && !moving && !wobbling ? s.quiet + DT : 0;
-  if (allOut && (s.quiet > 0.6 || s.t > 16 + (L.wobble?.secs ?? 0))) finish(s);
+  if (allOut && (s.quiet > 0.6 || s.t > (L.secs ?? 16) + (L.wobble?.secs ?? 0))) finish(s);
 }
 
-function pushApart(ds) {
+function pushApart(ds, mix) {
   const grid = new Map();
   for (let i = 0; i < ds.length; i++) {
     const d = ds[i];
@@ -412,11 +431,20 @@ function pushApart(ds) {
         for (const j of c) {
           if (j <= i) continue;
           const b = ds[j];
+          if (a.air > 0 || b.air > 0) continue;
           let dx = b.x - a.x, dy = b.y - a.y;
           let d2 = dx * dx + dy * dy;
           if (d2 >= R2 * R2) continue;
           if (d2 < 1e-6) { dx = 0.01 * (i % 3 - 1) || 0.01; dy = 0.01; d2 = dx * dx + dy * dy; }
           const d = Math.sqrt(d2), nx = dx / d, ny = dy / d, push = (R2 - d) * 0.5;
+          if (mix) stir(a, b);
+          if (a.ice || b.ice) { // (frozen chocolate stays put)
+            if (a.ice && b.ice) continue;
+            const o = a.ice ? b : a, m = a.ice ? 1 : -1, v = (o.vx * nx + o.vy * ny) * m;
+            o.x += nx * push * 2 * m; o.y += ny * push * 2 * m;
+            if (v < 0) { o.vx -= nx * v * m; o.vy -= ny * v * m; }
+            continue;
+          }
           a.x -= nx * push; a.y -= ny * push;
           b.x += nx * push; b.y += ny * push;
           // Sticky: take the bounce out (chocolate is gooey).
@@ -432,7 +460,7 @@ function pushApart(ds) {
   }
 }
 
-function hitWalls(d, W, bounce) {
+function hitWalls(d, W, bouncy, touching) {
   for (const w of W) {
     const ex = w.x1 - w.x0, ey = w.y1 - w.y0;
     const len2 = ex * ex + ey * ey || 1;
@@ -447,12 +475,21 @@ function hitWalls(d, W, bounce) {
     const nx = dx / dist, ny = dy / dist;
     d.x = px + nx * reach;
     d.y = py + ny * reach;
+    touching?.push([d, w]);
+    const bounce = w.bounce ?? bouncy;
     // The wall's own speed there (a spinning lolly flicks things).
     let wx = 0, wy = 0;
     if (w.spin) { const om = w.spin.speed; wx = -om * (py - w.spin.y); wy = om * (px - w.spin.x); d.kick = true; }
+    if (w.rotor) { const om = w.rotor.om; wx = -om * (py - w.q.y); wy = om * (px - w.q.x); }
     const rvx = d.vx - wx, rvy = d.vy - wy;
     const vn = rvx * nx + rvy * ny;
+    if (w.hop && vn < 40) { // (jelly: boing!)
+      const up = Math.max(w.hop, -vn * bounce);
+      d.vx = rvx + (up - vn) * nx; d.vy = rvy + (up - vn) * ny; d.kick = true; d.air = 0.4; // (up through the ones still coming down)
+      continue;
+    }
     if (vn < 0) {
+      if (w.rotor) { push(w, px, py, nx, ny, -vn); if (Math.abs(w.rotor.om) > 0.6) d.kick = true; }
       const tvx = rvx - vn * nx, tvy = rvy - vn * ny;
       d.vx = wx + tvx * (1 - WALL_SLIP) - vn * nx * bounce;
       d.vy = wy + tvy * (1 - WALL_SLIP) - vn * ny * bounce;
@@ -467,14 +504,17 @@ export const inMould = (m, d) => d.x > m.x && d.x < m.x + m.w && d.y > m.y - DRO
 
 /** How the pour went: drops in the right moulds, in the wrong one, spilled, and the share saved. */
 export function tally(s) {
-  const total = s.level.spouts.reduce((n, sp) => n + sp.n, 0);
+  // (full: how many drops make 100%, where a toy keeps some, or the cups only want so many)
+  const total = s.level.full ?? s.level.spouts.reduce((n, sp) => n + sp.n, 0);
   let good = 0, wrong = 0;
+  const moulds = mouldsNow(s), got = moulds.map(() => 0);
   for (const d of s.drops) {
-    const m = s.level.moulds.find((mm) => inMould(mm, d));
-    if (!m) continue;
-    if (!m.c || m.c === d.c) good++; else wrong++;
+    const i = moulds.findIndex((mm) => inMould(mm, d)), m = moulds[i];
+    if (!m || d.ice) continue;
+    if (m.want && got[i] >= m.want) continue; // (this one's had enough)
+    if (!m.c || m.c === d.c) { good++; got[i]++; } else wrong++;
   }
-  return { total, good, wrong, spilled: s.spilled, share: good / total };
+  return { total, good, wrong, got, spilled: s.spilled, share: Math.min(1, good / total) };
 }
 
 export function starsFor(share) {

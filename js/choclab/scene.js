@@ -12,6 +12,8 @@ import { CANDY, EARTH } from '../art/palette.js';
 import { ball, outline, shade, mix, gloss, shadow, rrect, sparkle, hash } from '../art/kit.js';
 import { eyes, smile } from '../art/disasters.js';
 import { CROPS, drawCrop } from '../art/crops.js';
+import { LEAN, mouldsNow, nextOut } from './toys.js';
+import { drawCup, drawToys, drawToysBehind, drawToysFront } from './toyart.js';
 
 const TAU = Math.PI * 2;
 const rgba = (hex, a) => {
@@ -19,8 +21,8 @@ const rgba = (hex, a) => {
   return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
 };
 /** The chocolates. */
-export const CHOC = { milk: CANDY.chocolate, white: CANDY.cream };
-const chocEdge = (c) => (c === 'white' ? CANDY.caramel : CANDY.darkChocolate);
+export const CHOC = { milk: CANDY.chocolate, white: CANDY.cream, pink: CANDY.strawberry, swirl: CANDY.caramel };
+const chocEdge = (c) => (c === 'white' ? CANDY.caramel : c === 'pink' ? shade(CANDY.strawberry, 0.35) : c === 'swirl' ? CANDY.chocolate : CANDY.darkChocolate);
 const CROP_ROW = [0, 1, 3, 7, 2, 5, 0, 3, 1, 7, 5, 2, 0, 3, 1, 7, 2, 5, 0, 3];
 
 /** Where the board sits on a W x H screen: board px -> screen px is x*k + ox. */
@@ -166,7 +168,7 @@ export function drawSpinner(ctx, sp, t) {
 
 /** A candy mould: an open cup. c: 'milk' | 'white' | undefined. */
 export function drawMould(ctx, m, fill = 0) {
-  const col = m.c === 'white' ? CANDY.sky : m.c === 'milk' ? CANDY.bubblegum : CANDY.mint;
+  const col = m.c === 'white' ? CANDY.sky : m.c === 'milk' ? CANDY.bubblegum : m.c === 'pink' ? CANDY.strawberry : m.c === 'swirl' ? CANDY.lemon : CANDY.mint;
   const wall = 12;
   shadow(ctx, m.x + m.w / 2 + 6, m.y + m.h + 2, m.w * 0.55, 8, 0.2);
   // The inside.
@@ -175,7 +177,7 @@ export function drawMould(ctx, m, fill = 0) {
   // Little bar-shaped dents.
   ctx.strokeStyle = rgba(shade(col, 0.2), 0.5);
   ctx.lineWidth = 2;
-  const cols = Math.max(2, Math.round(m.w / 70));
+  const cols = m.want ? 0 : Math.max(2, Math.round(m.w / 70));
   for (let i = 0; i < cols; i++) {
     const cw = (m.w - 20) / cols;
     rrect(ctx, m.x + 10 + i * cw + 4, m.y + m.h * 0.45, cw - 8, m.h * 0.45, 8);
@@ -187,7 +189,7 @@ export function drawMould(ctx, m, fill = 0) {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillStyle = shade(col, 0.35);
-    ctx.fillText(m.c === 'white' ? 'WHITE' : 'MILK', m.x + m.w / 2, m.y + m.h * 0.25);
+    ctx.fillText({ white: 'WHITE', milk: 'MILK', pink: 'PINK', swirl: 'SWIRL' }[m.c], m.x + m.w / 2, m.y + m.h * 0.25);
   }
   // The walls (the rules' walls are 12 thick, centred on the edges).
   for (const [x0, y0, x1, y1] of G.mouldWalls(m)) {
@@ -288,7 +290,7 @@ export function drawGravity(ctx, x, y, g, t) {
 
 /** All the drops, run together. */
 export function drawDrops(ctx, drops) {
-  for (const c of ['white', 'milk']) {
+  for (const c of ['white', 'milk', 'swirl', 'pink']) {
     const ds = drops.filter((d) => d.c === c);
     if (!ds.length) continue;
     const R = G.DROP_R;
@@ -313,13 +315,15 @@ export function drawDrops(ctx, drops) {
 export function createScene() {
   let splats = [];
   let floaters = [];   // chocolate floating off into the sky (upside-down levels)
+  let crumbs = [];     // a biscuit in bits
   let time = 0;
   let wobble = 0;
   let view = { k: 1, ox: 0, oy: 0 };
   return {
     get view() { return view; },
-    reset() { splats = []; floaters = []; wobble = 0; },
-    onEvent(e) {
+    reset() { splats = []; floaters = []; crumbs = []; wobble = 0; },
+    onEvent(e, s) {
+      if (e.type === 'crumble') { const b = s.level.biscuits[e.i]; for (let i = 0; i < 26; i++) { const k = i / 25; crumbs.push({ x: b.x0 + (b.x1 - b.x0) * k, y: b.y0 + (b.y1 - b.y0) * k, r: 8 + hash(i, 5) * 9, vx: (hash(i, 3) - 0.5) * 120, vy: -60 * hash(i, 8), age: 0 }); } }
       if (e.type === 'splat' && e.up) {
         if (floaters.length < 60) floaters.push({ x: e.x, y: G.SKY, c: e.c, age: 0 });
         wobble = 1;
@@ -333,6 +337,8 @@ export function createScene() {
       time += dt;
       wobble = Math.max(0, wobble - dt * 2);
       for (const s of splats) s.age += dt;
+      for (const c of crumbs) { c.age += dt; c.vy += 900 * dt; c.x += c.vx * dt; c.y += c.vy * dt; }
+      crumbs = crumbs.filter((c) => c.age < 1.2);
       for (const f of floaters) { f.age += dt; f.y -= 60 * dt; }
       floaters = floaters.filter((f) => f.age < 1.5);
     },
@@ -346,7 +352,7 @@ export function createScene() {
       const t = now / 1000;
       view = fit(W, H, pad);
       const { k, ox, oy } = view;
-      const B = G.BOARD;
+      const B = G.BOARD, L = s.level;
       // Sky.
       const sky = ctx.createLinearGradient(0, 0, 0, H);
       sky.addColorStop(0, CANDY.sky);
@@ -365,6 +371,7 @@ export function createScene() {
       ctx.save();
       ctx.translate(ox, oy);
       ctx.scale(k, k);
+      if (L.tilts) { ctx.translate(B.w / 2, B.h / 2); ctx.rotate((s.lean ?? 0) * LEAN * 0.22); ctx.translate(-B.w / 2, -B.h / 2); } // (the whole table leans)
       // A faint board edge so you can see where the play area is.
       ctx.strokeStyle = rgba('#ffffff', 0.5);
       ctx.lineWidth = 3;
@@ -393,7 +400,6 @@ export function createScene() {
         outline(ctx, chocEdge(sp.c), 1.2);
       }
 
-      const L = s.level;
       for (const f of floaters) {
         ctx.globalAlpha = Math.max(0, 1 - f.age / 1.5);
         ctx.fillStyle = CHOC[f.c];
@@ -415,20 +421,25 @@ export function createScene() {
         drawHole(ctx, h.ax, h.ay, t, false);
         drawHole(ctx, h.bx, h.by, t, true);
       }
-      for (const f of L.fans ?? []) drawFan(ctx, f, t);
-      const counts = s.phase !== 'build' ? L.moulds.map((m) => s.drops.filter((d) => G.inMould(m, d)).length) : [];
-      L.moulds.forEach((m, i) => drawMould(ctx, m, counts[i] ? Math.min(1, counts[i] / 60) : 0));
+      for (const f of L.fans ?? []) if (!f.up) drawFan(ctx, f, t);
+      drawToysBehind(ctx, s, t);
+      const moulds = mouldsNow(s, s.phase === 'build' ? 0 : s.t);
+      const counts = s.phase !== 'build' ? moulds.map((m) => s.drops.filter((d) => G.inMould(m, d) && (!m.c || m.c === d.c)).length) : [];
+      moulds.forEach((m, i) => { drawMould(ctx, m, counts[i] ? Math.min(1, counts[i] / 60) : 0); drawCup(ctx, m, counts[i] ?? 0, t); });
       for (const [x0, y0, x1, y1] of L.walls ?? []) drawWafer(ctx, x0, y0, x1, y1, G.WALL_W, CANDY.caramel);
       for (const m of L.marshmallows ?? []) drawMarshmallow(ctx, m, t);
       for (const sp of L.spinners ?? []) drawSpinner(ctx, sp, s.phase === 'pour' ? s.t : s.phase === 'done' ? s.t : 0);
+      drawToys(ctx, s, t, drawWafer);
       for (const st of s.ink) drawStroke(ctx, st);
       if (ui.stroke) drawStroke(ctx, ui.stroke, G.PEN_W, true);
       s.planks.forEach((p, i) => {
         const [x0, y0, x1, y1] = G.plankEnds(p);
         drawWafer(ctx, x0, y0, x1, y1, G.PLANK_W, CANDY.cookie, i === ui.sel || i === ui.hot);
       });
+      for (const c of crumbs) { ctx.fillStyle = CANDY.caramel; ctx.fillRect(c.x - c.r / 2, c.y - c.r / 2, c.r, c.r); outline(ctx, shade(CANDY.caramel, 0.4), 1.2); }
       drawDrops(ctx, s.drops);
-      for (const sp of L.spouts) drawSpout(ctx, sp, t, s.phase === 'build');
+      drawToysFront(ctx, s, t, B);
+      for (const sp of L.spouts) drawSpout(ctx, sp.batches ? { ...sp, c: nextOut(sp, s.phase === 'build' ? 0 : s.t) } : sp, t, s.phase === 'build');
       if (L.wobble || L.gravity != null) {
         const g = s.phase === 'pour' ? G.gravityAt(L, s.t) : L.wobble ? G.gravityAt(L, t % L.wobble.period) : G.gravityAt(L, 99);
         drawGravity(ctx, B.w - 60, 70, g, t);
