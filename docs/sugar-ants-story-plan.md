@@ -692,3 +692,20 @@ This document intentionally defines the **high-level narrative, twists, mechanic
 2. **Add an arc registry (`js/antlab/arcs.js`)** — group new content as `{ id, title, theme, tdIds, megaId, keenIds, mediaIds }` referencing [`assets/story/manifest.json`](../assets/story/manifest.json) by `id` (gracefully skipping any beat whose `status !== "generated"` so Arc 1 plays with full art immediately and later images drop in with zero code edits!).
 3. **Keep rules pure & modular** — follow `CLAUDE.md` (pure logic modules with unit tests under `test/`, thin canvas rendering layers like `bigboard.js` and `nestdeep.js`, feature branch + PR, bump `APP_VERSION` on feature commits).
 4. **Author one vertical slice per PR** — start with **Arc 1: The Wax Tax** (10 TD + *The Royal Comb Tribunal* + 4 Keen maps + cutscene viewer hook reading `assets/story/manifest.json`).
+
+### Arc 1 build batches
+
+Built in story order, one batch per PR (one full `npm test`, one version bump each). Cutscene images are left out for now and will be added later; note that `.github/workflows/pages.yml` doesn't copy `assets/` to the site yet.
+
+| Batch | Levels | New pieces | Status |
+|---|---|---|---|
+| 1 | *Fine Print at Dawn*, *The Meadow Fence* | Worker Bee, Ant Guardhouse, Pollen Net, garden wall | Built (0.133.0) |
+| 2 | *Honeycomb Overpass*, *The Sticky Audit* | Two-layer path, Judge Hornet, Lullaby Boombox | Next |
+| 3 | *Pollen Crosswind*, *Double-Signed Contract* | Pollen-Bomber, Wax-Armor Drone, Sun-Lamp, Ant Couriers | |
+| 4 | *Tether Alley*, *The Wax Courthouse Steps* | Tether-Tow Bee, Bramble Snippers, tilted board | |
+| 5 | *Night Audit*, *Repo-Man's Gambit* | Receipt Moth, Ant Decoys | |
+| 6 | *The Royal Comb Tribunal* | Queen Bee, Ant Stampers | |
+| 7 | *Up the Sticky Beanstalk*, *The Hex-Script Post Office* | Honey-Glider, honey-tubes | |
+| 8 | *The Drone Choir Loft*, *The Empty Vault* | Buzz-Mask, Wax-Melt Lantern | |
+
+Where things go: levels in `js/antlab/arc1.js`, bee and ally rules in `js/antlab/truce.js`, their art in `js/antlab/truceart.js`, tests in `test/antwax.test.js`. New levels go on the end, so saved stars stay put.
