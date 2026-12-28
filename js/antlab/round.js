@@ -2037,7 +2037,7 @@ export const LEVELS = Object.freeze([
  * levelOf turns one into the other (-1: it's a sneaking level, and nestOf says
  * which map).
  */
-export const NESTS = [111, 117, 118, 119, 120, 121, 133, 134, 135, 136]; // (133 on: The Wax Tax's)
+export const NESTS = [111, 117, 118, 119, 120, 121, 133, 134, 135, 136, 148, 149, 150, 151]; // (133 on: The Wax Tax's. 148 on: The Midnight Tailors')
 export const NEST_AT = NESTS[0];
 export const PAGES = LEVELS.length + NESTS.length;
 export const nestOf = (page) => NESTS.indexOf(page);

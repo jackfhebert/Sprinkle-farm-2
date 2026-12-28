@@ -8,7 +8,7 @@ import { ball, gloss, hash, litFill, mix, outline, oval, rrect, shade, shadow, s
 
 const TAU = Math.PI * 2, T = 48;
 const COLORS = [CANDY.cherry, CANDY.sky, CANDY.lemon, CANDY.mint, CANDY.grape, CANDY.tangerine, CANDY.lime, CANDY.bubblegum];
-const LEVER = { red: CANDY.cherry, green: CANDY.lime };
+const LEVER = { red: CANDY.cherry, green: CANDY.lime, gold: CANDY.gold };
 const FONT = (n) => `800 ${n}px "Baloo 2",system-ui,sans-serif`;
 const rgba = (hex, a) => `rgba(${parseInt(hex.slice(1, 3), 16)},${parseInt(hex.slice(3, 5), 16)},${parseInt(hex.slice(5, 7), 16)},${a})`;
 const box = (ctx, x, y, w, h, r, c, line = 1.5) => { rrect(ctx, x, y, w, h, r); ctx.fillStyle = litFill(ctx, x + w * 0.3, y + h * 0.3, Math.max(w, h) * 0.8, c); ctx.fill(); outline(ctx, c, line); };

@@ -21,7 +21,7 @@ const allOf = (which, doors) => {
 };
 
 test('the last four levels of The Wax Tax, in the story\'s order', () => {
-  assert.deepEqual(N.MAPS.slice(N.HOMES).map((m) => m.name), ['Up the Sticky Beanstalk', 'The Hex-Script Post Office', 'The Drone Choir Loft', 'The Empty Vault']);
+  assert.deepEqual(N.MAPS.slice(N.HOMES, N.HOMES + 4).map((m) => m.name), ['Up the Sticky Beanstalk', 'The Hex-Script Post Office', 'The Drone Choir Loft', 'The Empty Vault']);
 });
 
 test('the beanstalk: everything can be reached, and nowhere is a dead end', () => allOf(SKY, []));

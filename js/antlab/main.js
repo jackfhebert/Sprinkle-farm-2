@@ -161,14 +161,14 @@ function startNest() {
   $('candyStat').title = 'Candies you have found'; $('sugarStat').title = 'Sugar cubes you have picked up';
   nest.start(savedNest(R.nestOf(level)), level + 1, R.nestOf(level));
 }
-const NEST_WHOOSH = ['out of the top of the anthill', 'out of the school chimney', 'up out of the mine', 'up from the Syrup Caves', 'out of the factory chimney', '', 'off the top of the beanstalk', 'out of the letter box', 'out of the biggest organ pipe', 'up out of the vault'];
+const NEST_WHOOSH = ['out of the top of the anthill', 'out of the school chimney', 'up out of the mine', 'up from the Syrup Caves', 'out of the factory chimney', '', 'off the top of the beanstalk', 'out of the letter box', 'out of the biggest organ pipe', 'up out of the vault', 'out over the hedge', 'off the drying yard', 'up through the stage trapdoor', ''];
 function nestWon(sum) {
   result = { won: true, why: 'out', stars: sum.stars, kept: N.CANDIES, level };
   if (!embedded) { progress.best[level] = Math.max(progress.best[level] ?? 0, sum.stars); saveProgress(); }
   $('mapBtn').hidden = embedded || R.nestOf(level) >= N.HOMES;
   $('endTitle').textContent = N.MAPS[R.nestOf(level)].pieces ? 'Sweet dreams, Your Majesty!' : 'You got it ALL back!';
-  const whoosh = N.MAPS[R.nestOf(level)].pieces ? `The King is asleep at last, and the ants say sorry. They only took your candy because somebody has been taking THEIRS… You did it in ${clock(sum.secs)}!` : `Whoosh, ${NEST_WHOOSH[R.nestOf(level)]} with all ${N.CANDIES} candies in ${clock(sum.secs)}!`;
-  $('endLine').textContent = `${whoosh}${N.MAPS[R.nestOf(level)].look === 'vault' ? ' But the bees\' gold is gone, and who was THAT in the tiny wig?' : ''} ${sum.caught ? `The ${N.MAPS[R.nestOf(level)].bees ? 'bees' : 'ants'} caught you ${sum.caught === 1 ? 'once' : `${sum.caught} times`}.` : 'And nobody ever caught you!'}${sum.stars < 3 ? ` For 3 stars, get caught ${N.STAR_CAUGHT[0]} times at most.` : ''} You found ${sum.cubes} of ${sum.allCubes} sugar cubes.${embedded ? ' Your farm gets a reward!' : ''}`;
+  const whoosh = N.MAPS[R.nestOf(level)].window ? `The Burglar was never stealing. He was keeping watch! There are SIX glowing sea monsters out in the fog... You did it in ${clock(sum.secs)}!` : N.MAPS[R.nestOf(level)].pieces ? `The King is asleep at last, and the ants say sorry. They only took your candy because somebody has been taking THEIRS… You did it in ${clock(sum.secs)}!` : `Whoosh, ${NEST_WHOOSH[R.nestOf(level)]} with all ${N.CANDIES} candies in ${clock(sum.secs)}!`;
+  $('endLine').textContent = `${whoosh}${N.MAPS[R.nestOf(level)].look === 'vault' ? ' But the bees\' gold is gone, and who was THAT in the tiny wig?' : ''} ${sum.caught ? `The ${N.MAPS[R.nestOf(level)].night ? 'night watch' : N.MAPS[R.nestOf(level)].bees ? 'bees' : 'ants'} caught you ${sum.caught === 1 ? 'once' : `${sum.caught} times`}.` : 'And nobody ever caught you!'}${sum.stars < 3 ? ` For 3 stars, get caught ${N.STAR_CAUGHT[0]} times at most.` : ''} You found ${sum.cubes} of ${sum.allCubes} sugar cubes.${embedded ? ' Your farm gets a reward!' : ''}`;
   $('endStars').innerHTML = `${'★'.repeat(sum.stars)}<i>${'★'.repeat(3 - sum.stars)}</i>`;
   $('nextBtn').hidden = embedded || level >= COUNT - 1;
   $('againBtn').textContent = 'Play again';
@@ -393,6 +393,10 @@ const BLURBS = [
   'Parachutes! Don\'t let the crows poke holes in them',
   'Owls from every side! Don\'t let the crows pull the plug',
   'The big foggy night! Get twelve panels to the barn 🌫️',
+  'Play dead, and the owls look right past you',
+  'Zip along the washing lines and float down on a parachute',
+  'Pull the clapping levers and drop cake on the crows!',
+  'Odd socks, glowing jars, and something out in the fog...',
 ];
 const RAID_TIPS = {
   'Burglar\'s Confession': 'Now you\'re the critters! 💌 Tiptoe past the sleepy owls with letters. Pick a path, dig a tunnel, and go',
@@ -480,6 +484,12 @@ function showLevels() {
       const h = document.createElement('div');
       h.className = 'lvhead';
       h.innerHTML = 'Up to the Queen Bee\'s vault 🌱<small>You\'re the farmer again! Climb, glide and sneak to find out who emptied it</small>';
+      out.push(h);
+    }
+    if (i === R.NESTS[N.HOMES + 4]) {
+      const h = document.createElement('div');
+      h.className = 'lvhead';
+      h.innerHTML = 'Creep through the night 🧦<small>You\'re the farmer again! Sneak after the Night Shift, all the way up to the Burglar\'s attic</small>';
       out.push(h);
     }
     if (L.hive && !R.LEVELS[R.levelOf(i) - 1]?.hive) {

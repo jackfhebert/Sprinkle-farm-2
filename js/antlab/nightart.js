@@ -41,7 +41,7 @@ export function drawRaccoon(ctx, x, y, s, t, { dir = 1, walk = 0 } = {}) {
   ctx.restore();
 }
 /** A round owl in a night watchman's cap, with big sleepy eyes and a little lamp. up: how far it's flapping. */
-function owl(ctx, t, up) {
+export function owl(ctx, t, up) {
   const flap = Math.sin(t * 9) * 0.55 * up, col = mix(EARTH.bark, CANDY.peanut, 0.3);
   for (const side of [-1, 1]) { ctx.save(); ctx.translate(side * 9, -3); ctx.rotate(side * (0.25 + flap)); oval(ctx, side * 7 * (0.4 + up * 0.6), 3, 6 + up * 6, 6.5, shade(col, 0.15), { line: 1.2 }); ctx.restore(); }
   oval(ctx, 0, 0, 11.5, 13, col, { line: 1.4 });
@@ -52,7 +52,7 @@ function owl(ctx, t, up) {
   rrect(ctx, -7, -17, 14, 5, 2.5); ctx.fillStyle = CANDY.blueberry; ctx.fill(); outline(ctx, CANDY.blueberry, 1);
   ball(ctx, 0, 14, 3, CANDY.lemon, { line: 0.8 }); // its lamp
 }
-function crow(ctx, t, up) {
+export function crow(ctx, t, up) {
   const flap = Math.sin(t * 12) * 0.7 * up;
   poly(ctx, [[-9, 3], [-19, 0], [-19, 8]], DARK, 1.1);
   oval(ctx, 0, 1, 11, 8, DARK, { line: 1.3 });

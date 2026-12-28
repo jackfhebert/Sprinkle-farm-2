@@ -717,6 +717,6 @@ Where things go: levels in `js/antlab/arc1.js`, bee and ally rules in `js/antlab
 | 1 | *Rustles in the Rye* to *The Laundry-Line Heist* | Fox, Raccoon, Skunk, Opossum, Barn Spotlight, Fan-Vent, Stage Curtain, Yarn Roller, Popcorn Kettle, Thread Spool, the stitch plan | Built (0.139.0) |
 | 2 | *Change of Heart* to *Midnight Workshop* | Friends carrying parcels, Fog-Owl, Snitch Crow, Fog-Bat, Decoy Basket, Button Launcher, Scarecrow, Firefly Jar, fog, parachutes, letters, power cord | Built (0.139.0) |
 | 3 | *The Foggy Barn Siege* | Twelve panels, the sea chart | Built (0.139.0) |
-| 4 | The four sneaking levels | Play-Dead Cloak, zip-ropes, spotlight levers | To do |
+| 4 | The four sneaking levels | Play-Dead Cloak, zip-ropes, parachute, applause levers, lamp levers, the six sea monsters | Built (0.140.0) |
 
-Where things go: levels in `js/antlab/arc2.js`, rules in `js/antlab/night.js`, art in `js/antlab/nightart.js`, tests in `test/anttailors.test.js`.
+Where things go: levels in `js/antlab/arc2.js`, rules in `js/antlab/night.js`, art in `js/antlab/nightart.js`, tests in `test/anttailors.test.js`. The sneaking levels: maps in `js/antlab/nightmaps.js`, art in `js/antlab/nestnight.js`, tests in `test/antnight.test.js` and `test/antzip.test.js`.

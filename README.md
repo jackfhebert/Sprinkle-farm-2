@@ -1120,7 +1120,8 @@ js/antlab/           Sugar Ants: round.js (pure rules: path, waves, towers,
                      tribunal.js (moths, decoys, the Queen Bee), truceart.js (drawing them),
                      skymaps.js (the arc's sneaking levels), nestsky.js (drawing those);
                      arc2.js (levels), night.js (Night Shift critters, owls, parcels),
-                     nightart.js (drawing them)
+                     nightart.js (drawing them), nightmaps.js (the arc's
+                     sneaking levels), nestnight.js (drawing those)
 js/robotlab/         Robot Rescue: round.js (pure rules: levels, cards,
                      running a program, the fewest-cards solver),
                      scene.js (the board and robot), main.js
