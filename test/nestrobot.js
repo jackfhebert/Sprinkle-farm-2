@@ -29,8 +29,10 @@ function moment(s, p) {
 }
 
 /** within: [top, bottom], for a tall map: only try things between those rows (going out of the top or bottom isn't being stuck).
+ * across: [left, right], for a very wide one: stay between those (`over` says which ends you could get out of; there still
+ * has to be a way back from everywhere).
  * from: where to start ({ x, y } and so on). open: the doors that are. carts: false to leave them out. */
-export function explore(from, open, { which = 0, carts: rolling = true, levers = {}, within = null } = {}) {
+export function explore(from, open, { which = 0, carts: rolling = true, levers = {}, within = null, across = null } = {}) {
   const s = N.newNest(null, which);
   s.ants = []; s.me.safe = 0; Object.assign(s.levers, levers);
   for (const d of s.doors) d.open = open.includes(d.kind);
@@ -42,7 +44,7 @@ export function explore(from, open, { which = 0, carts: rolling = true, levers =
   const half = (n) => Math.round(n * 2);
   const key = (p, carts) => {
     const c = p.cart != null ? carts[p.cart] : null;
-    const flags = (p.ground ? 1 : 0) + (p.low ? 2 : 0) + (p.rope ? 4 : 0) + (p.pogo ? 8 : 0) + (p.was.up && (p.ground || p.cart != null) ? 16 : 0) + (p.was.down && s.map.tubes ? 512 : 0) + (p.dressed ? 32 : 0) + (p.tickle ? 1024 * Math.ceil(p.tickle * 3) : 0) + (p.push > 0 ? 64 : 0) + (p.push < 0 ? 128 : 0) + (p.swim ? 256 : 0) + (p.size ? 1e5 * (p.size + 2) : 0) + (p.cling ? 1e6 * (p.cling + 2) : 0) + (p.hoop != null ? 1e7 * (p.hoop + 1) : 0) + (p.odd ? 1e9 : 0) + (p.fuzz ? 2e9 : 0) + (p.note ? 3e9 * p.note : 0) + (p.sink ? 1e10 * (Math.floor(p.sink.d * 4) + 2) : 0);
+    const flags = (p.ground ? 1 : 0) + (p.low ? 2 : 0) + (p.rope ? 4 : 0) + (p.pogo ? 8 : 0) + (p.was.up && (p.ground || p.cart != null) ? 16 : 0) + (p.was.down && s.map.tubes ? 512 : 0) + (p.dressed ? 32 : 0) + (p.tickle ? 1024 * Math.ceil(p.tickle * 3) : 0) + (p.push > 0 ? 64 : 0) + (p.push < 0 ? 128 : 0) + (p.swim ? 256 : 0) + (p.size ? 1e5 * (p.size + 2) : 0) + (p.cling ? 1e6 * (p.cling + 2) : 0) + (p.hoop != null ? 1e7 * (p.hoop + 1) : 0) + (p.odd ? 1e9 : 0) + (p.fuzz ? 2e9 : 0) + (p.note ? 3e9 * p.note : 0) + (p.sink ? 1e10 * (Math.floor(p.sink.d * (across ? 1 : 4)) + 2) : 0);
     if (p.tube) return `t${p.tube.i},${p.tube.dir},${Math.round(p.tube.d)}`;
     if (p.zap) return `z${p.zap.i},${p.zap.dir},${Math.round(p.zap.d)}`;
     if (p.lift) return `e${p.lift.i},${p.lift.to},${Math.round(p.lift.y)}`;
@@ -63,7 +65,7 @@ export function explore(from, open, { which = 0, carts: rolling = true, levers =
   const copy = (carts) => carts.map((c) => ({ ...c }));
   s.carts = rolling ? parked() : [];
   let down = false; // (did it ever drop out of the bottom?)
-  const fell = new Set(), seen = new Map([[key(s.me, s.carts), 0]]), back = [[]], q = [{ me: { ...s.me }, carts: s.carts, clock: 0 }], spots = new Set(), got = new Map(), bumps = new Set();
+  const over = new Set(), fell = new Set(), seen = new Map([[key(s.me, s.carts), 0]]), back = [[]], q = [{ me: { ...s.me }, carts: s.carts, clock: 0 }], spots = new Set(), got = new Map(), bumps = new Set();
   for (let i = 0; i < q.length; i++) {
     // (levers can be either way, so a cart about to set off tries every track)
     const c = q[i].carts[q[i].me.cart];
@@ -85,6 +87,7 @@ export function explore(from, open, { which = 0, carts: rolling = true, levers =
       s.events.length = 0;
       if (s.me.bubble) continue;
       if (within && (s.me.y > within[1] || s.me.y < within[0])) { fell.add(i); if (s.me.y > within[1]) down = true; continue; }
+      if (across && (s.me.x < across[0] || s.me.x > across[1])) { over.add(s.me.x < across[0] ? 'left' : 'right'); continue; }
       if (!moment(s, s.me)) s.clock = 0;
       if (rolling && s.me.ground && s.me.cart == null) s.carts = parked();
       const id = key(s.me, s.carts), was = seen.get(id);
@@ -104,7 +107,7 @@ export function explore(from, open, { which = 0, carts: rolling = true, levers =
   home[0] = 1; for (const i of fell) if (!home[i]) { home[i] = 1; todo.push(i); }
   while (todo.length) for (const j of back[todo.pop()]) if (!home[j]) { home[j] = 1; todo.push(j); }
   const stuck = [...new Set(q.filter((o, i) => !home[i] && o.me.ground).map((o) => `${Math.floor(o.me.x)},${Math.round(o.me.y)}`))];
-  return { got, flips, down, spots, bumps, stuck, states: q.length, cubes: s.cubes.filter((c) => !c.got) };
+  return { got, flips, down, over, spots, bumps, stuck, states: q.length, cubes: s.cubes.filter((c) => !c.got) };
 }
 /** Explore from the first lantern, make what can be made (and pick up the keys), and explore again, till there's
  * nothing new. Everything's got to be reachable by then, with no dead ends at any point. */
@@ -117,5 +120,19 @@ export function wholeWay(which, assert) {
     for (const k of [...m.candies.map((_, i) => `candy${i}`), ...m.lanterns.map((_, i) => `lantern${i}`).slice(1), 'baby']) assert.ok(all.got.has(k), k);
     assert.ok(all.got.has('notYet') || all.got.has('out'), 'the way out'); assert.deepEqual(all.cubes, []); assert.deepEqual(all.stuck, []);
     return open;
+  }
+}
+/** The same, for one part of a map that's made of parts (feastmaps.js): everything in it from its first lantern, back again
+ * from anywhere, and out of both ends. */
+export function partWay(which, i, assert) {
+  const m = N.MAPS[which], { x0, x1 } = m.parts[i], here = ([x]) => x >= x0 && x < x1, [x, y] = m.lanterns.find(here), last = i === m.parts.length - 1; let open = [];
+  for (;;) {
+    const all = explore({ ...N.newNest(null, which).me, x: x + 0.5, y }, open, { which, across: [Math.max(0, x0), Math.min(m.cols, x1)] });
+    const more = [...all.flips, ...m.keys.map((k) => k[0]).filter((k) => all.got.has(k))].filter((k) => !open.includes(k));
+    if (more.length) { open = [...open, ...more]; continue; }
+    const want = [...m.candies.flatMap((q, n) => (here(q) ? [`candy${n}`] : [])), ...m.lanterns.flatMap((q, n) => (here(q) && n && q[0] !== x ? [`lantern${n}`] : [])), ...(here(m.baby) ? ['baby'] : [])];
+    assert.deepEqual(want.filter((k) => !all.got.has(k)), [], 'can\'t get'); assert.deepEqual(all.cubes.filter((c) => here([c.x])).map((c) => [c.x, c.y]), [], 'sugar'); assert.deepEqual(all.stuck.filter((q) => { const at = Number(q.split(',')[0]); return at > x0 + 1 && at < x1 - 2; }), [], 'stuck'); // (right at the end, you may only just be able to run on out)
+    if (i) assert.ok(all.over.has('left'), 'back to the part before'); if (last) assert.ok(all.got.has('notYet') || all.got.has('out'), 'the way out'); else assert.ok(all.over.has('right'), 'on to the next part');
+    return { open, states: all.states };
   }
 }

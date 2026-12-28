@@ -11,6 +11,7 @@ import { drawWall, nextInk, tapPage } from './paper.js';
 import { tapNight, turnMirror } from './dream.js';
 import { liftChime, pullFlower, tapSky, turnChime } from './pod.js';
 import { STARS, nextFork, nextStar, tapDrum, tapSong } from './song.js';
+import { TEAMS, WARN, hop, tapFeast, teamOf, turnTray } from './picnic.js';
 import { flipGate, nextHue, prod, tapTower, turnBlower } from './bazaar.js';
 import { HUE_NAME, mark } from './dropart.js';
 import { FLOATS, isFlat, isLand, lowTide, placeFlag, postTo, pullBag, sneeze } from './tide.js';
@@ -78,6 +79,7 @@ let calling = null;  // the kind of ant coming out now
 let hordeAt = -1e9;  // when the last horde set off (its first few seconds are its own)
 const SOUND_FOR = {
   raise: 'plow', splash: 'splash', ford: 'splash', plank: 'crunch', planks: 'fanfare', scouted: 'whistle', scoutPopped: 'ready', gate: 'tick', gateStuck: 'crunch', signRead: 'yip', lob: 'whistle', lobbed: 'crunch', smash: 'crunch',
+  ready10: 'whistle', whistle10: 'fanfare', hop10: 'whistle', barrel10: 'splash', cupcake: 'harvest', restock: 'ready', splash10: 'splash', crow10: 'yip', photo: 'tick', strike: 'crystal', admire: 'giggle', crease: 'rustle', honk: 'pew', nibble: 'crunch', dinner: 'fanfare', runner: 'step', grab10: 'pop', home10: 'harvest', shared: 'harvest', captain: 'fanfare', team: 'fanfare', doodle: 'rustle', lift10: 'plow', tide10: 'splash', oneMore: 'whistle',
   perfect: 'crystal', plucked: 'pew', soak: 'splash', chord: 'harvest', burst9: 'fanfare', crash9: 'crunch', startled: 'yip', snipped9: 'tick', retied: 'ready', humming: 'tick', bong: 'crystal', hush: 'rustle', clap: 'crunch', conducted: 'rustle', layer: 'fanfare', nextAct: 'tick', tied9: 'tick', beetle: 'tick',
   whaleHome: 'crystal', crumbs: 'crunch', sneeze: 'splash', hopOnBack: 'tick', dusted: 'pop', docked: 'plow', chimeTurn: 'tick', chimeLift: 'whistle', grounded: 'crystal', frizzed: 'pew', smoothed: 'ready', zoom: 'whistle', yeehaw: 'fanfare', mothOn: 'rustle', lured: 'giggle', mothHappy: 'harvest', boingCloud: 'whistle', parcel: 'harvest', tug: 'step', untangled: 'pop', anchored: 'rustle', sawFlower: 'yip', foundMama: 'giggle', speakUp: 'ufo', heardYou: 'ready', baa: 'yip', archOpen: 'fanfare',
   cockadoodle: 'yip', flump: 'step', caughtSoft: 'rustle', slipped: 'whistle', fiveMore: 'rustle', awake: 'giggle', nodded: 'rustle', breakfast: 'harvest', snore: 'rustle', zzzPop: 'pop', lulled: 'rustle', towerUp: 'ready', mirror: 'tick', unpicked: 'tick', listening: 'tick', rumble: 'crunch', mama: 'boom', stomp: 'crunch', bellReady: 'ready', dawnBell: 'crystal', eclipse: 'whistle', rewind: 'whistle', echoes: 'giggle', sameAgain: 'tick',
@@ -177,15 +179,15 @@ function startNest() {
   $('candyStat').title = 'Candies you have found'; $('sugarStat').title = 'Sugar cubes you have picked up';
   nest.start(savedNest(R.nestOf(level)), level + 1, R.nestOf(level));
 }
-const NEST_WHOOSH = ['out of the top of the anthill', 'out of the school chimney', 'up out of the mine', 'up from the Syrup Caves', 'out of the factory chimney', '', 'off the top of the beanstalk', 'out of the letter box', 'out of the biggest organ pipe', 'up out of the vault', 'out over the hedge', 'off the drying yard', 'up through the stage trapdoor', '', 'out of the sunk ship', 'out of the blowhole', 'out of the biggest oyster', '', '', 'off the dollhouse roof', 'out of the cuckoo\'s door', 'out of the button tin', '', 'off the top of the drop', 'out past the biggest crystal', '', 'off the edge of the page', 'over the rooftops', 'out of the canyon', 'out of the frame', '', 'up over the orchard', 'out of the top of the pillow fort', 'out of the chimney', '', 'off the top of the lookout', 'out of the wool chute', 'out from under the hat', '', 'off the end of the bridge', 'out of the biggest pipe of all', 'off the top of the metronome', 'out of the belfry, singing', ''];
+const NEST_WHOOSH = ['out of the top of the anthill', 'out of the school chimney', 'up out of the mine', 'up from the Syrup Caves', 'out of the factory chimney', '', 'off the top of the beanstalk', 'out of the letter box', 'out of the biggest organ pipe', 'up out of the vault', 'out over the hedge', 'off the drying yard', 'up through the stage trapdoor', '', 'out of the sunk ship', 'out of the blowhole', 'out of the biggest oyster', '', '', 'off the dollhouse roof', 'out of the cuckoo\'s door', 'out of the button tin', '', 'off the top of the drop', 'out past the biggest crystal', '', 'off the edge of the page', 'over the rooftops', 'out of the canyon', 'out of the frame', '', 'up over the orchard', 'out of the top of the pillow fort', 'out of the chimney', '', 'off the top of the lookout', 'out of the wool chute', 'out from under the hat', '', 'off the end of the bridge', 'out of the biggest pipe of all', 'off the top of the metronome', 'out of the belfry, singing', '', 'into the picnic basket, sandwiches and all', 'through the ninth door, and right back home', '', ''];
 function nestWon(sum) {
   result = { won: true, why: 'out', stars: sum.stars, kept: N.CANDIES, level };
   if (!embedded) { progress.best[level] = Math.max(progress.best[level] ?? 0, sum.stars); saveProgress(); }
   $('mapBtn').hidden = embedded || R.nestOf(level) >= N.HOMES;
   $('endTitle').textContent = N.MAPS[R.nestOf(level)].pieces ? 'Sweet dreams, Your Majesty!' : 'You got it ALL back!';
   const end = N.MAPS[R.nestOf(level)].ending;
-  const whoosh = end === 'duet' ? `One piano, two friends, and one very happy crab. Then: knock, knock! It's an invitation, and it's from EVERYBODY... You did it in ${clock(sum.secs)}!` : end === 'musicbox' ? `The hundred islands aren't floating in a sea at all. They're the PINS on one enormous golden music box... and somebody has just turned the handle! You did it in ${clock(sum.secs)}!` : end === 'grandpa' ? `There wasn't any baddie. It was Grandpa Beekeeper, with his radio tuned to the CLOUDS! And now something enormous is singing back... You did it in ${clock(sum.secs)}!` : end === 'clock' ? `Up the wet paint to the very last corner... and out of the smudge crawled a lot of little clock hands, ticking BACKWARDS. You did it in ${clock(sum.secs)}!` : end === 'tear' ? `Out of the spout, and straight through a rip in the SKY! Now everything's flat, and drawn on squared paper... You did it in ${clock(sum.secs)}!` : end === 'shrunk' ? `POP! Out came the plug... and the shrink-ray went the WRONG WAY! You're smaller than a sugar grain, inside a drop of syrup. And there are lights in here... You did it in ${clock(sum.secs)}!` : end === 'party' ? `They were never locking anybody up. It was Captain Taffybeard's surprise birthday! You did it in ${clock(sum.secs)}!` : end === 'dawn' ? `You're on the pier, and all the mail got through! But those soggy blueprints came from a tiny house... in OUR barn? You did it in ${clock(sum.secs)}!` : N.MAPS[R.nestOf(level)].window ? `The Burglar was never stealing. He was keeping watch! There are SIX glowing sea monsters out in the fog... You did it in ${clock(sum.secs)}!` : N.MAPS[R.nestOf(level)].pieces ? `The King is asleep at last, and the ants say sorry. They only took your candy because somebody has been taking THEIRS… You did it in ${clock(sum.secs)}!` : `Whoosh, ${NEST_WHOOSH[R.nestOf(level)]} with all ${N.CANDIES} candies in ${clock(sum.secs)}!`;
-  $('endLine').textContent = `${whoosh}${N.MAPS[R.nestOf(level)].look === 'vault' ? ' But the bees\' gold is gone, and who was THAT in the tiny wig?' : ''} ${sum.caught ? `The ${N.MAPS[R.nestOf(level)].night ? 'night watch' : N.MAPS[R.nestOf(level)].nap ? 'sleepwalkers' : N.MAPS[R.nestOf(level)].ink ? 'doodles' : N.MAPS[R.nestOf(level)].drop ? 'bubble clumps' : N.MAPS[R.nestOf(level)].toy ? 'toys' : N.MAPS[R.nestOf(level)].wet ? { wreck: 'crabs', whale: 'barnacles', whirl: 'gulls' }[N.MAPS[R.nestOf(level)].look] ?? 'pirates' : N.MAPS[R.nestOf(level)].bees ? 'bees' : 'ants'} caught you ${sum.caught === 1 ? 'once' : `${sum.caught} times`}.` : 'And nobody ever caught you!'}${sum.stars < 3 ? ` For 3 stars, get caught ${N.STAR_CAUGHT[0]} times at most.` : ''} You found ${sum.cubes} of ${sum.allCubes} sugar cubes.${embedded ? ' Your farm gets a reward!' : ''}`;
+  const whoosh = end === 'hatch' ? `The hatch opened just a crack, and out came the sound of... a hundred and ONE of something? That's another story. You did it in ${clock(sum.secs)}!` : end === 'sunrise' ? `The sun came up on everybody you ever met, all dancing to the Ant King's lullaby. And Mumbles remembered your name. Thank you for playing! You did it in ${clock(sum.secs)}!` : end === 'duet' ? `One piano, two friends, and one very happy crab. Then: knock, knock! It's an invitation, and it's from EVERYBODY... You did it in ${clock(sum.secs)}!` : end === 'musicbox' ? `The hundred islands aren't floating in a sea at all. They're the PINS on one enormous golden music box... and somebody has just turned the handle! You did it in ${clock(sum.secs)}!` : end === 'grandpa' ? `There wasn't any baddie. It was Grandpa Beekeeper, with his radio tuned to the CLOUDS! And now something enormous is singing back... You did it in ${clock(sum.secs)}!` : end === 'clock' ? `Up the wet paint to the very last corner... and out of the smudge crawled a lot of little clock hands, ticking BACKWARDS. You did it in ${clock(sum.secs)}!` : end === 'tear' ? `Out of the spout, and straight through a rip in the SKY! Now everything's flat, and drawn on squared paper... You did it in ${clock(sum.secs)}!` : end === 'shrunk' ? `POP! Out came the plug... and the shrink-ray went the WRONG WAY! You're smaller than a sugar grain, inside a drop of syrup. And there are lights in here... You did it in ${clock(sum.secs)}!` : end === 'party' ? `They were never locking anybody up. It was Captain Taffybeard's surprise birthday! You did it in ${clock(sum.secs)}!` : end === 'dawn' ? `You're on the pier, and all the mail got through! But those soggy blueprints came from a tiny house... in OUR barn? You did it in ${clock(sum.secs)}!` : N.MAPS[R.nestOf(level)].window ? `The Burglar was never stealing. He was keeping watch! There are SIX glowing sea monsters out in the fog... You did it in ${clock(sum.secs)}!` : N.MAPS[R.nestOf(level)].pieces ? `The King is asleep at last, and the ants say sorry. They only took your candy because somebody has been taking THEIRS… You did it in ${clock(sum.secs)}!` : `Whoosh, ${NEST_WHOOSH[R.nestOf(level)]} with all ${N.CANDIES} candies in ${clock(sum.secs)}!`;
+  $('endLine').textContent = `${whoosh}${N.MAPS[R.nestOf(level)].look === 'vault' ? ' But the bees\' gold is gone, and who was THAT in the tiny wig?' : ''} ${sum.caught ? `The ${N.MAPS[R.nestOf(level)].feast ? 'ants' : N.MAPS[R.nestOf(level)].night ? 'night watch' : N.MAPS[R.nestOf(level)].nap ? 'sleepwalkers' : N.MAPS[R.nestOf(level)].ink ? 'doodles' : N.MAPS[R.nestOf(level)].drop ? 'bubble clumps' : N.MAPS[R.nestOf(level)].toy ? 'toys' : N.MAPS[R.nestOf(level)].wet ? { wreck: 'crabs', whale: 'barnacles', whirl: 'gulls' }[N.MAPS[R.nestOf(level)].look] ?? 'pirates' : N.MAPS[R.nestOf(level)].bees ? 'bees' : 'ants'} caught you ${sum.caught === 1 ? 'once' : `${sum.caught} times`}.` : 'And nobody ever caught you!'}${sum.stars < 3 ? ` For 3 stars, get caught ${N.STAR_CAUGHT[0]} times at most.` : ''} You found ${sum.cubes} of ${sum.allCubes} sugar cubes.${embedded ? ' Your farm gets a reward!' : ''}`;
   $('endStars').innerHTML = `${'★'.repeat(sum.stars)}<i>${'★'.repeat(3 - sum.stars)}</i>`;
   $('nextBtn').hidden = embedded || level >= COUNT - 1;
   $('againBtn').textContent = 'Play again';
@@ -521,6 +523,21 @@ const BLURBS = [
   'Clock hands, pendulums, and four bits of a song',
   'Not a sound, not a colour. Find the four bells',
   'Powder puffs, wigs, and a crab who needs a friend',
+  'One tower from every adventure, in party hats',
+  'The whistle blows, and all your towers move round',
+  'Send runners to grab the sandwiches first',
+  'Who\'s in the candyfloss? Shine a light on them',
+  'Build on a giant wedding cake that spins',
+  'A new team, and new towers, every two waves',
+  'Tide in, tide out, and a crayon to scribble with',
+  'Snap 24 silly poses before the picnic\'s over',
+  'He\'s royal, he\'s never full, and he likes pickles',
+  'Two trays of towers, till the dinner bell rings',
+  'One hundred tables, two whales and a drawbridge',
+  'A run over the sunny hills, with every toy you\'ve got',
+  'Nine doors to nine old places, all in one dash',
+  'A trail of pickle crumbs, and something mossy',
+  'Everybody\'s here, and the sun\'s coming up',
 ];
 const RAID_TIPS = {
   'Burglar\'s Confession': 'Now you\'re the critters! 💌 Tiptoe past the sleepy owls with letters. Pick a path, dig a tunnel, and go',
@@ -640,6 +657,12 @@ function showLevels() {
       h.innerHTML = 'The Toybox Coup 🧸<small>Every toy in the loft has woken up, and they\'ve built something brass...</small>';
       out.push(h);
     }
+    if (L.feast && !R.LEVELS[R.levelOf(i) - 1]?.feast) {
+      const h = document.createElement('div');
+      h.className = 'lvhead';
+      h.innerHTML = 'The Forever Picnic 🧺<small>One hundred picnics later, everybody you ever met has come for lunch</small>';
+      out.push(h);
+    }
     if (L.song && !R.LEVELS[R.levelOf(i) - 1]?.song) {
       const h = document.createElement('div');
       h.className = 'lvhead';
@@ -737,7 +760,7 @@ function status(text, ms = 2200, kind = null) {
   if (ms) statusTimer = setTimeout(() => $('status').classList.add('fade'), ms);
 }
 
-const SHORT = { crew: 'Net Crew', drum: 'Drum', lens: 'Prism Lens', band: 'Bandstand', clapper: 'Bell-Clapper', fork: 'Tuning Fork', chime: 'Wind Chime', rod: 'Woolly Rod', cushion: 'Cushion', rooster: 'Rooster', pillow: 'Pillows', sunmirror: 'Mirror', toast: 'Toast Fan', pedestal: 'Echo', paint: 'Paint', foldfan: 'Fold-Fan', wheel: 'Colours', inkwell: 'Inkwell', sieve: 'Sieve Gate', magpost: 'Magnet', prism: 'Prism', amoeba: 'Amoeba', sponge: 'Sponge', blower: 'Tissues',  progbot: 'Program-Bot', rubber: 'Rubber Band', bell: 'Sleepy Bell', domino: 'Dominoes', drone: 'Drone', salt: 'Salt', magnet: 'Magnet', buoy: 'Buoy', clam: 'Clam', swirl: 'Swirly Straw', anchor: 'Kraken Hug', octo: 'Octopus', horn: 'Foghorn', bubble: 'Bubbles', postcannon: 'Post-Cannon', lighthouse: 'Lighthouse', cocoa: 'Cocoa', yarn: 'Yarn', popcorn: 'Popcorn', scarecrow: 'Scarecrow', firefly: 'Fireflies', thread: 'Thread', spot: 'Spotlight', vent: 'Fan-Vent', curtain: 'Curtain', decoybox: 'Decoy', button: 'Buttons', fizzer: 'Fizzer', caramel: 'Caramel', guard: 'Guardhouse', net: 'Pollen Net', boombox: 'Boombox', lamp: 'Sun-Lamp', snipper: 'Snippers', shield: 'Shield', fan: 'Mint Fan', cannon: 'Cannon', spinner: 'Spinner', licorice: 'Licorice', lantern: 'Lantern', honey: 'Honey', wafer: 'Wafer', umbrella: 'Umbrella', gate: 'Gate', cookie: 'Crumbs', sign: 'Silly Sign' };
+const SHORT = { guard10: 'Guards', net10: 'Pollen Net', lamp10: 'Spotlight', buoy10: 'Buoy', bot10: 'Bot', sieve10: 'Sieve', paint10: 'Paint', rooster10: 'Rooster', chime10: 'Chime', drum10: 'Drum', oven: 'Oven', pickle: 'Pickle', camera: 'Camera', crew: 'Net Crew', drum: 'Drum', lens: 'Prism Lens', band: 'Bandstand', clapper: 'Bell-Clapper', fork: 'Tuning Fork', chime: 'Wind Chime', rod: 'Woolly Rod', cushion: 'Cushion', rooster: 'Rooster', pillow: 'Pillows', sunmirror: 'Mirror', toast: 'Toast Fan', pedestal: 'Echo', paint: 'Paint', foldfan: 'Fold-Fan', wheel: 'Colours', inkwell: 'Inkwell', sieve: 'Sieve Gate', magpost: 'Magnet', prism: 'Prism', amoeba: 'Amoeba', sponge: 'Sponge', blower: 'Tissues',  progbot: 'Program-Bot', rubber: 'Rubber Band', bell: 'Sleepy Bell', domino: 'Dominoes', drone: 'Drone', salt: 'Salt', magnet: 'Magnet', buoy: 'Buoy', clam: 'Clam', swirl: 'Swirly Straw', anchor: 'Kraken Hug', octo: 'Octopus', horn: 'Foghorn', bubble: 'Bubbles', postcannon: 'Post-Cannon', lighthouse: 'Lighthouse', cocoa: 'Cocoa', yarn: 'Yarn', popcorn: 'Popcorn', scarecrow: 'Scarecrow', firefly: 'Fireflies', thread: 'Thread', spot: 'Spotlight', vent: 'Fan-Vent', curtain: 'Curtain', decoybox: 'Decoy', button: 'Buttons', fizzer: 'Fizzer', caramel: 'Caramel', guard: 'Guardhouse', net: 'Pollen Net', boombox: 'Boombox', lamp: 'Sun-Lamp', snipper: 'Snippers', shield: 'Shield', fan: 'Mint Fan', cannon: 'Cannon', spinner: 'Spinner', licorice: 'Licorice', lantern: 'Lantern', honey: 'Honey', wafer: 'Wafer', umbrella: 'Umbrella', gate: 'Gate', cookie: 'Crumbs', sign: 'Silly Sign' };
 
 function buildDock() {
   $('towers').replaceChildren(...R.TOWER_KINDS.map((kind, i) => {
@@ -822,6 +845,8 @@ function hud() {
   $('lvlName').textContent = `${R.pageOf(s.levelIndex) + 1}. ${s.level.name}`;
   const best = s.level.endless && records()[level];
   $('waveLine').textContent = s.level.rocket ? `Countdown: ${s.waves - Math.max(0, s.wave - (s.phase === 'wave' ? 1 : 0))}` : s.phase === 'wave' ? `${s.waves > 1 ? `Wave ${s.wave} of ${s.waves}` : 'Go!'}${R.holdLeft(s) != null ? ` · hold out ${clock(Math.ceil(R.holdLeft(s)))} more!` : R.isEndless(s) ? ` · ${clock(s.endT)} · ${s.stats.popped} squashed${best ? ` · 🏆 ${clock(best.secs)}` : ''}` : R.isHorde(s) ? ` · ${s.ants.length + s.queue.length} ants left` : ''}` : s.wave < s.waves ? s.waves > 1 ? `Wave ${s.wave + 1} of ${s.waves} next` : 'One wave. It never ends!' : `Wave ${s.wave} of ${s.waves}`;
+  if (s.level.feast) feastHud(s);
+  $('trayBtn').hidden = !s.level.trays;
   const next = s.phase === 'build' ? R.nextWave(s) : [], line = next.map((g) => `${g.count} ${antWord(g.kind)}`).join(' · ') + (next.length ? windWord(s) : '') + (s.phase === 'build' && s.wave === s.waves - 1 && s.level.endless ? 'EVERY ant there is. How long can you hold out?' : s.phase === 'build' && s.wave === s.waves - 1 && s.level.hold ? `The BIG one! Hold out for ${clock(s.level.hold)}` : '');
   if ($('nextLine').dataset.line !== `${s.open}${line}`) {
     $('nextLine').dataset.line = `${s.open}${line}`;
@@ -1025,6 +1050,7 @@ function handle(e) {
   if (e.type === 'drifting') first('drifting', 'Wild foam! It pops their helmets. Sponges soak it up, blowers puff it away', 3400);
   if (e.type === 'boil' && round.phase === 'wave') status(e.heat === 'warm' ? '🍯 Warm syrup: slow and sticky. The stalls slid back!' : e.heat === 'fizz' ? '🫧 ROLLING FIZZ! TINY and BIG swapped places. TAP the gate!' : '💨 STEAM! The magnets\' stalls swapped, and plain gates float open', 4200);
   if (round.level.song) songTips(e);
+  if (round.level.feast) feastTips(e);
   if (e.type === 'build' && e.kind === 'chime') first('chime', 'The dotted line is where they\'ll swim. Tap the chime, then 🔄 Turn, to change it', 4200);
   if (e.type === 'crumbs') first(`crumbs${e.why}`, { bump: 'Bump! It squashed a garden, and that\'s a candy gone. Steer them round!', stray: 'That whale wandered off! Turn your chimes, so the dots go through the arch', bonk: 'An airship bonked a whale! Put a cushion in its way', bored: 'It swam round and round, and gave up', baby: 'That baby never found its mama! Drag the flower to it next time' }[e.why], 3800);
   if (e.type === 'hopOnBack') first('hopOnBack', round.level.docks ? 'A Spark-Flea! TAP the whale to put a duster on its back' : 'A Spark-Flea! It\'ll make the whale sneeze', 3400);
@@ -1202,6 +1228,7 @@ function finish(e) {
     : round.level.lift ? `All 100 levels! You kept ${sum.kept} of ${R.CANDIES} candies, and that pink thing is getting very close...`
     : round.level.outro ? `${round.level.outro} You kept ${sum.kept} of ${R.CANDIES} ${goods()}.`
     : `The ants gave up and went home. You kept ${sum.kept} of ${R.CANDIES} candies and popped ${sum.popped} ants.`
+    : round.level.feast ? 'The cousins ate the lot! Next time, build where the path bends, and upgrade the towers that are busiest.'
     : round.level.song ? 'The candy danced away! Put a drum in the middle of your towers, so everybody plays on the beat.'
     : round.level.pod ? 'Too many bumps! Follow the dotted line, and turn your chimes till it goes round the gardens and through the arch.'
     : round.level.dream ? 'They sleepwalked off with all the candy! Put your roosters where the path bends, so they reach it twice.'
@@ -1275,6 +1302,7 @@ function tap(e) {
   if (round.level.dream && nightTap(e)) return;
   if (round.level.pod && podTap(e)) return;
   if (round.level.song && songTap(e)) return;
+  if (round.level.feast && feastTap(e, c, r)) return;
   for (const g of round.gulps ?? []) {
     // (its tummy is taller than its tiles, and it may be hanging over a tower)
     const p = scene.toScreen(g.x, g.y), f = (p.f ?? 1) * g.reach / R.GULP_REACH;
@@ -1344,6 +1372,12 @@ function tap(e) {
     status(round.whirl ? 'That\'s Charybdis! Build on a raft' : round.galleon ? 'That\'s where the ship sails!' : 'Somebody\'s using that bit!', 1800);
   } else if (round.land && kind !== 'jawbreaker' && !round.path.keys.has(`${c},${r}`) && !R.isRock(round, c, r) && !R.towerOn(round, c, r) && R.inZone(round, c, r) && isFlat(round, c, r) && !FLOATS.has(kind) && !lowTide(round)) {
     status('That\'s under water just now! Only floating towers go there', 2200);
+  } else if (round.feast?.chairs && !round.feast.chairs.some((q) => q[0] === c && q[1] === r)) {
+    status('No chair there! Towers only sit on chairs', 1800);
+  } else if (round.level.cake) {
+    status('Build on the round seats on the cake', 1800);
+  } else if (round.feast?.laneKeys?.has(`${c},${r}`)) {
+    status('That\'s your runners\' way home!', 1600);
   } else if (round.land && kind !== 'jawbreaker' && !round.path.keys.has(`${c},${r}`) && !isFlat(round, c, r) && isLand(round, c, r) === FLOATS.has(kind)) {
     status(FLOATS.has(kind) ? 'That one floats! Put it on the water' : 'Splash! That one can\'t swim. Build on land', 2000);
   } else if (kind !== 'jawbreaker' && round.path.keys.has(`${c},${r}`)) {
@@ -1405,6 +1439,48 @@ function toyTap(e, c, r) {
   closePop();
   if (POKES[got]) { status(POKES[got], 1600); return true; }
   return done();
+}
+/** At the picnic: your blanket, the captain, the crayon, the drawbridge, somebody posing. Or whisk a tower off to another spot. */
+const FEAST_SAYS = { wait: 'Wait till they set off!', full: 'Three runners at a time! Let one get home first', poor: 'A runner needs 2 sugar', resting: 'The captain\'s getting their puff back', crayonRest: 'The crayon needs a moment', bridgeRest: 'The bridge isn\'t ready yet' };
+function feastTap(e, c, r) {
+  const t = scene.selected; if (t && !scene.picked && round.level.hops && round.feast.hop > 0 && !R.towerOn(round, c, r) && hop(round, t, c, r)) { closePop(); flush(); hud(); return true; }
+  if (scene.picked && R.canBuildHere(round, c, r, scene.picked)) return false;
+  const p = scene.toBoard(e.clientX, e.clientY), did = tapFeast(round, p.x, p.y); if (!did) return false;
+  closePop(); if (FEAST_SAYS[did]) status(FEAST_SAYS[did], 1600); flush(); hud(); return true;
+}
+$('trayBtn').onclick = () => { turnTray(round); scene.picked = null; sound.play('tick'); hud(); $('trayBtn').blur(); };
+/** What's going on at the picnic, on the wave line. */
+function feastHud(s) {
+  const L = s.level, F = s.feast, on = s.phase === 'wave', say = [];
+  if (L.photos) say.push(`📸 ${Math.min(F.photos, L.photos)} of ${L.photos}`);
+  if (L.relay) say.push(`${TEAMS[teamOf(s)].name}' turn`);
+  if (L.whistle && on) say.push(`🎺 ${Math.max(0, Math.ceil(L.whistle - F.whistleT))}`);
+  if (L.bell && on && s.waveT < L.bell && s.ants.some((a) => a.kind === 'platypus')) say.push(`🔔 ${Math.ceil(L.bell - s.waveT)}`);
+  if (L.tug && on) say.push(`🥪 ${F.home} safe`);
+  if (say.length) $('waveLine').textContent += ` · ${say.join(' · ')}`;
+  $('trayBtn').textContent = F.tray ? '🍭 Towers' : '🧺 More';
+}
+function feastTips(e) {
+  if (e.type === 'build') { const say = { oven: 'Every few guests it sees fed, it bakes a RAINBOW CUPCAKE for a tower nearby', pickle: 'Everybody stops to admire a pickle. Somebody admires them most of all', camera: 'FLASH! It dazzles everybody close by', drum10: 'Everybody inside the ring works quicker', lamp10: 'It lights them up, so every other tower helps more', paint10: 'Three colours of paint. The more they\'ve got on, the quicker they fill up', chime10: 'Whoosh! It blows them back down the path', net10: 'Sticky pollen: it slows them all down' }[e.kind]; if (say) first(e.kind, say, 3600); if (round.level.hops && round.towers.length > 1) first('hops', 'Your BLANKET can whisk one tower a wave: tap a tower, then tap an empty spot', 4200); }
+  if (e.type === 'ready10') first('ready10', `Here comes the whistle! Everybody moves one chair round, the way the arrows point`, WARN * 1000 + 800);
+  if (e.type === 'cupcake') first('cupcake', 'A RAINBOW CUPCAKE! That tower works much harder till it\'s finished it', 3000);
+  if (e.type === 'barrel10') first('barrel10', 'Barrel\'s empty! Now it runs, but it fills up quicker', 2800);
+  if (e.type === 'honk') first('honk', 'PARP! That bee\'s asleep, and it still made your tower jump', 2800);
+  if (e.type === 'crease') first('crease', 'Fold! Origami krakens hop along the path', 2600);
+  if (e.type === 'photo' && round.level.photos) first('photo', 'CLICK! Cameras catch poses, and so can your finger', 3000);
+  if (e.type === 'strike') first('strike', 'He strikes a pose. He\'s holding very, very still', 3000);
+  if (e.type === 'admire') first('admire', 'He\'s found a pickle! He\'ll look at that for ages', 3000);
+  if (e.type === 'nibble') status('He took two, very politely. Then he came back for more', 3000);
+  if (e.type === 'restock') first('restock', 'No hungry towers? Then the oven fills the basket up again! +1', 3200);
+  if (e.type === 'dinner') status('DING DING! Dinner! He tips his goggles, and off he goes 🥽', 3600);
+  if (e.type === 'home10') first('home10', 'One sandwich safe on your blanket! You get it back after the wave', 3200);
+  if (e.type === 'shared' && e.n) status(`Your team saved ${e.n}! Back on the pile 🥪`, 2800);
+  if (e.type === 'captain') status(TEAMS[e.who].say, 2600);
+  if (e.type === 'team') { if (e.who) status(`Go, ${TEAMS[e.who].name}! New towers in the dock. The old ones stay`, 3800); if (scene.picked && !R.towerKinds(round).includes(scene.picked)) scene.picked = null; }
+  if (e.type === 'tide10') first(`tide10${e.up}`, e.up ? 'TIDE\'S IN! Paddling\'s slow. Only buoys work down there' : 'Tide\'s out! Everything on the sand works again', 3200);
+  if (e.type === 'doodle') status('Scribble scribble! Everybody goes the long way round', 2400);
+  if (e.type === 'lift10') status('Up goes the bridge! Everybody queues, very nicely', 2400);
+  if (e.type === 'oneMore') status(`${e.left} more photos to go! Somebody else has turned up 📸`, 3800);
 }
 /** On stage: a claw, a prism beetle, a snipped string, or the maestro himself. */
 function songTap(e) {

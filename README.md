@@ -1150,7 +1150,11 @@ js/antlab/           Sugar Ants: round.js (pure rules: path, waves, towers,
                      arc9.js (levels), song.js (the beat, coloured notes,
                      strings and silence), songart.js (drawing them),
                      songmaps.js (the arc's adventure levels), nestmusic.js
-                     (their rules), nestsong.js (drawing those)
+                     (their rules), nestsong.js (drawing those);
+                     arc10.js (levels), picnic.js (a different picnic game
+                     on every level), picnicart.js (drawing them),
+                     feastmaps.js (its adventure maps, joined up from parts),
+                     nestparty.js (drawing those)
 js/robotlab/         Robot Rescue: round.js (pure rules: levels, cards,
                      running a program, the fewest-cards solver),
                      scene.js (the board and robot), main.js

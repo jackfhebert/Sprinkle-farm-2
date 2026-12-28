@@ -266,7 +266,7 @@ export function moveMe(s, keys, h) {
     }
     for (const [i, [x, y]] of bouncers(s).entries()) if (p.vy > 1 && Math.abs(p.x - x) < 0.9 && p.y <= y - 0.85 && ny >= y - 0.95) { // a jelly beetle: boing!
       p.y = y - 0.95; p.vy = keys.up ? -20 : -15.5; p.cut = true; p.pogo = false;
-      if (s.map.jars) splosh(s, x, y); if (s.map.rods) p.fuzz = true;
+      if (s.map.jars) splosh(s, x, y); if (s.map.rods && !s.map.plain?.some((q) => q[0] === x && q[1] === y)) p.fuzz = true;
       s.events.push({ type: 'bounce', x, y, i });
       return;
     }
@@ -575,6 +575,7 @@ function bubbleUp(s, by) {
 
 // ---- A step ------------------------------------------------------------------------------------
 
+export const SUNRISE = 13; // seconds of sunrise, with everybody dancing
 export const LULLABY = 11; // seconds: the King nods off, and then the party
 /** The monster in the syrup: he swims after you, forgets why, and has a rest. */
 function moveMonster(s, h) {
@@ -645,7 +646,7 @@ export function step(s, keys, h) {
   const p = s.me;
   s.clock += h * pace(s);
   if (s.phase === 'out' && s.map.pieces) { s.outT += h; if (s.outT > LULLABY) { s.phase = 'won'; s.events.push({ type: 'win' }); } return; }
-  if (s.phase === 'out' && (s.map.window || s.map.ending)) { s.outT += h; if (s.outT > (s.map.window ? LOOKOUT : s.map.ending === 'shrunk' ? FLASH : ENDING)) { s.phase = 'won'; s.events.push({ type: 'win' }); } return; }
+  if (s.phase === 'out' && (s.map.window || s.map.ending)) { s.outT += h; if (s.outT > (s.map.window ? LOOKOUT : s.map.ending === 'shrunk' ? FLASH : s.map.ending === 'sunrise' ? SUNRISE : ENDING)) { s.phase = 'won'; s.events.push({ type: 'win' }); } return; }
   if (s.phase === 'out') { p.y -= (3 + s.outT * 9) * h; s.outT += h; if (s.outT > 2.6) { s.phase = 'won'; s.events.push({ type: 'win' }); } return; }
   if (s.phase !== 'play') return;
   s.secs += h; s.lost += h;

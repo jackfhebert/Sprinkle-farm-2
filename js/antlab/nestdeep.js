@@ -13,6 +13,7 @@ import { ANT_COLOR } from './scene.js';
 import { standingAnt } from './under.js';
 import { bubble, hexGlyph } from './nestsky.js';
 import { bigPeg } from './nestnight.js';
+import * as P from './nestparty.js';
 import { CANDY, EARTH, SPRINKLES } from '../art/palette.js';
 import { ball, gloss, hash, litFill, mix, outline, oval, rrect, shade, shadow, sparkle, tube } from '../art/kit.js';
 
@@ -97,7 +98,9 @@ export function baby(ctx, x, y, t, dir = 1, moving = false) {
 export function movers(ctx, s, t) {
   (s.map.movers ?? []).forEach((m, i) => {
     const q = N.moverAt(s, i), x = q.x * T, y = q.y * T, w = m.wide * T;
-    if (s.map.music) M.mover(ctx, s, m, i, x, y, w, t);
+    if (m.from?.[0] < -900) return; // (in some other part of the map)
+    if (m.look === 'teacup') P.teacup(ctx, x, y, w, i, t);
+    else if (s.map.music) M.mover(ctx, s, m, i, x, y, w, t);
     else if (s.map.air) O.mover(ctx, s, m, i, x, y, w, t);
     else if (s.map.nap) U.mover(ctx, s, m, i, x, y, w, t);
     else if (m.rise) Z.mover(ctx, m, x, y, w, s.clock, t);
