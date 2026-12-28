@@ -755,6 +755,6 @@ Where things go: levels in `js/antlab/arc5.js`, rules in `js/antlab/bazaar.js`, 
 | Batch | Levels | New pieces | Status |
 |---|---|---|---|
 | 1 | *The Red Margin Line* to *The Page-Turn Colosseum* | Outlines that candy can't touch till they're painted, Paint-Blob Cannon (tap to change colour), Fold-Fan, Colour Wheel, Inkwell, bare paper, crayon walls you draw, cranes that pop up at a dotted line, chalk dust, puddles that slide towers about, Scribble-Monsters that want three colours, towers that see in straight lines, the Eraser Badger (rival, then friend), a page that folds in half, smudges, a page that turns over with ghosts to build on, unfinished towers | Built (0.147.0) |
-| 2 | The five adventure levels | | Next |
+| 2 | The five adventure levels | Paint jars to jump on that colour the platforms in, ruler springboards, dotted lines to duck on that fold a paper town up, paper cranes to ride, a giant rubber to run from, blocks that swap with every jump, the first Mumbles on a sticky-note, hair-dryers to bump that dry the paint into stairs, slidy wet paint, and clock hands that crawl out backwards | Built (0.148.0) |
 
-Where things go: levels in `js/antlab/arc6.js`, rules in `js/antlab/paper.js`, art in `js/antlab/paperart.js`, tests in `test/antpaper.test.js` and `test/antpaperplay.test.js` (a robot plays them all).
+Where things go: levels in `js/antlab/arc6.js`, rules in `js/antlab/paper.js`, art in `js/antlab/paperart.js`, tests in `test/antpaper.test.js` and `test/antpaperplay.test.js` (a robot plays them all); the adventure levels' maps in `js/antlab/inkmaps.js`, rules in `js/antlab/nestink.js`, art in `js/antlab/nestpaper.js`, tests in `test/antink.test.js` and one file a map.

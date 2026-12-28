@@ -9,6 +9,7 @@ import * as V from './nestsea.js';
 import * as Wet from './nestwet.js';
 import * as Y from './nesttoy.js';
 import * as Z from './nestfizz.js';
+import * as I from './nestpaper.js';
 import { standingAnt } from './under.js';
 import { CANDY, EARTH, SPRINKLES } from '../art/palette.js';
 import { ball, gloss, hash, litFill, mix, outline, oval, rrect, shade, shadow, sparkle, tube } from '../art/kit.js';
@@ -16,7 +17,7 @@ import { drawFarmer } from '../art/characters.js';
 
 const TAU = Math.PI * 2;
 const COLORS = [CANDY.cherry, CANDY.sky, CANDY.lemon, CANDY.mint, CANDY.grape, CANDY.tangerine, CANDY.lime, CANDY.bubblegum, CANDY.blueberry, CANDY.strawberry];
-const HOLE = /* what you hide in */ (ctx, m, x, y, i, front) => (m.drop ? Z.hideout(ctx, m.look, x, y, i, front) : m.toy ? Y.hideout(ctx, m.look, x, y, i, front) : m.wet ? V.hideout(ctx, m.look, x, y, i, front) : m.night ? G.hideout(ctx, m.look, x, y, i, front) : mushroom(ctx, x, y, i, front));
+const HOLE = /* what you hide in */ (ctx, m, x, y, i, front) => (m.ink ? I.hideout(ctx, m.look, x, y, i, front) : m.drop ? Z.hideout(ctx, m.look, x, y, i, front) : m.toy ? Y.hideout(ctx, m.look, x, y, i, front) : m.wet ? V.hideout(ctx, m.look, x, y, i, front) : m.night ? G.hideout(ctx, m.look, x, y, i, front) : mushroom(ctx, x, y, i, front));
 const DOOR = { pink: CANDY.strawberry, blue: CANDY.blueberry, amber: CANDY.tangerine, gold: CANDY.gold };
 const rgba = (hex, a) => `rgba(${parseInt(hex.slice(1, 3), 16)},${parseInt(hex.slice(3, 5), 16)},${parseInt(hex.slice(5, 7), 16)},${a})`;
 const T = 48; // drawing units to a tile; the camera scales them to the screen
@@ -75,13 +76,14 @@ function giantAnt(ctx, s, a, t) {
   const moving = a.st === 'walk' || a.st === 'seek' || a.st === 'chase';
   ctx.save(); ctx.translate(x, y);
   if (asleep) ctx.scale(1.04, 0.95 + Math.sin(t * 1.6 + a.id) * 0.025);
-  if (s.map.drop) Z.watcher(ctx, a, t); else if (s.map.toy) Y.watcher(ctx, a, t, s.map.look); else if (s.map.wet) V.watcher(ctx, a, t, s.map.look); else if (s.map.night) G.watcher(ctx, a, t, s.map.look); else if (s.map.bees) K.bigBee(ctx, a, t, s.map.choir && N.loud(s)); else standingAnt(ctx, 17.5, kind, moving ? a.gait / 14 * 2.6 : asleep ? 0.02 * Math.sin(t + a.id) : t * 0.12 + a.id, { hx: a.dir * 0.95, hy: 0, hit: dizzy || a.st === 'gummed', id: a.id });
+  if (s.map.ink) I.watcher(ctx, a, t); else if (s.map.drop) Z.watcher(ctx, a, t); else if (s.map.toy) Y.watcher(ctx, a, t, s.map.look); else if (s.map.wet) V.watcher(ctx, a, t, s.map.look); else if (s.map.night) G.watcher(ctx, a, t, s.map.look); else if (s.map.bees) K.bigBee(ctx, a, t, s.map.choir && N.loud(s)); else standingAnt(ctx, 17.5, kind, moving ? a.gait / 14 * 2.6 : asleep ? 0.02 * Math.sin(t + a.id) : t * 0.12 + a.id, { hx: a.dir * 0.95, hy: 0, hit: dizzy || a.st === 'gummed', id: a.id });
   const k = 17.5 / 11, ex = a.dir * 0.95 * 3.4 * k, ey = -29.5 * k;
   if (asleep) {
     const c = s.map.bees ? CANDY.lemon : CANDY.lime;
     if (!s.map.night && !s.map.wet) for (const d of [-1, 1]) { ctx.fillStyle = c; ctx.beginPath(); ctx.arc(ex + d * 2.8 * k, ey, 3.1 * k, 0, TAU); ctx.fill(); ctx.strokeStyle = shade(c, 0.65); ctx.lineWidth = 1.8; ctx.beginPath(); ctx.arc(ex + d * 2.8 * k, ey - 1, 2.2 * k, 0.35, Math.PI - 0.35); ctx.stroke(); }
     // A stripy nightcap.
     if (s.map.drop) ctx.translate(a.dir * 24, 2);
+    if (s.map.ink) ctx.translate(a.dir * 23, 12);
     ctx.beginPath(); ctx.moveTo(-12, -53); ctx.quadraticCurveTo(0, -78, 24 * -a.dir, -52); ctx.quadraticCurveTo(4, -60, 13, -53); ctx.quadraticCurveTo(0, -58, -12, -53); ctx.closePath(); ctx.fillStyle = CANDY.sky; ctx.fill(); outline(ctx, CANDY.sky, 1.3); ball(ctx, -24 * a.dir, -50, 4, '#ffffff', { line: 0.9 });
     ctx.fillStyle = CANDY.cream; ctx.strokeStyle = CANDY.licorice; ctx.lineWidth = 3; ctx.textAlign = 'center'; ctx.lineJoin = 'round';
     for (let i = 0; i < 3; i++) { const z = (t * 0.45 + i / 3 + a.id * 0.21) % 1; ctx.globalAlpha = Math.sin(z * Math.PI); ctx.font = `800 ${10 + z * 12}px "Baloo 2",system-ui,sans-serif`; ctx.strokeText('z', a.dir * 22 + Math.sin(z * 6) * 5, -58 - z * 34); ctx.fillText('z', a.dir * 22 + Math.sin(z * 6) * 5, -58 - z * 34); }
@@ -205,8 +207,8 @@ function hillWalls(ctx, t, seesX) {
   // Banners in the Queen's Hall.
   for (const x of [11, 16.5, 23.5, 32]) if (seesX(x)) { ctx.beginPath(); ctx.moveTo(x * T - 20, 24 * T); ctx.lineTo(x * T + 20, 24 * T); ctx.lineTo(x * T + 20, 26 * T); ctx.lineTo(x * T, 25.6 * T); ctx.lineTo(x * T - 20, 26 * T); ctx.closePath(); ctx.fillStyle = CANDY.grape; ctx.fill(); outline(ctx, CANDY.grape, 1.6); ball(ctx, x * T, 24.8 * T, 8, CANDY.gold, { line: 1.1 }); }
 }
-const DECO = { hill: hillWalls, school: A.schoolWalls, mine: A.mineWalls, caves: D.caveWalls, factory: D.factoryWalls, palace: D.palaceWalls, ...K.DECO, ...G.DECO, ...V.DECO, ...Y.DECO, ...Z.DECO };
-const WALLS = { ...A.WALLS, ...K.WALLS, ...G.WALLS, ...V.WALLS, ...Y.WALLS, ...Z.WALLS };
+const DECO = { hill: hillWalls, school: A.schoolWalls, mine: A.mineWalls, caves: D.caveWalls, factory: D.factoryWalls, palace: D.palaceWalls, ...K.DECO, ...G.DECO, ...V.DECO, ...Y.DECO, ...Z.DECO, ...I.DECO };
+const WALLS = { ...A.WALLS, ...K.WALLS, ...G.WALLS, ...V.WALLS, ...Y.WALLS, ...Z.WALLS, ...I.WALLS };
 /** Is this in a hidden room you haven't found yet? */
 const hidden = (s, x, y) => N.tileAt(s, x, y) === ',' && s.map.secrets.some(({ wall, room }, i) => !s.secrets[i] && [wall, room].some(([rx, ry, w, h]) => x >= rx && x < rx + w && y >= ry && y < ry + h));
 function outSign(ctx, m) {
@@ -242,6 +244,8 @@ export function createNestScene() {
       if (e.type === 'smash') burst(e.x, e.y, 26, [CANDY.tangerine, EARTH.stone, CANDY.gold]);
       if (e.type === 'hello') talks.push({ x: e.x, y: e.y, t: 0, text: s.map.costume === 'barrel' ? ['Was that barrel there?', 'Hmm. Fish.', 'Morning, barrel'][said++ % 3] : HELLO[said++ % HELLO.length] });
       if (e.type === 'size') { burst(e.x, e.y - 0.6, 14, [e.size < 0 ? CANDY.blueberry : e.size > 0 ? CANDY.bubblegum : CANDY.lemon, '#ffffff']); talks.push({ x: e.x, y: e.y, t: 0, text: e.size < 0 ? 'Eep!' : e.size > 0 ? 'Oof, heavy!' : 'Just right' }); }
+      if (e.type === 'made' && s.map.ink) { const c = I.DAB[e.kind]; burst(e.x, e.y - 0.5, c ? 40 : 18, c ? [c, '#ffffff', c] : ['#ffffff', CANDY.mint, CANDY.sky]); talks.push({ x: e.x, y: e.y, t: 0, text: e.how === 'jar' ? 'SPLOSH!' : e.how === 'crease' ? 'Fwump!' : 'VRRRR!' }); }
+      if (e.type === 'phew') talks.push({ x: s.me.x, y: s.me.y, t: 0, text: 'Phew!' });
       if (e.type === 'hoop') { burst(s.me.x, s.me.y - 0.6, 12, [CANDY.mint, '#ffffff', CANDY.bubblegum]); s.gleeful = s.t + 1.4; }
       if (e.type === 'sling' || e.type === 'cling') burst(s.me.x, s.me.y - 0.6, 5, [CANDY.bubblegum]);
       if (e.type === 'popped') burst(s.me.x, s.me.y, 10, ['#ffffff', CANDY.sky]);
@@ -282,7 +286,7 @@ export function createNestScene() {
       ctx.translate(-x0, -y0);
 
       // Earth, with things buried in it.
-      const g = ctx.createLinearGradient(0, 0, 0, m.rows * T); const [light, deep, fleck] = K.OUTSIDE[m.look] ?? G.OUTSIDE[m.look] ?? V.OUTSIDE[m.look] ?? Y.OUTSIDE[m.look] ?? Z.OUTSIDE[m.look] ?? []; g.addColorStop(0, light ?? EARTH.soilLight); if (!light) g.addColorStop(0.35, EARTH.soil); g.addColorStop(1, deep ?? mix(EARTH.soilDark, CANDY.blackberry, 0.25)); ctx.fillStyle = g; ctx.fillRect(x0 - 2, y0 - 2, vw + 4, vh + 4);
+      const g = ctx.createLinearGradient(0, 0, 0, m.rows * T); const [light, deep, fleck] = K.OUTSIDE[m.look] ?? G.OUTSIDE[m.look] ?? V.OUTSIDE[m.look] ?? Y.OUTSIDE[m.look] ?? Z.OUTSIDE[m.look] ?? I.OUTSIDE[m.look] ?? []; g.addColorStop(0, light ?? EARTH.soilLight); if (!light) g.addColorStop(0.35, EARTH.soil); g.addColorStop(1, deep ?? mix(EARTH.soilDark, CANDY.blackberry, 0.25)); ctx.fillStyle = g; ctx.fillRect(x0 - 2, y0 - 2, vw + 4, vh + 4);
       const c0 = Math.floor(x0 / T), c1 = Math.ceil((x0 + vw) / T), r0 = Math.floor(y0 / T), r1 = Math.ceil((y0 + vh) / T);
       for (let r = r0; r < r1; r++) for (let c = c0; c < c1; c++) {
         const h = hash(c, r, 1), x = (c + hash(c, r, 2)) * T, y = (r + hash(c, r, 3)) * T;
@@ -295,7 +299,7 @@ export function createNestScene() {
       caves(ctx, m, 0, s.secrets); ctx.fillStyle = WALLS[m.look]; ctx.fill();
       ctx.save(); caves(ctx, m, 0, s.secrets); ctx.clip();
       ctx.strokeStyle = rgba(EARTH.soil, 0.35); ctx.lineWidth = 3; ctx.lineCap = 'round';
-      for (let r = r0; r < r1; r++) for (let c = c0; c < c1; c++) if (hash(c, r, 5) > 0.6) { const x = (c + hash(c, r, 6)) * T, y = (r + hash(c, r, 7)) * T; ctx.beginPath(); ctx.arc(x, y, 8 + hash(c, r, 8) * 9, 0.4, 2.2); ctx.stroke(); }
+      for (let r = r0; r < r1; r++) for (let c = c0; c < c1; c++) if (!m.ink && hash(c, r, 5) > 0.6) { const x = (c + hash(c, r, 6)) * T, y = (r + hash(c, r, 7)) * T; ctx.beginPath(); ctx.arc(x, y, 8 + hash(c, r, 8) * 9, 0.4, 2.2); ctx.stroke(); }
       DECO[m.look](ctx, t, seesX, N.loud(s));
       if (m.hexes) D.poster(ctx, m.alphabet[0] * T, m.alphabet[1] * T, true);
       if (!m.pieces) outSign(ctx, m);
@@ -307,6 +311,7 @@ export function createNestScene() {
         if (q === '~') { rrect(ctx, x + 1, y - 2, T - 2, 20, 4); ctx.fillStyle = litFill(ctx, x + 16, y, 40, CANDY.peanut); ctx.fill(); outline(ctx, CANDY.cookie, 1.5); ctx.fillStyle = rgba(EARTH.soil, 0.6); for (const dx of [12, 24, 36]) for (const dy of [4, 11]) { ctx.beginPath(); ctx.arc(x + dx, y + dy, 1.5, 0, TAU); ctx.fill(); } } else if (q === '#' && r > 0 && !'#~'.includes(s.tiles[(r - 1) * m.cols + c]) && !hidden(s, c + 0.5, r - 0.5)) { ctx.fillStyle = CANDY.cookie; ctx.fillRect(x - 0.5, y - 1, T + 1, 6); ctx.fillStyle = rgba(CANDY.cream, 0.8); ctx.fillRect(x - 0.5, y - 1, T + 1, 2); }
       }
       for (const [n, [x, y, w]] of m.shelves.entries()) if (sees(x, y) || sees(x + w, y) || sees(x + w / 2, y)) {
+        if (m.ink) { if (!(m.rulers ?? []).some((q) => q[0] === x && q[1] === y)) I.shelf(ctx, m.look, x, y, w, n); continue; }
         if (m.drop) { Z.shelf(ctx, m.look, x, y, w, n); continue; }
         if (m.toy) { Y.shelf(ctx, m.look, x, y, w, n); continue; }
         if (m.wet) { V.shelf(ctx, m.look, x, y, w, n); continue; }
@@ -326,6 +331,7 @@ export function createNestScene() {
       }
       if (m.toy) Y.things(ctx, s, t, sees);
       if (m.drop) Z.things(ctx, s, t, sees);
+      if (m.ink) I.things(ctx, s, t, sees);
       for (const [x, y, n, period] of m.vents) if (sees(x, y)) fizz(ctx, (x + 0.5) * T, y * T, (m.choir && !N.loud(s)) || !Wet.blows(s, [x, y, n, period]) ? 20 : n * T, t, m.bees ? '#ffffff' : CANDY.sky);
       if (m.pieces) { if (sees(m.chute.x, m.chute.y)) D.musicBox(ctx, s, t); } else if (m.ending === 'shrunk') Y.plug(ctx, (m.chute.x + 0.5) * T, m.chute.y * T, t, N.ready(s)); else if (sees(m.chute.x, m.chute.y)) fizz(ctx, (m.chute.x + 0.5) * T, m.chute.y * T, N.ready(s) ? 9 * T : 90, t, CANDY.mint, N.ready(s) ? 2 : 1);
       m.lanterns.forEach(([x, y], i) => { if (sees(x, y)) lantern(ctx, (x + 0.5) * T, y * T, t, i === s.lantern); });
@@ -352,7 +358,7 @@ export function createNestScene() {
       D.movers(ctx, s, t);
       (m.gramophones ?? []).forEach(([x, y], i) => { if (sees(x, y)) V.gramophone(ctx, x * T, y * T, t, s.records[i] > 0); });
       if (m.clerk && sees(...m.clerk)) V.clerk(ctx, m.clerk[0] * T, m.clerk[1] * T, t, s.met);
-      Wet.bouncers(s).forEach(([x, y], i) => { squash[i] = Math.max(0, (squash[i] ?? 0) - dt * 3.5); if (sees(x, y)) (m.drop ? Z.globule : m.toy ? Y.cushion : m.look === 'whale' ? V.trampoline : m.jellies ? V.jelly : m.bees || m.zips ? K.dew : D.beetle)(ctx, x * T, y * T, t, squash[i]); });
+      Wet.bouncers(s).forEach(([x, y], i) => { squash[i] = Math.max(0, (squash[i] ?? 0) - dt * 3.5); const pot = i - (m.beetles?.length ?? 0); if (sees(x, y) && m.jars && pot >= 0) I.jar(ctx, m.jars[pot], s.made[m.jars[pot].kind], t, squash[i]); else if (sees(x, y)) (m.ink ? I.spiral : m.drop ? Z.globule : m.toy ? Y.cushion : m.look === 'whale' ? V.trampoline : m.jellies ? V.jelly : m.bees || m.zips ? K.dew : D.beetle)(ctx, x * T, y * T, t, squash[i]); });
       for (const g of s.blasters) if (!g.away && sees(g.x, g.y)) D.blaster(ctx, g.x * T, (g.y - 0.7) * T, t);
       if (s.baby && !s.baby.got && sees(s.baby.x, s.baby.y) && !hidden(s, s.baby.x, s.baby.y - 0.5)) D.baby(ctx, s.baby.x * T, s.baby.y * T, t);
       for (const c of s.cubes) if (!c.got && !(m.secrets && hidden(s, c.x, c.y - 0.5)) && sees(c.x, c.y)) { const x = c.x * T, y = (c.y - 0.42) * T + Math.sin(t * 2.4 + c.id) * 2.5; rrect(ctx, x - 7, y - 7, 14, 14, 3); ctx.fillStyle = litFill(ctx, x - 3, y - 3, 11, '#ffffff'); ctx.fill(); outline(ctx, CANDY.sky, 1.2); }
@@ -405,7 +411,7 @@ export function createNestScene() {
       const near = s.phase === 'play' && !p.bubble && !m.night && !m.wet ? (m.signs ?? []).find(([x, y]) => Math.abs(p.x - x) < 2.4 && p.y > y - 0.5 && N.roomAt(s, p.x, p.y)?.[1] <= y) : null;
       reading = Math.max(0, Math.min(1, (reading ?? 0) + (near ? dt * 5 : -dt * 7))); if (near) lastSign = near[2];
       if (reading > 0.02 && lastSign) { ctx.globalAlpha = reading; D.readSign(ctx, W, H - pad.bottom - (W < 560 ? 150 : 175) + (1 - reading) * 20, lastSign, m.bees ? scene.hexes : scene.letters, m.bees); ctx.globalAlpha = 1; }
-      if (m.ending && s.phase !== 'play') (m.drop ? Z : m.toy ? Y : V).ending(ctx, s, W, H, t);
+      if (m.ending && s.phase !== 'play') (m.ink ? I : m.drop ? Z : m.toy ? Y : V).ending(ctx, s, W, H, t);
       if (m.window && s.phase !== 'play') G.lookOut(ctx, W, H, s.outT ?? N.LOOKOUT, t);
     },
   };

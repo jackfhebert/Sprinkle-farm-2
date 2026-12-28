@@ -38,7 +38,7 @@ export function explore(from, open, { which = 0, carts: rolling = true, levers =
   const half = (n) => Math.round(n * 2);
   const key = (p, carts) => {
     const c = p.cart != null ? carts[p.cart] : null;
-    const flags = (p.ground ? 1 : 0) + (p.low ? 2 : 0) + (p.rope ? 4 : 0) + (p.pogo ? 8 : 0) + (p.was.up && (p.ground || p.cart != null) ? 16 : 0) + (p.was.down && s.map.tubes ? 512 : 0) + (p.dressed ? 32 : 0) + (p.tickle ? 1024 * Math.ceil(p.tickle * 3) : 0) + (p.push > 0 ? 64 : 0) + (p.push < 0 ? 128 : 0) + (p.swim ? 256 : 0) + (p.size ? 1e5 * (p.size + 2) : 0) + (p.cling ? 1e6 * (p.cling + 2) : 0) + (p.hoop != null ? 1e7 * (p.hoop + 1) : 0);
+    const flags = (p.ground ? 1 : 0) + (p.low ? 2 : 0) + (p.rope ? 4 : 0) + (p.pogo ? 8 : 0) + (p.was.up && (p.ground || p.cart != null) ? 16 : 0) + (p.was.down && s.map.tubes ? 512 : 0) + (p.dressed ? 32 : 0) + (p.tickle ? 1024 * Math.ceil(p.tickle * 3) : 0) + (p.push > 0 ? 64 : 0) + (p.push < 0 ? 128 : 0) + (p.swim ? 256 : 0) + (p.size ? 1e5 * (p.size + 2) : 0) + (p.cling ? 1e6 * (p.cling + 2) : 0) + (p.hoop != null ? 1e7 * (p.hoop + 1) : 0) + (p.odd ? 1e9 : 0);
     if (p.tube) return `t${p.tube.i},${p.tube.dir},${Math.round(p.tube.d)}`;
     if (p.lift) return `e${p.lift.i},${p.lift.to},${Math.round(p.lift.y)}`;
     if (p.slide) return `l${p.slide.i},${Math.round(p.slide.d * 2)},${p.was.up ? 1 : 0}`;
@@ -72,7 +72,7 @@ export function explore(from, open, { which = 0, carts: rolling = true, levers =
       s.me = { ...q[i].me }; s.carts = copy(q[i].carts); s.clock = q[i].clock; s.crumbs = {}; // (a crumbly biscuit always lasts long enough to jump off)
       if (s.me.cart != null) for (const l of s.map.levers ?? []) if (s.map.tracks[s.me.cart].lever === l.kind) s.levers[l.kind] = s.carts[s.me.cart].way;
       for (let k = 0; k < 9 && !s.me.bubble; k++) { s.clock += H; if (s.me.cart != null || s.me.push) N.moveCarts(s, H); if (!s.me.bubble) N.moveMe(s, keys, H); }
-      for (const e of s.events) if (e.type === 'caught') bumps.add(e.by); else if (e.type === 'made' && (e.how === 'card' || e.how === 'plate')) flips.add(e.kind);
+      for (const e of s.events) if (e.type === 'caught') bumps.add(e.by); else if (e.type === 'made' && (['card', 'plate', 'jar', 'crease', 'dryer'].includes(e.how))) flips.add(e.kind);
       s.made = { ...made }; s.balls = [...balls];
       // Standing (or floating) about by something that moves: wait and see.
       const now = keys === MOVES[0] && (s.me.ground || s.me.swim) && moment(s, s.me);
@@ -98,4 +98,17 @@ export function explore(from, open, { which = 0, carts: rolling = true, levers =
   while (todo.length) for (const j of back[todo.pop()]) if (!home[j]) { home[j] = 1; todo.push(j); }
   const stuck = [...new Set(q.filter((o, i) => !home[i] && o.me.ground).map((o) => `${Math.floor(o.me.x)},${Math.round(o.me.y)}`))];
   return { got, flips, down, spots, bumps, stuck, states: q.length, cubes: s.cubes.filter((c) => !c.got) };
+}
+/** Explore from the first lantern, make what can be made (and pick up the keys), and explore again, till there's
+ * nothing new. Everything's got to be reachable by then, with no dead ends at any point. */
+export function wholeWay(which, assert) {
+  const m = N.MAPS[which], [x, y] = m.lanterns[0]; let open = [];
+  for (;;) {
+    const all = explore({ ...N.newNest(null, which).me, x: x + 0.5, y }, open, { which });
+    const more = [...all.flips, ...m.keys.map((k) => k[0]).filter((k) => all.got.has(k))].filter((k) => !open.includes(k));
+    if (more.length) { open = [...open, ...more]; continue; }
+    for (const k of [...m.candies.map((_, i) => `candy${i}`), ...m.lanterns.map((_, i) => `lantern${i}`).slice(1), 'baby']) assert.ok(all.got.has(k), k);
+    assert.ok(all.got.has('notYet') || all.got.has('out'), 'the way out'); assert.deepEqual(all.cubes, []); assert.deepEqual(all.stuck, []);
+    return open;
+  }
 }

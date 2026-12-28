@@ -1,0 +1,113 @@
+// The Unfinished Margins' adventure levels, as maps (pure, no DOM), like nestmaps.js.
+// What's special in them (paint jars, rulers, folds, the giant rubber, swaps, hair-dryers) is in nestink.js.
+
+const paint = (kind, ...shelves) => shelves.map((shelf) => ({ kind, shelf }));
+
+const MARGIN = {
+  name: 'The Margin Scribbles', look: 'margin', wet: true, ink: true, cols: 62, rows: 36, start: 'Everything\'s only half drawn! 🎨 JUMP on a paint jar',
+  rooms: [[2, 22, 14, 10, 'The Spiral Binding'], [2, 8, 14, 12, 'The Hole Punch'], [16, 12, 26, 20, 'The Blank Page'], [42, 25, 18, 7, 'The Paperclip Drawer'], [42, 8, 18, 14, 'Ruler Ridge']],
+  ropes: [], jars: [{ kind: 'cherry', x: 21, y: 32 }, { kind: 'sky', x: 49, y: 32 }, { kind: 'lemon', x: 53, y: 22 }],
+  spans: [
+    ...paint('cherry', [24, 30, 3], [28, 28, 3], [24, 26, 3], [20, 24, 3], [17, 22, 3]),
+    ...paint('sky', [33, 30, 3], [37, 28, 3], [33, 26, 3], [37, 24, 3]),
+    ...paint('lemon', [36, 20, 3], [31, 18, 3], [26, 16, 3], [21, 15, 3]),
+  ],
+  rulers: [[42, 18, 5, 1], [2, 17, 5, 1]],
+  shelves: [[6, 29, 3], [11, 27, 3], [42, 18, 5], [48, 20, 3], [48, 13, 4], [2, 17, 5], [8, 18, 3], [8, 12, 4], [45, 29, 3], [54, 29, 4]],
+  beetles: [[12, 32], [57, 22]], movers: [], crackers: [],
+  rollers: [{ kind: 'shaving', every: 7, speed: 2, pts: [[40, 32], [25, 32]] }],
+  mushrooms: [[8, 32], [30, 32], [51, 32], [12, 20], [45, 22]],
+  lanterns: [[3, 32], [18, 32], [43, 32], [44, 22], [14, 20]],
+  doors: [], keys: [], vents: [], chute: { x: 5, y: 20 },
+  secrets: [{ wall: [60, 28, 1, 4], room: [61, 28, 1, 4] }], baby: [61, 32],
+  signs: [[8, 24, 'START HERE'], [30, 13.6, 'COLOUR ME IN'], [52, 26.2, 'MIND THE CLIP'], [51, 9.6, 'BOING'], [9, 9.6, 'THIS WAY OUT']],
+  candies: [[7.5, 29], [29.5, 28], [21.5, 24], [34.5, 26], [27.5, 16], [22.5, 15], [55.5, 29], [49.5, 13], [58.5, 22], [9.5, 12]],
+  cubes: [[11.5, 27, 2], [25, 30, 2], [18, 22, 1], [34, 30, 2], [38, 24, 2], [45.5, 29, 2], [57, 32, 2], [48.5, 20, 2], [32, 18, 2], [36.5, 20, 2], [9, 18, 1], [3, 20, 1]],
+  folk: [['worker', 32, 32, 26, 39, 1], ['sleeper', 55, 32], ['guard', 49, 22, 47, 51, 1], ['worker', 10, 20, 7, 13, 1]],
+};
+const steps = (kind, a, b, top, n) => Array.from({ length: n }, (_, i) => ({ kind, shelf: [i % 2 ? b : a, top + (n - 1 - i) * 2, 2] }));
+const zig = (a, b, from, to) => { const out = []; for (let y = from, i = 0; y >= to; y -= 2, i++) out.push([i % 2 ? b : a, y, 2]); return out; };
+const ROOFS = {
+  name: 'Origami Rooftops', look: 'roofs', wet: true, ink: true, cols: 80, rows: 34, start: 'A whole town made of paper! 🏘️ DUCK on a dotted line',
+  rooms: [[2, 4, 17, 26, 'The Flat Roofs'], [19, 4, 15, 26, 'Pop-Up Street'], [34, 4, 21, 26, 'Crane Corner'], [55, 4, 14, 26, 'The Tall Fold'], [69, 4, 9, 26, 'The Paper Hat']],
+  posts: [[2, 22, 12, 8], [19, 22, 9, 8], [34, 14, 10, 16], [55, 14, 8, 16], [69, 14, 9, 16]],
+  ropes: [], creases: [{ kind: 'bridge', x: 10, y: 22, w: 2 }, { kind: 'bridge', x: 26, y: 22, w: 2 }, { kind: 'stairs', x: 24, y: 22, w: 2 }, { kind: 'tower', x: 37, y: 14, w: 2 }, { kind: 'hat', x: 58, y: 14, w: 2 }],
+  spans: [
+    { kind: 'bridge', block: [13, 17, 1, 5] }, { kind: 'bridge', shelf: [14, 22, 4] },
+    { kind: 'stairs', shelf: [28, 20, 2] }, { kind: 'stairs', shelf: [30, 18, 2] }, { kind: 'stairs', shelf: [32, 16, 2] },
+    { kind: 'tower', shelf: [40, 12, 2] }, { kind: 'tower', shelf: [42, 10, 2] }, { kind: 'tower', shelf: [38, 8, 3] },
+    { kind: 'hat', block: [62, 4, 1, 10] }, { kind: 'hat', shelf: [63, 14, 5] },
+  ],
+  movers: [{ from: [47, 13.6], to: [52, 12.6], period: 7, wide: 2.4, look: 'crane' }, { from: [35, 8.4], to: [26, 9.4], period: 9, wide: 2.4, look: 'crane' }],
+  shelves: [...zig(14, 17, 28, 24), ...zig(28, 31, 28, 24), ...zig(44, 48, 28, 16), ...zig(63, 67, 28, 16), [4, 19, 3], [8, 17, 3], [20, 10, 4], [21, 19, 3], [58, 11, 3], [73, 11, 3]],
+  crackers: [], beetles: [],
+  rollers: [{ kind: 'shaving', every: 8, speed: 1.9, pts: [[53, 30], [45, 30]] }],
+  mushrooms: [[7, 22], [22, 22], [40, 14], [61, 14], [51, 30], [71, 14]],
+  lanterns: [[3, 22], [20, 22], [35, 14], [56, 14], [70, 14], [16, 30], [53, 30]],
+  doors: [], keys: [], vents: [], chute: { x: 75, y: 14 },
+  secrets: [{ wall: [1, 19, 1, 3], room: [0, 19, 1, 3] }], baby: [0, 22],
+  signs: [[8, 11, 'FOLD HERE'], [26, 13, 'POP UP TOWN'], [49, 7, 'CRANE STOP'], [59, 6.4, 'FOLD FLAT'], [73.5, 6.4, 'HAT SHOP']],
+  candies: [[5.5, 19], [9.5, 17], [17.5, 30], [31, 30], [22.5, 19], [39.5, 8], [21.5, 10], [50.5, 30], [59.5, 11], [74.5, 11]],
+  cubes: [[5, 22, 2], [15, 22, 3], [14.5, 28, 1], [28.5, 20, 1], [30.5, 18, 1], [32.5, 16, 1], [40.5, 12, 1], [42.5, 10, 1], [46, 30, 3], [60, 14, 1], [64, 14, 4], [66, 30, 1], [73, 14, 1]],
+  folk: [['worker', 25, 22, 23, 27, 1], ['guard', 48, 30, 46, 50, -1], ['sleeper', 42.5, 14], ['worker', 72.5, 14, 72, 74, 1]],
+};
+const CANYON = {
+  name: 'The Rubber-Eraser Canyon', look: 'canyon', wet: true, ink: true, cols: 84, rows: 44, start: 'Uh-oh. 🩷 What\'s that rumbling? Get ready to RUN',
+  rooms: [[2, 4, 80, 8, 'The Quiet Corner'], [78, 12, 4, 6, 'The Way Down'], [2, 18, 80, 8, 'Run for It'], [2, 26, 4, 6, 'Phew'], [2, 32, 80, 8, 'The Big Rub-Out']],
+  posts: [[24, 11, 2, 1], [32, 10, 2, 2], [38, 11, 3, 1], [66, 25, 2, 1], [58, 24, 2, 2], [29, 25, 3, 1], [20, 24, 2, 2], [17, 39, 2, 1], [27, 38, 2, 2], [36, 39, 3, 1], [47, 38, 2, 2], [58, 39, 2, 1], [60, 38, 2, 2]],
+  ropes: [[80, 12, 26], [4, 26, 40]],
+  chases: [{ from: 14, to: 48, top: 4, floor: 12, speed: 4.3 }, { from: 72, to: 46, top: 18, floor: 26, speed: 4.6 }, { from: 36, to: 10, top: 18, floor: 26, speed: 4.6 }, { from: 11, to: 70, top: 32, floor: 40, speed: 4.6 }],
+  movers: [], crackers: [], beetles: [],
+  shelves: [[28, 9, 3], [35, 8, 3], [55, 9, 3], [60, 7, 4], [66, 9, 3], [62, 22, 3], [52, 23, 3], [25, 23, 3], [14, 23, 3], [22, 37, 3], [31, 36, 4], [41, 37, 3], [52, 36, 4], [64, 36, 3]],
+  rollers: [{ kind: 'shaving', every: 9, speed: 2.2, pts: [[74, 12], [52, 12]] }, { kind: 'shaving', every: 11, speed: 2, pts: [[56, 40], [50, 40]] }],
+  mushrooms: [[7, 12], [58, 12], [70, 12], [42, 26], [75, 40]],
+  lanterns: [[4, 12], [52, 12], [76, 12], [77, 26], [41, 26], [7, 26], [7, 40], [74, 40]],
+  doors: [], keys: [], vents: [], chute: { x: 79, y: 40 },
+  secrets: [{ wall: [1, 9, 1, 3], room: [0, 9, 1, 3] }], baby: [0, 12],
+  signs: [[9, 6.4, 'NO RUNNING'], [62, 5.6, 'SHARPEN UP'], [75, 20.4, 'NOW RUN'], [41, 20.4, 'HAVE A REST'], [8, 34.4, 'LAST ONE'], [77, 34.4, 'ALL TIDY']],
+  candies: [[29.5, 9], [36.5, 8], [62, 7], [63.5, 22], [53.5, 23], [26.5, 23], [15.5, 23], [32.5, 36], [54, 36], [72, 40]],
+  cubes: [[18, 12, 3], [42, 12, 3], [55.5, 9, 2], [66.5, 9, 2], [69, 26, 2], [54, 26, 2], [32, 26, 2], [23, 26, 2], [22.5, 37, 2], [41.5, 37, 2], [64.5, 36, 2], [55, 40, 2]],
+  folk: [['worker', 62, 12, 56, 68, 1], ['sleeper', 72.5, 12], ['guard', 45.5, 26, 43.6, 45.8, 1]],
+};
+const RUINS = {
+  name: 'The v1 Prototype Ruins', look: 'ruins', wet: true, ink: true, cols: 60, rows: 40, start: 'A museum of the very first page! 👾 Every JUMP swaps the blocks',
+  rooms: [[2, 28, 16, 8, 'The Museum Steps'], [2, 12, 16, 10, 'The First Farm'], [18, 8, 24, 28, 'The Swapping Hall'], [42, 26, 16, 10, 'The Sticky-Note'], [42, 12, 16, 12, 'The Crayon Attic']],
+  posts: [[42, 26, 1, 7]], ropes: [],
+  swaps: [
+    [22, 34, 3, 1], [27, 32, 3, 0], [22, 30, 3, 1], [27, 28, 3, 0], [32, 26, 3, 1], [37, 24, 3, 0],
+    [18, 28, 3, 0], [22, 26, 3, 1], [18, 24, 3, 0],
+    [36, 22, 3, 1], [31, 20, 3, 0], [26, 18, 3, 1], [21, 16, 3, 0], [26, 14, 3, 1], [31, 12, 3, 0],
+    [6, 19, 2, 1], [9, 17, 2, 0], [12, 15, 2, 1],
+  ],
+  movers: [], crackers: [], beetles: [], shelves: [[6, 33, 3], [11, 31, 4], [52, 21, 3], [48, 19, 3], [44, 17, 3], [45, 33, 3], [49, 31, 4]],
+  rollers: [], mushrooms: [[10, 36], [33, 36], [47, 36], [12, 22], [55, 24]],
+  lanterns: [[3, 36], [19, 36], [44, 24], [16, 22], [44, 36]],
+  doors: [{ kind: 'pink', x: 42, y: 33, high: 3 }], keys: [['pink', 13, 15]],
+  vents: [], chute: { x: 55, y: 36 }, note: [51, 29.3],
+  secrets: [{ wall: [1, 19, 1, 3], room: [0, 19, 1, 3] }], baby: [0, 22],
+  signs: [[9, 30, 'EXHIBIT ONE'], [30, 10, 'HOP HOP HOP'], [10, 13.6, 'OLD AND GOLD'], [50, 14, 'DO NOT LICK'], [47, 28, 'STUCK ON YOU']],
+  candies: [[7.5, 33], [13, 31], [33.5, 26], [27.5, 18], [32.5, 12], [4, 22], [7, 19], [45.5, 17], [53.5, 21], [51, 31]],
+  cubes: [[22.5, 34, 2], [27.5, 32, 2], [18.5, 28, 2], [22.5, 26, 2], [36.5, 22, 2], [31.5, 20, 2], [21.5, 16, 2], [26.5, 14, 2], [38, 36, 2], [48.5, 19, 2], [50, 24, 2], [45.5, 33, 2]],
+  folk: [['worker', 30, 36, 24, 38, 1], ['sleeper', 10, 22], ['guard', 50, 24, 47, 53, 1], ['worker', 50, 36, 48, 53, 1]],
+};
+const STAIRCASE = {
+  name: 'The Wet-Paint Staircase', look: 'stairs', wet: true, ink: true, ending: 'clock', cols: 33, rows: 84, start: 'Drip, drip! 🎨 Bump the HAIR-DRYERS with your head',
+  rooms: [[3, 4, 27, 76, 'The Wet-Paint Staircase']],
+  ropes: [], dryers: [{ kind: 'cherry', x: 15.5, y: 77.2 }, { kind: 'lemon', x: 18.5, y: 63.2 }, { kind: 'sky', x: 17.5, y: 37.2 }],
+  falls: [[22, 66, 5, 14, 'cherry'], [4, 52, 6, 14, 'lemon'], [3, 26, 6, 14, 'sky']],
+  spans: [...steps('cherry', 22, 25, 68, 6), ...steps('lemon', 8, 4, 54, 6), ...steps('sky', 7, 3, 28, 6)],
+  slick: [[3, 66, 19], [10, 52, 15], [3, 40, 20], [9, 26, 13]],
+  vents: [[25, 52, 14], [24, 26, 14]],
+  movers: [], crackers: [], beetles: [],
+  shelves: [[3, 66, 19], [27, 66, 3], [10, 52, 20], [3, 40, 21], [9, 26, 21], [3, 14, 20], [6, 77, 3], [12, 63, 3], [21, 49, 3], [15, 48, 3], [20, 23, 3], [12, 11, 3]],
+  rollers: [{ kind: 'blob', every: 9, speed: 2.1, pts: [[20, 66], [6, 66]] }, { kind: 'blob', every: 9, speed: 2.1, pts: [[12, 52], [23, 52]] }],
+  mushrooms: [[10, 80], [9, 66], [14, 52], [11, 40], [13, 26], [16, 14]],
+  lanterns: [[4, 80], [20, 80], [20, 66], [11, 52], [22, 52], [22, 40], [10, 26], [21, 14]],
+  doors: [], keys: [], chute: { x: 5, y: 14 },
+  secrets: [{ wall: [30, 77, 1, 3], room: [31, 77, 1, 3] }], baby: [31, 80],
+  signs: [[9, 73, 'WET PAINT'], [17, 59, 'REALLY WET'], [17, 46, 'GOING UP'], [13, 32.6, 'STILL WET'], [12, 6.4, 'LAST CORNER']],
+  candies: [[7.5, 77], [23, 74], [26, 68], [13.5, 63], [5, 60], [22.5, 49], [16.5, 48], [8, 32], [21.5, 23], [13.5, 11]],
+  cubes: [[11, 80, 2], [25.5, 76, 1], [22.5, 70, 1], [6, 66, 3], [8.5, 62, 1], [4.5, 56, 1], [17, 52, 3], [6, 40, 3], [3.5, 30, 1], [15, 26, 3], [9, 14, 3]],
+  folk: [['worker', 11, 80, 8, 14, 1], ['worker', 14, 66, 8, 17, 1], ['sleeper', 16.5, 40], ['guard', 17, 26, 15, 19, -1], ['worker', 13, 14, 9, 18, 1]],
+};
+export const INKS = [MARGIN, ROOFS, CANYON, RUINS, STAIRCASE];
