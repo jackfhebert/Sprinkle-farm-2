@@ -23,7 +23,7 @@ const w = (...groups) => groups;
 
 export const ARC1 = Object.freeze([
   {
-    name: 'Fine Print at Dawn', only: ['guard', 'lollipop', 'fizzer', 'caramel'], hive: true, dew: 2, sugar: 46, tough: 5.5, speed: 1.15,
+    name: 'Fine Print at Dawn', hex: true, only: ['guard', 'lollipop', 'fizzer', 'caramel'], hive: true, dew: 2, sugar: 46, tough: 5.5, speed: 1.15,
     start: 'Bees took the ants\' candy! 🐝 Now the ants are on YOUR side. Build an Ant Guardhouse by the path!',
     outro: 'You shook hands with the ants. Friends! 🤝 But the bees left a sticky note: "The Ant King signed for it. Pay up!"',
     path: [[0, 2], [4, 2], [4, 7], [8, 7], [8, 2], [12, 2], [12, 7], [14, 7]],
@@ -86,7 +86,7 @@ export const ARC1 = Object.freeze([
     ],
   },
   {
-    name: 'Pollen Crosswind', only: ['lamp', 'fan', 'lollipop', 'fizzer', 'guard', 'net'], hive: true, gusts: { every: 9, force: 16 }, sugar: 76, tough: 2.7, speed: 1.1,
+    name: 'Pollen Crosswind', bendy: true, only: ['lamp', 'fan', 'lollipop', 'fizzer', 'guard', 'net'], hive: true, gusts: { every: 9, force: 16 }, sugar: 76, tough: 2.7, speed: 1.1,
     start: 'New tower: Sun-Lamp! ☀️ It melts wax armor. And Mint Fans blow sneezy pollen away. Achoo!',
     outro: 'Achoo! The air is clear again. 🤧 And look what blew in: a SECOND copy of the contract, signed twice!',
     path: [[0, 4], [3, 4], [3, 1], [8, 1], [8, 8], [12, 8], [12, 3], [14, 3]],
@@ -155,7 +155,7 @@ export const ARC1 = Object.freeze([
     ],
   },
   {
-    name: 'Night Audit', only: ['lantern', 'lollipop', 'fizzer', 'net', 'guard', 'snipper', 'cannon'], hive: true, theme: 'night', night: 'all', sugar: 92, tough: 2.5, speed: 1.1,
+    name: 'Night Audit', hex: true, only: ['lantern', 'lollipop', 'fizzer', 'net', 'guard', 'snipper', 'cannon'], hive: true, theme: 'night', night: 'all', sugar: 92, tough: 2.5, speed: 1.1,
     start: 'So dark! 🌙 Receipt Moths sneak past with a Late Fee. A Lantern Lolly shows you where they are',
     outro: 'Lights on! 🏮 Every sneaky receipt is caught. And one says: "All candy to be collected TOMORROW." Uh-oh!',
     path: [[0, 5], [2, 5], [2, 1], [6, 1], [6, 8], [10, 8], [10, 3], [14, 3]],

@@ -19,9 +19,12 @@ test('level counts and save keys match the games', async () => {
   for (const g of GAME_LIST.filter((q) => q.levels)) {
     const page = read(g.file);
     const dir = page.match(/src="js\/([a-z]+)\/main\.js"/)[1];
-    const { LEVELS, NESTS = [] } = await import(`../js/${dir}/round.js`);
+    const { LEVELS, NESTS = [], PAGE_NAMES = LEVELS.map((L) => L.name) } = await import(`../js/${dir}/round.js`);
     // (Sugar Ants has some without towers too: js/antlab/nest.js)
     assert.equal(g.levels, LEVELS.length + NESTS.length, g.name);
+    // Every level has a name under "Pick a level", right to the last one.
+    assert.equal(PAGE_NAMES.length, g.levels, g.name);
+    if (g.file === 'ants-lab.html') for (const [i, n] of PAGE_NAMES.entries()) assert.ok(n, `${g.name} level ${i + 1} has a name`);
     assert.ok(read(`js/${dir}/main.js`).includes(`'${g.save}'`), `${g.name} saves under ${g.save}`);
   }
 });
@@ -88,4 +91,12 @@ test('every game with levels starts at ?level=, plays straight away with ?play, 
 test('games.html offers a level picker for every game with levels', () => {
   const page = read('games.html');
   assert.ok(page.includes('levelPicker(g)') && page.includes('levelHref'));
+});
+
+test('the picker names Sugar Ants\' sneaking levels as well, each in its own place', async () => {
+  const { PAGE_NAMES, NESTS, LEVELS, pageOf } = await import('../js/antlab/round.js');
+  const { MAPS } = await import('../js/antlab/nestmaps.js');
+  NESTS.forEach((page, n) => assert.equal(PAGE_NAMES[page], MAPS[n].name));
+  LEVELS.forEach((L, i) => assert.equal(PAGE_NAMES[pageOf(i)], L.name));
+  assert.match(read('games.html'), /PAGE_NAMES \? PAGE_NAMES\[i\]/);
 });

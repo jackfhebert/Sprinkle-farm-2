@@ -94,6 +94,10 @@ import { DROP_HELPERS, aimAt, arrive, dropBuild, dropHit, dropSpot, dropTime, fl
 import { GHOST_POWER, PAPER_HELPERS, ROOK, blank, clearPage, halted, newInk, newLeaf, openPage, paperAim, paperBuild, paperGap, paperHit, paperPace, paperRoute, paperSpot, paperTime } from './paper.js';
 import { ARC7 } from './arc7.js';
 import { ARC8 } from './arc8.js';
+import { ARC9 } from './arc9.js';
+import { MAPS } from './nestmaps.js';
+import { combSize, combWalk, middle, mid as spotOf, rounded, shiftOf, swoop, under as runsOver } from './layout.js';
+import { SONG_HELPERS, beatHold, clearSong, encore, loudness, newSong, openSong, songBuild, songHit, songKinds, songPace, songRest, songStop, songTime, tuneUp } from './song.js';
 import { clearSky, hangUp, openSky, podBuild, podRest, podTime, skyAt, skyLost, takeOff } from './pod.js';
 import { DREAM_HELPERS, bedtime, clearNight, dozing, dreamBuild, dreamHit, dreamTime, drift, newDusk, openNight, tuckIn } from './dream.js';
 import { TOY_HELPERS, autoPin, clearShot, fresh, gust, halts, newGame, noise, openBox, roomy, tidyUp, toyHit, toyKinds, toyPace, toyRoute, toyTime, windUp, TINY_REACH } from './toys.js';
@@ -241,6 +245,14 @@ export const ANTS = Object.freeze({
   cometmoth: { name: 'Comet Moth', hp: 1, speed: 74, sugar: 2, carry: 0, r: 12, pod: true },
   tanglecloud: { name: 'Tangle-Cloud', hp: 1, speed: 44, sugar: 2, carry: 0, r: 24, pod: true },
   skyship: { name: 'Pirate Airship', hp: 1, speed: 52, sugar: 3, carry: 0, r: 24, pod: true },
+  // The Grand Orchestra of the Cracked Moon (arc9.js, song.js). Fill them up with music, and they dance off home.
+  note: { name: 'Runaway Note', hp: 9, speed: 42, sugar: 2, carry: 1, r: 13, song: true },
+  crabfiddle: { name: 'Crab Fiddler', hp: 17, speed: 34, sugar: 3, carry: 1, r: 15, song: true },
+  staticcrab: { name: 'Off-Beat Static-Crab', hp: 16, speed: 38, sugar: 4, carry: 1, r: 14, song: true },
+  mutemoth: { name: 'Mute Moth', hp: 13, speed: 36, sugar: 4, carry: 1, r: 14, song: true },
+  gobbler: { name: 'Volume-Gobbler Sponge', hp: 30, speed: 26, sugar: 6, carry: 2, r: 17, song: true },
+  spider9: { name: 'Broken-String Spider', hp: 14, speed: 40, sugar: 4, carry: 1, r: 14, song: true },
+  echo9: { name: 'Silent Maestro Echo', hp: 200, speed: 24, sugar: 30, carry: 4, r: 32, song: true, boss: true },
   // The Toybox Coup (arc4.js, toys.js): everything with a key in its back.
   mouse: { name: 'Clockwork Mouse', hp: 10, speed: 92, sugar: 3, carry: 1, r: 12, toy: true },
   mechanic: { name: 'Mechanic Mouse', hp: 14, speed: 104, sugar: 6, carry: 1, r: 12, toy: true },
@@ -320,6 +332,13 @@ export const TOWERS = Object.freeze({
   chime: { name: 'Whale-Song Chime', say: 'Whales nearby swim the way its arrow points', cost: 10, range: 96 },
   rod: { name: 'Woolly Rod', say: 'Catches lightning: sugar, and zoomier whales', cost: 9, range: 122 },
   cushion: { name: 'Fluff-Cushion', say: 'BOING! Airships and sheep bounce off it', cost: 7, range: 46 },
+  // The Grand Orchestra (song.js). They play, and they keep time.
+  crew: { name: 'Catching Crew', say: 'Nets a bouncing note, just as it lands', cost: 8, range: 88, every: 0.8, dmg: 5 },
+  drum: { name: 'Metronome Drum', say: 'Towers near it play on the beat, for double', cost: 12, range: 112, every: 1.5, dmg: 1.8 },
+  lens: { name: 'Prism-Beetle Lens', say: 'Splits one beam into four coloured notes', cost: 13, range: 112, every: 1.5, dmg: 4.2 },
+  band: { name: 'Encore Bandstand', say: 'Tap it to choose who plays', cost: 13, range: 112, every: 1.2, dmg: 5.5 },
+  clapper: { name: 'Bell-Clapper', say: 'BONG! Rings the colour back into grey tiles', cost: 9, range: 122, every: 2.4, dmg: 2.4 },
+  fork: { name: 'Tuning Fork', say: 'Two make a string: TWANG, back two tiles!', cost: 8, range: 285, every: 0.9, dmg: 5 },
   // The Unfinished Margins (paper.js).
   paint: { name: 'Paint-Blob Cannon', say: 'Colours in the hollow ones, so candy can pop them', cost: 10, range: 118, every: 0.95, dmg: 2 },
   foldfan: { name: 'Fold-Fan', say: 'Folds spiky boxes, and knocks flying cranes flat', cost: 12, range: 132, every: 3, dmg: 6, uses: 4 },
@@ -457,7 +476,7 @@ export const LEVELS = Object.freeze([
     ],
   },
   {
-    name: 'Garden Maze', only: ['lollipop', 'caramel', 'fizzer'], sugar: 36, tough: 2.6,
+    name: 'Garden Maze', bendy: true, only: ['lollipop', 'caramel', 'fizzer'], sugar: 36, tough: 2.6,
     path: [[0, 8], [3, 8], [3, 1], [7, 1], [7, 6], [11, 6], [11, 1], [14, 1], [14, 8]],
     waves: [
       w(['worker', 8, 1.1]),
@@ -469,7 +488,7 @@ export const LEVELS = Object.freeze([
     ],
   },
   {
-    name: 'Short Cut', only: ['lollipop', 'fizzer', 'fan'], sugar: 44, tough: 2.7,
+    name: 'Short Cut', curvy: true, only: ['lollipop', 'fizzer', 'fan'], sugar: 44, tough: 2.7,
     path: [[0, 5], [6, 5], [6, 2], [10, 2], [10, 8], [14, 8], [14, 4]],
     waves: [
       w(['worker', 10, 0.9]),
@@ -583,7 +602,7 @@ export const LEVELS = Object.freeze([
     ],
   },
   {
-    name: 'Fire Ants!', sugar: 56, tough: 3.0,
+    name: 'Fire Ants!', curvy: true, sugar: 56, tough: 3.0,
     path: [[0, 7], [4, 7], [4, 2], [9, 2], [9, 7], [13, 7], [13, 1], [15, 1]],
     waves: [
       w(['worker', 12, 0.7]),
@@ -610,7 +629,7 @@ export const LEVELS = Object.freeze([
     ],
   },
   {
-    name: 'Flying Ants', only: ['lollipop', 'fizzer', 'fan'], sugar: 60, tough: 4.0,
+    name: 'Flying Ants', curvy: true, only: ['lollipop', 'fizzer', 'fan'], sugar: 60, tough: 4.0,
     path: [[0, 8], [3, 8], [3, 1], [8, 1], [8, 8], [12, 8], [12, 1], [15, 1]],
     waves: [
       w(['worker', 14, 0.6]),
@@ -686,7 +705,7 @@ export const LEVELS = Object.freeze([
     ],
   },
   {
-    name: 'Sandpit', only: ['lollipop', 'fizzer'], top: 2, theme: 'sand', sugar: 46, tough: 4.5, speed: 0.8,
+    name: 'Sandpit', bendy: true, only: ['lollipop', 'fizzer'], top: 2, theme: 'sand', sugar: 46, tough: 4.5, speed: 0.8,
     path: [[0, 5], [4, 5], [4, 1], [8, 1], [8, 8], [12, 8], [12, 4], [15, 4]],
     waves: [
       w(['worker', 12, 0.8]),
@@ -699,7 +718,7 @@ export const LEVELS = Object.freeze([
     ],
   },
   {
-    name: 'Snowy Farm', only: ['lollipop', 'caramel', 'fan', 'jawbreaker'], theme: 'snow', sugar: 50, tough: 2.5, speed: 1.2,
+    name: 'Snowy Farm', bendy: true, only: ['lollipop', 'caramel', 'fan', 'jawbreaker'], theme: 'snow', sugar: 50, tough: 2.5, speed: 1.2,
     path: [[0, 1], [10, 1], [10, 4], [3, 4], [3, 8], [15, 8]],
     waves: [
       w(['worker', 12, 0.8]),
@@ -712,7 +731,7 @@ export const LEVELS = Object.freeze([
     ],
   },
   {
-    name: 'Rainy Day', only: ['lollipop', 'fizzer', 'honey'], theme: 'rain', sugar: 48, tough: 2.1, rain: 6,
+    name: 'Rainy Day', bendy: true, only: ['lollipop', 'fizzer', 'honey'], theme: 'rain', sugar: 48, tough: 2.1, rain: 6,
     paths: [
       [[0, 2], [5, 2], [5, 5], [15, 5]],
       [[0, 8], [9, 8], [9, 5], [15, 5]],
@@ -742,7 +761,7 @@ export const LEVELS = Object.freeze([
   },
   // ---- New ants. ----
   {
-    name: 'Tiny Swarm', only: ['fizzer', 'caramel', 'spinner'], sugar: 46, tough: 3.5,
+    name: 'Tiny Swarm', hex: true, only: ['fizzer', 'caramel', 'spinner'], sugar: 46, tough: 3.5,
     path: [[0, 7], [5, 7], [5, 2], [10, 2], [10, 7], [15, 7]],
     waves: [
       w(['worker', 10, 0.8]),
@@ -755,7 +774,7 @@ export const LEVELS = Object.freeze([
     ],
   },
   {
-    name: 'Leaf Cutters', only: ['lollipop', 'fizzer', 'spinner'], sugar: 50, tough: 4.4,
+    name: 'Leaf Cutters', curvy: true, only: ['lollipop', 'fizzer', 'spinner'], sugar: 50, tough: 4.4,
     path: [[0, 1], [4, 1], [4, 8], [8, 8], [8, 1], [12, 1], [12, 8], [15, 8]],
     waves: [
       w(['worker', 12, 0.8]),
@@ -810,7 +829,7 @@ export const LEVELS = Object.freeze([
     ],
   },
   {
-    name: 'Candy Beetles', only: ['fizzer', 'caramel', 'fan', 'cannon'], sugar: 54, tough: 1.7,
+    name: 'Candy Beetles', bendy: true, only: ['fizzer', 'caramel', 'fan', 'cannon'], sugar: 54, tough: 1.7,
     path: [[0, 8], [6, 8], [6, 1], [9, 1], [9, 8], [15, 8], [15, 2]],
     waves: [
       w(['worker', 12, 0.8]),
@@ -840,7 +859,7 @@ export const LEVELS = Object.freeze([
     ],
   },
   {
-    name: 'Fire and Leaves', only: ['lollipop', 'fan', 'fizzer', 'spinner'], sugar: 58, tough: 2.3,
+    name: 'Fire and Leaves', curvy: true, only: ['lollipop', 'fan', 'fizzer', 'spinner'], sugar: 58, tough: 2.3,
     path: [[0, 3], [5, 3], [5, 8], [10, 8], [10, 3], [15, 3]],
     waves: [
       w(['worker', 12, 0.8]),
@@ -897,7 +916,7 @@ export const LEVELS = Object.freeze([
     ],
   },
   {
-    name: 'Sugar Rush', only: ['lollipop', 'caramel', 'fan', 'jawbreaker'], sugar: 56, tough: 4.5, carry: 1.5,
+    name: 'Sugar Rush', curvy: true, only: ['lollipop', 'caramel', 'fan', 'jawbreaker'], sugar: 56, tough: 4.5, carry: 1.5,
     path: [[0, 4], [3, 4], [3, 1], [12, 1], [12, 8], [3, 8], [3, 6], [15, 6]],
     waves: [
       w(['worker', 12, 0.8]),
@@ -1090,7 +1109,7 @@ export const LEVELS = Object.freeze([
   },
   // ---- The finale. ----
   {
-    name: 'The Queens\' March', only: ['lollipop', 'caramel', 'cannon'], top: 2, sugar: 66, tough: 1.6,
+    name: 'The Queens\' March', curvy: true, only: ['lollipop', 'caramel', 'cannon'], top: 2, sugar: 66, tough: 1.6,
     path: [[0, 1], [13, 1], [13, 4], [2, 4], [2, 7], [15, 7]],
     waves: [
       w(['worker', 14, 0.6]),
@@ -1102,7 +1121,7 @@ export const LEVELS = Object.freeze([
     ],
   },
   {
-    name: 'Night of the Fire Ants', only: ['lollipop', 'fan', 'fizzer', 'lantern'], theme: 'night', sugar: 84, tough: 1.3, night: true,
+    name: 'Night of the Fire Ants', curvy: true, only: ['lollipop', 'fan', 'fizzer', 'lantern'], theme: 'night', sugar: 84, tough: 1.3, night: true,
     path: [[0, 7], [4, 7], [4, 2], [9, 2], [9, 7], [13, 7], [13, 1], [15, 1]],
     waves: [
       w(['fire', 6, 1.4], ['worker', 10, 0.6]),
@@ -1147,7 +1166,7 @@ export const LEVELS = Object.freeze([
     ],
   },
   {
-    name: 'The Giant Ant', only: ['lollipop', 'caramel', 'fan', 'cannon'], sugar: 70, tough: 1.6,
+    name: 'The Giant Ant', curvy: true, only: ['lollipop', 'caramel', 'fan', 'cannon'], sugar: 70, tough: 1.6,
     path: [[0, 5], [3, 5], [3, 1], [8, 1], [8, 8], [12, 8], [12, 3], [15, 3]],
     waves: [
       w(['worker', 14, 0.6]),
@@ -1176,7 +1195,7 @@ export const LEVELS = Object.freeze([
     ],
   },  // ---- Levels 51-75. Places and ants mixed up. ----
   {
-    name: 'Snowy Sneaks', only: ['lollipop', 'caramel', 'lantern'], theme: 'snow', sugar: 60, tough: 3.2, speed: 1.2,
+    name: 'Snowy Sneaks', bendy: true, only: ['lollipop', 'caramel', 'lantern'], theme: 'snow', sugar: 60, tough: 3.2, speed: 1.2,
     path: [[0, 2], [11, 2], [11, 6], [4, 6], [4, 9], [15, 9]],
     waves: [
       w(['worker', 12, 0.8]),
@@ -1189,7 +1208,7 @@ export const LEVELS = Object.freeze([
     ],
   },
   {
-    name: 'Beetle Beach', only: ['lollipop', 'fizzer', 'cannon'], theme: 'sand', sugar: 62, tough: 4, speed: 0.8,
+    name: 'Beetle Beach', bendy: true, only: ['lollipop', 'fizzer', 'cannon'], theme: 'sand', sugar: 62, tough: 4, speed: 0.8,
     path: [[0, 7], [3, 7], [3, 2], [8, 2], [8, 7], [12, 7], [12, 2], [15, 2]],
     waves: [
       w(['worker', 12, 0.8]),
@@ -1284,7 +1303,7 @@ export const LEVELS = Object.freeze([
     ],
   },
   {
-    name: 'Candy Shower', only: ['lollipop', 'caramel', 'fan', 'honey'], theme: 'rain', sugar: 34, tough: 2.4, rich: 2, carry: 1.4, rain: 6,
+    name: 'Candy Shower', bendy: true, only: ['lollipop', 'caramel', 'fan', 'honey'], theme: 'rain', sugar: 34, tough: 2.4, rich: 2, carry: 1.4, rain: 6,
     path: [[0, 2], [4, 2], [4, 7], [8, 7], [8, 2], [12, 2], [12, 7], [15, 7]],
     waves: [
       w(['worker', 12, 0.8]),
@@ -1323,7 +1342,7 @@ export const LEVELS = Object.freeze([
     ],
   },
   {
-    name: 'Only Fizzers', dig: 1, more: 1.7, only: ['fizzer'], sugar: 60, tough: 6,
+    name: 'Only Fizzers', curvy: true, dig: 1, more: 1.7, only: ['fizzer'], sugar: 60, tough: 6,
     path: [[0, 8], [3, 8], [3, 2], [7, 2], [7, 8], [11, 8], [11, 2], [15, 2]],
     waves: [
       w(['worker', 14, 0.6]),
@@ -1365,7 +1384,7 @@ export const LEVELS = Object.freeze([
     ],
   },
   {
-    name: 'Spin and Stick', dig: 1, more: 1.8, only: ['caramel', 'spinner'], sugar: 60, tough: 2.7,
+    name: 'Spin and Stick', hex: true, dig: 1, more: 1.8, only: ['caramel', 'spinner'], sugar: 60, tough: 2.7,
     path: [[0, 5], [3, 5], [3, 2], [6, 2], [6, 8], [9, 8], [9, 2], [12, 2], [12, 8], [15, 8]],
     waves: [
       w(['worker', 14, 0.6]),
@@ -1395,7 +1414,7 @@ export const LEVELS = Object.freeze([
     ],
   },
   {
-    name: 'Zoomy Snow', dig: 1, more: 1.8, only: ['lollipop', 'caramel', 'fan', 'spinner'], theme: 'snow', sugar: 64, tough: 2.4, speed: 1.5,
+    name: 'Zoomy Snow', bendy: true, dig: 1, more: 1.8, only: ['lollipop', 'caramel', 'fan', 'spinner'], theme: 'snow', sugar: 64, tough: 2.4, speed: 1.5,
     path: [[0, 1], [3, 1], [3, 8], [7, 8], [7, 1], [11, 1], [11, 8], [15, 8]],
     waves: [
       w(['worker', 12, 0.8]),
@@ -1537,7 +1556,7 @@ export const LEVELS = Object.freeze([
     ],
   },  // ---- The King Ant: he can't be stopped, and he doesn't need to be. ----
   {
-    name: 'The King Ant', dig: 1, more: 1.25, only: ['lollipop', 'fizzer', 'caramel', 'fan', 'cannon', 'spinner'], sugar: 90, tough: 4.6,
+    name: 'The King Ant', curvy: true, dig: 1, more: 1.25, only: ['lollipop', 'fizzer', 'caramel', 'fan', 'cannon', 'spinner'], sugar: 90, tough: 4.6,
     path: [[0, 2], [5, 2], [5, 7], [10, 7], [10, 2], [15, 2]],
     waves: [
       w(['worker', 14, 0.6]),
@@ -2159,6 +2178,7 @@ export const LEVELS = Object.freeze([
   ...ARC6,
   ...ARC7,
   ...ARC8,
+  ...ARC9,
 ]);
 
 /**
@@ -2168,12 +2188,14 @@ export const LEVELS = Object.freeze([
  * levelOf turns one into the other (-1: it's a sneaking level, and nestOf says
  * which map).
  */
-export const NESTS = [111, 117, 118, 119, 120, 121, 133, 134, 135, 136, 148, 149, 150, 151, 163, 164, 165, 166, 167, 179, 180, 181, 182, 194, 195, 196, 208, 209, 210, 211, 212, 224, 225, 226, 227, 239, 240, 241, 242]; // (133 on: The Wax Tax's. 148 on: The Midnight Tailors'. 163 on: The Saltwater Postal Service's. 179 on: The Toybox Coup's. 194 on: The Sugar-Microbe Bazaar's. 208 on: The Unfinished Margins'. 224 on: The Backwards Harvest's. 239 on: The Cloud-Whale Observatory's)
+export const NESTS = [111, 117, 118, 119, 120, 121, 133, 134, 135, 136, 148, 149, 150, 151, 163, 164, 165, 166, 167, 179, 180, 181, 182, 194, 195, 196, 208, 209, 210, 211, 212, 224, 225, 226, 227, 239, 240, 241, 242, 254, 255, 256, 257, 258]; // (133 on: The Wax Tax's. 148 on: The Midnight Tailors'. 163 on: The Saltwater Postal Service's. 179 on: The Toybox Coup's. 194 on: The Sugar-Microbe Bazaar's. 208 on: The Unfinished Margins'. 224 on: The Backwards Harvest's. 239 on: The Cloud-Whale Observatory's. 254 on: The Grand Orchestra's)
 export const NEST_AT = NESTS[0];
 export const PAGES = LEVELS.length + NESTS.length;
 export const nestOf = (page) => NESTS.indexOf(page);
 export const levelOf = (page) => (nestOf(page) >= 0 ? -1 : page - NESTS.filter((n) => n < page).length);
 export const pageOf = (index) => NESTS.reduce((page, n) => (page >= n ? page + 1 : page), index);
+/** What every page is called, sneaking levels too, in order. (The games page's "Pick a level" uses this.) */
+export const PAGE_NAMES = Array.from({ length: PAGES }, (_, i) => (nestOf(i) >= 0 ? MAPS[nestOf(i)] : LEVELS[levelOf(i)]).name);
 
 // ---- A new round -------------------------------------------------------------------------------
 
@@ -2201,10 +2223,14 @@ function lineRoute(points, extra = {}) {
 }
 
 /** A level's path ([col, row] corners) on the board as laid out (mirrored, turned), as a route. */
-function makeRoute(path, { flipX, flipY, tall, across = COLS, down = ROWS }) {
+function makeRoute(path, { flipX, flipY, tall, across = COLS, down = ROWS, curvy, bendy, comb }) {
+  if (comb) path = combWalk(path);
   const pts = path
     .map(([c, r]) => [flipX ? across - 1 - c : c, flipY ? down - 1 - r : r])
     .map(([c, r]) => (tall ? [r, c] : [c, r]));
+  if (curvy) { const line = swoop(pts.map(([c, r]) => middle(null, c, r))); return { ...lineRoute(line, { smooth: true }), cells: runsOver(line, tall ? down : across, tall ? across : down) }; }
+  if (bendy) return { ...lineRoute(rounded(pts.map(([c, r]) => middle(null, c, r))), { smooth: true }), cells: walk(pts) };
+  if (comb) return { ...lineRoute(pts.map(([c, r]) => middle(comb, c, r)), { smooth: true }), cells: pts };
   return { ...lineRoute(pts.map(([c, r]) => ({ x: (c + 0.5) * TILE, y: (r + 0.5) * TILE }))), cells: walk(pts) };
 }
 
@@ -2280,7 +2306,8 @@ export function newRound(levelIndex = 0, opts = {}) {
   if (base.layers && !tall) flipY = false; // (the cake's wide ledges stay at the back, where you can see them)
   if (base.mound && tall) flipX = false; // (the giant anthill goes at the far end)
   if (base.globe) flipX = flipY = false; // (you can turn it yourself)
-  const xf = { flipX, flipY, tall, across, down };
+  const xf = { flipX, flipY, tall, across, down, curvy: base.curvy, bendy: base.bendy, comb: null };
+  if (base.hex) xf.comb = { shift: shiftOf(xf), tall };
   const routes = routesOf(base).map((path) => makeRoute(path, xf));
   const cells = [], keys = new Set();
   for (const rt of routes) for (const [c, r] of rt.cells) if (!keys.has(`${c},${r}`)) { keys.add(`${c},${r}`); cells.push([c, r]); }
@@ -2302,7 +2329,7 @@ export function newRound(levelIndex = 0, opts = {}) {
   const s = {
     levelIndex, level: base, tall, cols, rows,
     globe: base.globe ?? null, // 'ball' or 'donut': the edges join up (globe.js)
-    W: cols * TILE, H: rows * TILE,
+    W: cols * TILE, H: rows * TILE, comb: xf.comb,
     seed: seeded ? opts.seed : null, flipX, flipY, xf,
     rocks: new Set(rockList.map(([c, r]) => `${c},${r}`)),
     rockList,
@@ -2336,6 +2363,7 @@ export function newRound(levelIndex = 0, opts = {}) {
     why: null,
     events: [],
   };
+  if (base.hex) [s.W, s.H] = combSize(cols, rows, tall);
   s.baskets = basketsOf(s);
   if (base.piles) s.piles = [...base.piles]; // (each basket has its own candy)
   if (base.fall) fallDown(s);
@@ -2398,6 +2426,7 @@ export function newRound(levelIndex = 0, opts = {}) {
   if (base.paper) { openPage(s, turned); s.spare = (q, kind, route, d) => q.ants.push(newAnt(q, kind, route, d)); }
   if (base.dream) { openNight(s, turned); s.spare = (q, kind, route, d) => { const a = newAnt(q, kind, route, d); bedtime(q, a); q.ants.push(a); return a; }; }
   if (base.pod) { openSky(s, turned); s.spare = (q, kind, route) => { const a = newAnt(q, kind, route ?? 0); a.asked = route != null; takeOff(q, a); q.ants.push(a); return a; }; }
+  if (base.song) { openSong(s, turned); s.spare = (q, kind, route, d) => { const a = newAnt(q, kind, route, d); q.ants.push(a); return a; }; }
   if (base.drop) { openDrop(s, turned); s.spare = (q, kind, route, d) => q.ants.push(newAnt(q, kind, route, d)); if (base.points) for (const f of s.forks) s.towers.push({ id: nextId++, kind: 'sieve', c: f.c, r: f.r, x: f.x, y: f.y, level: 1, spent: 0, cool: 0, aim: 0, points: true, flip: false }); }
   if (base.river) riverRun(s, turned);
   if (base.wits) { s.heat = null; s.heatNext = null; s.bumps = new Float32Array(cols * rows); }
@@ -2410,10 +2439,11 @@ export function newRound(levelIndex = 0, opts = {}) {
     s.rockList = s.rockList.filter(([rc, rr]) => rc !== c || rr !== r);
     let spent = 0;
     for (let k = 1; k <= lv; k++) spent += TOWERS[kind].cost * k;
-    const t = { id: nextId++, kind, c, r, x: (c + 0.5) * TILE, y: (r + 0.5) * TILE, level: lv, spent, cool: 0.2, aim: 0 };
+    const t = { id: nextId++, kind, c, r, ...spotOf(s, c, r), level: lv, spent, cool: 0.2, aim: 0 };
     if (kind === 'jawbreaker') t.uses = towerStats(kind, lv).uses;
     if (base.paper) t.unfinished = true;
     s.towers.push(t);
+    if (base.song) tuneUp(s, t);
   }
   if (base.raid) {
     s.phase = 'plan';          // plan | raid | won (nothing fires until the first ant goes)
@@ -3217,7 +3247,7 @@ export function inZone(s, c, r) {
   return s.level.zone === 'left' ? oc < COLS / 2 : oc >= COLS / 2;
 }
 /** Which towers this level lets you build. */
-export const towerKinds = (s) => (s.level.noBuild ? [] : (s.open && s.level.tipOnly) || seaKinds(s) || toyKinds(s) || (s.level.only ?? CLASSIC));
+export const towerKinds = (s) => (s.level.noBuild ? [] : (s.open && s.level.tipOnly) || seaKinds(s) || toyKinds(s) || songKinds(s) || (s.level.only ?? CLASSIC));
 /** How many more towers may be built (Infinity when the level has no cap). */
 export const towersLeft = (s) => (s.level.most ? Math.max(0, s.level.most - s.towers.length) : Infinity);
 
@@ -3236,7 +3266,8 @@ export function pointAt(s, d, route = 0) {
   while (i < seg.length - 1 && seg[i] < d) i++;
   const a = points[i - 1], b = points[i];
   const k = seg[i] === seg[i - 1] ? 0 : (d - seg[i - 1]) / (seg[i] - seg[i - 1]);
-  return { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k, dx: Math.sign(b.x - a.x), dy: Math.sign(b.y - a.y) };
+  const far = rt.smooth && (Math.hypot(b.x - a.x, b.y - a.y) || 1); // (a curve goes every which way)
+  return { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k, dx: far ? (b.x - a.x) / far : Math.sign(b.x - a.x), dy: far ? (b.y - a.y) / far : Math.sign(b.y - a.y) };
 }
 export const antAt = (s, a) => (ANTS[a.kind]?.pod ? skyAt(a) : a.trip ? tripAt(a) : roams(s, a) ? { x: a.x, y: a.y, dx: (a.hx ?? 0) * a.dir, dy: (a.hy ?? 0) * a.dir } : ANTS[a.kind]?.sea || ANTS[a.kind]?.toy || ANTS[a.kind]?.drop || ANTS[a.kind]?.paper || ANTS[a.kind]?.dream ? seaAt(s, a) : ANTS[a.kind]?.wings ? beeAt(s, a) : ANTS[a.kind]?.crew ? critterAt(s, a) : pointAt(s, a.d, a.route ?? 0));
 /** Where the King Ant is on his coffee trip (k: 0 on the path, 1 at the coffee). */
@@ -3509,7 +3540,7 @@ export function canBuildHere(s, c, r, kind) {
 /** A path tile a jawbreaker may sit on: not by an anthill or a basket, and on the ground. */
 export function onPathSpot(s, c, r) {
   if (!s.path.keys.has(`${c},${r}`)) return false;
-  const x = (c + 0.5) * TILE, y = (r + 0.5) * TILE;
+  const { x, y } = spotOf(s, c, r);
   const ends = [...s.hills, ...(s.baskets ?? [s.basket])];
   return !ends.some((e) => Math.hypot(e.x - x, e.y - y) < TILE * 1.5);
 }
@@ -3518,7 +3549,7 @@ export function build(s, kind, c, r) {
   if (!TOWERS[kind] || !towerKinds(s).includes(kind) || s.phase === 'won' || s.phase === 'lost') return false;
   if (!canBuildHere(s, c, r, kind) || s.sugar < TOWERS[kind].cost || towersLeft(s) < 1) return false;
   s.sugar -= TOWERS[kind].cost;
-  const t = { id: nextId++, kind, c, r, x: (c + 0.5) * TILE, y: (r + 0.5) * TILE, level: 1, spent: TOWERS[kind].cost, cool: 0.2, aim: 0 };
+  const t = { id: nextId++, kind, c, r, ...spotOf(s, c, r), level: 1, spent: TOWERS[kind].cost, cool: 0.2, aim: 0 };
   if (kind === 'jawbreaker') t.uses = towerStats(kind, 1).uses;
   if (kind === 'gate') t.swings = swingsOf(t);
   if (kind === 'guard') post(s, t);
@@ -3531,6 +3562,7 @@ export function build(s, kind, c, r) {
   if (s.level.dream) tuckIn(s, t);
   if (s.level.pod) hangUp(s, t);
   s.towers.push(t);
+  if (s.level.song) tuneUp(s, t);
   if (s.open) flow(s);
   s.stats.built += 1;
   s.events.push({ type: 'build', kind, x: t.x, y: t.y });
@@ -3594,6 +3626,7 @@ export function sendWave(s) {
   newGame(s, s.pickRoute);
   newLeaf(s);
   newDusk(s);
+  if (s.level.song) newSong(s);
   if (s.level.drop) newStream(s);
   if (isEndless(s)) { s.endT = 0; s.pack = 0; s.met = new Set(); }
   if (s.open) freshTools(s);
@@ -3616,6 +3649,7 @@ export function nextWave(s) {
 export function step(s, dt) {
   s.time += dt;
   if (s.level.pod && s.phase === 'build') podRest(s, dt);
+  if (s.level.song && s.phase === 'build') songRest(s, dt);
   let left = dt;
   while (left > 0 && (s.phase === 'wave' || s.phase === 'raid')) {
     const h = Math.min(1 / 60, left);
@@ -3680,6 +3714,7 @@ function tick(s, h) {
   toyTime(s, h);
   paperTime(s, h);
   dreamTime(s, h);
+  if (s.level.song) songTime(s, h);
   if (s.level.pod) { podTime(s, h); if (skyLost(s)) { end(s, 'lost', 'stolen'); return; } }
   if (s.level.drop) { dropTime(s, h); if (s.stolen >= CANDIES) { end(s, 'lost', 'stolen'); return; } }
   couriers(s, h);
@@ -3707,6 +3742,7 @@ function tick(s, h) {
     clearPage(s);
     clearNight(s);
     clearSky(s);
+    if (s.level.song) clearSong(s);
     if (s.level.drop) mopUp(s);
     if (s.mail) s.mail.out = [];
     if (s.wave >= s.waves) {
@@ -3817,6 +3853,7 @@ function moveAnts(s, h) {
     if (s.level.toy) { if (halts(s, a)) continue; pace *= toyPace(s, a); }
     if (s.level.paper) { if (halted(s, a, h)) continue; pace *= paperPace(s, a); }
     if (s.level.dream) { if (dozing(a)) continue; pace *= drift(s, a); }
+    if (s.level.song) { if (songStop(s, a)) continue; pace *= songPace(s, a); }
     if (s.level.drop) { if (waiting(s, a, h)) continue; pace *= stream(s, a); }
     if (ANTS[a.kind].crew) pace *= hustle(s, a);
     if (a.tow && alone(s, a)) pace *= WOBBLE;
@@ -4002,15 +4039,17 @@ function jawbreak(s, t) {
 function fireTower(s, t, h) {
   if (t.kind === 'jawbreaker') return jawbreak(s, t);
   if (t.kind === 'lamp') return shine(s, t, h);
-  if (t.kind === 'guard' || t.kind === 'boombox' || HELPERS.has(t.kind) || SEA_HELPERS.has(t.kind) || TOY_HELPERS.has(t.kind) || DROP_HELPERS.has(t.kind) || PAPER_HELPERS.has(t.kind) || DREAM_HELPERS.has(t.kind) || s.level.pod) return; // (its knights do the work: truce.js)
+  if (t.kind === 'guard' || t.kind === 'boombox' || HELPERS.has(t.kind) || SEA_HELPERS.has(t.kind) || TOY_HELPERS.has(t.kind) || DROP_HELPERS.has(t.kind) || PAPER_HELPERS.has(t.kind) || DREAM_HELPERS.has(t.kind) || SONG_HELPERS.has(t.kind) || s.level.pod) return; // (its knights do the work: truce.js)
   if (!TOWERS[t.kind].every) return; // caramel, lanterns and honey just sit there
   if (t.dazed) { t.dazed = Math.max(0, t.dazed - h); return; } // (seeing stars)
   if (s.level.moon && stunk(s, t)) return; // (pee-yew!)
   if (s.level.sea && idle(s, t)) return; // (it's under water)
   if (s.level.paper && blank(t)) return; // (all the colour's gone out of it)
-  t.cool -= h * (sneezing(s, t) ? DUST_SLOW : 1); // (achoo!)
+  t.cool -= h * (sneezing(s, t) ? DUST_SLOW : 1) * (s.level.song ? loudness(s, t) : 1); // (achoo!)
   if (t.cool > 0) return;
+  if (s.level.song && beatHold(s, t)) return; // (wait for it...)
   const st = towerStats(t.kind, t.level);
+  if (s.level.song && t.golden) st.dmg *= t.golden;
   if (t.kind === 'shield') { if (bounce(s, t, st, hurt)) t.cool = st.every; return; }
   if (t.kind === 'fan' && sweep(s, t, reach(s, t, st.range))) { t.cool = st.every; s.events.push({ type: 'gust', x: t.x, y: t.y, range: st.range, n: 0 }); }
   if (t.ghostly) st.dmg *= GHOST_POWER;
@@ -4112,6 +4151,7 @@ function hurt(s, a, dmg, how) {
   if (ANTS[a.kind].toy) { dmg = toyHit(s, a, dmg, how); if (!dmg) return; }
   if (ANTS[a.kind].paper) { dmg = paperHit(s, a, dmg); if (!dmg) return; }
   if (s.level.dream) { dmg = dreamHit(s, a, dmg, how); if (!dmg) return; }
+  if (s.level.song) { dmg = songHit(s, a, dmg); if (!dmg) return; }
   if (ANTS[a.kind].drop) { dmg = dropHit(s, a, dmg, how); if (!dmg) return; }
   if (a.wax > 0) { a.hit = 0.15; chip(s, a, dmg * (how === 'fizz' ? WAX_FIZZ : WAX_SOFT)); return; }
   if (a.shield > 0) {
@@ -4146,6 +4186,7 @@ function hurt(s, a, dmg, how) {
   }
   const p = antAt(s, a);
   s.ants = s.ants.filter((o) => o !== a);
+  if (s.level.song) encore(s, a, p);
   stopChew(s, a);
   if (s.level.raid) return dizzy(s, a, p);
   if (a.kind === 'judge' && !s.ants.some((o) => o.kind === 'judge')) pardon(s);
@@ -4161,7 +4202,7 @@ function hurt(s, a, dmg, how) {
   s.events.push({ type: 'pop', kind: a.kind, x: p.x, y: p.y, sugar });
   if (a.inside) letOut(s, a);
   if (a.tow && handOver(s, a)) return;
-  if (a.carry && !s.level.fall && !s.level.dream) {
+  if (a.carry && !s.level.fall && !s.level.dream && !s.level.song) {
     // It drops the candy, and the next ant along can pick it up.
     let { x, y } = p;
     if (s.craters && a.leap) { x = a.leap.from.x; y = a.leap.from.y; }
@@ -4474,6 +4515,7 @@ export function autoBuild(s) {
   if (s.level.paper) return paperBuild(s, build, upgrade);
   if (s.level.dream) return dreamBuild(s, build, upgrade);
   if (s.level.pod) return podBuild(s, build);
+  if (s.level.song) return songBuild(s, build, upgrade);
   // (it knows lollipops melt, and it likes a ride)
   const kinds = towerKinds(s).filter((k) => !(s.level.melt && k === 'lollipop'));
   if (s.ride) for (const i of [0, 1]) build(s, i ? 'fizzer' : 'lollipop', RIDE + i, 0);

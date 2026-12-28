@@ -2,11 +2,12 @@
 // everywhere it can get to, on foot, in costume and in mine carts, to find out
 // what the farmer can reach on his own feet. (Nobody else is about.)
 import * as N from '../js/antlab/nest.js';
+import * as M from '../js/antlab/nestmusic.js';
 
 const H = 1 / 60;
 const MOVES = [{}, { left: 1 }, { right: 1 }, { up: 1 }, { up: 1, left: 1 }, { up: 1, right: 1 }, { down: 1 }, { down: 1, left: 1 }, { down: 1, right: 1 }, { pogo: 1 }];
 const RIDING = [{}, { down: 1 }, { up: 1 }, { up: 1, left: 1 }, { up: 1, right: 1 }];
-const WANT = ['candy', 'key', 'piece', 'baby', 'cube', 'lantern', 'locked', 'notYet', 'out'];
+const WANT = ['candy', 'key', 'piece', 'shard', 'baby', 'cube', 'lantern', 'locked', 'notYet', 'out'];
 
 /** Things that go by the clock (sliding biscuits, the tide) only matter close by: which moment is it there? */
 const BINS = 6;
@@ -16,6 +17,9 @@ function moment(s, p) {
     if (m.rise && Math.abs(p.x - m.rise[0]) < 5 && p.y < m.rise[1] + 2 && p.y > m.rise[2] - 4) return { period: m.period, bin: Math.floor(s.clock % m.period / m.period * 12) };
     if (m.chime != null && Math.abs(p.x - m.from[0]) < 4.5 && Math.abs(p.y - m.from[1]) < 5.5) return { period: 8, bin: Math.floor(s.clock % 8) };
   }
+  for (const [x, y] of s.map.prongs ?? []) if (p.x > x - 1.5 && p.x < x + 4.5 && Math.abs(p.y - y) < 3) return { period: M.BAR, bin: Math.floor(s.clock % M.BAR / M.BAR * BINS) };
+  for (const [x, y] of s.map.pipes ?? []) if (p.x > x - 1 && p.x < x + 3 && Math.abs(p.y - y) < 3) return { period: M.STEP * M.STEPS, bin: Math.floor(s.clock % (M.STEP * M.STEPS) / M.STEP) };
+  for (const m of s.map.movers ?? []) if (m.tick && Math.abs(Math.hypot(p.x - m.tick[0], p.y - m.tick[1]) - m.tick[2]) < 3.4) return { period: 12, bin: Math.floor(s.clock % 12) };
   const { movers = [], jellies = [], vents = [], syrup } = s.map;
   for (const m of movers) if (m.ring) { const [x, y, w, h] = m.ring; if (Math.abs(p.x - x) < w + 4 && Math.abs(p.y - y) < h + 3) return { period: m.period, bin: Math.floor(s.clock % m.period / m.period * 12) }; }
   for (const v of vents) if (v[3] && Math.abs(p.x - v[0]) < 3 && p.y <= v[1] && p.y > v[1] - v[2]) return { period: v[3], bin: Math.floor(s.clock % v[3] / v[3] * BINS) };
@@ -73,7 +77,7 @@ export function explore(from, open, { which = 0, carts: rolling = true, levers =
       s.me = { ...q[i].me }; s.carts = copy(q[i].carts); s.clock = q[i].clock; s.crumbs = {}; // (a crumbly biscuit always lasts long enough to jump off)
       if (s.me.cart != null) for (const l of s.map.levers ?? []) if (s.map.tracks[s.me.cart].lever === l.kind) s.levers[l.kind] = s.carts[s.me.cart].way;
       for (let k = 0; k < 9 && !s.me.bubble; k++) { s.clock += H; if (s.me.cart != null || s.me.push) N.moveCarts(s, H); if (!s.me.bubble) N.moveMe(s, keys, H); }
-      for (const e of s.events) if (e.type === 'caught') bumps.add(e.by); else if (e.type === 'made' && (['card', 'plate', 'jar', 'crease', 'dryer'].includes(e.how))) flips.add(e.kind);
+      for (const e of s.events) if (e.type === 'caught') bumps.add(e.by); else if (e.type === 'made' && (['card', 'plate', 'jar', 'crease', 'dryer', 'bell'].includes(e.how))) flips.add(e.kind);
       s.made = { ...made }; s.balls = [...balls];
       // Standing (or floating) about by something that moves: wait and see.
       const now = keys === MOVES[0] && (s.me.ground || s.me.swim) && moment(s, s.me);
@@ -89,12 +93,12 @@ export function explore(from, open, { which = 0, carts: rolling = true, levers =
       spots.add(`${Math.floor(s.me.x)},${Math.round(s.me.y)}`);
       s.nagged = { locked: -9, notYet: -9, gate: -9 }; s.keys.forEach((k) => { k.got = false; }); if (s.baby) s.baby.got = false;
       N.pickUp(s);
-      for (const e of s.events) if (WANT.includes(e.type)) { const k = e.type === 'candy' ? `candy${e.id}` : e.type === 'key' || e.type === 'piece' ? e.kind : e.type === 'lantern' ? `lantern${s.lantern}` : e.type; if (!got.has(k)) got.set(k, { ...s.me }); }
+      for (const e of s.events) if (WANT.includes(e.type)) { const k = e.type === 'candy' ? `candy${e.id}` : e.type === 'key' || e.type === 'piece' || e.type === 'shard' ? e.kind : e.type === 'lantern' ? `lantern${s.lantern}` : e.type; if (!got.has(k)) got.set(k, { ...s.me }); }
       s.events.length = 0;
     }
   }
   // Two buttons for you and your Echo Twin (you'd have to be quick), and stones that sing: you only have to get to them all.
-  const stood = ([x, y]) => [-1, 0].some((d) => spots.has(`${Math.floor(x + 0.25) + d},${y}`)); for (const q of s.map.twins ?? []) if (stood(q.a) && stood(q.b)) flips.add(q.kind); for (const q of s.map.tunes ?? []) if (q.stones.every(stood)) flips.add(q.kind); for (const q of s.map.lenses ?? []) if (stood([q.x + 0.5, q.y])) flips.add(q.kind);
+  const stood = ([x, y]) => [-1, 0].some((d) => spots.has(`${Math.floor(x + 0.25) + d},${y}`)); for (const q of s.map.twins ?? []) if (stood(q.a) && stood(q.b)) flips.add(q.kind); for (const q of s.map.tunes ?? []) if (q.stones.every(stood)) flips.add(q.kind); if (s.map.duet?.keys.every(stood)) flips.add(s.map.duet.kind); for (const q of s.map.lenses ?? []) if (stood([q.x + 0.5, q.y])) flips.add(q.kind);
   // Where could you stand and never get back to where you began?
   const home = new Uint8Array(q.length), todo = [0];
   home[0] = 1; for (const i of fell) if (!home[i]) { home[i] = 1; todo.push(i); }

@@ -186,9 +186,9 @@ function levelPicker(g) {
       const page = await (await fetch(g.file)).text();
       const dir = page.match(/src="js\/([a-z]+)\/main\.js"/)?.[1];
       if (!dir) return;
-      const { LEVELS } = await import(`./js/${dir}/round.js`);
+      const { LEVELS, PAGE_NAMES } = await import(`./js/${dir}/round.js`);
       names.forEach(([nm, a], i) => {
-        const name = LEVELS[i]?.name;
+        const name = PAGE_NAMES ? PAGE_NAMES[i] : LEVELS[i]?.name;
         if (!name) return;
         nm.textContent = name;
         a.title = name;

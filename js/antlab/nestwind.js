@@ -35,7 +35,7 @@ export function overlay(map) {
   return over;
 }
 /** Everything there is to make in a map. */
-export const makings = (map) => [...(map.cranks ?? []), ...(map.balls ?? []), ...(map.cards ?? []), ...(map.plates ?? []), ...(map.jars ?? []), ...(map.creases ?? []), ...(map.dryers ?? []), ...(map.twins ?? []), ...(map.tunes ?? []), ...(map.lenses ?? [])];
+export const makings = (map) => [...(map.cranks ?? []), ...(map.balls ?? []), ...(map.cards ?? []), ...(map.plates ?? []), ...(map.jars ?? []), ...(map.creases ?? []), ...(map.dryers ?? []), ...(map.twins ?? []), ...(map.tunes ?? []), ...(map.lenses ?? []), ...(map.bells ?? []), ...(map.duet ? [map.duet] : [])];
 export function make(s, kind, how = null) {
   if (s.made[kind]) return;
   s.made[kind] = true; s.madeAt[kind] = s.t; s.lost = 0;
