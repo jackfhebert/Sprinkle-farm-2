@@ -1,0 +1,447 @@
+{
+  "version": 1,
+  "aspectRatio": "16:9",
+  "targetSize": [1280, 720],
+  "format": "webp",
+  "styleAnchor": "Warm glossy children's storybook game illustration in the style of Sprinkle Farm: bright pastel candy palette (sky blue #7cc6ff, bubblegum pink #ff9fd2, lemon yellow #ffd84a, mint green #6fe0b4, grape purple #b48cff, warm caramel #e0954a, lush spring grass #8fd46a), soft rounded shapes with gentle dark outlines, soft sunlight from top-left, expressive cute eyes, cozy playful humor, kid-friendly and never scary, NO text, NO words, NO speech bubbles, NO UI borders.",
+  "characterAnchors": {
+    "farmer": "friendly rounded cartoon farmer wearing blue denim overalls, coral-red gingham shirt, brown boots, golden straw hat with red band, rosy cheeks, and a tiny wooden bubble pipe puffing white clouds",
+    "ant": "glossy rounded chocolate-brown candy ant with cute big expressive eyes and bobbing antennae",
+    "antKing": "huge sleepy cherry-red ant wearing a sparkly tilted golden crown",
+    "bee": "plump translucent gummy candy bee (lemon, strawberry-pink, or blueberry-blue) with soft dark stripes and tiny fluttering translucent wings",
+    "moflin": "fluffy little round puffball pet in pastel silver, gold, pink, or blue",
+    "mumbles": "enormous goofy friendly grape-purple catfish with sleepy eyes and curly licorice whiskers"
+  },
+  "beats": [
+    {
+      "id": "act0-01-lullaby",
+      "arc": 0,
+      "kind": "outro",
+      "placement": "after-act0-musicbox",
+      "status": "pending",
+      "path": "assets/story/act-00/01-lullaby.webp",
+      "caption": "The music box plays its sweet lullaby — and the exhausted Ant King finally drifts off to sleep!",
+      "prompt": "Cozy underground candy-palace throne room lit by warm lanterns and floating pastel musical notes: the huge cherry-red ant king wearing a tilted golden crown slumps happily asleep on his velvet-and-gold throne beside a glowing open sky-blue music box playing golden sparkles, while the friendly straw-hat cartoon farmer (blue overalls, coral shirt, tiny bubble pipe) tiptoes gently backward grinning with a finger to his lips."
+    },
+    {
+      "id": "act0-02-apology",
+      "arc": 0,
+      "kind": "outro",
+      "placement": "after-act0-lullaby",
+      "status": "pending",
+      "path": "assets/story/act-00/02-apology.webp",
+      "caption": "The ants sheepishly say sorry: they only took your candy because someone was taking THEIRS...",
+      "prompt": "Warm underground candy-palace celebration turning sheepish: cute glossy chocolate-brown ants wearing colorful paper party hats (plus tiny baby ants with bibs) gather around the smiling straw-hat cartoon farmer, politely handing back wrapped candies and pointing anxiously upward toward an empty golden pantry shelf and a tiny spilled trail of golden honey drops."
+    },
+    {
+      "id": "act0-03-eyes",
+      "arc": 0,
+      "kind": "cliffhanger",
+      "placement": "after-act0-party",
+      "status": "pending",
+      "path": "assets/story/act-00/03-eyes.webp",
+      "caption": "And high up in the dark above the party... two huge yellow eyes blink slowly awake.",
+      "prompt": "Playful mystery cliffhanger inside a cozy candy-palace throne room during a confetti party: at the bottom of the frame, tiny cheerful ants and the straw-hat farmer pause and look upward in comical surprise; high in the deep blueberry-purple shadows of the ceiling arch, two huge round glowing lemon-yellow eyes blink awake curiously (hinting subtly at brass rims like oversized goggles, cute and mysterious rather than scary)."
+    },
+    {
+      "id": "arc01-01-intro",
+      "arc": 1,
+      "kind": "intro",
+      "placement": "before-arc-1",
+      "status": "generated",
+      "path": "assets/story/arc-01/01-intro.webp",
+      "caption": "Those glowing eyes in the dark? Just a tiny bee bailiff stamping the Ant King's sugar jar PAST DUE!",
+      "prompt": "Inside a cozy underground candy-palace bedroom at night: a huge sleepy cherry-red ant king wearing a tilted golden crown squints groggily from a velvet pillow, while a tiny plump golden gummy bee wearing oversized glowing yellow brass magnifying goggles hovers cheerfully beside a giant glass sugar jar slapping a bright pink wax seal onto it. Warm glowing lantern light, whimsical storybook scene."
+    },
+    {
+      "id": "arc01-02-truce",
+      "arc": 1,
+      "kind": "mid",
+      "placement": "after-td-04",
+      "status": "generated",
+      "path": "assets/story/arc-01/02-truce.webp",
+      "caption": "An unlikely truce! One tiny hard hat, one firm handshake, and two teams ready to fight fine print.",
+      "prompt": "Sunny candy meadow with lollipop flowers and a picket fence: a friendly rounded cartoon farmer wearing blue denim overalls, coral-red shirt, golden straw hat with red band, and a tiny wooden bubble pipe puffing white clouds kneels down to clumsily shake hands with a smiling glossy chocolate-brown ant wearing a tiny wooden shield, while a second cute ant balances a miniature yellow hard hat on top of the farmer's straw hat."
+    },
+    {
+      "id": "arc01-03-mega",
+      "arc": 1,
+      "kind": "mega",
+      "placement": "before-mega-1",
+      "status": "generated",
+      "path": "assets/story/arc-01/03-mega.webp",
+      "caption": "The Royal Comb Tribunal — suspended above the meadow on warm golden honey pipes.",
+      "prompt": "Wide breathtaking establishing shot of a magnificent golden floating honeycomb courthouse palace suspended gently above a lush candy meadow at sunset, with giant glowing amber honey pipes dripping smoothly underneath, curved hexagonal stained-glass windows, tiny colorful bridges, and silhouettes of little bees fluttering playfully around the spires."
+    },
+    {
+      "id": "arc01-04-cliffhanger",
+      "arc": 1,
+      "kind": "cliffhanger",
+      "placement": "after-keen-1-04",
+      "status": "generated",
+      "path": "assets/story/arc-01/04-cliffhanger.webp",
+      "caption": "The Royal Vault is empty — and something fizzy is bubbling straight up from underneath!",
+      "prompt": "Inside a huge circular golden honeycomb treasury vault whose giant round brass door stands wide open: a plump strawberry-pink gummy bee queen wearing a tiny golden crown stares in wide-eyed comical surprise beside the friendly straw-hat cartoon farmer and two cute glossy brown ants. Empty golden shelves, glowing pool of fizzy pink syrup bubbling up from a cracked center floor, and one goofy giant purple catfish wearing a curly white barrister wig poking out of a bubble pipe."
+    },
+    {
+      "id": "arc02-01-intro",
+      "arc": 2,
+      "kind": "intro",
+      "placement": "before-arc-2",
+      "status": "generated",
+      "path": "assets/story/arc-02/01-intro.webp",
+      "caption": "A terrifying shadow on the barn wall... until the lantern clicks on!",
+      "prompt": "Inside a cozy wooden candy-farm barn at night: a bright warm lantern clicks on revealing that a giant dramatic shadow silhouette on the barn wall actually belongs to a silly chubby cartoon opossum tangled up completely in a colorful knitted scarf and holding a harmless glowing spool of golden wax thread, grinning sheepishly. Soft hay bales and candy pumpkins around."
+    },
+    {
+      "id": "arc02-02-reveal",
+      "arc": 2,
+      "kind": "mid",
+      "placement": "after-td-04",
+      "status": "pending",
+      "path": "assets/story/arc-02/02-reveal.webp",
+      "caption": "They weren't eating the wax at all — they were sewing emergency parachutes!",
+      "prompt": "Warmly lit wooden barn hideout: a plump strawberry-pink gummy bee queen lifting tiny brass goggles in surprise, the straw-hat cartoon farmer smiling while politely holding his nose, a cute striped skunk offering a daisy flower, and a clever masked raccoon unrolling a glowing patchwork parachute sewing blueprint on a wooden crate beside an orange fox holding a pincushion."
+    },
+    {
+      "id": "arc02-03-mega",
+      "arc": 2,
+      "kind": "mega",
+      "placement": "before-mega-2",
+      "status": "pending",
+      "path": "assets/story/arc-02/03-mega.webp",
+      "caption": "The Foggy Barn Siege — hold off the owls until every parachute panel reaches the roof!",
+      "prompt": "Wide sweeping vista of a cozy glowing red candy-farm barn nestled in a swirling misty meadow at night, with colorful patchwork parachute quilt panels stitching themselves together high overhead with glowing golden honey thread trails, tiny friendly silhouettes of foxes, raccoons, and opossums carrying lanterns along winding paths toward the glowing barn roof."
+    },
+    {
+      "id": "arc02-04-cliffhanger",
+      "arc": 2,
+      "kind": "cliffhanger",
+      "placement": "after-keen-2-04",
+      "status": "pending",
+      "path": "assets/story/arc-02/04-cliffhanger.webp",
+      "caption": "Dawn parts the fog over the sea — revealing six silly heads and one soggy mail sack!",
+      "prompt": "Seen from a wooden coastal pier at dawn as thick lavender mist parts over a sparkling pastel sea: an adorable giant friendly six-headed pastel sea-dragon (Scylla) peeks playfully out of rolling waves wearing six completely different mismatched silly pirate hats, smiling widely while holding a giant soggy burlap mail sack in one curling tail. A tiny lighthouse glows warmly on the left."
+    },
+    {
+      "id": "arc03-01-intro",
+      "arc": 3,
+      "kind": "intro",
+      "placement": "before-arc-3",
+      "status": "pending",
+      "path": "assets/story/arc-03/01-intro.webp",
+      "caption": "Hold your cannons! Captain Taffybeard isn't raiding — he's delivering the morning mail!",
+      "prompt": "A jolly candy-striped wooden pirate galleon bursting cheerfully out of fluffy pink sea fog on bright sunny turquoise waves; on the bow stands a cheerful cartoon pirate captain with a braided caramel taffy beard, waving a bright white sealed envelope and ringing a gleaming brass postal bell beside a huge striped mailbag bursting with colorful postcards."
+    },
+    {
+      "id": "arc03-02-bottle",
+      "arc": 3,
+      "kind": "mid",
+      "placement": "after-td-07",
+      "status": "pending",
+      "path": "assets/story/arc-03/02-bottle.webp",
+      "caption": "Charybdis coughs up a message in a bottle — the reef bugs aren't pirates, they're freezing!",
+      "prompt": "On a sunny floating wooden dock: a cute swirling candy whirlpool in a turquoise bay pops out a sparkling corked glass bottle with a rolled letter inside; a sleepy cherry-red ant king wearing a golden crown holds the letter up with a brass monocle, while a tiny blue-shelled barnacle ant wearing an adorable oversized cozy knitted wool scarf shivers politely beside a warm steaming mug of cocoa."
+    },
+    {
+      "id": "arc03-03-mega",
+      "arc": 3,
+      "kind": "mega",
+      "placement": "before-mega-3",
+      "status": "pending",
+      "path": "assets/story/arc-03/03-mega.webp",
+      "caption": "The Six-Headed Harbor — spin the driftwood rafts and rescue the brass mailbag!",
+      "prompt": "Sweeping overhead storybook panorama of a magnificent harbor bay arranged around a sparkling swirling whirlpool ring: three colorful floating pirate mail-docks lit by warm golden lanterns, tiny driftwood raft islands spinning gently around the swirl, and six friendly pastel sea-dragon heads smiling above the waves connecting the islands like living bridges."
+    },
+    {
+      "id": "arc03-04-cliffhanger",
+      "arc": 3,
+      "kind": "cliffhanger",
+      "placement": "after-keen-3-05",
+      "status": "pending",
+      "path": "assets/story/arc-03/04-cliffhanger.webp",
+      "caption": "The return address on the soaked blueprints? Right inside the Barn loft's dollhouse!",
+      "prompt": "Over-the-shoulder view of the friendly straw-hat cartoon farmer holding open a damp unrolled blue-and-cream architectural blueprint sheet pulled from an ornate brass mailbag on a sunny pier; drawn clearly on the blueprint is a cute diagram of a red candy-farm barn with a bright red circle highlighting a tiny wooden dollhouse perched in the loft. A glossy ant and pink gummy bee peek curiously over his shoulders."
+    },
+    {
+      "id": "arc04-01-intro",
+      "arc": 4,
+      "kind": "intro",
+      "placement": "before-arc-4",
+      "status": "pending",
+      "path": "assets/story/arc-04/01-intro.webp",
+      "caption": "One stray spark of honey-lightning woke every wind-up toy in the barn loft!",
+      "prompt": "Cozy sunlit barn attic filled with wooden toy blocks, spilled marbles, and a charming tin wind-up box: a playful golden spark of honey-lightning hops onto a cute gingerbread robot toy, making its eyes blink brightly awake as it cheerfully salutes a folded paper cardboard hat surrounded by tiny wind-up candy mice."
+    },
+    {
+      "id": "arc04-02-shrunk",
+      "arc": 4,
+      "kind": "mid",
+      "placement": "after-td-02",
+      "status": "pending",
+      "path": "assets/story/arc-04/02-shrunk.webp",
+      "caption": "ZAP! Suddenly the Farmer is button-sized — and the Ant King feels right at home.",
+      "prompt": "Comical miniature perspective on a sunny kitchen tablecloth: the tiny button-sized straw-hat cartoon farmer looks straight up in amazement at a gigantic towering glass salt-shaker and colossal scattered jellybeans, while a glossy brown worker ant standing beside him pats his shoulder cheerfully as if saying welcome to our world."
+    },
+    {
+      "id": "arc04-03-mega",
+      "arc": 4,
+      "kind": "mega",
+      "placement": "before-mega-4",
+      "status": "pending",
+      "path": "assets/story/arc-04/03-mega.webp",
+      "caption": "Grandmother's Tabletop — roll the sugar-cube dice and disarm the brass shrink-ray!",
+      "prompt": "Enchanting tilt-shift storybook panorama of a sprawling kitchen tabletop transformed into a colorful board game lit by warm morning sunbeams: yellow wooden rulers form bridges between inverted porcelain teacups, domino walls wind across checkered cloth, giant sugar cubes tumble like dice, and a fluffy sleeping kitten curls peacefully along the far edge beside glowing brass clockwork gadgets."
+    },
+    {
+      "id": "arc04-04-cliffhanger",
+      "arc": 4,
+      "kind": "cliffhanger",
+      "placement": "after-keen-4-04",
+      "status": "pending",
+      "path": "assets/story/arc-04/04-cliffhanger.webp",
+      "caption": "Pulling the plug didn't make anyone bigger... splash right into a single drop of syrup!",
+      "prompt": "Bright pink sparkling flash around a miniature brass shrink-ray lens as the tiny straw-hat cartoon farmer holds a wooden red plug mid-leap, shrinking down past glistening sugar crystals and splashing joyfully into a single huge luminous golden teardrop of syrup floating above a kitchen counter."
+    },
+    {
+      "id": "arc05-01-intro",
+      "arc": 5,
+      "kind": "intro",
+      "placement": "before-arc-5",
+      "status": "pending",
+      "path": "assets/story/arc-05/01-intro.webp",
+      "caption": "Welcome to the Sugar-Microbe Bazaar, where size is currency and Tardigrades run the stalls!",
+      "prompt": "Luminous macro storybook world inside a glistening golden syrup droplet: pastel translucent awnings, glowing floating bubble lanterns, and plump friendly water bears (tardigrades) wearing tiny round brass spectacles cheerfully balancing trays of colorful sparkling sugar orbs as tiny lost ants and bees float by in bubble helmets."
+    },
+    {
+      "id": "arc05-02-dragon",
+      "arc": 5,
+      "kind": "mid",
+      "placement": "after-td-08",
+      "status": "pending",
+      "path": "assets/story/arc-05/02-dragon.webp",
+      "caption": "The 'Heavy Sugar' culprit? One very curious, very hiccuping Baby Sneezy Dragon!",
+      "prompt": "Cozy glowing interior of a glass teapot looking outward through curved sparkling amber liquid: a polite chubby tardigrade shopkeeper polishes its tiny brass spectacles while an enormous adorable pastel-mint baby sugar dragon with rosy cheeks presses its cute snout and bright wide curious eye against the outside of the glass watching floating fizz bubbles."
+    },
+    {
+      "id": "arc05-03-cliffhanger",
+      "arc": 5,
+      "kind": "cliffhanger",
+      "placement": "after-keen-5-03",
+      "status": "pending",
+      "path": "assets/story/arc-05/03-cliffhanger.webp",
+      "caption": "ACHOO! Sneezed straight sideways off the real farm — and right into the sketchbook margins!",
+      "prompt": "Whimsical magical transition scene: a giggling baby sugar dragon exhales a massive dazzling pink-and-gold sparkle sneeze cloud out of a teapot spout; the colorful kitchen background literally curls up at the right corner like a turning notebook page, revealing crisp black-and-white graph paper and cute hand-drawn pencil lines as the tiny farmer, ant, and bee tumble playfully into the sketch."
+    },
+    {
+      "id": "arc06-01-intro",
+      "arc": 6,
+      "kind": "intro",
+      "placement": "before-arc-6",
+      "status": "pending",
+      "path": "assets/story/arc-06/01-intro.webp",
+      "caption": "Half-drawn doodles from the margins have come looking for a splash of color!",
+      "prompt": "Bright playful mix of full-color candy objects and clean white spiral-bound graph-paper sketchbook: tiny expressive uncolored black-line doodle ants leap excitedly beside red margin stripes waving oversized pastel crayons and folded origami paper cranes, while a huge gentle shadow of a hand holding a brush sweeps across the corner."
+    },
+    {
+      "id": "arc06-02-paint",
+      "arc": 6,
+      "kind": "mid",
+      "placement": "after-td-04",
+      "status": "pending",
+      "path": "assets/story/arc-06/02-paint.webp",
+      "caption": "Splash a hollow outline with frosting paint — and poof, it joins the colorful world!",
+      "prompt": "Charming storybook workshop scene on crisp cream graph paper: the straw-hat cartoon farmer cheerfully dips a giant frosting paintbrush and splashes bright cherry-red paint onto a cute hollow black-outline sketch ant, turning half of the ant glossy, dimensional, and happily blushing while spilled lemon and sky watercolor drops sparkle around."
+    },
+    {
+      "id": "arc06-03-mega",
+      "arc": 6,
+      "kind": "mega",
+      "placement": "before-mega-6",
+      "status": "pending",
+      "path": "assets/story/arc-06/03-mega.webp",
+      "caption": "The Page-Turn Colosseum — every two waves, the battlefield flips to the other side!",
+      "prompt": "Expansive double-page spread of a magical open sketchbook lying flat under warm studio sunlight: vibrant painted candy towers glow on the left page while a curling corner lifts smoothly to reveal translucent reversed ink-bleed silhouettes on the back page, with a determined chubby cartoon eraser badger holding a pink rubber eraser block scrubbing playfully at a tiny purple smudge in the margin."
+    },
+    {
+      "id": "arc06-04-cliffhanger",
+      "arc": 6,
+      "kind": "cliffhanger",
+      "placement": "after-keen-6-05",
+      "status": "pending",
+      "path": "assets/story/arc-06/04-cliffhanger.webp",
+      "caption": "In the last smeared corner, a sleepy silver Moflin is walking backwards under a purple moon.",
+      "prompt": "Atmospheric macro illustration at the very corner edge of a cream sketchbook page: a glowing velvet-purple watercolor smudge opens like a dreamy window into a moonlit lavender orchard, showing the fluffy rounded silhouette of a pastel silver puffball pet (Moflin) sleepwalking gently backward toward a giant glowing crescent moon."
+    },
+    {
+      "id": "arc07-01-intro",
+      "arc": 7,
+      "kind": "intro",
+      "placement": "before-arc-7",
+      "status": "pending",
+      "path": "assets/story/arc-07/01-intro.webp",
+      "caption": "Under the humming lavender moon, even the sweet Moflins are sleepwalking in a conga line!",
+      "prompt": "Dreamy pastel lavender harvest-moon night in a cozy candy orchard: a fluffy silver puffball Moflin with closed smiling eyes yawns sleepily and floats gently backward along a glowing path while four adorable glossy ants wearing tiny striped sleeping caps happily form a conga line behind it holding floating teddy bears and star lanterns."
+    },
+    {
+      "id": "arc07-02-rewind",
+      "arc": 7,
+      "kind": "mid",
+      "placement": "after-td-04",
+      "status": "pending",
+      "path": "assets/story/arc-07/02-rewind.webp",
+      "caption": "Gentle wake-up rule: ring the bell — don't pop your sleepy friends!",
+      "prompt": "Warm playful moonlit garden scene: a chubby sleepy pastel sloth wearing fuzzy slippers moonwalks slowly holding a glowing sparkling candy berry; the friendly straw-hat cartoon farmer leans in smiling and gently rings a bright golden breakfast triangle bell, sending soft lemon ripple rings that make the sloth blink awake and politely offer the berry back."
+    },
+    {
+      "id": "arc07-03-mega",
+      "arc": 7,
+      "kind": "mega",
+      "placement": "before-mega-7",
+      "status": "pending",
+      "path": "assets/story/arc-07/03-mega.webp",
+      "caption": "The Eclipse Conga — forty pajama-clad friends spiraling gently around the singing crater!",
+      "prompt": "Mesmerizing overhead circular storybook painting of a moonlit candy orchard crater glowing golden from within: interlocking gentle spiral paths filled with dozens of cute cozy animals (ants, gummy bees, foxes, pirates, kittens, baby candy dinos, tardigrades) all wearing pastel striped pajamas shuffling peacefully around the glowing center as soft dawn sunbeams peek over the eastern hill."
+    },
+    {
+      "id": "arc07-04-cliffhanger",
+      "arc": 7,
+      "kind": "cliffhanger",
+      "placement": "after-keen-7-04",
+      "status": "pending",
+      "path": "assets/story/arc-07/04-cliffhanger.webp",
+      "caption": "No villain inside the singing crater — just Grandpa Beekeeper and one very loud whale-whistle!",
+      "prompt": "Warm cozy underground brass-and-wood study tucked inside a giant cracked golden acorn: a cheerful elderly beekeeper grandpa with round spectacles, white beard, and straw bee-veil hat laughs sheepishly holding a steaming mug of honey-tea beside a crackling vintage brass sky-radio. Through a huge circular skylight above him, gentle colossal whale-fin silhouettes glide serenely among twinkling pastel stars."
+    },
+    {
+      "id": "arc08-01-intro",
+      "arc": 8,
+      "kind": "intro",
+      "placement": "before-arc-8",
+      "status": "pending",
+      "path": "assets/story/arc-08/01-intro.webp",
+      "caption": "The Sky Whale migration has arrived — gliding right past Sprinkle Farm's weathervane!",
+      "prompt": "Breathtaking sunlit pastel sky above a tiny red candy-farm barn: looking up past fluffy pink-and-gold cumulus clouds, an enormous smiling iridescent blue-and-lavender Sky Whale drifts majestically overhead scattering trailing golden sparkles and tiny mint fireflies past the barn's brass weathervane."
+    },
+    {
+      "id": "arc08-02-sheep",
+      "arc": 8,
+      "kind": "mid",
+      "placement": "after-td-06",
+      "status": "pending",
+      "path": "assets/story/arc-08/02-sheep.webp",
+      "caption": "Watch out for woolly static! Storm-Sheep sparks make even Taffybeard's mustache puff up!",
+      "prompt": "Sunny playful cloud-top comedy scene: two plump bouncy pastel-blue Storm-Sheep drift across fluffy clouds exchanging harmless bright lemon static-sparkle zaps; a candy pirate captain with his caramel mustache puffed up humorously huge like a cotton-candy cloud grins in surprise while a gigantic dignified sky whale wearing a golden teapot monocle politely watches nearby."
+    },
+    {
+      "id": "arc08-03-mega",
+      "arc": 8,
+      "kind": "mega",
+      "placement": "before-mega-8",
+      "status": "pending",
+      "path": "assets/story/arc-08/03-mega.webp",
+      "caption": "The Migration Over Sprinkle Valley — build docks on moving whales and reach the Sunset Arch!",
+      "prompt": "Expansive golden-hour aerial storybook vista showing three magnificent giant Sky Whales swimming peacefully side by side across layered pink-and-peach clouds, tiny wooden observation docks and colorful wind-chimes built right onto their rounded backs, striped balloon airships drifting beside them, and far below in a sparkling turquoise sea, miniature heart- and castle-shaped candy islands."
+    },
+    {
+      "id": "arc08-04-cliffhanger",
+      "arc": 8,
+      "kind": "cliffhanger",
+      "placement": "after-keen-8-04",
+      "status": "pending",
+      "path": "assets/story/arc-08/04-cliffhanger.webp",
+      "caption": "From high above the clouds, the truth clicks: all 100 islands are pins on a cosmic music box!",
+      "prompt": "Awe-inspiring cosmic storybook pull-back view high above the clouds against deep sparkling pastel-indigo space: Sprinkle Farm's shaped candy islands (heart, castle, octopus, pirate ship) sit gleaming like raised golden brass musical pins arranged neatly around a colossal spinning celestial music-box cylinder, with a huge shiny brass tuning-fork claw gently reaching in to twist the glowing crank."
+    },
+    {
+      "id": "arc09-01-intro",
+      "arc": 9,
+      "kind": "intro",
+      "placement": "before-arc-9",
+      "status": "pending",
+      "path": "assets/story/arc-09/01-intro.webp",
+      "caption": "Meet Clacksworth, the dramatic Cosmic Crab Maestro — and his tangle of glowing sheet music!",
+      "prompt": "Joyful starry amphitheater perched on a pastel crescent moon: dramatic golden spotlights click onto an endearing pompous coral-and-violet Cosmic Crab conductor wearing a tiny velvet tailcoat and waving two gleaming golden tuning-fork claws like batons, clumsily tripping slightly over his own cape into a fluttering swirl of glowing sheet-music confetti."
+    },
+    {
+      "id": "arc09-02-mutes",
+      "arc": 9,
+      "kind": "mid",
+      "placement": "after-td-04",
+      "status": "pending",
+      "path": "assets/story/arc-09/02-mutes.webp",
+      "caption": "When the Mute Moths arrive, the music stops and the color washes right off the page!",
+      "prompt": "Striking split-palette storybook composition: left side bursting with vibrant candy-rainbow colors showing tiny orchestra ants, brass bees, and kazoo foxes playing gleefully; right side fading gently into soft pale chalk-gray monochrome as sleepy flat-gray fluttering Mute Moths drift across, while characters in the middle glance curiously at their silent instruments in comical surprise."
+    },
+    {
+      "id": "arc09-03-mega",
+      "arc": 9,
+      "kind": "mega",
+      "placement": "before-mega-9",
+      "status": "pending",
+      "path": "assets/story/arc-09/03-mega.webp",
+      "caption": "The Un-Silencing Finale — every wave restores one instrument and one color of the rainbow!",
+      "prompt": "Triumphant panoramic storybook burst around a cracked pastel moon amphitheater: glowing concentric soundwave rings of cherry red, lemon yellow, mint green, and sky blue blast outward through pale sepia mist, restoring dazzling candy color across a whole ring of smiling farm islands as sparkling musical notes soar into the starry sky."
+    },
+    {
+      "id": "arc09-04-greenroom",
+      "arc": 9,
+      "kind": "mid",
+      "placement": "during-keen-9-05",
+      "status": "pending",
+      "path": "assets/story/arc-09/04-greenroom.webp",
+      "caption": "All Clacksworth ever wanted was one friend to play a duet with.",
+      "prompt": "Warm cozy backstage theater dressing room decorated with tiny crab bow ties, powdered wigs on wooden stands, glowing mirror bulbs, and a framed whimsical portrait of a smiling purple catfish wearing a red opera bowtie. The plump Cosmic Crab Maestro sits humbly on a velvet stool sharing a cup of tea with the friendly straw-hat cartoon farmer while two tiny musical notes float gently between them."
+    },
+    {
+      "id": "arc09-05-cliffhanger",
+      "arc": 9,
+      "kind": "cliffhanger",
+      "placement": "after-keen-9-05",
+      "status": "pending",
+      "path": "assets/story/arc-09/05-cliffhanger.webp",
+      "caption": "Island 100 pops open like a gift box! Inside: no monster... just one very sparkly pickle-candy.",
+      "prompt": "Bright sunny meadow morning on a whimsical gift-wrapped candy island whose huge striped ribboned lid has just popped playfully open: zero monsters inside, only one spotless red-and-white checkered picnic table bathed in sunbeams holding a brand-new basket of sweets and one irresistibly glowing sparkling emerald-green pickle-candy perched proudly on a tiny golden cushion."
+    },
+    {
+      "id": "arc10-01-intro",
+      "arc": 10,
+      "kind": "intro",
+      "placement": "before-arc-10",
+      "status": "pending",
+      "path": "assets/story/arc-10/01-intro.webp",
+      "caption": "Surprise! The grand finale isn't a boss fight — it's a galaxy-wide Family Reunion!",
+      "prompt": "Explosive joyful festival morning over a sunny green candy island: confetti balloons soar out of an open golden gift box while a cheerful tardigrade wearing pineapple sunglasses slides happily down a rainbow hammock, surrounded by origami paper cranes, floating beach umbrellas, tiny brass bees, and smiling candy animals arriving with picnic baskets."
+    },
+    {
+      "id": "arc10-02-platypus",
+      "arc": 10,
+      "kind": "mid",
+      "placement": "after-td-08",
+      "status": "pending",
+      "path": "assets/story/arc-10/02-platypus.webp",
+      "caption": "Deadpan, unstoppable, impeccably dressed: the Royal Platypus has arrived for that pickle-candy.",
+      "prompt": "Hilarious charming storybook close-up on a sunny turquoise shoreline: an adorably deadpan, completely unbothered plump cartoon platypus wearing bright turquoise swim goggles pushed onto its forehead and a crisp red polka-dot bow tie steps solemnly out of a tiny pastel wooden rowboat, gently raising one webbed flipper toward a distant gleaming green pickle-candy sparkling on a cake."
+    },
+    {
+      "id": "arc10-03-mega",
+      "arc": 10,
+      "kind": "mega",
+      "placement": "before-mega-10",
+      "status": "pending",
+      "path": "assets/story/arc-10/03-mega.webp",
+      "caption": "The 100-Table Banquet — every hero, cousin, and variant sharing one endless celebration!",
+      "prompt": "Joyous wide Where's-Waldo-style panoramic storybook feast stretching across sunlit lush candy meadows: endless curving checkered banquet tables loaded with cupcakes and fruit tarts, packed with dozens of cheerful tiny cartoon characters celebrating together — farmer, ant king, queen bee, foxes, raccoons, opossums, candy pirates, gingerbread robots, tardigrades, baby dino, sleepy moflins, sky whales drifting overhead, cosmic crab maestro, and a deadpan platypus politely inspecting a cake."
+    },
+    {
+      "id": "arc10-04-finale",
+      "arc": 10,
+      "kind": "finale",
+      "placement": "after-keen-10-04",
+      "status": "pending",
+      "path": "assets/story/arc-10/04-finale.webp",
+      "caption": "Sunrise Tea Party — Mumbles finally remembers your name, and something new sprouts behind the barn...",
+      "prompt": "Golden magical sunrise over a peaceful lush candy meadow after the party: the friendly straw-hat cartoon farmer, wide-awake smiling ant king holding a coffee cup, queen bee, and dozens of tiny sleeping-and-smiling friends gather warmly by a cozy wooden table as a big goofy purple catfish in a party cone hat beams happily from a garden pond. In the foreground, a tiny mysterious mossy brass hatch door shaped like a rounded arch sprouts softly from dew-wet grass, promising new adventures."
+    }
+  ]
+}
