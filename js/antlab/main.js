@@ -7,6 +7,7 @@ import { catapult, ram } from './bigboard.js';
 import { antWord, callOut } from './names.js';
 import { CARDS, CARD_KINDS, FUSE_TURNS, poke, setCard, setPin, tip } from './toys.js';
 import { icon } from './toyart.js';
+import { drawWall, nextInk, tapPage } from './paper.js';
 import { flipGate, nextHue, prod, tapTower, turnBlower } from './bazaar.js';
 import { HUE_NAME, mark } from './dropart.js';
 import { FLOATS, isFlat, isLand, lowTide, placeFlag, postTo, pullBag, sneeze } from './tide.js';
@@ -74,6 +75,7 @@ let calling = null;  // the kind of ant coming out now
 let hordeAt = -1e9;  // when the last horde set off (its first few seconds are its own)
 const SOUND_FOR = {
   raise: 'plow', splash: 'splash', ford: 'splash', plank: 'crunch', planks: 'fanfare', scouted: 'whistle', scoutPopped: 'ready', gate: 'tick', gateStuck: 'crunch', signRead: 'yip', lob: 'whistle', lobbed: 'crunch', smash: 'crunch',
+  splat: 'splash', painted: 'pop', scribbled: 'giggle', wrongInk: 'tick', legs: 'tick', popUp: 'rustle', flattened6: 'rip', whited: 'rustle', inked: 'splash', spiked: 'rustle', poked: 'crunch', wall: 'tick', unwall: 'rustle', rubbedOut: 'rip', slipping: 'whistle', slid: 'step', dripped: 'splash', blot: 'splash', scrubbed: 'fanfare', fetch: 'yip', patted: 'giggle', twist: 'fanfare', cameAlive: 'ready', foldUp: 'cannon', foldDown: 'rustle', pageTurn: 'whistle', inkHue: 'tick', drained: 'rustle', sleepy: 'rustle',
   sold: 'harvest', fuss: 'yip', halved: 'crunch', soaked: 'splash', swelled: 'splash', squeak: 'pop', miteOff: 'tick', clung: 'tick', gulped: 'splash', letOut: 'pop', bounceOn: 'rustle', wobble: 'plow', opening: 'ready', nextUp: 'tick', boil: 'splash', giggle: 'yip', happySneeze: 'fanfare', held: 'unlock', flipped: 'tick', hue: 'tick', turned: 'tick', breathIn: 'whistle', puffUp: 'rustle', drifting: 'rustle', dribble: 'splash',
   wound: 'tick', sprang: 'plow', fort: 'tick', cork: 'crunch', offEdge: 'whistle', pinned: 'tick', twang: 'plow', card: 'tick', ding: 'ready', toppled: 'crunch', flattened: 'plow', stoodUp: 'tick', clonk: 'plow', woke: 'yip', fur: 'splash', zapped: 'fanfare', shrunk: 'fanfare', spark: 'whistle', twist: 'tick', fuseLit: 'ready', fuseOut: 'fanfare', blew: 'splash', drawUp: 'plow', sweptUp: 'harvest', dice: 'crunch',
   stamped: 'tick', returned: 'whistle', pearl: 'crunch', toot: 'whistle', squawk: 'yip', blown: 'splash', whirled: 'splash', tube: 'whistle', hugged: 'harvest', spotted: 'tick', plop: 'splash', iced: 'tick', thawed: 'harvest', weighed: 'plow', broadside: 'plow', shellPop: 'splash', flagged: 'tick', sorted: 'harvest', wrongDock: 'yip', bigHug: 'fanfare', achoo: 'plow', bag: 'ready', heave: 'splash', bagHome: 'fanfare', bagSank: 'splash', bottle: 'fanfare', tide: 'splash',
@@ -451,6 +453,17 @@ const BLURBS = [
   'So floaty! Cling to sticky walls, and TWANG off them',
   'Shrink to slip through the bars, puff up to press the buttons',
   'Fly through fizz rings, all the way up with a baby dragon',
+  'Ants that are only outlines. Paint them in!',
+  'Draw walls with a crayon, and send them the long way',
+  'Paper cranes that fold up and fly at the dotted line',
+  'Chalk dust turns your towers white. Get the ink!',
+  'Your towers go sliding off on wet paint',
+  'Tangled scribbles that want all three colours',
+  'The oldest page: towers only see in straight lines',
+  'A giant rubber badger! Draw walls in his way',
+  'Fold the page, and towers reach both halves',
+  'A dark smudge on the last page. Who can help?',
+  'The whole page turns over, and ghosts show through',
 ];
 const RAID_TIPS = {
   'Burglar\'s Confession': 'Now you\'re the critters! 💌 Tiptoe past the sleepy owls with letters. Pick a path, dig a tunnel, and go',
@@ -570,6 +583,12 @@ function showLevels() {
       h.innerHTML = 'The Toybox Coup 🧸<small>Every toy in the loft has woken up, and they\'ve built something brass...</small>';
       out.push(h);
     }
+    if (L.paper && !R.LEVELS[R.levelOf(i) - 1]?.paper) {
+      const h = document.createElement('div');
+      h.className = 'lvhead';
+      h.innerHTML = 'The Unfinished Margins ✏️<small>Half-drawn ants in the edge of a sketchbook. Nobody ever coloured them in!</small>';
+      out.push(h);
+    }
     if (L.drop && !R.LEVELS[R.levelOf(i) - 1]?.drop) {
       const h = document.createElement('div');
       h.className = 'lvhead';
@@ -643,7 +662,7 @@ function status(text, ms = 2200, kind = null) {
   if (ms) statusTimer = setTimeout(() => $('status').classList.add('fade'), ms);
 }
 
-const SHORT = { sieve: 'Sieve Gate', magpost: 'Magnet', prism: 'Prism', amoeba: 'Amoeba', sponge: 'Sponge', blower: 'Tissues',  progbot: 'Program-Bot', rubber: 'Rubber Band', bell: 'Sleepy Bell', domino: 'Dominoes', drone: 'Drone', salt: 'Salt', magnet: 'Magnet', buoy: 'Buoy', clam: 'Clam', swirl: 'Swirly Straw', anchor: 'Kraken Hug', octo: 'Octopus', horn: 'Foghorn', bubble: 'Bubbles', postcannon: 'Post-Cannon', lighthouse: 'Lighthouse', cocoa: 'Cocoa', yarn: 'Yarn', popcorn: 'Popcorn', scarecrow: 'Scarecrow', firefly: 'Fireflies', thread: 'Thread', spot: 'Spotlight', vent: 'Fan-Vent', curtain: 'Curtain', decoybox: 'Decoy', button: 'Buttons', fizzer: 'Fizzer', caramel: 'Caramel', guard: 'Guardhouse', net: 'Pollen Net', boombox: 'Boombox', lamp: 'Sun-Lamp', snipper: 'Snippers', shield: 'Shield', fan: 'Mint Fan', cannon: 'Cannon', spinner: 'Spinner', licorice: 'Licorice', lantern: 'Lantern', honey: 'Honey', wafer: 'Wafer', umbrella: 'Umbrella', gate: 'Gate', cookie: 'Crumbs', sign: 'Silly Sign' };
+const SHORT = { paint: 'Paint', foldfan: 'Fold-Fan', wheel: 'Colours', inkwell: 'Inkwell', sieve: 'Sieve Gate', magpost: 'Magnet', prism: 'Prism', amoeba: 'Amoeba', sponge: 'Sponge', blower: 'Tissues',  progbot: 'Program-Bot', rubber: 'Rubber Band', bell: 'Sleepy Bell', domino: 'Dominoes', drone: 'Drone', salt: 'Salt', magnet: 'Magnet', buoy: 'Buoy', clam: 'Clam', swirl: 'Swirly Straw', anchor: 'Kraken Hug', octo: 'Octopus', horn: 'Foghorn', bubble: 'Bubbles', postcannon: 'Post-Cannon', lighthouse: 'Lighthouse', cocoa: 'Cocoa', yarn: 'Yarn', popcorn: 'Popcorn', scarecrow: 'Scarecrow', firefly: 'Fireflies', thread: 'Thread', spot: 'Spotlight', vent: 'Fan-Vent', curtain: 'Curtain', decoybox: 'Decoy', button: 'Buttons', fizzer: 'Fizzer', caramel: 'Caramel', guard: 'Guardhouse', net: 'Pollen Net', boombox: 'Boombox', lamp: 'Sun-Lamp', snipper: 'Snippers', shield: 'Shield', fan: 'Mint Fan', cannon: 'Cannon', spinner: 'Spinner', licorice: 'Licorice', lantern: 'Lantern', honey: 'Honey', wafer: 'Wafer', umbrella: 'Umbrella', gate: 'Gate', cookie: 'Crumbs', sign: 'Silly Sign' };
 
 function buildDock() {
   $('towers').replaceChildren(...R.TOWER_KINDS.map((kind, i) => {
@@ -803,7 +822,7 @@ function placePop() {
   $('upBtn').textContent = cost != null ? `Upgrade ${cost} 🧊` : t.level < R.MAX_LEVEL ? 'No more upgrades here' : 'Top level!';
   $('upBtn').disabled = cost == null || round.sugar < cost;
   const row = $('cardRow'), bot = t.kind === 'progbot', pins = t.kind === 'rubber';
-  const kit = { sieve: !t.points && 'sieve', magpost: 'magpost', blower: round.nose && 'blower' }[t.kind];
+  const kit = { paint: 'paint', sieve: !t.points && 'sieve', magpost: 'magpost', blower: round.nose && 'blower' }[t.kind];
   row.hidden = !bot && !pins && !kit;
   if (kit) kitRow(row, t, kit);
   if (t.points) $('sellBtn').textContent = 'Always here';
@@ -816,6 +835,7 @@ function placePop() {
 }
 const FUSS_SAY = { clump: 'CRASH! A bubble clump knocked a pearl away. Pop them sooner!', bumped: 'Ow! Splashes bump the shoppers too', closed: 'That stall was shut! Switch the gates when you see NEXT', plop: 'Plop! Round and round, and into the blob', flat: 'It got stuck behind a booth and went flat. It needs an amoeba!', helmet: 'Wild foam popped a helmet! Sponges soak it up', whole: 'That jelly needed splitting first' };
 const CARD_SAY = { shoot: 'Shoot! One big bonk', spin: 'Spin! Bonks everybody close', push: 'Shove! Boots them back', boost: 'Boost! The next card is much stronger', rest: 'Wind up! Keeps it quick' };
+const INK_NAME = { r: 'Red', y: 'Yellow', b: 'Blue' };
 /** The Bazaar's towers: one big button that changes what it does. */
 function kitRow(row, t, kit) {
   const now = `${kit}${t.flip}${t.hue}${t.at}`;
@@ -823,11 +843,11 @@ function kitRow(row, t, kit) {
   row.dataset.cards = now;
   const b = document.createElement('button'), c = document.createElement('canvas'); b.type = 'button'; b.className = 'card';
   c.width = c.height = 68; const g = c.getContext?.('2d');
-  if (g) { if (kit === 'magpost') mark(g, t.hue, 34, 34, 22); else if (kit === 'sieve') { mark(g, 'small', 18, 34, 15); mark(g, 'big', 50, 34, 15); } }
-  const say = { sieve: '🔁 Swap', magpost: `${HUE_NAME[t.hue]} ▸`, blower: t.at === 'nose' ? '🤧 Nose' : '➡️ Path' }[kit];
+  if (g) { if (kit === 'magpost' || kit === 'paint') mark(g, t.hue, 34, 34, 22); else if (kit === 'sieve') { mark(g, 'small', 18, 34, 15); mark(g, 'big', 50, 34, 15); } }
+  const say = { paint: `${INK_NAME[t.hue]} ▸`, sieve: '🔁 Swap', magpost: `${HUE_NAME[t.hue]} ▸`, blower: t.at === 'nose' ? '🤧 Nose' : '➡️ Path' }[kit];
   if (kit === 'blower') b.append(say); else b.append(c, say);
-  b.setAttribute('aria-label', { sieve: 'Swap who goes which way', magpost: `${HUE_NAME[t.hue]} magnet. Tap for the next colour`, blower: `Points at the ${t.at}. Tap to turn it` }[kit]);
-  b.onclick = () => { if (kit === 'sieve') flipGate(round, t); else if (kit === 'magpost') nextHue(round, t); else turnBlower(round, t); flush(); hud(); };
+  b.setAttribute('aria-label', { paint: `${INK_NAME[t.hue]} paint. Tap for the next colour`, sieve: 'Swap who goes which way', magpost: `${HUE_NAME[t.hue]} magnet. Tap for the next colour`, blower: `Points at the ${t.at}. Tap to turn it` }[kit]);
+  b.onclick = () => { if (kit === 'paint') nextInk(round, t); else if (kit === 'sieve') flipGate(round, t); else if (kit === 'magpost') nextHue(round, t); else turnBlower(round, t); flush(); hud(); };
   row.replaceChildren(b);
 }
 function cardButton(card, go) {
@@ -911,6 +931,17 @@ function handle(e) {
   if (e.type === 'puffUp') first('puffUp', 'Steam! It lifts everybody up the spout', 2400);
   if (e.type === 'drifting') first('drifting', 'Wild foam! It pops their helmets. Sponges soak it up, blowers puff it away', 3400);
   if (e.type === 'boil' && round.phase === 'wave') status(e.heat === 'warm' ? '🍯 Warm syrup: slow and sticky. The stalls slid back!' : e.heat === 'fizz' ? '🫧 ROLLING FIZZ! TINY and BIG swapped places. TAP the gate!' : '💨 STEAM! The magnets\' stalls swapped, and plain gates float open', 4200);
+  if (e.type === 'legs') first('legs', 'It\'s drawing on more legs! Paint it sooner', 2800);
+  if (e.type === 'wrongInk') first('wrongInk', `Wrong colour! Tap a Paint Cannon to change it${round.level.only?.includes('wheel') ? ', or build a Colour Wheel' : ''}`, 3600);
+  if (e.type === 'scribbled' && e.left) first('scribbled', 'One colour done! It needs all three before it falls apart', 3200);
+  if (e.type === 'popUp') first('popUp', 'Up it folds! A Fold-Fan can knock it flat again', 3000);
+  if (e.type === 'whited') first('whited', e.badger ? 'He rubbed the paint right off! It\'ll come back in a bit' : 'Chalk dust! That tower\'s all white. An Inkwell colours it back in', 3400);
+  if (e.type === 'slipping') first('slipping', 'Whoa! Wet paint! That tower\'s sliding. Mint Fans dry the puddles', 3400);
+  if (e.type === 'twist') status('Wait... he\'s not rubbing out YOUR towers. He\'s after the SMUDGE! 🦡 TAP a smudge to send him', 5200);
+  if (e.type === 'blot') first('blot', 'A smudge! Towers in it fall asleep, and it sucks the paint out of ants. TAP it!', 4200);
+  if (e.type === 'foldUp') first('foldUp', e.all ? 'The page folds in half for this whole wave! Every tower reaches both sides' : 'CLAP! For a few seconds, every tower reaches both sides', 3800);
+  if (e.type === 'pageTurn') status('The page turns over! 📖 Build ON a ghost, and that tower\'s stronger', 4600);
+  if (e.type === 'cameAlive') first('cameAlive', 'It only wanted some colour! Now it\'s on your side', 3000);
   if (e.type === 'giggle') first('giggle', 'Tee hee! Keep tickling. A happy sneeze blows the clumps away', 2800);
   if (e.type === 'rundown') first('rundown', 'Click... It ran down! It\'s hard to hurt while it\'s still. Another mouse can wind it up');
   if (e.type === 'spilled') first('spilled', 'Sprinkles! Toys go faster if they eat them. TAP to sweep them up');
@@ -1053,6 +1084,7 @@ function finish(e) {
     : round.level.lift ? `All 100 levels! You kept ${sum.kept} of ${R.CANDIES} candies, and that pink thing is getting very close...`
     : round.level.outro ? `${round.level.outro} You kept ${sum.kept} of ${R.CANDIES} ${goods()}.`
     : `The ants gave up and went home. You kept ${sum.kept} of ${R.CANDIES} candies and popped ${sum.popped} ants.`
+    : round.level.paper ? 'They walked off with all the candy! Paint the outlines early on, near where they come in.'
     : round.level.drop ? 'All the pearls rolled away in the muddle! Look at where each fork goes, and build your sorting towers first.'
     : round.level.escort ? `The ${foes()} got every parcel. Try more towers by the start of the path, where your friends set out!` : `The ${foes()} carried every ${goods() === 'parcels' ? 'parcel' : 'candy'} home. Try more towers near the ${round.level.barn ? 'barn' : 'basket'}, and upgrade them!`;
   if (embedded) $('endLine').textContent += sum.won ? ' Your farm gets a reward!' : ' Nothing is lost on the farm.';
@@ -1118,6 +1150,7 @@ function tap(e) {
   if (round.level.sea && seaTap(e)) return;
   if (round.level.toy && toyTap(e, c, r)) return;
   if (round.level.drop && dropTap(e, c, r)) return;
+  if (round.level.paper && pageTap(e, c, r)) return;
   for (const g of round.gulps ?? []) {
     // (its tummy is taller than its tiles, and it may be hanging over a tower)
     const p = scene.toScreen(g.x, g.y), f = (p.f ?? 1) * g.reach / R.GULP_REACH;
@@ -1248,6 +1281,17 @@ function toyTap(e, c, r) {
   closePop();
   if (POKES[got]) { status(POKES[got], 1600); return true; }
   return done();
+}
+const PAGE_SAYS = { later: 'Draw your walls BEFORE the wave starts', noCrayon: 'No crayon left just now!', foldLater: 'Fold it in the middle of a wave, when it\'s busy', foldRest: 'The page needs a rest before it folds again', foldOn: 'It\'s folded already!' };
+/** Things on the page to tap: a square to draw a wall on, the fold, a smudge, a badger. */
+function pageTap(e, c, r) {
+  if (R.towerOn(round, c, r)) return false;
+  const p = scene.toBoard(e.clientX, e.clientY), can = scene.picked && R.canBuildHere(round, c, r, scene.picked);
+  const did = tapPage(round, p.x, p.y) || (can ? false : drawWall(round, c, r));
+  if (!did) return false;
+  closePop();
+  if (PAGE_SAYS[did]) status(PAGE_SAYS[did], 1800); else { flush(); hud(); }
+  return true;
 }
 const PRODS = { dragonNap: 'Shhh. It\'s having a nap till the wave starts', laughing: 'Let it get its breath back!', nose: 'Tissue Blowers near its nose keep the tickle down' };
 /** Things in the drop to tap: a wall of foam, a gate (to switch it, or hold it shut), the dragon. */

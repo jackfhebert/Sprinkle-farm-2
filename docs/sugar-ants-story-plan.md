@@ -749,3 +749,12 @@ Where things go: levels in `js/antlab/arc4.js`, rules in `js/antlab/toys.js`, ar
 | 2 | The three adventure levels | Floaty jumps, sticky walls to cling to and twang off, a moving staircase of bubbles, blood-orange globules, rolling foam, dew that makes you tiny or heavy, crystal bars and buttons, Mumbles in a fishbowl, fizz rings, a baby dragon, and out through a rip in the sky | Built (0.146.0) |
 
 Where things go: levels in `js/antlab/arc5.js`, rules in `js/antlab/bazaar.js`, art in `js/antlab/dropart.js`, tests in `test/antbazaar.test.js` and `test/antbazaarplay.test.js` (a robot plays them all).
+
+### Arc 6 build batches
+
+| Batch | Levels | New pieces | Status |
+|---|---|---|---|
+| 1 | *The Red Margin Line* to *The Page-Turn Colosseum* | Outlines that candy can't touch till they're painted, Paint-Blob Cannon (tap to change colour), Fold-Fan, Colour Wheel, Inkwell, bare paper, crayon walls you draw, cranes that pop up at a dotted line, chalk dust, puddles that slide towers about, Scribble-Monsters that want three colours, towers that see in straight lines, the Eraser Badger (rival, then friend), a page that folds in half, smudges, a page that turns over with ghosts to build on, unfinished towers | Built (0.147.0) |
+| 2 | The five adventure levels | | Next |
+
+Where things go: levels in `js/antlab/arc6.js`, rules in `js/antlab/paper.js`, art in `js/antlab/paperart.js`, tests in `test/antpaper.test.js` and `test/antpaperplay.test.js` (a robot plays them all).

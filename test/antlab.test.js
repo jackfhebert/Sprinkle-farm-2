@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import * as R from '../js/antlab/round.js';
 import { TOY_HELPERS } from '../js/antlab/toys.js';
 import { DROP_HELPERS } from '../js/antlab/bazaar.js';
+import { PAPER_HELPERS } from '../js/antlab/paper.js';
 import { createScene, drawAnt, drawRock, drawTower, gumdrop } from '../js/antlab/scene.js';
 import { fakeCtx } from './fake-ctx.js';
 
@@ -72,7 +73,7 @@ test('rocks: on the grass, never on every inside corner, and nothing builds on t
       const s = R.newRound(i, { seed, tall: seed % 2 === 0 });
       // (Upgrade Only: a tower already built moves a rock away)
       const want = L.open ? L.things.length : R.ROCKS[i] ?? R.ROCKS.at(-1); // (open ground has its own tall things)
-      assert.ok(s.rockList.length <= want && s.rockList.length >= (L.toy || L.drop ? 0 : want) - (L.prebuilt ?? L.towers ?? []).length, `${L.name} seed ${seed}`);
+      assert.ok(s.rockList.length <= want && s.rockList.length >= (L.toy || L.drop || L.paper ? 0 : want) - (L.prebuilt ?? L.towers ?? []).length, `${L.name} seed ${seed}`);
       const cs = corners(s);
       let onCorner = 0;
       for (const [c, r] of s.rockList) {
@@ -876,7 +877,7 @@ function hold(s, ants, secs) {
 test('new towers: each turns up on its own level first, and every level keeps the dock small', () => {
   // (everything out of the toybox: anttoys.test.js. Wafer walls and umbrellas are only for the Underneath; gates, crumbs and signs for the big boards;
   // guardhouses and nets for The Wax Tax, and spotlights and so on for The Midnight Tailors: antwax.test.js, anttailors.test.js)
-  for (const kind of R.TOWER_KINDS.filter((k) => !R.CLASSIC.includes(k) && !TOY_HELPERS.has(k) && !DROP_HELPERS.has(k) && !['wafer', 'umbrella', 'gate', 'cookie', 'sign', 'guard', 'net', 'boombox', 'lamp', 'snipper', 'shield', 'spot', 'vent', 'curtain', 'decoybox', 'button', 'yarn', 'popcorn', 'scarecrow', 'firefly', 'thread', 'buoy', 'clam', 'swirl', 'anchor', 'octo', 'horn', 'bubble', 'postcannon', 'lighthouse', 'cocoa'].includes(k))) {
+  for (const kind of R.TOWER_KINDS.filter((k) => !R.CLASSIC.includes(k) && !TOY_HELPERS.has(k) && !DROP_HELPERS.has(k) && !PAPER_HELPERS.has(k) && !['wafer', 'umbrella', 'gate', 'cookie', 'sign', 'guard', 'net', 'boombox', 'lamp', 'snipper', 'shield', 'spot', 'vent', 'curtain', 'decoybox', 'button', 'yarn', 'popcorn', 'scarecrow', 'firefly', 'thread', 'buoy', 'clam', 'swirl', 'anchor', 'octo', 'horn', 'bubble', 'postcannon', 'lighthouse', 'cocoa'].includes(k))) {
     const first = R.LEVELS.findIndex((L) => (L.only ?? []).includes(kind));
     assert.ok(first >= 14, `${kind} first on level ${first + 1}`);
     assert.ok(R.LEVELS.filter((L) => (L.only ?? []).includes(kind)).length >= 3, `${kind} comes back`);

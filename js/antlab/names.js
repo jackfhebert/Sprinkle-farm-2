@@ -5,6 +5,7 @@ import { ANTS } from './round.js';
 
 /** The next-wave line: "12 speedy". */
 const WORD = {
+  sketch: 'sketch ant', crane: 'crane-bee', hedge: 'chalk hedgehog', inksnail: 'paint snail', scrib: 'scribble', shape: 'loose shape', crayr: 'red crayon bee', crayy: 'yellow crayon bee', crayb: 'blue crayon bee', badger: 'BADGER',
   dot: 'tiny dot', bub: 'big bubble', bear: 'Water Bear', clump: 'bubble clump', mite: 'static mite', spore: 'foam spore', hiccup: 'HICCUP', tourant: 'tourist ant', tourbee: 'tourist bee',
   mouse: 'wind-up mouse', mechanic: 'mechanic', tank: 'tank-ant', marcher: 'ginger bot', tinbee: 'tin bee', gift: 'present', architect: 'architect', toyturret: 'toy turret', bigbot: 'CAPTAIN',
   barnacle: 'barnacle', kelpbee: 'kelp bee', gull: 'gull', bubblesub: 'bubble-sub', jellyfish: 'jellyfish', kelpdigger: 'kelp-digger', crab: 'crab', admiral: 'ADMIRAL',
@@ -19,6 +20,16 @@ export const antWord = (kind) => WORD[kind] ?? ANTS[kind]?.name.toLowerCase() ??
 
 /** The first time one comes out on a level: what's special about it. */
 const TIPS = {
+  sketch: 'Sketch Ants! ✏️ Only outlines. Paint them, or they\'ll draw more legs and get faster',
+  crane: 'Crane-Bees! 🕊️ Flat till the dotted line, then up they fly',
+  hedge: 'Chalk Hedgehogs! 🦔 Their dust turns your towers white for a bit',
+  inksnail: 'Watercolour Snails! 🐌 Towers slide about on their puddles',
+  scrib: 'Scribble-Monsters! 🌀 They want red AND yellow AND blue',
+  shape: 'Loose Shapes! 🔺 Neat and tidy, and easy to pop',
+  crayr: 'Red Crayon Bees! 🔴 Only RED paint will do',
+  crayy: 'Yellow Crayon Bees! 🟡 Only YELLOW paint will do',
+  crayb: 'Blue Crayon Bees! 🔵 Only BLUE paint will do',
+  badger: 'Eraser Badger! 🦡 He rubs out walls, and the paint on your towers',
   dot: 'Tiny Dots! 🟢 They want the TINY stall',
   bub: 'Big Bubbles! 🫧 They want the BIG stall',
   bear: 'Water Bear! 🐻 Any stall will do. Don\'t bump it, and it pays extra',
