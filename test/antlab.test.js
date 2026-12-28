@@ -30,6 +30,7 @@ function bestSpots(s, range = 100) {
 
 test('every level: a path from the anthill to the basket, on the board, in straight runs', () => {
   for (const [i, L] of R.LEVELS.entries()) {
+    if (L.pod) continue; // (up in the sky there's no path at all: antpod.test.js)
     for (const [tall, seed] of [[false], [true], [false, 11], [true, 12], [false, 13], [false, 14]]) {
       const s = R.newRound(i, { tall, seed });
       assert.equal(s.cols * s.rows, L.size ? L.size[0] * L.size[1] : R.COLS * R.ROWS);
@@ -74,7 +75,7 @@ test('rocks: on the grass, never on every inside corner, and nothing builds on t
       const s = R.newRound(i, { seed, tall: seed % 2 === 0 });
       // (Upgrade Only: a tower already built moves a rock away)
       const want = L.open ? L.things.length : R.ROCKS[i] ?? R.ROCKS.at(-1); // (open ground has its own tall things)
-      assert.ok(s.rockList.length <= want && s.rockList.length >= (L.toy || L.drop || L.paper || L.dream ? 0 : want) - (L.prebuilt ?? L.towers ?? []).length, `${L.name} seed ${seed}`);
+      assert.ok(s.rockList.length <= want && s.rockList.length >= (L.toy || L.drop || L.paper || L.dream || L.pod ? 0 : want) - (L.prebuilt ?? L.towers ?? []).length, `${L.name} seed ${seed}`);
       const cs = corners(s);
       let onCorner = 0;
       for (const [c, r] of s.rockList) {

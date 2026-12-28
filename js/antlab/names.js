@@ -5,6 +5,7 @@ import { ANTS } from './round.js';
 
 /** The next-wave line: "12 speedy". */
 const WORD = {
+  skywhale: 'sky whale', mamawhale: 'mama whale', babywhale: 'baby whale', cumulus: 'GRANDPA', stormsheep: 'storm-sheep', sparkflea: 'spark-flea', cometmoth: 'comet moth', tanglecloud: 'tangle-cloud', skyship: 'airship',
   jamfox: 'pajama fox', pal: 'sleepy friend', moflin: 'moflin', sloth: 'rewind sloth', snorebee: 'snoring bee', echodino: 'echo dino',
   sketch: 'sketch ant', crane: 'crane-bee', hedge: 'chalk hedgehog', inksnail: 'paint snail', scrib: 'scribble', shape: 'loose shape', crayr: 'red crayon bee', crayy: 'yellow crayon bee', crayb: 'blue crayon bee', badger: 'BADGER',
   dot: 'tiny dot', bub: 'big bubble', bear: 'Water Bear', clump: 'bubble clump', mite: 'static mite', spore: 'foam spore', hiccup: 'HICCUP', tourant: 'tourist ant', tourbee: 'tourist bee',
@@ -21,6 +22,15 @@ export const antWord = (kind) => WORD[kind] ?? ANTS[kind]?.name.toLowerCase() ??
 
 /** The first time one comes out on a level: what's special about it. */
 const TIPS = {
+  skywhale: 'Sky Whales! 🐋 They\'re friends. Follow the dotted line, and steer them to the arch',
+  mamawhale: 'Mama Whales! 🐋 Lost babies follow them home',
+  babywhale: 'Lost Baby Whales! 🐳 Drag the flower to them, and lead them to a big whale',
+  cumulus: 'Grandpa Cumulus! 🧐 He only hears three chimes at once',
+  stormsheep: 'Storm-Sheep! 🐑 Two of them together make lightning. Rods love it',
+  sparkflea: 'Spark-Fleas! ✨ They ride on whales, and make them sneeze',
+  cometmoth: 'Comet Moths! ☄️ They sit on your brightest chime. Tempt them with the flower',
+  tanglecloud: 'Tangle-Clouds! 🌫️ Tap one three times, or whales get stuck in it',
+  skyship: 'Pirate Airships! 🏴‍☠️ Bounce them off a cushion before they bonk a whale',
   jamfox: 'Pajama Foxes! 🦊 They slip under the first pillow, and always want five more minutes',
   pal: 'Sleepy Friends! 😴 Holding hands in a conga line makes them harder to wake',
   moflin: 'Sleepwalking Moflins! 🐹 Humming sends friends back to sleep. Sunshine stops it',

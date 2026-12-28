@@ -767,3 +767,11 @@ Where things go: levels in `js/antlab/arc6.js`, rules in `js/antlab/paper.js`, a
 | 2 | The four adventure levels | Squashed apples that un-squash into ladders, waterfalls that go up, an Echo Twin who does what you did three seconds ago (so you can stand on two buttons), marshmallows that sink while you stand on them, Mama Dino's tummy to ride, springy odd socks, a music box and alarm clocks that put a whole chimney to sleep or wake it (clouds and moonbeams, or biscuits), a nightshirt to float down on, singing stones to touch in order, and Grandpa Beekeeper with his radio tuned to the clouds | Built (0.150.0) |
 
 Where things go: levels in `js/antlab/arc7.js`, rules in `js/antlab/dream.js`, art in `js/antlab/dreamart.js`, tests in `test/antdream.test.js` and `test/antdreamplay.test.js` (a robot plays them all). The adventure levels: maps in `js/antlab/dreammaps.js`, rules in `js/antlab/nestnap.js`, art in `js/antlab/nestdream.js`, tests in `test/antnap*.test.js`.
+
+### Arc 8 build batches
+
+| Batch | Levels | New pieces | Status |
+|---|---|---|---|
+| 1 | *First Fin Above the Barn* to *The Migration Over Sprinkle Valley* | Open sky with no path at all, whales you steer and never pop, dotted lines that show where they'll swim, Wind Chimes (turn the arrow), Storm-Sheep lightning, Woolly Rods, docks built on a whale's back by tapping it, Spark-Fleas and sneezes, a flower you drag, lost babies, Comet Moths and dark clouds to hide in, pirate airships and Fluff Cushions, Grandpa Cumulus who needs three chimes, three altitudes, a rod rodeo, Tangle-Clouds to tap, and three colossal whales to build on | Built (0.151.0) |
+
+Where things go: levels in `js/antlab/arc8.js`, rules in `js/antlab/pod.js`, art in `js/antlab/podart.js`, tests in `test/antpod.test.js` and `test/antpodplay.test.js` (a robot plays them all).
