@@ -3,11 +3,12 @@
 import * as N from './nest.js';
 import { HIDE as NIGHT_HIDE } from './nestnight.js';
 import { HIDE as WET_HIDE } from './nestsea.js';
+import { HIDE as TOY_HIDE } from './nesttoy.js';
 import { createNestScene } from './nestscene.js';
 import { WALLS } from './nestart.js';
 import * as M from './nestmap.js';
 
-const HIDE = { ...NIGHT_HIDE, ...WET_HIDE };
+const HIDE = { ...NIGHT_HIDE, ...WET_HIDE, ...TOY_HIDE };
 const KEYS = {
   ArrowLeft: 'left', a: 'left', A: 'left', ArrowRight: 'right', d: 'right', D: 'right',
   ArrowUp: 'up', w: 'up', W: 'up', ' ': 'up', z: 'up', Z: 'up',
@@ -19,6 +20,7 @@ export const SOUND = {
   dressed: 'giggle', undressed: 'rip', antsOnly: 'rustle', hello: 'yip', hmm: 'tick', aboard: 'plow', roll: 'cannon', arrive: 'ready', lever: 'unlock', smash: 'boom',
   grab: 'step', plop: 'splash', splash: 'splash', bounce: 'whistle', crumbly: 'tick', crumble: 'crunch', monster: 'ufo', forgot: 'giggle', gum: 'pew', gummed: 'pop', splat: 'pop', noGum: 'rustle', blaster: 'unlock', secret: 'fanfare', baby: 'giggle', piece: 'unlock',
   tube: 'cannon', tubeOut: 'pop', slide: 'splash', whee: 'whistle', tumble: 'crunch', hopOn: 'pop', achoo: 'ufo', pearl: 'cannon', pearlIn: 'fanfare', music: 'giggle', clerk: 'harvest',
+  made: 'fanfare', noKey: 'rustle', liftGo: 'whistle', liftIn: 'ready', chime: 'crystal', soft: 'step',
   spotted: 'yip', lost: 'rustle', bonk: 'pop', clonk: 'crystal', woke: 'yip', hide: 'rustle', caught: 'splash', queen: 'yip', queenLooks: 'whistle', out: 'splash', win: 'fanfare', notYet: 'rustle',
 };
 
@@ -166,6 +168,40 @@ Object.assign(TIPS, {
     if (p.y <= 10) once('pier', 'The pier! And look, the sun\'s coming up', 4000);
   },
 });
+Object.assign(TIPS, {
+  doll(p, once, say, s) {
+    if (p.x > 5 && p.x < 13 && p.y === 39) once('click', 'Wind-up toys! When one runs down, click, it can\'t see you. GO!', 5500);
+    if (Math.abs(p.x - 14.5) < 1.6 && p.y === 39) once('spiral', say('A tiny spiral staircase! Hold the pink button to climb', 'A tiny spiral staircase! Hold ↑ to climb'), 4000);
+    if (p.on != null && s.map.movers[p.on]?.lift) once('button', say('A button lift! The pink button goes up, and the down button goes down', 'A button lift! ↑ goes up, ↓ goes down'), 5500);
+    if (p.x > 49 && p.x < 60 && p.y === 19) once('bears', say('Shhh! The bears are asleep. Hold the down button and tiptoe', 'Shhh! The bears are asleep. Hold ↓ and tiptoe'), 4500);
+    if (Math.abs(p.x - 41) < 3 && p.y === 19) once('crank', 'See that box? Something winds up here, and a ladder comes down', 4500);
+  },
+  clock(p, once, say) {
+    if (p.x > 6 && p.x < 13 && p.y === 80) once('duck', say('Listen for the chime! When a cuckoo pops out, hold the down button and DUCK', 'Listen for the chime! When a cuckoo pops out, hold ↓ and DUCK'), 5500);
+    if (p.y === 71 || p.y === 74) once('swing', 'Hop on top of the big brass weight and swing across. Its side goes BONK!', 5500);
+    if (p.y === 62) once('gears', 'The big gears turn. Step on a tooth and ride it round', 4500);
+    if (p.y === 45) once('perch', 'Cuckoo perches! Red ones, then blue ones. They swap on every chime', 5500);
+    if (p.y === 28) once('belt', 'The floor\'s moving! Walk against it, or let it carry you', 4000);
+  },
+  yarn(p, once, say, s) {
+    if (p.x > 4 && p.x < 10 && p.y > 26) once('woolly', say('Woolly floor! It\'s bouncy. Hold the pink button for a BIG one', 'Woolly floor! It\'s bouncy. Hold Space for a BIG one'), 5000);
+    if (p.x > 10 && p.x < 19 && p.y === 30 && !s.made.red) once('push', 'A giant ball of yarn! Push it off the edge and see what happens', 5000);
+    if (p.swim) once('milk', 'Splosh! You\'re swimming in milk. The wool rope takes you back up', 4500);
+    if (p.x > 43 && p.x < 48 && p.y === 30) once('up', say('A pincushion! Bounce on it, then hold the pink button to grab the wool', 'A pincushion! Bounce on it, then hold ↑ to grab the wool'), 5000);
+    if (N.roomAt(s, p.x, p.y)?.[4] === 'The Kitten\'s Bed') once('kitten', say('The GIANT kitten! Pogos and thumps wake her. Tiptoe: hold the down button', 'The GIANT kitten! Pogos and thumps wake her. Tiptoe: hold ↓'), 6000);
+  },
+  bench(p, once, say, s) {
+    if (p.x > 28 && p.x < 38 && p.y === 68 && !s.made.queen) once('card', say('A giant card! Your pogo\'s got a brass button on it. Tap the pogo and BOING on the card', 'A giant card! Your pogo\'s got a brass button on it. Press X and BOING on the card'), 6500);
+    if (p.x > 9 && p.x < 30 && p.y === 54) once('belt', 'The floor\'s moving! Walk against it, or let it carry you', 4000);
+    if (p.x > 12 && p.x < 32 && p.y === 40) once('lamp', 'Ride the swinging lamp up to the hole in the bench', 4500);
+    if (p.y === 26) once('top', 'That\'s the shrink-ray! The red plug\'s right at the top', 4500);
+  },
+});
+/** What happens when you make something. */
+const MADE = {
+  attic: 'Crank, crank, crank... a ladder to the roof!', red: 'Down it rolls... and it\'s a red bridge! 🧶', blue: 'Plop! A blue bridge! 🧶', green: 'And a green bridge! 🧶',
+  queen: 'BOING! The Queen of Hearts stands up. Climb her! ♥', jack: 'BOING! Up jumps the Jack. Climb him! ♠', bridge: 'Crank, crank, crank... down comes a pencil ladder!',
+};
 const PIECE = { lid: 'the lid', comb: 'the comb', drum: 'the drum', crank: 'the handle' };
 /** The lullaby, for the King (note numbers, one every third of a second). */
 const TUNE = [4, 2, 4, 7, 4, 2, 4, 7, 5, 4, 2, 0, 2, 4, 0, 0, 4, 5, 7, 7, 5, 4, 5, 8, 7, 5, 4, 2, 0, 2, 0];
@@ -210,8 +246,10 @@ export function createNestPage({ $, status, sound, onWin, save, extra = { babies
     if (e.type === 'notYet' && s.map.pieces) status(`The music box! It needs ${[e.left && `${e.left} more ${e.left === 1 ? 'candy' : 'candies'}`, e.pieces && `${e.pieces} more ${e.pieces === 1 ? 'bit' : 'bits'}`].filter(Boolean).join(' and ')}`, 3400);
     else if (e.type === 'notYet') status(`This is the way out! ${e.left} more ${e.left === 1 ? 'candy' : 'candies'} to find first`, 3000);
     if (e.type === 'lantern') status('Lantern lit! You\'re safe in its glow', 2200);
-    if (e.type === 'caught') status(e.by === 'lamp' ? 'The lamplight found you! Back you float. You keep everything' : e.by === 'king' ? 'The King saw you! Back you float. You keep everything' : e.by === 'monster' ? 'Gulp! …Ptooey! He doesn\'t like farmers. Back you float' : e.by === 'queen' ? 'The Queen saw you! Back you float. You keep all your candy' : e.by === 'beam' ? 'Bonk! Duck under the stripy beams (hold down)' : e.by === 'crash' ? 'Crash! Jump into the other cart before the rails run out' : s.map.look === 'brig' ? 'Shhh! They popped you back outside, very politely. You keep all your candy' : 'Caught! Back you float. You keep all your candy', 2600);
-    if (e.type === 'tumble') once('tumble', 'Oof! You\'re all right. Jump over the next one!', 2600);
+    if (e.type === 'caught') status(e.by === 'lamp' ? 'The lamplight found you! Back you float. You keep everything' : e.by === 'king' ? 'The King saw you! Back you float. You keep everything' : e.by === 'monster' ? 'Gulp! …Ptooey! He doesn\'t like farmers. Back you float' : e.by === 'queen' && s.map.queen.kitten ? 'Pat, pat! She only wants to play. Back you float. You keep everything' : e.by === 'queen' ? 'The Queen saw you! Back you float. You keep all your candy' : e.by === 'beam' ? 'Bonk! Duck under the stripy beams (hold down)' : e.by === 'crash' ? 'Crash! Jump into the other cart before the rails run out' : s.map.look === 'brig' ? 'Shhh! They popped you back outside, very politely. You keep all your candy' : 'Caught! Back you float. You keep all your candy', 2600);
+    if (e.type === 'made') status(MADE[e.kind] ?? 'You did it!', 3600);
+    if (e.type === 'noKey') status('A wind-up box! It needs a gold key to turn it 🗝️', 3000);
+    if (e.type === 'tumble') once(`tumble${e.kind}`, e.kind === 'cuckoo' ? 'Cuckoo! You\'re all right. Duck for the next one!' : e.kind === 'swing' ? 'Bonk! You\'re all right. Get on top of it, or run past' : 'Oof! You\'re all right. Jump over the next one!', 2800);
     if (e.type === 'hopOn') once('hopOn', 'Boing! Right on top', 1800);
     if (e.type === 'music') status('Everybody DANCE! 🎶 Go, go, go!', 2600);
     if (e.type === 'clerk') status('You found the lost postal clerk! He\'s been in here since Tuesday', 4200);
@@ -221,8 +259,8 @@ export function createNestPage({ $, status, sound, onWin, save, extra = { babies
     if (e.type === 'bonk') once('bonk', 'Bop! That one\'s dizzy for a bit', 2000);
     if (e.type === 'hide') once('hide', 'Nobody can see you here!', 2000);
     if (e.type === 'stir') once('stir', 'Shhh! Crackers crunch. Tiptoe! (hold down)');
-    if (e.type === 'queen') status(s.map.queen.king ? 'He\'s opening his eyes! HIDE!' : 'She\'s waking up! HIDE!', 2200);
-    if (e.type === 'queenSleeps') status(s.map.queen.king ? 'Phew. He\'s shut his eyes' : 'Phew. She\'s asleep again', 1800);
+    if (e.type === 'queen') status(s.map.queen.kitten ? 'She\'s waking up! She\'ll want to PLAY. HIDE!' : s.map.queen.king ? 'He\'s opening his eyes! HIDE!' : 'She\'s waking up! HIDE!', 2200);
+    if (e.type === 'queenSleeps') status(s.map.queen.kitten ? 'Phew. She\'s curled up again' : s.map.queen.king ? 'Phew. He\'s shut his eyes' : 'Phew. She\'s asleep again', 1800);
     if (e.type === 'dressed') once('dressed', s.map.costume === 'barrel' ? 'You\'re a barrel! Walk when nobody\'s looking, and stand still when they are' : s.map.choir ? 'Bzzz! You\'re a bee now! Move while they SING, and stand still when they stop' : s.map.costume ? 'You\'re three ants in a coat! Walk right past them. Jump, and it falls off' : 'You\'re an ant now! March slowly right past them. Jump, and it falls off', 5000);
     if (e.type === 'undressed') once('undressed', s.map.costume === 'barrel' ? 'Out you pop! There are more barrels about' : s.map.choir ? 'You hummed off the beat! There are more masks on the pegs' : 'Oops, the costume fell off! There are more on the pegs', 3000);
     if (e.type === 'antsOnly') status(s.map.choir ? 'Choir bees only! Find a Buzz-Mask to get in 🐝' : 'Ants only! Find a costume to get in 🐜', 2800);

@@ -11,10 +11,14 @@ const WANT = ['candy', 'key', 'piece', 'baby', 'cube', 'lantern', 'locked', 'not
 /** Things that go by the clock (sliding biscuits, the tide) only matter close by: which moment is it there? */
 const BINS = 6;
 function moment(s, p) {
+  for (const m of (s.map.movers ?? [])) {
+    if (m.swing) { const [x, y, long, far] = m.swing, w = Math.sin(far) * long; if (Math.abs(p.x - x) < w + 3 && p.y > y + long * Math.cos(far) - 5 && p.y < y + long + 3) return { period: m.period, bin: Math.floor(s.clock % m.period / m.period * 12) }; }
+    if (m.chime != null && Math.abs(p.x - m.from[0]) < 4.5 && Math.abs(p.y - m.from[1]) < 5.5) return { period: 8, bin: Math.floor(s.clock % 8) };
+  }
   const { movers = [], jellies = [], vents = [], syrup } = s.map;
   for (const m of movers) if (m.ring) { const [x, y, w, h] = m.ring; if (Math.abs(p.x - x) < w + 4 && Math.abs(p.y - y) < h + 3) return { period: m.period, bin: Math.floor(s.clock % m.period / m.period * 12) }; }
   for (const v of vents) if (v[3] && Math.abs(p.x - v[0]) < 3 && p.y <= v[1] && p.y > v[1] - v[2]) return { period: v[3], bin: Math.floor(s.clock % v[3] / v[3] * BINS) };
-  for (const m of [...movers.filter((q) => !q.ring && !q.nose), ...jellies]) if (p.x > Math.min(m.from[0], m.to[0]) - 4 && p.x < Math.max(m.from[0], m.to[0]) + 4 && p.y > Math.min(m.from[1], m.to[1]) - 3 && p.y < Math.max(m.from[1], m.to[1]) + 3) return { period: m.period, bin: Math.floor(s.clock % m.period / m.period * BINS) };
+  for (const m of [...movers.filter((q) => q.to && !q.ring && !q.nose), ...jellies]) if (p.x > Math.min(m.from[0], m.to[0]) - 4 && p.x < Math.max(m.from[0], m.to[0]) + 4 && p.y > Math.min(m.from[1], m.to[1]) - 3 && p.y < Math.max(m.from[1], m.to[1]) + 3) return { period: m.period, bin: Math.floor(s.clock % m.period / m.period * BINS) };
   if (syrup && syrup.high !== syrup.low && syrup.pools.some(([x, y, w, h]) => p.x > x - 2 && p.x < x + w + 2 && p.y > y - 1 && p.y <= y + h + 0.1)) return { period: syrup.period, bin: Math.floor(s.clock % syrup.period / syrup.period * BINS) };
   return null;
 }
@@ -25,6 +29,7 @@ export function explore(from, open, { which = 0, carts: rolling = true, levers =
   const s = N.newNest(null, which);
   s.ants = []; s.me.safe = 0; Object.assign(s.levers, levers);
   for (const d of s.doors) d.open = open.includes(d.kind);
+  for (const k of open) s.made[k] = true; const made = { ...s.made }, balls = [...s.balls], flips = new Set();
   if (s.queen) s.queen.x = -99;
   Object.assign(s.me, from, { was: {}, cart: null, off: null });
   // What makes two moments the same: where you are and how you're moving. Carts only
@@ -34,6 +39,7 @@ export function explore(from, open, { which = 0, carts: rolling = true, levers =
     const c = p.cart != null ? carts[p.cart] : null;
     const flags = (p.ground ? 1 : 0) + (p.low ? 2 : 0) + (p.rope ? 4 : 0) + (p.pogo ? 8 : 0) + (p.was.up && (p.ground || p.cart != null) ? 16 : 0) + (p.was.down && s.map.tubes ? 512 : 0) + (p.dressed ? 32 : 0) + (p.tickle ? 1024 * Math.ceil(p.tickle * 3) : 0) + (p.push > 0 ? 64 : 0) + (p.push < 0 ? 128 : 0) + (p.swim ? 256 : 0);
     if (p.tube) return `t${p.tube.i},${p.tube.dir},${Math.round(p.tube.d)}`;
+    if (p.lift) return `e${p.lift.i},${p.lift.to},${Math.round(p.lift.y)}`;
     if (p.slide) return `l${p.slide.i},${Math.round(p.slide.d * 2)},${p.was.up ? 1 : 0}`;
     if (p.hang) return `h${p.hang.x},${p.hang.y},${Math.floor(p.hang.t * 4)}`;
     const when = moment(s, p)?.bin ?? '';
@@ -65,7 +71,8 @@ export function explore(from, open, { which = 0, carts: rolling = true, levers =
       s.me = { ...q[i].me }; s.carts = copy(q[i].carts); s.clock = q[i].clock; s.crumbs = {}; // (a crumbly biscuit always lasts long enough to jump off)
       if (s.me.cart != null) for (const l of s.map.levers ?? []) if (s.map.tracks[s.me.cart].lever === l.kind) s.levers[l.kind] = s.carts[s.me.cart].way;
       for (let k = 0; k < 9 && !s.me.bubble; k++) { s.clock += H; if (s.me.cart != null || s.me.push) N.moveCarts(s, H); if (!s.me.bubble) N.moveMe(s, keys, H); }
-      for (const e of s.events) if (e.type === 'caught') bumps.add(e.by);
+      for (const e of s.events) if (e.type === 'caught') bumps.add(e.by); else if (e.type === 'made' && e.how === 'card') flips.add(e.kind);
+      s.made = { ...made }; s.balls = [...balls];
       // Standing (or floating) about by something that moves: wait and see.
       const now = keys === MOVES[0] && (s.me.ground || s.me.swim) && moment(s, s.me);
       if (now) for (let k = 0; k < 400 && (s.me.ground || s.me.swim) && moment(s, s.me)?.bin === now.bin; k++) { s.clock += H; N.moveMe(s, keys, H); }
@@ -89,5 +96,5 @@ export function explore(from, open, { which = 0, carts: rolling = true, levers =
   home[0] = 1; for (const i of fell) if (!home[i]) { home[i] = 1; todo.push(i); }
   while (todo.length) for (const j of back[todo.pop()]) if (!home[j]) { home[j] = 1; todo.push(j); }
   const stuck = [...new Set(q.filter((o, i) => !home[i] && o.me.ground).map((o) => `${Math.floor(o.me.x)},${Math.round(o.me.y)}`))];
-  return { got, down, spots, bumps, stuck, states: q.length, cubes: s.cubes.filter((c) => !c.got) };
+  return { got, flips, down, spots, bumps, stuck, states: q.length, cubes: s.cubes.filter((c) => !c.got) };
 }

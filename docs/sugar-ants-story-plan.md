@@ -731,3 +731,12 @@ Where things go: levels in `js/antlab/arc2.js`, rules in `js/antlab/night.js`, a
 | 4 | The five adventure levels | Rocking deck, rolling barrels, soggy ladders, Snorkel Straw, the whale's breath, barnacle trampolines, gramophones, bubble geyser, water slides, valves and pearls, hiding in a barrel, rafts, sneezy noses, the birthday party, the pier at dawn | Built (0.142.0) |
 
 Where things go: levels in `js/antlab/arc3.js`, rules in `js/antlab/tide.js`, art in `js/antlab/tideart.js`, tests in `test/antsea.test.js`. The adventure levels: maps in `js/antlab/seamaps.js`, rules in `js/antlab/nestwet.js`, art in `js/antlab/nestsea.js`, tests in `test/antwreck.test.js`, `test/antpearl.test.js` and `test/antwhirl.test.js`.
+
+### Arc 4 build batches
+
+| Batch | Levels | New pieces | Status |
+|---|---|---|---|
+| 1 | *Attic Spark* to *Grandmother's Tabletop* | Wind-up mice that run down, cardboard tanks, marching gingerbread bots, tin bees, jack-in-the-boxes, toy turrets, Captain Gingersnap, the mid-wave ZAP, Program-Bot cards, Rubber Band pins, Domino Rows, Sleepy Bell and the kitten, Winder Drone, Salt Shaker, Fridge Magnet, the heating lens, sugar-cube dice, brass fuses | Built (0.143.0) |
+| 2 | The four adventure levels | Button lifts, wind-up cranks, sleepy teddies, toys that stop when they run down, pendulums, turning gears, cuckoo perches and pop-out cuckoos, moving belts, yarn balls that unroll into bridges, woolly floors, the giant kitten, cards that flip up, the shrink-ray plug | Built (0.144.0) |
+
+Where things go: levels in `js/antlab/arc4.js`, rules in `js/antlab/toys.js`, art in `js/antlab/toyart.js`, tests in `test/anttoys.test.js` and `test/anttoyplay.test.js` (a robot plays them all). The adventure levels: maps in `js/antlab/windmaps.js`, rules in `js/antlab/nestwind.js`, art in `js/antlab/nesttoy.js`, tests in `test/antwind.test.js`, and a robot explores them in `antdoll`, `antclock`, `antgears`, `antyarn` and `antbench`.

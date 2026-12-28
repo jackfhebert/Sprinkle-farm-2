@@ -5,6 +5,7 @@ import { ANTS } from './round.js';
 
 /** The next-wave line: "12 speedy". */
 const WORD = {
+  mouse: 'wind-up mouse', mechanic: 'mechanic', tank: 'tank-ant', marcher: 'ginger bot', tinbee: 'tin bee', gift: 'present', architect: 'architect', toyturret: 'toy turret', bigbot: 'CAPTAIN',
   barnacle: 'barnacle', kelpbee: 'kelp bee', gull: 'gull', bubblesub: 'bubble-sub', jellyfish: 'jellyfish', kelpdigger: 'kelp-digger', crab: 'crab', admiral: 'ADMIRAL',
   fox: 'fox', raccoon: 'raccoon', skunk: 'skunk', possum: 'opossum', owl: 'owl', crow: 'crow', bat: 'bat',
   worker: 'worker', runner: 'speedy', soldier: 'big', queen: 'QUEEN', fire: 'fire', flyer: 'flying', jelly: 'jelly', bean: 'jelly bean',
@@ -24,6 +25,15 @@ const TIPS = {
   jellyfish: 'Chilly Jellyfish! 🪼 They freeze the first tower they bump into',
   kelpdigger: 'Kelp-Digger Ants! 🤿 Under the water all the way, with a snorkel straw',
   crab: 'Crab Escorts! 🦀 Click clack, quick on their feet',
+  mouse: 'Clockwork Mouse parade! 🗝️ Very fast, till the key runs down. Click!',
+  mechanic: 'Mechanic Mouse! 🔧 It winds up everybody it runs past',
+  tank: 'Cardboard Tank-Ants! 📦 Little taps bounce off. Wind folds them flat!',
+  marcher: 'Gingerbread Bots! 🍪 Step, step, stop. They spill sprinkles on corners',
+  tinbee: 'Tin-Soldier Bees! 🐝 The bee guards one side of its cart, then the other',
+  gift: 'Presents! 🎁 What\'s in them? Bonk one, and BOING!',
+  architect: 'Gingerbread Architects! 📐 They build toy turrets on the path',
+  toyturret: 'Toy Turret! It shoots corks',
+  bigbot: 'Captain Gingersnap! 🍪 Four mice are hiding inside him!',
   admiral: 'Admiral Barnacle-Beard! ⚓ Crack his shell, and four crabs jump out!',
   fox: 'Cheeky Foxes! 🦊 They dash, and hop from path to path. Freeze them in a spotlight!',
   raccoon: 'Masked Raccoons! 🦝 They pocket sugar you haven\'t spent. Pop them to get it back!',
@@ -65,8 +75,8 @@ const TIPS = {
   unfinished: 'Unfinished ants! ✏️ They stop to draw themselves in.',
   emperor: 'The King Ant! ☕ He can\'t be stopped, but he only wants coffee. Stop the others!',
 };
-const PLURAL = { jellyfish: 'Chilly Jellyfish!', fox: 'Cheeky Foxes!' };
-const ONE = { queen: 'The Queen Ant! 👑', scout: 'Scout ant! 🔭 Pop it!', king: 'The Giant Ant! 💪', judge: 'Judge Hornet! 🔨', emperor: 'The King Ant! ☕' };
+const PLURAL = { mouse: 'Clockwork Mouse parade!', mechanic: 'Mechanic Mouse!', gift: 'Presents! 🎁', jellyfish: 'Chilly Jellyfish!', fox: 'Cheeky Foxes!' };
+const ONE = { bigbot: 'Captain Gingersnap! 🍪', queen: 'The Queen Ant! 👑', scout: 'Scout ant! 🔭 Pop it!', king: 'The Giant Ant! 💪', judge: 'Judge Hornet! 🔨', emperor: 'The King Ant! ☕' };
 
 /** What to say when a new kind starts coming out: { text, ms }. first: the first time on this level. */
 export function callOut(s, kind, first) {

@@ -8,6 +8,7 @@
 
 import { HOMES, MAPS } from './nestmaps.js';
 import { ENDING, blows, bouncers, landOnSlide, ontoSlide, sliding, tickle, tubesNow, valve, wetStep } from './nestwet.js';
+import { FLASH, beltPush, callLift, flip, isOut, lifting, makings, overlay, pushYarn, windMover, windStep, woolly, wound } from './nestwind.js';
 export { HOMES, MAPS };
 export const CANDIES = 10;
 export const STAR_CAUGHT = [2, 6]; // caught at most this often for 3 and 2 stars
@@ -82,6 +83,7 @@ export function newNest(saved = null, which = 0) {
     nagged: { locked: -9, notYet: -9, gate: -9 }, // when it last told you
   };
   const [x, y] = map.lanterns[s.lantern];
+  s.over = overlay(map); s.made = Object.fromEntries(makings(map).filter((q) => has(saved?.made, q.kind)).map((q) => [q.kind, true])); s.madeAt = {}; s.balls = (map.balls ?? []).map((b) => b.x);
   s.rolling = {}; s.records = []; // pearls on their way to a door, and records playing
   s.drops = (map.chandeliers ?? []).map(() => 0); // seconds since each one was let go (0: it's up there)
   s.me = { faint: false, glare: 0, x: x + 0.5, y, vx: 0, vy: 0, dir: 1, ground: true, low: false, rope: false, pogo: false, hid: false, bubble: null, safe: SAFE, gait: 0, cut: false, was: {}, dressed: false, cart: null, off: null, push: 0, hang: null, swim: false, on: null, leap: false, since: 9, tube: null, glide: false };
@@ -91,7 +93,7 @@ export function newNest(saved = null, which = 0) {
 export const saveOf = (s) => ({
   candies: s.candies.filter((c) => c.got).map((c) => c.id), keys: s.keys.filter((k) => k.got).map((k) => k.kind), cubes: s.cubes.filter((c) => c.got).map((c) => c.id),
   doors: s.doors.filter((d) => d.open).map((d) => d.kind), lantern: s.lantern, caught: s.caught, secs: Math.round(s.secs), levers: Object.keys(s.levers).filter((k) => s.levers[k]),
-  secrets: s.secrets.flatMap((got, i) => (got ? [i] : [])), baby: Boolean(s.baby?.got), gum: s.gum,
+  secrets: s.secrets.flatMap((got, i) => (got ? [i] : [])), baby: Boolean(s.baby?.got), gum: s.gum, made: Object.keys(s.made),
 });
 export const found = (s) => s.candies.filter((c) => c.got).length;
 /** Got everything you need for the way out? (The music box needs its pieces too.) */
@@ -104,7 +106,9 @@ export function summary(s) {
 }
 export const roomAt = (s, x, y) => s.map.rooms.find(([rx, ry, w, h]) => x >= rx && x < rx + w && y - 0.5 >= ry && y - 0.5 < ry + h) ?? null;
 
-export const tileAt = (s, x, y) => { const c = Math.floor(x), r = Math.floor(y); return c < 0 || r < 0 || c >= s.map.cols || r >= s.map.rows ? '#' : s.tiles[at(s.map, c, r)]; };
+export const tileAt = (s, x, y) => { const c = Math.floor(x), r = Math.floor(y); return c < 0 || r < 0 || c >= s.map.cols || r >= s.map.rows ? '#' : tileNow(s, at(s.map, c, r)); };
+/** (a bridge that's been made, or whatever was there before) */
+const tileNow = (s, n) => { const o = s.over?.get(n); return o && s.made[o.kind] ? o.as : s.tiles[n]; };
 export function solidAt(s, x, y) {
   const k = tileAt(s, x, y);
   if (k === '#' || k === '~') return true;
@@ -129,6 +133,7 @@ export const cleared = (s, x, y) => roomFor(s, x, y, s.me.low ? LOW : TALL);
 /** Where a sliding biscuit (or a balloon, or a snowball) is: the middle of its top. */
 export function moverAt(s, i, clock = s.clock) {
   const m = s.map.movers[i];
+  if (m.lift || m.swing || m.chime != null) return windMover(s, i, m, clock);
   if (m.ring) { const [x, y, wide, high] = m.ring, a = (clock / m.period + (m.phase ?? 0)) * Math.PI * 2; return { x: x + Math.cos(a) * wide, y: y + Math.sin(a) * high }; }
   const { from: [x0, y0], to: [x1, y1], period } = m, k = (1 - Math.cos(clock / period * Math.PI * 2)) / 2;
   return { x: x0 + (x1 - x0) * k, y: y0 + (y1 - y0) * k };
@@ -158,6 +163,8 @@ export function moveMe(s, keys, h) {
 
   if (p.tube) { whoosh(s, h); return; }
   if (p.slide) { sliding(s, fresh.up, h); return; }
+  if (p.lift) { lifting(s, h); return; }
+  if (p.ground && p.on != null && (fresh.up || fresh.down) && callLift(s, fresh.up ? -1 : 1)) return;
   if (side && p.ground && s.map.slides && ontoSlide(s, side)) return;
   if (fresh.down && p.ground && s.map.tubes && intoTube(s)) return;
   if (p.cart != null) { ride(s, keys, fresh); return; }
@@ -214,7 +221,8 @@ export function moveMe(s, keys, h) {
   if (vent && !keys.down && (!s.map.choir || loud(s))) { p.vy += (-7.5 - p.vy) * Math.min(1, h * 9); p.cut = true; p.pogo = false; undress(s); }
 
   // Sideways, then up and down.
-  let nx = p.x + p.vx * h;
+  let nx = p.x + p.vx * h + (p.ground && s.map.belts ? beltPush(s, h) : 0);
+  if (s.map.balls) nx = pushYarn(s, nx, h);
   if (gateStops(s, nx)) { nx = p.x; p.vx = 0; }
   if (roomFor(s, nx, p.y - 0.01, high)) p.x = nx; else p.vx = 0;
   if (p.ground && p.vx) p.gait += Math.abs(p.vx) * h * 2.6;
@@ -230,7 +238,7 @@ export function moveMe(s, keys, h) {
     p.on = null;
     for (let i = 0; i < (s.map.movers?.length ?? 0); i++) {
       const m = moverAt(s, i);
-      if (Math.abs(p.x - m.x) < s.map.movers[i].wide / 2 + 0.15 && p.y <= m.y + 0.16 && ny >= m.y - 0.001 && (floor == null || m.y < floor)) { floor = m.y; p.on = i; }
+      if (isOut(s.map.movers[i], s.clock) && Math.abs(p.x - m.x) < s.map.movers[i].wide / 2 + 0.15 && p.y <= m.y + 0.16 && ny >= m.y - 0.001 && (floor == null || m.y < floor || (s.map.movers[i].lift && m.y === floor))) { floor = m.y; p.on = i; }
     }
     for (const [i, [x, y]] of bouncers(s).entries()) if (p.vy > 1 && Math.abs(p.x - x) < 0.9 && p.y <= y - 0.85 && ny >= y - 0.95) { // a jelly beetle: boing!
       p.y = y - 0.95; p.vy = keys.up ? -20 : -15.5; p.cut = true; p.pogo = false;
@@ -246,7 +254,10 @@ export function moveMe(s, keys, h) {
   if (s.map.movers) tickle(s, h);
   if (p.ground && s.map.crumbly) for (const dx of [-HALF, HALF]) if (tileAt(s, p.x + dx, p.y + 0.05) === '%') { const n = at(s.map, Math.floor(p.x + dx), Math.floor(p.y + 0.05)); if (s.crumbs[n] == null) { s.crumbs[n] = CRUMBLE; s.events.push({ type: 'crumbly', x: Math.floor(p.x + dx) + 0.5, y: p.y }); } }
   if (p.ground && !p.dressed && !p.pogo && !p.low && (s.map.pegs ?? []).some(([x, y]) => Math.abs(p.x - x - 0.5) < 0.4 && p.y === y)) { p.dressed = true; s.events.push({ type: 'dressed' }); }
+  const soft = p.ground && s.map.wool ? woolly(s, fell, keys.up) : 0;
+  if (soft) { p.vy = -soft; p.ground = false; p.cut = true; s.events.push({ type: 'soft', big: soft > 9 }); return; }
   if (p.ground && p.pogo) {
+    if (s.map.cards) flip(s);
     const big = Boolean(keys.up || p.leap);
     p.vy = big ? -BOING : -BOP; p.ground = false; p.cut = true; p.leap = false; p.since = big ? 9 : 0;
     s.events.push({ type: 'boing', big });
@@ -488,6 +499,8 @@ function moveAnt(s, a, h) {
   const p = s.me;
   a.t -= h;
   const go = (speed) => { const x = a.x + a.dir * speed * h; a.x = Math.max(a.lo, Math.min(a.hi, x)); a.gait += speed * h * 2.2; return a.x === x; };
+  if (!wound(s, a)) { a.see = 0; a.t += h; a.still = true; return; } // (run down: click!)
+  a.still = false;
   const seen = sees(s, a);
   a.see = Math.max(0, Math.min(1, a.see + (seen ? h / (!p.dressed ? NOTICE : s.map.choir ? OFFBEAT : WONDER) : -h * 1.2)));
   if (p.dressed && seen && a.see > 0.3 && !a.asked) { a.asked = true; s.events.push({ type: 'hmm' }); } else if (!a.see) a.asked = false;
@@ -524,7 +537,7 @@ export function goBack(s) { bubbleUp(s, 'you'); s.events.length = 0; }
 function bubbleUp(s, by) {
   const p = s.me, [x, y] = s.map.lanterns[s.lantern];
   p.bubble = { t: 0, x0: p.x, y0: p.y, x1: x + 0.5, y1: y };
-  Object.assign(p, { vx: 0, vy: 0, pogo: false, rope: false, low: false, hid: false, dressed: false, cart: null, push: 0, hang: null, swim: false, on: null, tube: null, slide: null, tickle: 0, faint: false, glare: 0 });
+  Object.assign(p, { vx: 0, vy: 0, pogo: false, rope: false, low: false, hid: false, dressed: false, cart: null, push: 0, hang: null, swim: false, on: null, tube: null, slide: null, lift: null, tickle: 0, faint: false, glare: 0 });
   if (['ant', 'lamp', 'queen', 'king', 'monster'].includes(by)) s.caught += 1; // (a bump in a mine cart is nobody catching you)
   for (const a of s.ants) if (a.st === 'chase' || a.st === 'seek') { a.st = 'huh'; a.t = 1.5; a.see = 0; }
   s.events.push({ type: 'caught', by });
@@ -602,7 +615,7 @@ export function step(s, keys, h) {
   const p = s.me;
   s.clock += h;
   if (s.phase === 'out' && s.map.pieces) { s.outT += h; if (s.outT > LULLABY) { s.phase = 'won'; s.events.push({ type: 'win' }); } return; }
-  if (s.phase === 'out' && (s.map.window || s.map.ending)) { s.outT += h; if (s.outT > (s.map.window ? LOOKOUT : ENDING)) { s.phase = 'won'; s.events.push({ type: 'win' }); } return; }
+  if (s.phase === 'out' && (s.map.window || s.map.ending)) { s.outT += h; if (s.outT > (s.map.window ? LOOKOUT : s.map.ending === 'shrunk' ? FLASH : ENDING)) { s.phase = 'won'; s.events.push({ type: 'win' }); } return; }
   if (s.phase === 'out') { p.y -= (3 + s.outT * 9) * h; s.outT += h; if (s.outT > 2.6) { s.phase = 'won'; s.events.push({ type: 'win' }); } return; }
   if (s.phase !== 'play') return;
   s.secs += h; s.lost += h;
@@ -626,6 +639,7 @@ export function step(s, keys, h) {
     pickUp(s);
   }
   wetStep(s, keys, h);
+  if (s.map.toy) windStep(s, h);
   for (const k of Object.keys(s.crumbs)) { const was = s.crumbs[k]; s.crumbs[k] -= h; if (was > 0 && s.crumbs[k] <= 0) s.events.push({ type: 'crumble', x: (k % s.map.cols) + 0.5, y: Math.floor(k / s.map.cols) }); if (s.crumbs[k] < -MEND) delete s.crumbs[k]; }
   if (s.map.cloak) playDead(s, keys); else blast(s, keys, h);
   if (s.map.lamps) lamps(s, h);
@@ -675,8 +689,9 @@ export function hint(s, ahead = 6) {
   for (const c of s.candies) if (!c.got) put(c, 'candy');
   for (const k of s.keys) if (!k.got) put(k, 'key');
   for (const q of s.map.pearls ?? []) if (!s.doors.find((d) => d.kind === q.door).open) { const l = s.map.levers.find((o) => o.kind === q.lever); put({ x: l.x, y: l.y }, 'valve'); }
+  for (const q of makings(s.map)) if (!s.made[q.kind] && !(q.key && !s.keys.find((k) => k.kind === q.key).got)) put({ x: q.x + (q.w ?? 0) / 2, y: q.y }, 'wind');
   if (ready(s)) { goals.clear(); put({ x: s.map.chute.x + 0.5, y: s.map.chute.y }, 'out'); }
-  const shut = (c, r) => { const k = s.tiles[at(s.map, c, r)]; return k === '#' || k === '~' || s.doors.some((d) => !d.open && !s.keys.find((q) => q.kind === d.kind)?.got && c === d.x && r >= d.y && r < d.y + d.high); };
+  const shut = (c, r) => { const k = tileNow(s, at(s.map, c, r)); return k === '#' || k === '~' || s.doors.some((d) => !d.open && !s.keys.find((q) => q.kind === d.kind)?.got && c === d.x && r >= d.y && r < d.y + d.high); };
   const from = at(s.map, Math.floor(s.me.x), Math.floor(s.me.y - 0.5)), came = new Map([[from, -1]]), q = [from];
   for (let i = 0; i < q.length; i++) {
     const n = q[i], c = n % cols, r = Math.floor(n / cols);

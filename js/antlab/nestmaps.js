@@ -12,6 +12,7 @@
 import { SKY } from './skymaps.js';
 import { NIGHT } from './nightmaps.js';
 import { SEA } from './seamaps.js';
+import { TOYS } from './windmaps.js';
 
 const ANTHILL = {
   name: 'Into the Anthill', look: 'hill', cols: 69, rows: 37,
@@ -266,4 +267,4 @@ const PALACE = {
 };
 
 export const HOMES = 6; // (the first six are under the anthill, and on its walk-around map)
-export const MAPS = [ANTHILL, SCHOOL, MINE, CAVES, FACTORY, PALACE, ...SKY, ...NIGHT, ...SEA];
+export const MAPS = [ANTHILL, SCHOOL, MINE, CAVES, FACTORY, PALACE, ...SKY, ...NIGHT, ...SEA, ...TOYS];

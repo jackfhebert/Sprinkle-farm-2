@@ -3,6 +3,7 @@
 // whirlpool. T units to a tile, like nestnight.js.
 import * as N from './nest.js';
 import * as W from './nestwet.js';
+import * as Y from './nesttoy.js';
 import { swimmerBody } from './tideart.js';
 import { CANDY, CHARACTER, EARTH, SPRINKLES } from '../art/palette.js';
 import { SEA } from '../art/sea.js';
@@ -102,6 +103,7 @@ export function ladder(ctx, x, top, bottom, t) {
 export function rolling(ctx, s, t, sees) {
   for (const b of W.rollers(s)) {
     if (!sees(b.x, b.y)) continue;
+    if (b.kind === 'wool') { Y.rollingWool(ctx, b); continue; }
     const x = b.x * T, y = b.y * T - 22;
     if (b.kind === 'mail') { // junk mail, going round and round
       for (let i = 0; i < 3; i++) { const a = t * 3 + i * TAU / 3 + b.n; ctx.save(); ctx.translate(x + Math.cos(a) * 13, y + Math.sin(a) * 11); ctx.rotate(Math.sin(t * 5 + i + b.n) * 0.5); box(ctx, -17, -11, 34, 22, 3, [CANDY.cream, CANDY.lemon, CANDY.bubblegum][i], 1.6); line(ctx, [[-15, -9], [0, 3], [15, -9]], shade(CANDY.cream, 0.4), 1.8); if (!i) words(ctx, 'WOW', 0, 10, 9, CANDY.cherry); ctx.restore(); }
