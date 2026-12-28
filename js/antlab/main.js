@@ -1,5 +1,6 @@
 // Sugar Ants prototype page: loop, input, sound and HUD.
 import * as R from './round.js';
+import { pushStamper, sendDecoy, DECOY_COST } from './tribunal.js';
 import { createScene, drawTower, drawAnt } from './scene.js';
 import { FOLD_SECS, snail, standingAnt } from './under.js';
 import { catapult, ram } from './bigboard.js';
@@ -68,6 +69,9 @@ let calling = null;  // the kind of ant coming out now
 let hordeAt = -1e9;  // when the last horde set off (its first few seconds are its own)
 const SOUND_FOR = {
   raise: 'plow', splash: 'splash', ford: 'splash', plank: 'crunch', planks: 'fanfare', scouted: 'whistle', scoutPopped: 'ready', gate: 'tick', gateStuck: 'crunch', signRead: 'yip', lob: 'whistle', lobbed: 'crunch', smash: 'crunch',
+  lateFee: 'yip', decoy: 'rustle', tada: 'harvest', push: 'rustle', queenJoins: 'harvest', royalBuzz: 'rustle',
+  snip: 'crunch', boing: 'yip', waxOff: 'crunch', bumpedMail: 'yip', posted: 'harvest', swept: 'rustle', dust: 'rustle',
+  net: 'rustle', clash: 'tick', nap: 'tick', stamp: 'crunch', candyMoved: 'plow', pardon: 'ready',
   build: 'plant', upgrade: 'unlock', sell: 'buy', pop: 'pop', fizz: 'splash', gust: 'rustle',
   whee: 'whistle', merge: 'fanfare', gulp: 'pop', burp: 'plow', flip: 'rustle', holeMoved: 'whistle', holeHop: 'rustle', puff: 'plow', gravity: 'whistle', send: 'tick', go: 'whistle', home: 'harvest', dizzy: 'pop', tunnel: 'plow', path: 'tick',
   balloonPop: 'pop', rolled: 'rustle', burst: 'splash', emptied: 'ready', grab: 'yip', loose: 'tick', relay: 'yip', stolen: 'sneak', chomp: 'crunch', eaten: 'crunch', dig: 'plow', newHill: 'plow', bumped: 'buy', saved: 'harvest', wave: 'whistle', waveDone: 'ready', win: 'fanfare', lose: 'sneak',
@@ -126,10 +130,10 @@ function start(i = level) {
   closePop();
   setMode();
   hud();
-  status(startTip(round), 4000);
+  status(startTip(round), round.level.start ? 7000 : 4000);
 }
 
-const nest = createNestPage({ $, status, sound, onWin: nestWon, save: saveNest, extra: (progress.nestExtra = { babies: [], letters: false, ...progress.nestExtra }), keep: saveProgress });
+const nest = createNestPage({ $, status, sound, onWin: nestWon, save: saveNest, extra: (progress.nestExtra = { babies: [], letters: false, hexes: false, ...progress.nestExtra }), keep: saveProgress });
 /** The walk-around map of the anthill, with a door to each sneaking level. */
 function openMap() {
   playing = true; paused = false; endAt = 0; result = null;
@@ -137,7 +141,7 @@ function openMap() {
   closePop();
   document.body.classList.remove('raid');
   $('candyStat').title = 'Stars from under the anthill'; $('sugarStat').title = 'Baby ants you have found';
-  nest.openMap(R.NESTS.map((page, i) => ({ name: N.MAPS[i].name, stars: progress.best[page] ?? 0, open: unlocked(page), baby: progress.nestExtra.babies.includes(i) })), Math.max(0, R.nestOf(level)), (i) => start(R.NESTS[i]));
+  nest.openMap(R.NESTS.slice(0, N.HOMES).map((page, i) => ({ name: N.MAPS[i].name, stars: progress.best[page] ?? 0, open: unlocked(page), baby: progress.nestExtra.babies.includes(i) })), Math.max(0, R.nestOf(level)) % N.HOMES, (i) => start(R.NESTS[i]));
 }
 canvas.addEventListener('pointerdown', (e) => { if (nest.map && $('end').hidden && $('intro').hidden) nest.tap(W, H, e.clientX, e.clientY); });
 $('mapBtn').onclick = openMap;
@@ -156,14 +160,14 @@ function startNest() {
   $('candyStat').title = 'Candies you have found'; $('sugarStat').title = 'Sugar cubes you have picked up';
   nest.start(savedNest(R.nestOf(level)), level + 1, R.nestOf(level));
 }
-const NEST_WHOOSH = ['out of the top of the anthill', 'out of the school chimney', 'up out of the mine', 'up from the Syrup Caves', 'out of the factory chimney'];
+const NEST_WHOOSH = ['out of the top of the anthill', 'out of the school chimney', 'up out of the mine', 'up from the Syrup Caves', 'out of the factory chimney', '', 'off the top of the beanstalk', 'out of the letter box', 'out of the biggest organ pipe', 'up out of the vault'];
 function nestWon(sum) {
   result = { won: true, why: 'out', stars: sum.stars, kept: N.CANDIES, level };
   if (!embedded) { progress.best[level] = Math.max(progress.best[level] ?? 0, sum.stars); saveProgress(); }
-  $('mapBtn').hidden = embedded;
+  $('mapBtn').hidden = embedded || R.nestOf(level) >= N.HOMES;
   $('endTitle').textContent = N.MAPS[R.nestOf(level)].pieces ? 'Sweet dreams, Your Majesty!' : 'You got it ALL back!';
   const whoosh = N.MAPS[R.nestOf(level)].pieces ? `The King is asleep at last, and the ants say sorry. They only took your candy because somebody has been taking THEIRS… You did it in ${clock(sum.secs)}!` : `Whoosh, ${NEST_WHOOSH[R.nestOf(level)]} with all ${N.CANDIES} candies in ${clock(sum.secs)}!`;
-  $('endLine').textContent = `${whoosh} ${sum.caught ? `The ants caught you ${sum.caught === 1 ? 'once' : `${sum.caught} times`}.` : 'And nobody ever caught you!'}${sum.stars < 3 ? ` For 3 stars, get caught ${N.STAR_CAUGHT[0]} times at most.` : ''} You found ${sum.cubes} of ${sum.allCubes} sugar cubes.${embedded ? ' Your farm gets a reward!' : ''}`;
+  $('endLine').textContent = `${whoosh}${N.MAPS[R.nestOf(level)].look === 'vault' ? ' But the bees\' gold is gone, and who was THAT in the tiny wig?' : ''} ${sum.caught ? `The ${N.MAPS[R.nestOf(level)].bees ? 'bees' : 'ants'} caught you ${sum.caught === 1 ? 'once' : `${sum.caught} times`}.` : 'And nobody ever caught you!'}${sum.stars < 3 ? ` For 3 stars, get caught ${N.STAR_CAUGHT[0]} times at most.` : ''} You found ${sum.cubes} of ${sum.allCubes} sugar cubes.${embedded ? ' Your farm gets a reward!' : ''}`;
   $('endStars').innerHTML = `${'★'.repeat(sum.stars)}<i>${'★'.repeat(3 - sum.stars)}</i>`;
   $('nextBtn').hidden = embedded || level >= COUNT - 1;
   $('againBtn').textContent = 'Play again';
@@ -192,6 +196,7 @@ let bonks = 0; // ants bonked since a candy last got home (for a hint)
 /** The first hint of a level: says what's different about its towers. */
 function startTip(s) {
   if (R.isRaid(s)) return RAID_TIPS[s.level.name] ?? 'Pick a path, then send your ants!';
+  if (s.level.start) return s.level.start;
   if (s.level.noBuild) return 'Tap a tower to upgrade it';
   if (s.level.melt) return 'Rain melts lollipops! ☂️ An umbrella keeps the towers next to it dry';
   if (s.ride) return 'You can build on the giant snail! 🐌 Pick a tower, then tap a saddle';
@@ -214,6 +219,7 @@ function startTip(s) {
   if (s.level.rocket) return 'The ants built a rocket! 🚀 Your candy is the fuel. When it puffs, they all rush along!';
   if (s.level.floaty) return 'We\'re flying! 🚀 When the gravity goes off, ants float over your walls. Hits push them back!';
   if (s.grow) return 'Pink makes things BIG, blue makes them tiny. Towers too! Tiny ants slip through little gaps';
+  if (s.level.look === 'court') return 'The candy is at the top of the steps! 🏛️ Put Wax Shields by the stairs. Boing!';
   if (s.heights) return 'The candy is on top of the cake! 🎂 Ants use the stairs. Towers higher up see further';
   if (s.level.fall) return 'Everything\'s falling! Build on the furniture. The dots show where ants will float';
   if (s.level.open) return 'No path! Ants walk round your towers. Make them a long way round!';
@@ -357,6 +363,22 @@ const BLURBS = [
   'Dark, sticky and full of syrup. And who\'s that in the lake?',
   'So this is where the hordes come from! Run when the band plays.',
   'The Ant King can\'t sleep. Can you find his music box?',
+  // Arc 1: The Wax Tax
+  'Bees took the ants\' candy! Now the ants are on your side.',
+  'Bees fly right over the wall. Pull them down!',
+  'Bees up on the bridges, ants down below!',
+  'Judge Hornet moves the candy!',
+  'Sneezy pollen and wax armor! Achoo!',
+  'Help the ant couriers post their stamps!',
+  'Tow bees and their big wax chests!',
+  'Up the honeycomb stairs! Bounce the bees back down',
+  'Lanterns out! Catch the sneaky Receipt Moths',
+  'Tap your basket to send out candy-ant decoys!',
+  'The big trial! Five stamps in the Queen\'s gavel box 👑',
+  'Climb the vines, bounce on dewdrops, and glide!',
+  'Ride the honey-tubes, and learn to read bee writing',
+  'Put on a Buzz-Mask, and only move while they sing',
+  'Melt the amber doors. But where did all the gold go?',
 ];
 const RAID_TIPS = {
   'Your Turn, Ants!': 'Now you\'re the ants! 🐜 Tap an ant below to send it for the candy',
@@ -415,7 +437,7 @@ function showLevels() {
       h.innerHTML = 'Ant Raid: now you\'re the ants! 🐜<small>Pick your insects, pick the path, dig tunnels, and carry the candy home</small>';
       out.push(h);
     }
-    if ((L.open || L.tip) && !(R.LEVELS[i - 1]?.open || R.LEVELS[i - 1]?.tip)) {
+    if ((L.open || L.tip) && !L.hive && !(R.LEVELS[i - 1]?.open || R.LEVELS[i - 1]?.tip)) {
       const h = document.createElement('div');
       h.className = 'lvhead';
       h.innerHTML = 'The Underneath 🫖<small>There\'s another world under the picnic, and it has no paths</small>';
@@ -437,6 +459,18 @@ function showLevels() {
       const h = document.createElement('div');
       h.className = 'lvhead';
       h.innerHTML = 'More hordes! 🐜🐜🐜<small>New kinds of ants, new places, and one horde that never ends</small>';
+      out.push(h);
+    }
+    if (i === R.NESTS[N.HOMES]) {
+      const h = document.createElement('div');
+      h.className = 'lvhead';
+      h.innerHTML = 'Up to the Queen Bee\'s vault 🌱<small>You\'re the farmer again! Climb, glide and sneak to find out who emptied it</small>';
+      out.push(h);
+    }
+    if (L.hive && !R.LEVELS[R.levelOf(i) - 1]?.hive) {
+      const h = document.createElement('div');
+      h.className = 'lvhead';
+      h.innerHTML = 'The Wax Tax 🐝<small>Those big yellow eyes were a tiny bee in giant goggles! Team up with the ants</small>';
       out.push(h);
     }
     if (L.rocket) {
@@ -500,7 +534,7 @@ function status(text, ms = 2200, kind = null) {
   if (ms) statusTimer = setTimeout(() => $('status').classList.add('fade'), ms);
 }
 
-const SHORT = { fizzer: 'Fizzer', caramel: 'Caramel', fan: 'Mint Fan', cannon: 'Cannon', spinner: 'Spinner', licorice: 'Licorice', lantern: 'Lantern', honey: 'Honey', wafer: 'Wafer', umbrella: 'Umbrella', gate: 'Gate', cookie: 'Crumbs', sign: 'Silly Sign' };
+const SHORT = { fizzer: 'Fizzer', caramel: 'Caramel', guard: 'Guardhouse', net: 'Pollen Net', boombox: 'Boombox', lamp: 'Sun-Lamp', snipper: 'Snippers', shield: 'Shield', fan: 'Mint Fan', cannon: 'Cannon', spinner: 'Spinner', licorice: 'Licorice', lantern: 'Lantern', honey: 'Honey', wafer: 'Wafer', umbrella: 'Umbrella', gate: 'Gate', cookie: 'Crumbs', sign: 'Silly Sign' };
 
 function buildDock() {
   $('towers').replaceChildren(...R.TOWER_KINDS.map((kind, i) => {
@@ -590,7 +624,7 @@ function hud() {
     $('nextLine').replaceChildren(...next.flatMap((g, i) => [i ? ' · ' : '', antPic(g.kind), `${g.count} ${antWord(g.kind)}`]), next.length ? windWord(s) : line);
   }
   $('waveBtn').disabled = !R.canSendWave(s) || scene.tipping;
-  $('waveBtn').textContent = scene.tipping ? (scene.folding ? 'Home!' : 'Whoaaa!') : s.phase === 'wave' ? 'Here they come!' : s.wave === 0 ? 'Send the ants!' : 'Next wave!';
+  $('waveBtn').textContent = scene.tipping ? (scene.folding ? 'Home!' : 'Whoaaa!') : s.phase === 'wave' ? 'Here they come!' : s.wave === 0 ? (s.level.hive ? 'Send the bees!' : 'Send the ants!') : 'Next wave!';
   for (const b of $('towers').children) {
     b.classList.toggle('on', scene.picked === b.dataset.kind);
     b.classList.toggle('poor', s.sugar < R.TOWERS[b.dataset.kind].cost || R.towersLeft(s) < 1);
@@ -695,6 +729,24 @@ function handle(e) {
   if (e.type === 'smash') status('CRASH! The ram went straight through!', 2200);
   if (e.type === 'waveDone' && R.scoutNext(round)) { status('They\'ve been thinking... 🐾 The red footprints show where a scout wants to go!', 5000); return; }
   if (e.type === 'wave') status(e.wave === e.of ? 'Last wave!' : `Wave ${e.wave}! Here they come`, 1800);
+  if (e.type === 'wave' && round.level.dew && e.wave === round.level.dew + 1) { status('The sun dried their wings! ☀️ Now they fly in. But bees with candy still have to walk', 5000); calling = 'bee'; return; }
+  if (e.type === 'net' && !seen.net) { seen.net = true; status('Gotcha! Now it has to walk for a bit. Quick, pop it!', 3000); }
+  if (e.type === 'snip' && e.string) status('Snip! ✂️ The strings are cut, so the big chest is gone', 2200);
+  if (e.type === 'wobble' && !seen.wobble) { seen.wobble = true; status('Now it has the whole chest on its own. Wobble, wobble... so slow!', 2800); }
+  if (e.type === 'boing' && !seen.boing) { seen.boing = true; status('Boing! Back down the steps it goes', 2200); }
+  if (e.type === 'waxOff' && !seen.waxOff) { seen.waxOff = true; status('Crack! The wax is off. Now it can fly, but it\'s easy to pop', 2800); }
+  if (e.type === 'bumpedMail') status('A bee bumped your courier! It\'ll try again. Clear the way! 📬', 2400);
+  if (e.type === 'posted' && round.level.stamps) { status(e.posted >= round.level.stamps ? 'That\'s all FIVE stamps! 🎉 Now keep your candy safe!' : `STAMP! 🔨 ${e.posted} of ${round.level.stamps} in the gavel box!`, 2600); return; }
+  if (e.type === 'lateFee') status('A Late Fee! 🧾 The bees are in a hurry now! Lanterns help you spot moths', 2800);
+  if (e.type === 'queenJoins') status('Syrup is bubbling up! 🫧 The Queen Bee is on YOUR side now! 👑', 4000);
+  if (e.type === 'royalBuzz' && !seen.royal) { seen.royal = true; status('The Queen Bee buzzes, and all her bees hurry! 👑', 2400); }
+  if (e.type === 'posted') status(`Stamp posted! CANCELLED! 📮 +${e.sugar} sugar`, 2200);
+  if (e.type === 'swept' && !seen.swept) { seen.swept = true; status('Whoosh! The fan blew the pollen away', 2200); }
+  if (e.type === 'nap' && !seen.nap) { seen.nap = true; status('Shhh... one fell asleep! 😴 Pop it while it naps', 2800); }
+  if (e.type === 'stamp') status(seen.stamp ? 'STAMP! Another bit of grass you can\'t use' : 'STAMP! You can\'t build there now. Pop the Judge to rub it off!', 3000), seen.stamp = true;
+  if (e.type === 'pardon') status('The stamps all rubbed off! You can build there again', 2400);
+  if (e.type === 'candyMoved') { status('Hey! Judge Hornet moved the candy! 😠 The path goes a new way. Move your towers!', 7000); return; }
+  if (e.type === 'clash' && !seen.clash) { seen.clash = true; status('Your ant knights stopped one! 🛡️', 2400); }
   if (e.type === 'waveDone' && round.level.tip && !round.open) { status(e.wave === 1 ? `Wave done! +${e.sugar} sugar. Rumble... what was that?` : `+${e.sugar} sugar. The ants are digging a LOT of holes...`, 3400); return; }
   if (e.type === 'tip') { closePop(); status('Whoaaa! One hole too many!', 0); tipTalk = setTimeout(() => { hud(); status('There\'s no path down here! Move your towers for free: tap one, then Pack up', 8000); }, 5200); sound.play('plow'); }
   if (e.type === 'chew' && e.wall && !seen.wall) { seen.wall = true; status('No way round! So they\'re chewing through. Leave a gap!', 4000); }
@@ -720,8 +772,8 @@ function handle(e) {
   if (e.type === 'waveDone' && round.open && e.wave === 1 && !round.level.tip) { status('Wave done! Put wafer walls near your towers, so ants stay close for longer', 4500); return; }
   if (e.type === 'waveDone') status(`Wave done! +${e.sugar} sugar. Build more, then send the next`, 3000);
   if (e.type === 'grab') status(e.left ? `They grabbed a candy! Pop them before they get home` : 'The basket is empty! Get the candies back!', 2000);
-  if (e.type === 'loose' && !seen.loose) { seen.loose = true; status('It dropped the candy! 🍬 Don\'t let the next ant pick it up!', 3200); }
-  if (e.type === 'relay' && !seen.relay) { seen.relay = true; status('The next ant picked it up! Now it carries on home', 3000); }
+  if (e.type === 'loose' && !seen.loose) { seen.loose = true; status('It dropped the candy! 🍬 Don\'t let the next one pick it up!', 3200); }
+  if (e.type === 'relay' && !seen.relay) { seen.relay = true; status(`The next ${round.level.hive ? 'bee' : 'ant'} picked it up! Now it carries on home`, 3000); }
   if (e.type === 'saved') status('Candy saved!', 1200);
   if (e.type === 'stolen') status(`They got ${e.stolen} home…`, 1600);
   if (e.type === 'split' && e.kind === 'coat') { if (!seen.coats) { seen.coats = true; status('Ha! It was three ants in a coat all along!', 3000); } return; }
@@ -790,8 +842,9 @@ function finish(e) {
     : round.level.finale ? `The world folded flat again, and you're home! You kept ${sum.kept} of ${R.CANDIES} candies, and finished the Underneath!`
     : round.level.rocket ? `You kept ${sum.kept} of ${R.CANDIES} candies! But the rocket had just enough fuel. It took off, and it took your picnic with it!`
     : round.level.lift ? `All 100 levels! You kept ${sum.kept} of ${R.CANDIES} candies, and that pink thing is getting very close...`
+    : round.level.outro ? `${round.level.outro} You kept ${sum.kept} of ${R.CANDIES} candies.`
     : `The ants gave up and went home. You kept ${sum.kept} of ${R.CANDIES} candies and popped ${sum.popped} ants.`
-    : `The ants carried every candy home. Try more towers near the basket, and upgrade them!`;
+    : `The ${round.level.hive ? 'bees' : 'ants'} carried every candy home. Try more towers near the basket, and upgrade them!`;
   if (embedded) $('endLine').textContent += sum.won ? ' Your farm gets a reward!' : ' Nothing is lost on the farm.';
   $('endStars').innerHTML = sum.won ? `${'★'.repeat(sum.stars)}<i>${'★'.repeat(3 - sum.stars)}</i>` : '';
   $('mapBtn').hidden = true;
@@ -873,6 +926,17 @@ function tap(e) {
       return;
     }
   }
+  if (round.level.decoys && !scene.picked && round.baskets.some((b) => Math.hypot(b.x - (c + 0.5) * R.TILE, b.y - (r + 0.5) * R.TILE) < R.TILE * 1.2) && !R.towerOn(round, c, r)) {
+    closePop();
+    if (sendDecoy(round)) flush();
+    else status(round.phase !== 'wave' ? 'Tap your basket when bees are coming!' : round.sugar < DECOY_COST ? 'Not enough sugar for a decoy yet!' : 'Three decoys are out already!', 1800);
+    hud();
+    return;
+  }
+  if (round.level.stamps && !R.towerOn(round, c, r)) {
+    const pushed = pushStamper(round, (c + 0.5) * R.TILE, (r + 0.5) * R.TILE);
+    if (pushed) { if (pushed === 'tired') status('Phew! Let that stamper get its breath back', 1500); else flush(); return; }
+  }
   if (round.bridge?.keys.has(`${c},${r}`)) {
     closePop();
     if (R.raiseBridge(round)) flush();
@@ -915,7 +979,7 @@ function tap(e) {
   } else if (round.wash?.join() === `${c},${r}`) {
     status('That\'s where they climb out! Build beside it', 1800);
   } else if (round.ride && c >= R.RIDE) {
-    status(kind === 'wafer' ? 'A wall won\'t stay on a snail!' : 'Not enough sugar yet. Pop some ants!', 1800);
+    status(kind === 'wafer' ? 'A wall won\'t stay on a snail!' : `Not enough sugar yet. Pop some ${round.level.hive ? 'bees' : 'ants'}!`, 1800);
   } else if (round.laneKeys?.has(`${c},${r}`)) {
     status('That\'s the giant snail\'s lane! Build on its back instead', 2200);
   } else if (round.stairs?.has(`${c},${r}`)) {
@@ -930,10 +994,16 @@ function tap(e) {
     status('Leave the ants one way through!', 1800);
   } else if (round.gulps?.[0].spots.some((p) => p[0] === c && p[1] === r)) {
     status('That\'s where the burps land! Build beside it', 1800);
+  } else if (round.mail?.keys.has(`${c},${r}`)) {
+    status('That\'s the mail trail! Leave it clear for your couriers', 1800);
+  } else if (round.stamps?.some((p) => p[0] === c && p[1] === r)) {
+    status('The Judge stamped that! Pop him to rub it off', 1800);
+  } else if (round.wall?.some((p) => p[0] === c && p[1] === r)) {
+    status('That\'s the garden wall! Build beside it', 1800);
   } else if (R.isRock(round, c, r)) {
     status(round.level.isles && round.voids.has(`${c},${r}`) ? 'That\'s empty space! Build on an island' : round.open ? 'Something odd is in the way! Build somewhere else' : 'A rock is in the way! Build somewhere else', 1800);
   } else if (round.sugar < R.TOWERS[kind].cost) {
-    status('Not enough sugar yet. Pop some ants!', 1800);
+    status(`Not enough sugar yet. Pop some ${round.level.hive ? 'bees' : 'ants'}!`, 1800);
   }
   hud();
 }
