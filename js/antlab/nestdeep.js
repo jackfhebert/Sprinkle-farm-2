@@ -7,6 +7,7 @@ import * as Y from './nesttoy.js';
 import * as Z from './nestfizz.js';
 import * as I from './nestpaper.js';
 import * as U from './nestdream.js';
+import * as O from './nestcloud.js';
 import { ANT_COLOR } from './scene.js';
 import { standingAnt } from './under.js';
 import { bubble, hexGlyph } from './nestsky.js';
@@ -95,7 +96,8 @@ export function baby(ctx, x, y, t, dir = 1, moving = false) {
 export function movers(ctx, s, t) {
   (s.map.movers ?? []).forEach((m, i) => {
     const q = N.moverAt(s, i), x = q.x * T, y = q.y * T, w = m.wide * T;
-    if (s.map.nap) U.mover(ctx, s, m, i, x, y, w, t);
+    if (s.map.air) O.mover(ctx, s, m, i, x, y, w, t);
+    else if (s.map.nap) U.mover(ctx, s, m, i, x, y, w, t);
     else if (m.rise) Z.mover(ctx, m, x, y, w, s.clock, t);
     else if (m.look === 'crane') I.mover(ctx, x, y, w, i, t, N.moverAt(s, i, s.clock + 0.05).x >= q.x ? 1 : -1);
     else if (s.map.toy) Y.mover(ctx, s, m, x, y, w, t, i);

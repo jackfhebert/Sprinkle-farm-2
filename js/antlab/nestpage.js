@@ -7,11 +7,12 @@ import { HIDE as TOY_HIDE } from './nesttoy.js';
 import { HIDE as DROP_HIDE } from './nestfizz.js';
 import { HIDE as INK_HIDE } from './nestpaper.js';
 import { HIDE as NAP_HIDE } from './nestdream.js';
+import { HIDE as AIR_HIDE } from './nestcloud.js';
 import { createNestScene } from './nestscene.js';
 import { WALLS } from './nestart.js';
 import * as M from './nestmap.js';
 
-const HIDE = { ...NIGHT_HIDE, ...WET_HIDE, ...TOY_HIDE, ...DROP_HIDE, ...INK_HIDE, ...NAP_HIDE };
+const HIDE = { ...NIGHT_HIDE, ...WET_HIDE, ...TOY_HIDE, ...DROP_HIDE, ...INK_HIDE, ...NAP_HIDE, ...AIR_HIDE };
 const KEYS = {
   ArrowLeft: 'left', a: 'left', A: 'left', ArrowRight: 'right', d: 'right', D: 'right',
   ArrowUp: 'up', w: 'up', W: 'up', ' ': 'up', z: 'up', Z: 'up',
@@ -23,6 +24,7 @@ export const SOUND = {
   dressed: 'giggle', undressed: 'rip', antsOnly: 'rustle', hello: 'yip', hmm: 'tick', aboard: 'plow', roll: 'cannon', arrive: 'ready', lever: 'unlock', smash: 'boom',
   grab: 'step', plop: 'splash', splash: 'splash', bounce: 'whistle', crumbly: 'tick', crumble: 'crunch', monster: 'ufo', forgot: 'giggle', gum: 'pew', gummed: 'pop', splat: 'pop', noGum: 'rustle', blaster: 'unlock', secret: 'fanfare', baby: 'giggle', piece: 'unlock',
   tube: 'cannon', tubeOut: 'pop', slide: 'splash', whee: 'whistle', tumble: 'crunch', hopOn: 'pop', achoo: 'ufo', pearl: 'cannon', pearlIn: 'fanfare', music: 'giggle', clerk: 'harvest',
+  castOff: 'whistle', docked: 'tick', puff: 'whistle', zapJump: 'pew', zip: 'ufo', ting: 'crystal', cranking: 'tick',
   pad: 'tick', squish: 'rustle', lullaby: 'crystal', alarm: 'ready', note: 'crystal',
   made: 'fanfare', noKey: 'rustle', liftGo: 'whistle', liftIn: 'ready', chime: 'crystal', soft: 'step', size: 'giggle', cling: 'step', sling: 'cannon', hoop: 'whistle', popped: 'pop', rubber: 'cannon', phew: 'harvest', pfft: 'rustle',
   spotted: 'yip', lost: 'rustle', bonk: 'pop', clonk: 'crystal', woke: 'yip', hide: 'rustle', caught: 'splash', queen: 'yip', queenLooks: 'whistle', out: 'splash', win: 'fanfare', notYet: 'rustle',
@@ -283,6 +285,34 @@ Object.assign(TIPS, {
     if (p.y > 61) once('grandpa', 'It\'s only Grandpa Beekeeper! He\'s been playing with his radio', 5000);
   },
 });
+Object.assign(TIPS, {
+  galleon(p, once, say) {
+    if (p.x > 9 && p.x < 13 && p.y === 28) once('basket', 'Step into the basket! It waits for you, then off it floats', 4500);
+    if (p.x > 28 && p.x < 34 && p.y === 28) once('sail', 'RUN into that sail! The wind throws you over to the galleon', 4500);
+    if (p.x > 54 && p.x < 58 && p.y >= 23 && p.y <= 27) once('net', 'The cargo net goes up and down. Hop on when it\'s near', 4200);
+    if (p.y === 34 && p.x > 12) once('cloudy', 'Fell off? No worries, it\'s all clouds! Warm air lifts you back up', 4500);
+    if (p.x > 62 && p.y === 24) once('mast', say('Hold the pink button by the rope to climb to the lookout', 'Hold ↑ by the rope to climb to the lookout'), 4200);
+  },
+  shearery(p, once, say) {
+    if (p.x > 13 && p.y === 34 && p.x < 22) once('sheep', say('Bounce on the sheep! Hold the pink button for a BIG one', 'Bounce on the sheep! Hold Space for a BIG one'), 5000);
+    if (p.fuzz && p.ground) once('fuzz', 'FRIZZY! Your next jump goes a very long way. Point yourself across the gap!', 5000);
+    if (p.x > 35 && p.x < 41 && p.y === 28) once('rod', 'With frizzy hair, touch a woolly rod and ZIP! Up you go', 5000);
+    if (p.x > 28 && p.x < 36 && p.y === 34) once('pit', 'There\'s wool to climb back out on, over on the left', 4000);
+  },
+  hat(p, once) {
+    if (p.y === 58 && p.x > 4) once('fork', 'Stand by a tuning fork! LOW, MIDDLE or HIGH: every teacup floats to that note', 6500);
+    if (p.y === 46) once('fork2', 'One of these notes makes a staircase of cups. Which one?', 4500);
+    if (p.y === 10 && p.x < 17) once('mumbles', 'It\'s Mumbles! In a brass bathtub! Full of CLOUD!', 4500);
+  },
+  mast(p, once, say, s) {
+    if (p.x > 28 && p.y === 78 && !s.made.cherry) once('lens', say('A brass lens! Hold the down button next to it, to turn it', 'A brass lens! Hold ↓ next to it, to turn it'), 6000);
+    if (p.x < 8 && p.y === 78 && s.made.cherry) once('star', say('A ladder of starlight! Hold the pink button to climb', 'A ladder of starlight! Hold ↑ to climb'), 4500);
+    if (p.y === 65) once('wind', 'Look at the flags! Jump the way the wind blows, and it carries you over', 5000);
+    if (p.x < 15 && p.y === 26) once('up', 'Bounce on the sheep, then touch the rod. Zip!', 4500);
+    if (p.y === 12) once('scope', 'The biggest telescope in the sky. And it\'s pointing DOWN...', 4500);
+  },
+});
+const LENS_MADE = { cherry: 'Click! The red star lines up, and there\'s a ladder of starlight 🌟', lemon: 'Click! Two lenses. Up you go again! 🌟', sky: 'Click! Three! Just one more lens 🌟', mint: 'Click! That\'s all four lenses! Now, what can you see from the top? 🔭' };
 const NAP_MADE = { cherry: 'Un-squashed! And up grows a ladder of apples 🍎', lemon: 'Un-squashed! Another apple ladder 🍏', sky: 'Un-squashed! Up to the top of the loft 🍏', gate: 'You did it, both of you! The gate\'s open 👯', loft: 'Click, click! The way to the cider loft\'s open 👯', acorn: 'La, la, LAAAA! The golden acorn\'s opening! 🌰' };
 const MADE = {
   cherry: 'All the red ones are painted in! 🔴', sky: 'All the blue ones are painted in! 🔵', lemon: 'All the yellow ones are painted in! 🟡', bridge: 'Fold! The paper wall\'s a bridge now', stairs: 'Fold! Up pop some paper steps', tower: 'Fold! More steps, up to the cranes', hat: 'Fold! Down comes the great big wall',
@@ -335,8 +365,9 @@ export function createNestPage({ $, status, sound, onWin, save, extra = { babies
     else if (e.type === 'notYet') status(`This is the way out! ${e.left} more ${e.left === 1 ? 'candy' : 'candies'} to find first`, 3000);
     if (e.type === 'lantern') status('Lantern lit! You\'re safe in its glow', 2200);
     if (e.type === 'caught') status(e.by === 'rubber' ? 'Squeak! You got a bit rubbed out. Back you float. You keep everything' : e.by === 'lamp' ? 'The lamplight found you! Back you float. You keep everything' : e.by === 'king' ? 'The King saw you! Back you float. You keep everything' : e.by === 'monster' ? 'Gulp! …Ptooey! He doesn\'t like farmers. Back you float' : e.by === 'queen' && s.map.queen.kitten ? 'Pat, pat! She only wants to play. Back you float. You keep everything' : e.by === 'queen' ? 'The Queen saw you! Back you float. You keep all your candy' : e.by === 'beam' ? 'Bonk! Duck under the stripy beams (hold down)' : e.by === 'crash' ? 'Crash! Jump into the other cart before the rails run out' : s.map.look === 'brig' ? 'Shhh! They popped you back outside, very politely. You keep all your candy' : 'Caught! Back you float. You keep all your candy', 2600);
-    if (e.type === 'made') status(e.how === 'dryer' ? 'VRRRR! The paint\'s dry. It\'s a staircase! 💨' : (s.map.nap && NAP_MADE[e.kind]) || (MADE[e.kind] ?? 'You did it!'), 3600);
+    if (e.type === 'made') status(e.how === 'dryer' ? 'VRRRR! The paint\'s dry. It\'s a staircase! 💨' : (s.map.lenses && LENS_MADE[e.kind]) || (s.map.nap && NAP_MADE[e.kind]) || (MADE[e.kind] ?? 'You did it!'), 3600);
     if (e.type === 'rubber') status('RUN! 🩷 Here comes the giant rubber!', 2600);
+    if (e.type === 'ting') status(['Doooong! All the cups float to LOW 🫖', 'Diiing! All the cups float to MIDDLE 🫖', 'Ting! All the cups float to HIGH 🫖'][e.n], 2400);
     if (e.type === 'pad') once('pad', 'Click! Wait a moment... now run to the other one', 3000);
     if (e.type === 'lullaby') status('Hush... everybody\'s asleep. Moonbeams and clouds are ON 🌙', 2800);
     if (e.type === 'alarm') status('BRRRING! Everybody\'s awake. Biscuits are ON 🍪', 2800);
@@ -364,7 +395,7 @@ export function createNestPage({ $, status, sound, onWin, save, extra = { babies
     if (e.type === 'duckFirst') status(touch ? 'Hold the down button, then tap the star to play dead' : 'Hold ↓, then press F to play dead', 2600);
     if (e.type === 'glare') once('glare', 'The light\'s on you! Get out of it, quick!', 2600);
     if (e.type === 'aboard') { if (s.map.zips) once('aboard', touch ? 'Wheee! Hold the down button to tuck up under the aprons' : 'Wheee! Hold ↓ to tuck up under the aprons', 4500); else if (s.map.tracks[e.track].crash) status('These rails are broken! When the other cart comes, JUMP ahead into it!', 4500); else once('aboard', 'Hold on! Duck under stripy beams, and jump for candy', 4000); }
-    if (e.type === 'out') { if (s.map.pieces) status('Shhh… listen… 🎵', 4200); else if (s.map.ending) status(s.map.ending === 'grandpa' ? 'No baddie at all! Just a warm little room 🍯' : s.map.ending === 'clock' ? 'You made it to the corner. But... listen. Tick, tock... 🕰️' : s.map.ending === 'tear' ? 'Hold on to your haaaaat! 🫖' : s.map.ending === 'party' ? 'Quick, everybody hide! He\'s coming! 🎉' : 'Up you come! What a morning 🌅', 4000); else if (s.map.window) status('It\'s the Burglar! What\'s that, out in the fog? 👀', 5000); else status('Wheeeeee!', 2600); }
+    if (e.type === 'out') { if (s.map.pieces) status('Shhh… listen… 🎵', 4200); else if (s.map.ending) status(s.map.ending === 'musicbox' ? 'Look down there... what IS that? 🔭' : s.map.ending === 'grandpa' ? 'No baddie at all! Just a warm little room 🍯' : s.map.ending === 'clock' ? 'You made it to the corner. But... listen. Tick, tock... 🕰️' : s.map.ending === 'tear' ? 'Hold on to your haaaaat! 🫖' : s.map.ending === 'party' ? 'Quick, everybody hide! He\'s coming! 🎉' : 'Up you come! What a morning 🌅', 4000); else if (s.map.window) status('It\'s the Burglar! What\'s that, out in the fog? 👀', 5000); else status('Wheeeeee!', 2600); }
     if (e.type === 'secret') status('A SECRET ROOM! 🤫', 3000);
     if (e.type === 'baby') { status('You found a lost baby ant! It\'s coming with you', 3600); if (!extra.babies.includes(s.which)) { extra.babies.push(s.which); keep(); } }
     if (e.type === 'piece') status(N.pieces(s) < s.map.pieces.length ? `You found ${PIECE[e.kind]} of the music box! ${s.map.pieces.length - N.pieces(s)} to go` : 'That\'s the whole music box! 🎵', 3200);

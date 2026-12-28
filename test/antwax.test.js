@@ -29,7 +29,7 @@ const play = (i, seed, only) => {
 test('The Wax Tax starts right after The Ant King, in the story\'s order, and moves nobody\'s stars', () => {
   assert.deepEqual(ALL.map((i) => R.pageOf(i) + 1), ALL.map((_, k) => 123 + k));
   assert.deepEqual(ARC1.map((L) => L.name), ['Fine Print at Dawn', 'The Meadow Fence', 'Honeycomb Overpass', 'The Sticky Audit', 'Pollen Crosswind', 'Double-Signed Contract', 'Tether Alley', 'The Wax Courthouse Steps', 'Night Audit', 'Repo-Man\'s Gambit', 'The Royal Comb Tribunal']);
-  assert.deepEqual(R.NESTS, [111, 117, 118, 119, 120, 121, 133, 134, 135, 136, 148, 149, 150, 151, 163, 164, 165, 166, 167, 179, 180, 181, 182, 194, 195, 196, 208, 209, 210, 211, 212, 224, 225, 226, 227], 'The Ant King\'s Throne is still page 122');
+  assert.deepEqual(R.NESTS, [111, 117, 118, 119, 120, 121, 133, 134, 135, 136, 148, 149, 150, 151, 163, 164, 165, 166, 167, 179, 180, 181, 182, 194, 195, 196, 208, 209, 210, 211, 212, 224, 225, 226, 227, 239, 240, 241, 242], 'The Ant King\'s Throne is still page 122');
 });
 
 test('dawn: wet bees walk; dry ones fly in, and walk home with a candy', () => {

@@ -10,6 +10,7 @@ import { HOMES, MAPS } from './nestmaps.js';
 import { ENDING, blows, bouncers, landOnSlide, ontoSlide, sliding, tickle, tubesNow, valve, wetStep } from './nestwet.js';
 import { FLASH, beltPush, callLift, flip, isOut, lifting, makings, overlay, pushYarn, windMover, windStep, woolly, wound } from './nestwind.js';
 import { SLIDY, bonkDryer, chase, foldHere, slippy, splosh, springy, swapped } from './nestink.js';
+import { airStep, basketAt, breeze, cupAt, ferry, frizzy, grabRod, sailing, ting, zipping } from './nestair.js';
 import { marshAt, napStep, sinking, windUp } from './nestnap.js';
 import { clinging, hoop, pull, riseAt, risen, sizeUp, spring } from './nestdrop.js';
 export { HOMES, MAPS, slippy };
@@ -142,6 +143,8 @@ export const cleared = (s, x, y) => roomFor(s, x, y, s.me.low ? LOW : TALL);
 export function moverAt(s, i, clock = s.clock) {
   const m = s.map.movers[i];
   if (m.rise) return riseAt(m, clock);
+  if (m.drift) return basketAt(s, i, m);
+  if (m.note) return cupAt(s, m);
   if (m.sink) return marshAt(s, i, m);
   if (m.lift || m.swing || m.chime != null) return windMover(s, i, m, clock);
   if (m.ring) { const [x, y, wide, high] = m.ring, a = (clock / m.period + (m.phase ?? 0)) * Math.PI * 2; return { x: x + Math.cos(a) * wide, y: y + Math.sin(a) * high }; }
@@ -174,6 +177,9 @@ export function moveMe(s, keys, h) {
   if (p.tube) { whoosh(s, h); return; }
   if (p.slide) { sliding(s, fresh.up, h); return; }
   if (p.lift) { lifting(s, h); return; }
+  if (p.zap) { zipping(s, h); return; }
+  if (s.map.rods && grabRod(s)) return;
+  if (s.map.sails && side) sailing(s, side);
   if (p.ground && p.on != null && (fresh.up || fresh.down) && callLift(s, fresh.up ? -1 : 1)) return;
   if (side && p.ground && s.map.slides && ontoSlide(s, side)) return;
   if (fresh.down && p.ground && s.map.tubes && intoTube(s)) return;
@@ -225,9 +231,9 @@ export function moveMe(s, keys, h) {
 
   const top = p.low ? SNEAK : p.dressed ? MARCH : RUN, push = !p.ground ? 26 : s.map.slick && slippy(s) ? SLIDY : 40;
   if (p.ground) p.push = 0;
-  const goal = p.push ? p.push + side * 2.6 : side * top; // (jumping out of a cart, you fly along with it)
+  const goal = (p.push ? p.push + side * 2.6 : side * top) + (s.map.breezes && !p.ground ? breeze(s) : 0); // (jumping out of a cart, you fly along with it)
   p.vx += Math.max(-push * h, Math.min(push * h, goal - p.vx));
-  if (fresh.up && p.ground && !p.low && !p.pogo) { p.vy = -JUMP * spring(p) * (s.map.rulers ? springy(s) : 1); p.ground = false; p.cut = false; if (s.map.swaps && !s.map.clocks) p.odd = !p.odd; undress(s); s.events.push({ type: 'jump' }); }
+  if (fresh.up && p.ground && !p.low && !p.pogo) { p.vy = -JUMP * spring(p) * (s.map.rulers ? springy(s) : 1); p.ground = false; p.cut = false; if (s.map.swaps && !s.map.clocks) p.odd = !p.odd; undress(s); s.events.push({ type: 'jump' }); if (s.map.rods) frizzy(s); }
   if (!keys.up && !p.cut && p.vy < -4 && !p.pogo) { p.vy *= 0.5; p.cut = true; } // (a little tap: a little hop)
   p.vy = Math.min(FALL, p.vy + GRAV * pull(s) * h);
   const vent = s.map.vents.find(([x, y, n, period]) => Math.abs(p.x - x - 0.5) < 0.6 && p.y <= y + 0.01 && p.y > y - n && blows(s, [x, y, n, period]) && (!s.map.clocks || p.odd));
@@ -256,7 +262,7 @@ export function moveMe(s, keys, h) {
     }
     for (const [i, [x, y]] of bouncers(s).entries()) if (p.vy > 1 && Math.abs(p.x - x) < 0.9 && p.y <= y - 0.85 && ny >= y - 0.95) { // a jelly beetle: boing!
       p.y = y - 0.95; p.vy = keys.up ? -20 : -15.5; p.cut = true; p.pogo = false;
-      if (s.map.jars) splosh(s, x, y);
+      if (s.map.jars) splosh(s, x, y); if (s.map.rods) p.fuzz = true;
       s.events.push({ type: 'bounce', x, y, i });
       return;
     }
@@ -266,7 +272,8 @@ export function moveMe(s, keys, h) {
   } else if (!roomFor(s, p.x, ny, high)) { ny = p.y; p.vy = 0; p.cut = true; }
   if (p.vy < 0) p.on = null;
   p.y = ny;
-  if (s.map.movers) { tickle(s, h); if (s.map.nap) sinking(s, h); }
+  if (s.map.movers) { tickle(s, h); if (s.map.nap) sinking(s, h); if (s.map.air) ferry(s, h); }
+  if (s.map.forks) ting(s);
   if (s.map.clocks) windUp(s);
   if (s.map.dryers) bonkDryer(s);
   if (s.map.creases && p.low && p.ground) foldHere(s);
@@ -555,7 +562,7 @@ export function goBack(s) { bubbleUp(s, 'you'); s.events.length = 0; }
 function bubbleUp(s, by) {
   const p = s.me, [x, y] = s.map.lanterns[s.lantern];
   p.bubble = { t: 0, x0: p.x, y0: p.y, x1: x + 0.5, y1: y };
-  Object.assign(p, { vx: 0, vy: 0, pogo: false, rope: false, low: false, hid: false, dressed: false, cart: null, push: 0, hang: null, swim: false, on: null, tube: null, slide: null, lift: null, tickle: 0, faint: false, glare: 0, size: 0, cling: 0, hoop: null, odd: s.map.clocks ? p.odd : false, sink: null });
+  Object.assign(p, { vx: 0, vy: 0, pogo: false, rope: false, low: false, hid: false, dressed: false, cart: null, push: 0, hang: null, swim: false, on: null, tube: null, slide: null, lift: null, tickle: 0, faint: false, glare: 0, size: 0, cling: 0, hoop: null, odd: s.map.clocks ? p.odd : false, sink: null, fuzz: false, zap: null });
   if (['ant', 'lamp', 'queen', 'king', 'monster'].includes(by)) s.caught += 1; // (a bump in a mine cart is nobody catching you)
   for (const a of s.ants) if (a.st === 'chase' || a.st === 'seek') { a.st = 'huh'; a.t = 1.5; a.see = 0; }
   s.events.push({ type: 'caught', by });
@@ -660,6 +667,7 @@ export function step(s, keys, h) {
   wetStep(s, keys, h);
   if (s.map.toy) windStep(s, h);
   if (s.map.nap) napStep(s, h);
+  if (s.map.air) airStep(s, h);
   for (const k of Object.keys(s.crumbs)) { const was = s.crumbs[k]; s.crumbs[k] -= h; if (was > 0 && s.crumbs[k] <= 0) s.events.push({ type: 'crumble', x: (k % s.map.cols) + 0.5, y: Math.floor(k / s.map.cols) }); if (s.crumbs[k] < -MEND) delete s.crumbs[k]; }
   if (s.map.cloak) playDead(s, keys); else blast(s, keys, h);
   if (s.map.lamps) lamps(s, h);

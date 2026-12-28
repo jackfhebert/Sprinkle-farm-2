@@ -38,8 +38,9 @@ export function explore(from, open, { which = 0, carts: rolling = true, levers =
   const half = (n) => Math.round(n * 2);
   const key = (p, carts) => {
     const c = p.cart != null ? carts[p.cart] : null;
-    const flags = (p.ground ? 1 : 0) + (p.low ? 2 : 0) + (p.rope ? 4 : 0) + (p.pogo ? 8 : 0) + (p.was.up && (p.ground || p.cart != null) ? 16 : 0) + (p.was.down && s.map.tubes ? 512 : 0) + (p.dressed ? 32 : 0) + (p.tickle ? 1024 * Math.ceil(p.tickle * 3) : 0) + (p.push > 0 ? 64 : 0) + (p.push < 0 ? 128 : 0) + (p.swim ? 256 : 0) + (p.size ? 1e5 * (p.size + 2) : 0) + (p.cling ? 1e6 * (p.cling + 2) : 0) + (p.hoop != null ? 1e7 * (p.hoop + 1) : 0) + (p.odd ? 1e9 : 0) + (p.sink ? 1e10 * (Math.floor(p.sink.d * 4) + 2) : 0);
+    const flags = (p.ground ? 1 : 0) + (p.low ? 2 : 0) + (p.rope ? 4 : 0) + (p.pogo ? 8 : 0) + (p.was.up && (p.ground || p.cart != null) ? 16 : 0) + (p.was.down && s.map.tubes ? 512 : 0) + (p.dressed ? 32 : 0) + (p.tickle ? 1024 * Math.ceil(p.tickle * 3) : 0) + (p.push > 0 ? 64 : 0) + (p.push < 0 ? 128 : 0) + (p.swim ? 256 : 0) + (p.size ? 1e5 * (p.size + 2) : 0) + (p.cling ? 1e6 * (p.cling + 2) : 0) + (p.hoop != null ? 1e7 * (p.hoop + 1) : 0) + (p.odd ? 1e9 : 0) + (p.fuzz ? 2e9 : 0) + (p.note ? 3e9 * p.note : 0) + (p.sink ? 1e10 * (Math.floor(p.sink.d * 4) + 2) : 0);
     if (p.tube) return `t${p.tube.i},${p.tube.dir},${Math.round(p.tube.d)}`;
+    if (p.zap) return `z${p.zap.i},${p.zap.dir},${Math.round(p.zap.d)}`;
     if (p.lift) return `e${p.lift.i},${p.lift.to},${Math.round(p.lift.y)}`;
     if (p.slide) return `l${p.slide.i},${Math.round(p.slide.d * 2)},${p.was.up ? 1 : 0}`;
     if (p.hang) return `h${p.hang.x},${p.hang.y},${Math.floor(p.hang.t * 4)}`;
@@ -93,7 +94,7 @@ export function explore(from, open, { which = 0, carts: rolling = true, levers =
     }
   }
   // Two buttons for you and your Echo Twin (you'd have to be quick), and stones that sing: you only have to get to them all.
-  const stood = ([x, y]) => [-1, 0].some((d) => spots.has(`${Math.floor(x + 0.25) + d},${y}`)); for (const q of s.map.twins ?? []) if (stood(q.a) && stood(q.b)) flips.add(q.kind); for (const q of s.map.tunes ?? []) if (q.stones.every(stood)) flips.add(q.kind);
+  const stood = ([x, y]) => [-1, 0].some((d) => spots.has(`${Math.floor(x + 0.25) + d},${y}`)); for (const q of s.map.twins ?? []) if (stood(q.a) && stood(q.b)) flips.add(q.kind); for (const q of s.map.tunes ?? []) if (q.stones.every(stood)) flips.add(q.kind); for (const q of s.map.lenses ?? []) if (stood([q.x + 0.5, q.y])) flips.add(q.kind);
   // Where could you stand and never get back to where you began?
   const home = new Uint8Array(q.length), todo = [0];
   home[0] = 1; for (const i of fell) if (!home[i]) { home[i] = 1; todo.push(i); }
