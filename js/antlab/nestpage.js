@@ -9,12 +9,13 @@ import { HIDE as INK_HIDE } from './nestpaper.js';
 import { HIDE as NAP_HIDE } from './nestdream.js';
 import { HIDE as AIR_HIDE } from './nestcloud.js';
 import { HIDE as SONG_HIDE } from './nestsong.js';
+import { HIDE as FEAST_HIDE } from './nestparty.js';
 import { music } from './nestmusic.js';
 import { createNestScene } from './nestscene.js';
 import { WALLS } from './nestart.js';
 import * as M from './nestmap.js';
 
-const HIDE = { ...NIGHT_HIDE, ...WET_HIDE, ...TOY_HIDE, ...DROP_HIDE, ...INK_HIDE, ...NAP_HIDE, ...AIR_HIDE, ...SONG_HIDE };
+const HIDE = { ...NIGHT_HIDE, ...WET_HIDE, ...TOY_HIDE, ...DROP_HIDE, ...INK_HIDE, ...NAP_HIDE, ...AIR_HIDE, ...SONG_HIDE, ...FEAST_HIDE };
 const KEYS = {
   ArrowLeft: 'left', a: 'left', A: 'left', ArrowRight: 'right', d: 'right', D: 'right',
   ArrowUp: 'up', w: 'up', W: 'up', ' ': 'up', z: 'up', Z: 'up',
@@ -359,6 +360,39 @@ const MADE = {
   queen: 'BOING! The Queen of Hearts stands up. Climb her! ♥', jack: 'BOING! Up jumps the Jack. Climb him! ♠', bridge: 'Crank, crank, crank... down comes a pencil ladder!',
 };
 const PIECE = { lid: 'the lid', comb: 'the comb', drum: 'the drum', crank: 'the handle' };
+// ---- The Forever Picnic's ----
+/** Which part of a big joined-up map you're in, and how far along it. */
+const partAt = (s, p) => { const i = s.map.parts.findIndex((v) => p.x >= v.x0 && p.x < v.x1); return [i, i < 0 ? 0 : p.x - s.map.parts[i].x0]; };
+Object.assign(TIPS, {
+  meadow(p, once, say, s) {
+    const [i, x] = partAt(s, p);
+    if (i === 0 && x > 4) once('m0', 'Boing on the woolly sheep! Zzzip along the golden rod!', 4500);
+    if (i === 1 && x > 2) once('m1', 'Splosh in the red jar, and the red lines turn into steps', 4500);
+    if (i === 2 && x > 3) once('m2', 'The big button goes up and down. Hop on!', 4200);
+    if (i === 3 && x > 1.5) once('m3', 'Blue drops make you tiny, for tiny doors. Pink makes you big', 4800);
+    if (i === 4 && x > 1.5) once('m4', 'RUN into the red sail! Then step into the balloon', 4500);
+    if (i === 5 && x > 1.5) once('m5', say('Jump off the golden fork when it SHIMMERS', 'Jump off the golden fork when it SHIMMERS'), 4500);
+  },
+  doors(p, once, say, s) {
+    const i = partAt(s, p)[0]; // one small reminder in every room
+    if (i >= 0) once(`d${i}`, ['The Wax Kingdom! 🐝 Down the honey pipe we go', 'The Moonlit Loft! 🌙 Catch a ride on the peg', 'Inside the Whale! 🐋 Bounce, then wheeee down the slide', 'The Wool Basket! 🧶 Push the red ball for a bridge', 'The Crystal Drop! 💧 Get tiny, and squeeze through the bars', 'The Blank Page! ✏️ Splosh in the blue, then hop up the lines', 'The Dream Orchard! 🌳 Stand on 1, then 2. The old you helps!', 'The Cloud Barn! 🐑 Bounce on a sheep and grab the rod', 'The Moon Organ! 🎹 Ride the pipes all the way up'][i], 4600);
+  },
+  barn(p, once, say) {
+    if (p.x > 22 && p.y === 12) once('hole', say('A hole behind the barn! Hold the pink button by the rope to climb down', 'A hole behind the barn! Hold ↓ by the rope to climb down'), 4600);
+    if (p.y === 20) once('cellar', 'The root cellar! Shhh, they\'re having a nap', 3600);
+    if (p.y === 28 && p.x < 24) once('moss', 'Ooh! The moss lights up wherever you walk', 4000);
+    if (p.x > 31 && p.y > 24) once('well', 'An old well! The bubbles in the corner float you up', 4200);
+    if (p.x < 26 && p.y > 34) once('quiet', 'Something\'s glowing in the moss...', 3600);
+  },
+  tea(p, once, say, s) {
+    const [i, x] = partAt(s, p);
+    if (i === 0 && x > 7) once('t0', 'All your friends are here! Go and say hello', 4200);
+    if (i === 1 && x > 3) once('t1', 'Hop in a teacup! Round and round and up you go', 4200);
+    if (i === 2) once('t2', 'It\'s the BIGGEST cake. You\'re allowed to climb it', 4000);
+    if (i === 3 && x > 2) once('t3', 'Bounce on a moflin, and fly through the hoops!', 4200);
+    if (i === 4 && x > 2) once('t4', 'Ride the organ pipe up on to the stage', 4000);
+  },
+});
 /** The lullaby, for the King (note numbers, one every third of a second). */
 const TUNE = [4, 2, 4, 7, 4, 2, 4, 7, 5, 4, 2, 0, 2, 4, 0, 0, 4, 5, 7, 7, 5, 4, 5, 8, 7, 5, 4, 2, 0, 2, 0];
 
@@ -399,7 +433,7 @@ export function createNestPage({ $, status, sound, onWin, save, extra = { babies
     else if (e.type === 'key') status(`A ${e.kind} key! It opens the ${e.kind} door`, 3000);
     else if (e.type === 'door') status(`The ${e.kind} door is open!`, 2000);
     else if (e.type === 'locked') status(`This door needs the ${e.kind} key 🗝️`, 2600);
-    if (e.type === 'notYet' && s.map.shards && e.pieces) status(`The metronome needs ${[e.left && `${e.left} more ${e.left === 1 ? 'candy' : 'candies'}`, `${e.pieces} more song-${e.pieces === 1 ? 'shard' : 'shards'}`].filter(Boolean).join(' and ')}`, 3400);
+    if (e.type === 'notYet' && s.map.shards && e.pieces) status(`${s.map.feast ? 'The hatch' : 'The metronome'} needs ${[e.left && `${e.left} more ${e.left === 1 ? 'candy' : 'candies'}`, `${e.pieces} more ${s.map.feast ? 'script-stone' : 'song-shard'}${e.pieces === 1 ? '' : 's'}`].filter(Boolean).join(' and ')}`, 3400);
     else if (e.type === 'notYet' && s.map.pieces) status(`The music box! It needs ${[e.left && `${e.left} more ${e.left === 1 ? 'candy' : 'candies'}`, e.pieces && `${e.pieces} more ${e.pieces === 1 ? 'bit' : 'bits'}`].filter(Boolean).join(' and ')}`, 3400);
     else if (e.type === 'notYet') status(`This is the way out! ${e.left} more ${e.left === 1 ? 'candy' : 'candies'} to find first`, 3000);
     if (e.type === 'lantern') status('Lantern lit! You\'re safe in its glow', 2200);
@@ -410,7 +444,8 @@ export function createNestPage({ $, status, sound, onWin, save, extra = { babies
     if (e.type === 'twang') once('twang', 'TWANGGG! Right on the shimmer', 2000);
     if (e.type === 'dull') once('dull', 'Tunk. Just a jump! Wait for the SHIMMER', 3000);
     if (e.type === 'weight') status(e.to < 1 ? 'Tick...... tock...... Nice and slow 🐌' : 'Tick, tock, tick, tock! Full speed ⏰', 2400);
-    if (e.type === 'shard') status(N.pieces(s) < 4 ? `A song-shard! It sings "${e.kind}". ${4 - N.pieces(s)} to go` : 'Do, mi, so, ti! That\'s all four song-shards 🎵', 3200);
+    if (e.type === 'shard' && s.map.feast) status(N.pieces(s) < 4 ? `A script-stone! ${{ ant: 'That\'s ant writing', bee: 'That\'s bee writing', flag: 'Those are pirate flags', tune: 'That\'s a tune' }[e.kind]}. ${4 - N.pieces(s)} to go` : 'Four stones, four old scripts. The hatch is CLICKING! 🥒', 3200);
+    else if (e.type === 'shard') status(N.pieces(s) < 4 ? `A song-shard! It sings "${e.kind}". ${4 - N.pieces(s)} to go` : 'Do, mi, so, ti! That\'s all four song-shards 🎵', 3200);
     if (e.type === 'poof') once('poof', 'Poof! Go on, while they\'re sneezing', 2600);
     if (e.type === 'yours' && e.n < e.of) status(['', 'He\'s smiling! ♪', 'Lovely! ♫', 'Keep going! ♪', 'He\'s got a tear in his eye ♫', 'One more! ♪'][e.n], 1800);
     if (e.type === 'nearly') status('Nearly! Look for the key that\'s lit up', 2000);
@@ -443,7 +478,7 @@ export function createNestPage({ $, status, sound, onWin, save, extra = { babies
     if (e.type === 'duckFirst') status(touch ? 'Hold the down button, then tap the star to play dead' : 'Hold ↓, then press F to play dead', 2600);
     if (e.type === 'glare') once('glare', 'The light\'s on you! Get out of it, quick!', 2600);
     if (e.type === 'aboard') { if (s.map.zips) once('aboard', touch ? 'Wheee! Hold the down button to tuck up under the aprons' : 'Wheee! Hold ↓ to tuck up under the aprons', 4500); else if (s.map.tracks[e.track].crash) status('These rails are broken! When the other cart comes, JUMP ahead into it!', 4500); else once('aboard', 'Hold on! Duck under stripy beams, and jump for candy', 4000); }
-    if (e.type === 'out') { if (s.map.pieces) status('Shhh… listen… 🎵', 4200); else if (s.map.ending) status(s.map.ending === 'duet' ? 'Shall we? One, two, three... 🎹' : s.map.ending === 'musicbox' ? 'Look down there... what IS that? 🔭' : s.map.ending === 'grandpa' ? 'No baddie at all! Just a warm little room 🍯' : s.map.ending === 'clock' ? 'You made it to the corner. But... listen. Tick, tock... 🕰️' : s.map.ending === 'tear' ? 'Hold on to your haaaaat! 🫖' : s.map.ending === 'party' ? 'Quick, everybody hide! He\'s coming! 🎉' : 'Up you come! What a morning 🌅', 4000); else if (s.map.window) status('It\'s the Burglar! What\'s that, out in the fog? 👀', 5000); else status('Wheeeeee!', 2600); }
+    if (e.type === 'out') { if (s.map.pieces) status('Shhh… listen… 🎵', 4200); else if (s.map.ending) status(s.map.ending === 'hatch' ? 'Click. Click. Click. CLICK... 🥒' : s.map.ending === 'sunrise' ? 'Here comes the sun! Everybody DANCE! ☀️' : s.map.ending === 'duet' ? 'Shall we? One, two, three... 🎹' : s.map.ending === 'musicbox' ? 'Look down there... what IS that? 🔭' : s.map.ending === 'grandpa' ? 'No baddie at all! Just a warm little room 🍯' : s.map.ending === 'clock' ? 'You made it to the corner. But... listen. Tick, tock... 🕰️' : s.map.ending === 'tear' ? 'Hold on to your haaaaat! 🫖' : s.map.ending === 'party' ? 'Quick, everybody hide! He\'s coming! 🎉' : 'Up you come! What a morning 🌅', 4000); else if (s.map.window) status('It\'s the Burglar! What\'s that, out in the fog? 👀', 5000); else status('Wheeeeee!', 2600); }
     if (e.type === 'secret') status('A SECRET ROOM! 🤫', 3000);
     if (e.type === 'baby') { status('You found a lost baby ant! It\'s coming with you', 3600); if (!extra.babies.includes(s.which)) { extra.babies.push(s.which); keep(); } }
     if (e.type === 'piece') status(N.pieces(s) < s.map.pieces.length ? `You found ${PIECE[e.kind]} of the music box! ${s.map.pieces.length - N.pieces(s)} to go` : 'That\'s the whole music box! 🎵', 3200);
@@ -528,7 +563,7 @@ export function createNestPage({ $, status, sound, onWin, save, extra = { babies
         for (const e of N.takeEvents(s)) handle(e);
         tips();
         // The King's lullaby, and the band's big drums.
-        const note = s.phase === 'out' && s.map.pieces ? Math.floor(s.outT / 0.33) : -1;
+        const note = s.phase === 'out' && (s.map.pieces || s.map.ending === 'sunrise') ? Math.floor(s.outT / 0.33) : -1;
         if (note > noted && TUNE[note] != null) sound.play(`note${TUNE[note]}`);
         if (!s.map.choir) noted = note;
         const sung = s.map.choir && N.loud(s) ? Math.floor(s.t / 0.36) : -1;

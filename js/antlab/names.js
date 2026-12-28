@@ -5,6 +5,7 @@ import { ANTS } from './round.js';
 
 /** The next-wave line: "12 speedy". */
 const WORD = {
+  kraken10: 'origami kraken', tardi10: 'pirate tardigrade', bee10: 'sleepy tuba bee', snail10: 'clockwork snail', bear10: 'backwards bear', sheep10: 'beach sheep', platypus: 'ROYAL PLATYPUS',
   note: 'runaway note', crabfiddle: 'crab fiddler', staticcrab: 'static-crab', mutemoth: 'mute moth', gobbler: 'sponge', spider9: 'string spider', echo9: 'SILENT MAESTRO',
   skywhale: 'sky whale', mamawhale: 'mama whale', babywhale: 'baby whale', cumulus: 'GRANDPA', stormsheep: 'storm-sheep', sparkflea: 'spark-flea', cometmoth: 'comet moth', tanglecloud: 'tangle-cloud', skyship: 'airship',
   jamfox: 'pajama fox', pal: 'sleepy friend', moflin: 'moflin', sloth: 'rewind sloth', snorebee: 'snoring bee', echodino: 'echo dino',
@@ -35,6 +36,13 @@ const TIPS = {
   crabfiddle: 'Crab Fiddlers! 🦀🎻 Clacksworth\'s own orchestra, and it\'s not very good',
   staticcrab: 'Off-Beat Static-Crabs! ⚡ Step... wait... DOUBLE JUMP',
   mutemoth: 'Mute Moths! 🤫 They wash the colour out of everything. Towers on grey tiles go quiet',
+  kraken10: 'Origami Krakens! 🐙 Fold, unfold, HOP. They crease themselves along the path',
+  tardi10: 'Tardigrade Pirates! 🏴‍☠️ Four gulps of lemonade in every barrel, then they run',
+  bee10: 'Sleepwalking Brass Bees! 🎺 One PARP puts a tower off its work. A rooster wakes them',
+  snail10: 'Clockwork Giant Snails! 🐌 Everybody goes quicker on golden slime. Your towers, too!',
+  bear10: 'Backwards Candy Bears! 🐻 They\'re moonwalking. Nobody knows which way they\'ll go',
+  sheep10: 'Beach-Day Storm-Sheep! 🐑 They\'ve all brought a rubber ring',
+  platypus: 'Royal Platypus! 🥽 He never gets full. Pickles and cameras slow him, till the dinner bell',
   gobbler: 'Volume-Gobbler Sponges! 🧽 Two different colours at once, and they pop',
   spider9: 'Broken-String Spiders! ✂️ They snip your strings. Cymbals make them jump',
   echo9: 'Silent Maestro Echo! 🌑 He conducts the moths, and he can\'t stand the beat',

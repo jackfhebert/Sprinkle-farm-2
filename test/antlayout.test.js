@@ -34,7 +34,7 @@ test('swooping paths: smooth, on the board, and every tile they run over is path
   }
 });
 test('nothing gets built on a path, and there is room to build beside it', () => {
-  for (const s of boards((L) => L.curvy || L.hex)) {
+  for (const s of boards((L) => (L.curvy || L.hex) && !L.cake)) { // (you build on the cake's own seats: antpicnic.test.js)
     s.sugar = 1e4; let n = 0; const kind = R.towerKinds(s)[0];
     for (let c = 0; c < s.cols; c++) for (let r = 0; r < s.rows; r++) { const ok = R.canBuildHere(s, c, r, kind); if (s.path.keys.has(`${c},${r}`)) assert.ok(!ok); else if (ok) n += 1; }
     assert.ok(n > (s.level.pads || s.level.land ? 5 : 40), `${s.level.name} ${n}`);

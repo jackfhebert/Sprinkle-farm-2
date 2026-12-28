@@ -87,7 +87,7 @@ function tank(ctx, t, o) {
   poly(ctx, [[-12, -7], [-9, -20], [9, -20], [12, -7]], CARD, 1.4); line(ctx, [[8, -14], [23, -16]], shade(CARD, 0.35), 6); line(ctx, [[8, -14], [22, -16]], CARD, 3.6);
   eyes(ctx, 0, -13); for (const d of [-1, 1]) curve(ctx, shade(CARD, 0.3), 2, () => { ctx.moveTo(d * 4, -20); ctx.quadraticCurveTo(d * 6, -28, d * 10, -29); });
 }
-function ginger(ctx, t, o) {
+export function ginger(ctx, t, o) {
   const st = Math.sin(t * 7); for (const d of [-5, 5]) box(ctx, d - 4, 4 + (d * st > 0 ? -3 : 0), 8, 10, 3, shade(GINGER, 0.12), 1.2);
   box(ctx, -11, -8, 22, 17, 4, GINGER, 1.5); curve(ctx, WHITE, 1.8, () => { for (let i = 0; i <= 10; i++) ctx.lineTo(-8 + i * 1.6, 5 + (i % 2) * 2); }); for (const y of [-4, 0]) dot(ctx, 0, y, 2, CANDY.cherry);
   for (const d of [-1, 1]) line(ctx, [[d * 11, -4], [d * 15, 2 + d * st * 4]], shade(GINGER, 0.3), 5.5), line(ctx, [[d * 11, -4], [d * 15, 2 + d * st * 4]], GINGER, 3.6);

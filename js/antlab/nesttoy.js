@@ -119,7 +119,7 @@ export function things(ctx, s, t, sees) {
   for (const q of m.spans ?? []) {
     const on = s.made[q.kind], k = on ? Math.min(1, (s.t - (s.madeAt[q.kind] ?? -9)) * 1.6) : 0;
     if (q.shelf) {
-      const [x, y, w] = q.shelf, c = YARN[q.kind], from = m.balls.find((b) => b.kind === q.kind), back = from.to < from.x;
+      const [x, y, w] = q.shelf, c = YARN[q.kind] ?? CANDY.gold, from = m.balls?.find((b) => b.kind === q.kind), back = from && from.to < from.x;
       if (on) { const n = Math.round(w * 2 * k); for (let i = 0; i < n; i++) { const j = back ? w * 2 - 1 - i : i; oval(ctx, x * T + 12 + j * 24, y * T + 7 + Math.sin(j / (w * 2) * Math.PI) * 4, 14, 9, j % 2 ? c : shade(c, -0.2), { line: 1.6 }); } } else { ctx.save(); ctx.setLineDash([6, 12]); line(ctx, [[x * T + 10, y * T + 6], [(x + w) * T - 10, y * T + 6]], rgba(c, 0.6), 4); ctx.restore(); }
     } else { const [x, top, bottom] = q.rope; if (on) { ctx.save(); if (k < 1) { ctx.beginPath(); ctx.rect((x - 2) * T, bottom * T - (bottom - top + 1) * T * k, 5 * T, (bottom - top + 1) * T * k); ctx.clip(); } ladder(ctx, m.look === 'doll' ? 'doll' : 'bench', x, top, bottom, t, q.kind); ctx.restore(); } else if (sees(x, bottom)) { ctx.save(); ctx.setLineDash([5, 12]); line(ctx, [[(x + 0.5) * T, top * T + 12], [(x + 0.5) * T, bottom * T - 12]], rgba(CANDY.cream, 0.4), 4); ctx.restore(); } }
   }
