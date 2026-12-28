@@ -5,6 +5,7 @@ import { ANTS } from './round.js';
 
 /** The next-wave line: "12 speedy". */
 const WORD = {
+  barnacle: 'barnacle', kelpbee: 'kelp bee', gull: 'gull', bubblesub: 'bubble-sub', jellyfish: 'jellyfish', kelpdigger: 'kelp-digger', crab: 'crab', admiral: 'ADMIRAL',
   fox: 'fox', raccoon: 'raccoon', skunk: 'skunk', possum: 'opossum', owl: 'owl', crow: 'crow', bat: 'bat',
   worker: 'worker', runner: 'speedy', soldier: 'big', queen: 'QUEEN', fire: 'fire', flyer: 'flying', jelly: 'jelly', bean: 'jelly bean',
   tiny: 'tiny', leaf: 'leaf', digger: 'digger', sneaky: 'sneaky', hopper: 'hopper', beetle: 'beetle', king: 'GIANT', unfinished: 'unfinished', emperor: 'KING',
@@ -16,6 +17,14 @@ export const antWord = (kind) => WORD[kind] ?? ANTS[kind]?.name.toLowerCase() ??
 
 /** The first time one comes out on a level: what's special about it. */
 const TIPS = {
+  barnacle: 'Barnacle Ants! 🐚 Slow, with a thick shell. Splashes just wash off!',
+  kelpbee: 'Kelp Bees! 🐝 They dive under the water, and most towers lose them',
+  gull: 'Message Gulls! 🐦 They fly straight at the candy. Loud noises scare them off!',
+  bubblesub: 'Bubble-Sub Ants! 🫧 Pop one, and two damp little ants fall out',
+  jellyfish: 'Chilly Jellyfish! 🪼 They freeze the first tower they bump into',
+  kelpdigger: 'Kelp-Digger Ants! 🤿 Under the water all the way, with a snorkel straw',
+  crab: 'Crab Escorts! 🦀 Click clack, quick on their feet',
+  admiral: 'Admiral Barnacle-Beard! ⚓ Crack his shell, and four crabs jump out!',
   fox: 'Cheeky Foxes! 🦊 They dash, and hop from path to path. Freeze them in a spotlight!',
   raccoon: 'Masked Raccoons! 🦝 They pocket sugar you haven\'t spent. Pop them to get it back!',
   skunk: 'Skunk Sprayers! 🦨 Towers stop in their stink. Fan-Vents blow it back!',
@@ -56,7 +65,7 @@ const TIPS = {
   unfinished: 'Unfinished ants! ✏️ They stop to draw themselves in.',
   emperor: 'The King Ant! ☕ He can\'t be stopped, but he only wants coffee. Stop the others!',
 };
-const PLURAL = { fox: 'Cheeky Foxes!' };
+const PLURAL = { jellyfish: 'Chilly Jellyfish!', fox: 'Cheeky Foxes!' };
 const ONE = { queen: 'The Queen Ant! 👑', scout: 'Scout ant! 🔭 Pop it!', king: 'The Giant Ant! 💪', judge: 'Judge Hornet! 🔨', emperor: 'The King Ant! ☕' };
 
 /** What to say when a new kind starts coming out: { text, ms }. first: the first time on this level. */
@@ -64,6 +73,7 @@ export function callOut(s, kind, first) {
   if (first && kind === 'hopper' && s.open) return { text: s.heights ? 'Hopper ants! They jump straight up the cake!' : 'Hopper ants! They jump right over your walls!', ms: 3600 };
   if (first && kind === 'fire' && s.open) return { text: 'Fire ants! 🔥 They chew towers next to them. Pop them fast!', ms: 3600 };
   if (first && kind === 'flyer' && s.open) return { text: 'Flying ants! 🪽 They fly over everything. Caramel can\'t catch them!', ms: 3600 };
+  if (s.level.cold && s.wave >= s.level.cold.from && (s.level.cold.kinds ?? [kind]).includes(kind) && ANTS[kind].sea) return { text: first ? `Shivery ${ANTS[kind].name}s! 🥶 They're only cold. Warm them up with cocoa!` : `Shivery ${ANTS[kind].name}s!`, ms: first ? 3600 : 2000 };
   if (first && TIPS[kind]) return { text: TIPS[kind], ms: 3600 };
   return { text: ONE[kind] ?? PLURAL[kind] ?? `${ANTS[kind].name}s!`, ms: 2000 };
 }
