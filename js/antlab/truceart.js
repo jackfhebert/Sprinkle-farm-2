@@ -10,6 +10,7 @@ const TAU = Math.PI * 2;
 
 /** A gummy worker bee with a tax collector's cap and satchel. lift: 0 on foot, 1 flying. Returns how high it is (px). */
 export function drawBee(ctx, x, y, a, r, t, { lift = 0, hit = 0, judge = false, stamping = false, nap = 0, kind = 'bee', wax = 0 } = {}) {
+  if (kind === 'moth') return drawMoth(ctx, x, y, a, r, t, lift);
   const k = r / 11, up = lift * (18 + Math.sin(t * 6) * 2) * k;
   shadow(ctx, x + 2 * k, y + (4 + lift * 10) * k, (15 - lift * 4) * k, (8 - lift * 3) * k, 0.22 - lift * 0.07);
   ctx.save();
@@ -304,4 +305,75 @@ export function drawChest(ctx, c, t) {
   rrect(ctx, c.x - 12, y - 5, 24, 14, 3); ctx.fillStyle = CANDY.gold; ctx.fill(); outline(ctx, CANDY.gold, 1.4);
   rrect(ctx, c.x - 12, y - 5, 24, 4, 2); ctx.fillStyle = shade(CANDY.gold, 0.18); ctx.fill();
   ball(ctx, c.x, y + 2, 2.6, CANDY.cherry, { glossy: false, line: 0.7 });
+}
+
+/** A Receipt Moth: soft grey-mauve wings, trailing a long paper receipt. */
+function drawMoth(ctx, x, y, a, r, t, lift) {
+  const k = r / 11, up = lift * (18 + Math.sin(t * 4) * 4) * k, flap = 0.55 + Math.abs(Math.sin(t * 11)) * 0.5, coat = mix(CANDY.grape, CANDY.cream, 0.55);
+  shadow(ctx, x + 2 * k, y + 13 * k, 11 * k, 5 * k, 0.15);
+  ctx.save(); ctx.translate(x, y - up); ctx.rotate(a); ctx.scale(k, k);
+  poly(ctx, [[-8, -4], [-30, -4 + Math.sin(t * 6) * 3], [-30, 4 + Math.sin(t * 6) * 3], [-8, 4]], CANDY.cream, 1);
+  ctx.strokeStyle = CANDY.cherry; ctx.lineWidth = 1.2; for (const dx of [-13, -18, -23]) { ctx.beginPath(); ctx.moveTo(dx, -2); ctx.lineTo(dx, 3); ctx.stroke(); }
+  for (const side of [-1, 1]) { oval(ctx, -3, side * 10 * flap, 9, 10 * flap, coat, { line: 1.1 }); ball(ctx, -3, side * 11 * flap, 2.8, CANDY.vanilla, { glossy: false, line: 0.7 }); }
+  oval(ctx, -2, 0, 8, 4.6, CANDY.vanilla, { line: 1.1 });
+  ball(ctx, 8, 0, 5.4, coat, { line: 1.1 });
+  ctx.translate(8.5, 0); ctx.rotate(-a); eyes(ctx, 0, -0.5, 2.2, 1.7, t);
+  ctx.restore();
+  return up;
+}
+/** A bee's little headlamp, on the way ahead (drawn over the dark). */
+export function drawHeadlamp(ctx, x, y, a) {
+  const g = ctx.createRadialGradient(x, y, 2, x + Math.cos(a) * 22, y + Math.sin(a) * 22, 52);
+  g.addColorStop(0, 'rgba(255,216,74,0.5)'); g.addColorStop(1, 'rgba(255,216,74,0)');
+  ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(x, y); ctx.arc(x, y, 62, a - 0.42, a + 0.42); ctx.closePath(); ctx.fill();
+}
+/** An ant in a big candy costume, legging it. */
+export function drawDecoy(ctx, x, y, t, n) {
+  const hop = Math.abs(Math.sin(t * 12)) * 3;
+  shadow(ctx, x + 2, y + 10, 12, 4.5, 0.22);
+  ctx.save(); ctx.translate(x, y - hop);
+  ctx.strokeStyle = CANDY.darkChocolate; ctx.lineWidth = 2; ctx.lineCap = 'round';
+  for (const dx of [-5, 5]) { ctx.beginPath(); ctx.moveTo(dx, 5); ctx.lineTo(dx + Math.sin(t * 18 + dx) * 4, 12); ctx.stroke(); }
+  for (const side of [-1, 1]) poly(ctx, [[side * 11, -3], [side * 21, -10], [side * 21, 5]], CANDY.lemon, 1.2);
+  ball(ctx, 0, -3, 13, CANDY.cherry, { line: 1.4 });
+  ball(ctx, 0, -2, 6.4, CANDY.chocolate, { glossy: false, line: 1 });
+  eyes(ctx, 0, -3, 2.6, 2, t);
+  for (let i = 0; i < n; i++) ball(ctx, (i - (n - 1) / 2) * 7, -22, 2.4, CANDY.mint, { line: 0.6 }); // (how many bees it can still fool)
+  ctx.restore();
+}
+/** A blob of fizzy pink syrup, burbling along. */
+export function drawBlob(ctx, x, y, r, t, hit = 0) {
+  const k = r / 11, sq = 1 + Math.sin(t * 5) * 0.09;
+  shadow(ctx, x + 2 * k, y + 8 * k, 13 * k, 5 * k, 0.22);
+  ctx.save(); ctx.translate(x, y); ctx.scale(k * sq, k / sq);
+  oval(ctx, 0, 0, 12.5, 10.5, CANDY.bubblegum, { line: 1.4 });
+  for (let i = 0; i < 4; i++) { const q = (t * 0.7 + i / 4) % 1; ctx.globalAlpha = 1 - q; ball(ctx, (hash(i, 7) - 0.5) * 16, -4 - q * 18, 2.4, mix(CANDY.bubblegum, '#ffffff', 0.5), { line: 0.6 }); }
+  ctx.globalAlpha = 1; eyes(ctx, 0, hit > 0 ? 0 : -2, 3.2, 2.5, t);
+  ctx.restore();
+}
+/** The Queen Bee on her honeycomb throne, and Judge Hornet's bench at the other end. */
+export function drawThrone(ctx, p, t, { buzz = false, ours = false } = {}) {
+  shadow(ctx, p.x + 3, p.y + 24, 28, 9, 0.28);
+  rrect(ctx, p.x - 24, p.y - 34, 48, 56, 12); ctx.fillStyle = CANDY.gold; ctx.fill(); outline(ctx, CANDY.gold, 1.8);
+  rrect(ctx, p.x - 17, p.y - 27, 34, 42, 8); ctx.fillStyle = ours ? CANDY.mint : CANDY.strawberry; ctx.fill(); outline(ctx, ours ? CANDY.mint : CANDY.strawberry, 1.2);
+  const y = p.y + 2 - (buzz ? Math.abs(Math.sin(t * 16)) * 4 : Math.sin(t * 2));
+  for (const side of [-1, 1]) { ctx.beginPath(); ctx.ellipse(p.x + side * 15, y - 6, 11, 6, side * -0.5 + (buzz ? Math.sin(t * 30) * 0.3 : 0), 0, TAU); ctx.fillStyle = 'rgba(255,255,255,0.75)'; ctx.fill(); ctx.strokeStyle = CANDY.sky; ctx.lineWidth = 1.2; ctx.stroke(); }
+  oval(ctx, p.x, y + 6, 12, 14, CANDY.lemon, { line: 1.4 });
+  ctx.fillStyle = CANDY.chocolate; for (const dy of [3, 9, 15]) { rrect(ctx, p.x - 9.5, y + dy, 19, 2.8, 1.4); ctx.fill(); }
+  ball(ctx, p.x, y - 11, 10, CANDY.lemon, { line: 1.4 });
+  eyes(ctx, p.x, y - 11, 3.8, 3, t);
+  poly(ctx, [[p.x - 9, y - 18], [p.x - 10, y - 29], [p.x - 4, y - 23], [p.x, y - 31], [p.x + 4, y - 23], [p.x + 10, y - 29], [p.x + 9, y - 18]], CANDY.gold, 1.3);
+  ball(ctx, p.x, y - 22, 2, CANDY.cherry, { line: 0.6 });
+}
+export function drawBench(ctx, p, t, home) {
+  if (home) drawBee(ctx, p.x, p.y - 12, Math.PI / 2, 14, t, { judge: true });
+  shadow(ctx, p.x + 3, p.y + 24, 26, 8, 0.26);
+  rrect(ctx, p.x - 24, p.y + 2, 48, 21, 4); ctx.fillStyle = CANDY.caramel; ctx.fill(); outline(ctx, CANDY.caramel, 1.6);
+  rrect(ctx, p.x - 26, p.y - 2, 52, 6, 3); ctx.fillStyle = CANDY.toffee; ctx.fill(); outline(ctx, CANDY.toffee, 1.2);
+  ball(ctx, p.x, p.y + 13, 4.5, CANDY.gold, { line: 1 });
+}
+/** How many stamps are on the contract: ticked off beside the gavel box. */
+export function drawStampCount(ctx, p, n, of) {
+  rrect(ctx, p.x + 26, p.y - 13, of * 13 + 8, 20, 6); ctx.fillStyle = CANDY.cream; ctx.fill(); outline(ctx, CANDY.cream, 1.3);
+  for (let i = 0; i < of; i++) ball(ctx, p.x + 36 + i * 13, p.y - 3, 4.8, i < n ? CANDY.cherry : mix(CANDY.cream, CANDY.caramel, 0.25), { glossy: i < n, line: 0.9 });
 }

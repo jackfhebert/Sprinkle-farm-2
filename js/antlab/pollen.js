@@ -10,6 +10,7 @@
 //   bee that bumps into one sends it back to the door to try again. Each
 //   stamp posted cancels the few bees who are nearest to getting candy home.
 import { TILE, antAt, gap, hurtAnt, isUnder, routeLength, towerStats } from './round.js';
+import { allStamped, PUSH_FAST } from './tribunal.js';
 import { takeWing } from './truce.js';
 
 export const DUST_EVERY = 3.2, DUST_SECS = 13, DUST_WIDE = 62, DUST_SLOW = 0.5, DUST_MOST = 14;
@@ -72,7 +73,7 @@ export function shine(s, t, h) {
 /** The couriers for a new wave. */
 export function postRound(s) {
   if (!s.mail) return;
-  s.mail.out = Array.from({ length: s.level.couriers }, (_, i) => ({ id: i, d: 0, dir: 1, wait: 2 + i * 6 }));
+  s.mail.out = Array.from({ length: Math.min(s.level.couriers, (s.level.stamps ?? Infinity) - s.mail.posted) }, (_, i) => ({ id: i, d: 0, dir: 1, wait: 2 + i * 6 }));
 }
 /** Where a courier is on its way to the mailbox. */
 export function courierAt(s, c) {
@@ -84,12 +85,15 @@ export function courierAt(s, c) {
 }
 export function couriers(s, h) {
   if (!s.mail) return;
+  // (the very last wave goes on till the last stamp is in)
+  if (s.wave >= s.waves && !s.mail.out.length && !allStamped(s)) postRound(s);
   for (const c of [...s.mail.out]) {
+    c.push = Math.max(0, (c.push ?? 0) - h); c.tired = Math.max(0, (c.tired ?? 0) - h);
     if (c.wait > 0) { c.wait -= h; continue; }
-    c.d += c.dir * COURIER_SPEED * (c.dir < 0 ? 2.2 : 1) * h;
+    c.d += c.dir * COURIER_SPEED * (c.dir < 0 ? 2.2 : c.push ? PUSH_FAST : 1) * h;
     const p = courierAt(s, c);
     if (c.dir < 0) { if (c.d <= 0) { c.d = 0; c.dir = 1; c.wait = 1.5; } continue; }
-    if (c.d > TILE && s.ants.some((a) => !a.nap && !isUnder(s, a) && gap(s, antAt(s, a), p) < BUMP)) {
+    if (c.d > TILE && !c.push && s.ants.some((a) => !a.nap && !isUnder(s, a) && gap(s, antAt(s, a), p) < BUMP)) {
       c.dir = -1;
       s.events.push({ type: 'bumpedMail', x: p.x, y: p.y });
       continue;

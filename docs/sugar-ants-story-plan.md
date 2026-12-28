@@ -701,11 +701,11 @@ Built in story order, one batch per PR (one full `npm test`, one version bump ea
 |---|---|---|---|
 | 1 | *Fine Print at Dawn*, *The Meadow Fence* | Worker Bee, Ant Guardhouse, Pollen Net, garden wall | Built (0.133.0) |
 | 2 | *Honeycomb Overpass*, *The Sticky Audit* | Two-layer path, Judge Hornet, Lullaby Boombox | Built (0.134.0) |
-| 3 | *Pollen Crosswind*, *Double-Signed Contract* | Pollen-Bomber, Wax-Armor Drone, Sun-Lamp, Ant Couriers | Built (0.135.0) |
+| 3 | *Pollen Crosswind*, *Double-Signed Contract* | Pollen-Bomber, Wax-Armor Drone, Sun-Lamp, Ant Couriers | Built (0.136.0) |
 | 4 | *Tether Alley*, *The Wax Courthouse Steps* | Tether-Tow Bee, Bramble Snippers, tilted board | Built (0.136.0) |
-| 5 | *Night Audit*, *Repo-Man's Gambit* | Receipt Moth, Ant Decoys | Next |
-| 6 | *The Royal Comb Tribunal* | Queen Bee, Ant Stampers | |
-| 7 | *Up the Sticky Beanstalk*, *The Hex-Script Post Office* | Honey-Glider, honey-tubes | |
+| 5 | *Night Audit*, *Repo-Man's Gambit* | Receipt Moth, Ant Decoys | Built (0.137.0) |
+| 6 | *The Royal Comb Tribunal* | Queen Bee, Ant Stampers | Built (0.137.0) |
+| 7 | *Up the Sticky Beanstalk*, *The Hex-Script Post Office* | Honey-Glider, honey-tubes | Next |
 | 8 | *The Drone Choir Loft*, *The Empty Vault* | Buzz-Mask, Wax-Melt Lantern | |
 
-Where things go: levels in `js/antlab/arc1.js`, bee and ally rules in `js/antlab/truce.js`, `js/antlab/pollen.js` and `js/antlab/court.js`, their art in `js/antlab/truceart.js`, tests in `test/antwax.test.js`. New levels go on the end, so saved stars stay put.
+Where things go: levels in `js/antlab/arc1.js`, bee and ally rules in `js/antlab/truce.js`, `js/antlab/pollen.js`, `js/antlab/court.js` and `js/antlab/tribunal.js`, their art in `js/antlab/truceart.js`, tests in `test/antwax.test.js`. New levels go on the end, so saved stars stay put.

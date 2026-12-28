@@ -1,5 +1,6 @@
 // Sugar Ants prototype page: loop, input, sound and HUD.
 import * as R from './round.js';
+import { pushStamper, sendDecoy, DECOY_COST } from './tribunal.js';
 import { createScene, drawTower, drawAnt } from './scene.js';
 import { FOLD_SECS, snail, standingAnt } from './under.js';
 import { catapult, ram } from './bigboard.js';
@@ -68,6 +69,7 @@ let calling = null;  // the kind of ant coming out now
 let hordeAt = -1e9;  // when the last horde set off (its first few seconds are its own)
 const SOUND_FOR = {
   raise: 'plow', splash: 'splash', ford: 'splash', plank: 'crunch', planks: 'fanfare', scouted: 'whistle', scoutPopped: 'ready', gate: 'tick', gateStuck: 'crunch', signRead: 'yip', lob: 'whistle', lobbed: 'crunch', smash: 'crunch',
+  lateFee: 'yip', decoy: 'rustle', tada: 'harvest', push: 'rustle', queenJoins: 'harvest', royalBuzz: 'rustle',
   snip: 'crunch', boing: 'yip', waxOff: 'crunch', bumpedMail: 'yip', posted: 'harvest', swept: 'rustle', dust: 'rustle',
   net: 'rustle', clash: 'tick', nap: 'tick', stamp: 'crunch', candyMoved: 'plow', pardon: 'ready',
   build: 'plant', upgrade: 'unlock', sell: 'buy', pop: 'pop', fizz: 'splash', gust: 'rustle',
@@ -370,6 +372,9 @@ const BLURBS = [
   'Help the ant couriers post their stamps!',
   'Tow bees and their big wax chests!',
   'Up the honeycomb stairs! Bounce the bees back down',
+  'Lanterns out! Catch the sneaky Receipt Moths',
+  'Tap your basket to send out candy-ant decoys!',
+  'The big trial! Five stamps in the Queen\'s gavel box 👑',
 ];
 const RAID_TIPS = {
   'Your Turn, Ants!': 'Now you\'re the ants! 🐜 Tap an ant below to send it for the candy',
@@ -721,6 +726,10 @@ function handle(e) {
   if (e.type === 'boing' && !seen.boing) { seen.boing = true; status('Boing! Back down the steps it goes', 2200); }
   if (e.type === 'waxOff' && !seen.waxOff) { seen.waxOff = true; status('Crack! The wax is off. Now it can fly, but it\'s easy to pop', 2800); }
   if (e.type === 'bumpedMail') status('A bee bumped your courier! It\'ll try again. Clear the way! 📬', 2400);
+  if (e.type === 'posted' && round.level.stamps) { status(e.posted >= round.level.stamps ? 'That\'s all FIVE stamps! 🎉 Now keep your candy safe!' : `STAMP! 🔨 ${e.posted} of ${round.level.stamps} in the gavel box!`, 2600); return; }
+  if (e.type === 'lateFee') status('A Late Fee! 🧾 The bees are in a hurry now! Lanterns help you spot moths', 2800);
+  if (e.type === 'queenJoins') status('Syrup is bubbling up! 🫧 The Queen Bee is on YOUR side now! 👑', 4000);
+  if (e.type === 'royalBuzz' && !seen.royal) { seen.royal = true; status('The Queen Bee buzzes, and all her bees hurry! 👑', 2400); }
   if (e.type === 'posted') status(`Stamp posted! CANCELLED! 📮 +${e.sugar} sugar`, 2200);
   if (e.type === 'swept' && !seen.swept) { seen.swept = true; status('Whoosh! The fan blew the pollen away', 2200); }
   if (e.type === 'nap' && !seen.nap) { seen.nap = true; status('Shhh... one fell asleep! 😴 Pop it while it naps', 2800); }
@@ -906,6 +915,17 @@ function tap(e) {
       if (round.phase === 'build') { scene.moving = true; scene.picked = null; closePop(); status('Tap where the blue swirl should go', 2400); hud(); } else status('You can move it when this wave is over', 1800);
       return;
     }
+  }
+  if (round.level.decoys && !scene.picked && round.baskets.some((b) => Math.hypot(b.x - (c + 0.5) * R.TILE, b.y - (r + 0.5) * R.TILE) < R.TILE * 1.2) && !R.towerOn(round, c, r)) {
+    closePop();
+    if (sendDecoy(round)) flush();
+    else status(round.phase !== 'wave' ? 'Tap your basket when bees are coming!' : round.sugar < DECOY_COST ? 'Not enough sugar for a decoy yet!' : 'Three decoys are out already!', 1800);
+    hud();
+    return;
+  }
+  if (round.level.stamps && !R.towerOn(round, c, r)) {
+    const pushed = pushStamper(round, (c + 0.5) * R.TILE, (r + 0.5) * R.TILE);
+    if (pushed) { if (pushed === 'tired') status('Phew! Let that stamper get its breath back', 1500); else flush(); return; }
   }
   if (round.bridge?.keys.has(`${c},${r}`)) {
     closePop();

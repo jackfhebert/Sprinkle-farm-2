@@ -11,9 +11,10 @@ import { eyes } from '../art/disasters.js';
 import { drawRound } from './roundworld.js';
 import { drawRings } from './ringworld.js';
 import { seat } from './orbit.js';
-import { drawBeam, drawBee, drawBridges, drawChest, drawCourier, drawDust, drawMailway, drawKnight, drawNetFx, drawStamp, drawWall, drawZs, truceTower } from './truceart.js';
+import { drawBeam, drawBee, drawBench, drawBlob, drawBridges, drawChest, drawCourier, drawDecoy, drawHeadlamp, drawStampCount, drawThrone, drawDust, drawMailway, drawKnight, drawNetFx, drawStamp, drawWall, drawZs, truceTower } from './truceart.js';
 import { GLIDE_SECS, NET_WIDE } from './truce.js';
 import { chests } from './court.js';
+import { canDecoy, DECOY_COST } from './tribunal.js';
 import { courierAt, DUST_WIDE, sneezing } from './pollen.js';
 import { drawHive } from '../hivelab/scene.js';
 import { PITCH_MAX } from './globe.js';
@@ -30,7 +31,7 @@ export const ANT_COLOR = {
   tiny: CANDY.caramel, leaf: CANDY.chocolate, digger: EARTH.soil, sneaky: CANDY.blueberry, hopper: CANDY.lime, beetle: CANDY.blueberry, king: CANDY.berryRed,
   unfinished: CANDY.grape, emperor: CANDY.chocolate,
   scout: CANDY.mint, builder: CANDY.lemon, ladder: CANDY.peanut, ram: CANDY.chocolate, catapult: CANDY.chocolate,
-  balloon: CANDY.tangerine, coat: CANDY.peanut, band: CANDY.cherry, snowball: CANDY.sky, bee: CANDY.lemon, judge: CANDY.tangerine, bomber: CANDY.bubblegum, drone: CANDY.gold, tow: CANDY.lemon,
+  balloon: CANDY.tangerine, coat: CANDY.peanut, band: CANDY.cherry, snowball: CANDY.sky, bee: CANDY.lemon, judge: CANDY.tangerine, bomber: CANDY.bubblegum, drone: CANDY.gold, tow: CANDY.lemon, moth: CANDY.grape, syrup: CANDY.bubblegum,
 };
 /** How each place looks: two tile colours (a checker), and the edge. */
 export const THEMES = {
@@ -53,6 +54,7 @@ export function drawAnt(ctx, x, y, a, r, kind, t, opts = {}) {
   const c = ANT_COLOR[kind] ?? CANDY.chocolate;
   const k = r / 11;
   if (R.ANTS[kind]?.wings) { carried(ctx, x, y - drawBee(ctx, x, y, a, r, t, { wax: 1, ...opts, kind, judge: kind === 'judge' }), a, k, opts); return; }
+  if (kind === 'syrup') { drawBlob(ctx, x, y, r, t, opts.hit); carried(ctx, x, y, a, k, opts); return; }
   const fly = R.ANTS[kind]?.fly;
   shadow(ctx, x + 2 * k, y + (fly ? 14 : 4) * k, (fly ? 11 : 16) * k, (fly ? 5 : 8) * k, fly ? 0.15 : 0.22);
   if (fly) y -= 16 * k + Math.sin(t * 7) * 2 * k;
@@ -580,6 +582,14 @@ export function createScene() {
         case 'snip': recoil[`${e.tx},${e.ty}`] = 0.3; if (e.string) { text(e.x, e.y - 36, 'Snip!', CANDY.mint, 24); confetti(e.x, e.y, 12, [CANDY.cream, CANDY.gold], 130); } break;
         case 'wobble': text(e.x, e.y - 30, 'Heavy!', CANDY.cream, 17); break;
         case 'boing': recoil[`${e.tx},${e.ty}`] = 0.3; text(e.x, e.y - 34, 'Boing!', CANDY.gold, 20); break;
+        case 'lateFee': text(e.x, e.y - 44, 'LATE FEE!', CANDY.cherry, 26); shake = 0.2; break;
+        case 'decoy': confetti(e.x, e.y, 10, [CANDY.cherry, CANDY.lemon], 110); break;
+        case 'duped': text(e.x, e.y - 30, `Ooh, candy! +${e.sugar}`, CANDY.lemon, 16); break;
+        case 'tada': confetti(e.x, e.y, 16, SPRINKLES, 140); text(e.x, e.y - 46, 'Ta-da!', CANDY.mint, 20); break;
+        case 'push': text(e.x, e.y - 30, 'Go go go!', CANDY.mint, 18); break;
+        case 'royalBuzz': text(e.x, e.y - 50, 'BZZZT! Hurry!', CANDY.gold, 22); fx.push({ kind: 'ring', x: e.x, y: e.y, life: 0, max: 0.7, color: CANDY.gold, r: 90 }); break;
+        case 'queenJoins': text(e.x, e.y - 56, 'I\'ll help!', CANDY.mint, 26); confetti(e.x, e.y, 30, SPRINKLES, 200); break;
+        case 'royalHelp': fx.push({ kind: 'ring', x: e.tx, y: e.ty, life: 0, max: 0.4, color: CANDY.gold, r: 34 }); confetti(e.tx, e.ty, 6, [CANDY.gold, CANDY.lemon], 100); break;
         case 'dust': confetti(e.x, e.y, 6, [CANDY.lemon, CANDY.vanilla], 60); break;
         case 'swept': text(e.x, e.y - 40, 'Whoosh!', CANDY.mint, 18); break;
         case 'waxOff': text(e.x, e.y - 34, 'Crack!', CANDY.gold, 18); confetti(e.x, e.y, 14, [CANDY.gold, CANDY.toffee, CANDY.vanilla], 140); break;
@@ -788,6 +798,8 @@ export function createScene() {
         ...s.towers.map((tw) => ({ y: tw.y, draw: () => drawTower(ctx, tw.kind, tw.x, tw.y, R.TILE, t, { level: tw.level, aim: tw.aim, uses: tw.uses, playing: (tw.playing || tw.beam) && s.phase === 'wave', recoil: recoil[`${tw.x},${tw.y}`] ?? 0, chewed: tw.chewer ? Math.max(0.05, tw.chewed ?? 0) : 0 }) })),
         ...(s.level.comb ? [{ y: 5000, draw: () => drawBridges(ctx, s) }] : []), // (over whoever's on the ground, and under the bees)
         ...(s.level.noFly ? [] : chests(s)).map((c) => ({ y: c.y + 1, draw: () => drawChest(ctx, c, t) })),
+        ...(s.decoys ?? []).map((c) => { const p = R.pointAt(s, Math.max(0, c.d), c.route); return { y: p.y, draw: () => drawDecoy(ctx, p.x, p.y, t, c.left) }; }),
+        ...(s.throne ? [{ y: s.throne.y, draw: () => drawThrone(ctx, s.throne, t, { buzz: s.royal?.t > 0, ours: s.royal?.ours }) }, { y: s.bench.y, draw: () => drawBench(ctx, s.bench, t, !s.ants.some((a) => a.kind === 'judge')) }] : []),
         ...(s.mail?.out ?? []).map((c) => { const p = courierAt(s, c); return { y: p.y, draw: () => drawCourier(ctx, p, c, t) }; }),
         ...s.towers.flatMap((tw) => (tw.knights ?? []).map((n) => ({ y: n.y, draw: () => drawKnight(ctx, n, t + n.i) }))),
         ...s.loose.map((l) => ({ y: l.y, draw: () => looseCandy(ctx, l.x, l.y, l, t) })),
@@ -830,6 +842,8 @@ export function createScene() {
         }
       }
       weather(ctx, s, t);
+      if (s.level.stamps) { const p = s.mail.route.points.at(-1); drawStampCount(ctx, { x: Math.min(p.x, s.W - s.level.stamps * 13 - 40), y: p.x > s.W - s.level.stamps * 13 - 40 ? p.y + 34 : p.y }, s.mail.posted, s.level.stamps); }
+      if (canDecoy(s)) for (const b of s.baskets ?? [s.basket]) { ctx.font = '800 15px "Baloo 2",system-ui,sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 4; ctx.strokeStyle = CANDY.licorice; ctx.fillStyle = CANDY.lemon; const y = b.y - 46 - Math.abs(Math.sin(t * 3)) * 5; ctx.strokeText(`TAP! Decoy ${DECOY_COST}`, Math.min(b.x, s.W - 52), y); ctx.fillText(`TAP! Decoy ${DECOY_COST}`, Math.min(b.x, s.W - 52), y); }
       if (s.level.rocket) rocket(ctx, s.hill.x, s.hill.y + 14, t, { fuel: s.stolen / R.CANDIES, fire: this.fire, up: this.launch });
       // Where a new tower would go.
       if (this.picked && this.hover && s.phase !== 'won' && s.phase !== 'lost') ghost(ctx, s, this.picked, this.hover.c, this.hover.r, t);
@@ -970,6 +984,7 @@ function weather(ctx, s, t) {
       g.addColorStop(0, rgba(CANDY.lemon, tw.kind === 'lantern' ? 0.45 : 0.22)); g.addColorStop(1, rgba(CANDY.lemon, 0));
       ctx.fillStyle = g; ctx.beginPath(); ctx.arc(tw.x, tw.y, r, 0, TAU); ctx.fill();
     }
+    if (s.level.hive) for (const a of s.ants) if (R.ANTS[a.kind].wings && a.kind !== 'moth') { const p = R.antAt(s, a); drawHeadlamp(ctx, p.x, p.y - (R.inAir(a) ? 18 : 0), Math.atan2(p.dy * a.dir, p.dx * a.dir)); }
     ctx.restore();
     // stars and a moon in the corner
     ball(ctx, s.W - 40, 36, 16, s.level.rocket ? CANDY.bubblegum : CANDY.vanilla, { line: 1 }); // (that's where it's going)

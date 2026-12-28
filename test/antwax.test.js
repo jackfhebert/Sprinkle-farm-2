@@ -3,12 +3,14 @@ import assert from 'node:assert/strict';
 import * as R from '../js/antlab/round.js';
 import { ARC1 } from '../js/antlab/arc1.js';
 import { castNet, KNIGHT_REST } from '../js/antlab/truce.js';
+import { pushStamper, sendDecoy, DECOY_COST, FEE_FAST } from '../js/antlab/tribunal.js';
+import { courierAt } from '../js/antlab/pollen.js';
 import { createScene } from '../js/antlab/scene.js';
 import { fakeCtx } from './fake-ctx.js';
 
 const level = (name) => R.LEVELS.findIndex((L) => L.name === name);
-const DAWN = level('Fine Print at Dawn'), FENCE = level('The Meadow Fence'), OVER = level('Honeycomb Overpass'), AUDIT = level('The Sticky Audit'), WIND = level('Pollen Crosswind'), TWICE = level('Double-Signed Contract'), ALLEY = level('Tether Alley'), STEPS = level('The Wax Courthouse Steps');
-const ALL = [DAWN, FENCE, OVER, AUDIT, WIND, TWICE, ALLEY, STEPS];
+const DAWN = level('Fine Print at Dawn'), FENCE = level('The Meadow Fence'), OVER = level('Honeycomb Overpass'), AUDIT = level('The Sticky Audit'), WIND = level('Pollen Crosswind'), TWICE = level('Double-Signed Contract'), ALLEY = level('Tether Alley'), STEPS = level('The Wax Courthouse Steps'), NIGHT = level('Night Audit'), GAMBIT = level('Repo-Man\'s Gambit'), TRIAL = level('The Royal Comb Tribunal');
+const ALL = [DAWN, FENCE, OVER, AUDIT, WIND, TWICE, ALLEY, STEPS, NIGHT, GAMBIT, TRIAL];
 const round = (i) => R.newRound(i, { flipX: false, flipY: false });
 const at = (s, a) => R.antAt(s, a);
 /** Run until something's true (or give up), collecting events. */
@@ -18,13 +20,15 @@ const bees = (s, wave, n = 1) => { s.wave = wave - 1; R.sendWave(s); s.queue = A
 const play = (i, seed, only) => {
   const s = R.newRound(i, { seed, tall: seed % 2 === 0 });
   if (only) s.level = { ...s.level, only: s.level.only.filter(only) };
-  while (s.phase === 'build') { R.autoBuild(s); R.sendWave(s); run(s, 900); }
+  // (and, where there are decoys, it sends one when a few bees get close)
+  const close = () => { if (s.level.decoys && s.ants.filter((a) => a.dir > 0 && a.d > R.routeLength(s, a) * 0.6).length >= 3) sendDecoy(s); return false; };
+  while (s.phase === 'build') { R.autoBuild(s); R.sendWave(s); run(s, 900, close); }
   return s;
 };
 
 test('The Wax Tax starts right after The Ant King, in the story\'s order, and moves nobody\'s stars', () => {
   assert.deepEqual(ALL.map((i) => R.pageOf(i) + 1), ALL.map((_, k) => 123 + k));
-  assert.deepEqual(ARC1.map((L) => L.name), ['Fine Print at Dawn', 'The Meadow Fence', 'Honeycomb Overpass', 'The Sticky Audit', 'Pollen Crosswind', 'Double-Signed Contract', 'Tether Alley', 'The Wax Courthouse Steps']);
+  assert.deepEqual(ARC1.map((L) => L.name), ['Fine Print at Dawn', 'The Meadow Fence', 'Honeycomb Overpass', 'The Sticky Audit', 'Pollen Crosswind', 'Double-Signed Contract', 'Tether Alley', 'The Wax Courthouse Steps', 'Night Audit', 'Repo-Man\'s Gambit', 'The Royal Comb Tribunal']);
   assert.equal(R.NESTS.at(-1), 121, 'The Ant King\'s Throne is still page 122');
 });
 
@@ -307,4 +311,51 @@ test('the courthouse steps: no flying, and a Wax Shield bounces each bee back on
     ev = run(s, 90, () => a.dir < 0);
     assert.ok(a.dir < 0, 'it still gets there'); assert.ok(!ev.some((e) => e.type === 'boing'), 'just the once on the way up');
   }
+});
+
+test('a Receipt Moth is hard to spot without a lantern, takes no candy, and its Late Fee makes bees hurry', () => {
+  const shots = (lamp) => {
+    const s = round(NIGHT); s.sugar = 999; R.build(s, 'lollipop', 4, 3); if (lamp) R.build(s, 'lantern', 4, 2);
+    const a = lone(s, 'moth'); a.hp = 1e6;
+    return run(s, 60, (e) => e.some((x) => x.type === 'lateFee')).filter((e) => e.type === 'shoot').length;
+  };
+  assert.ok(shots(true) > shots(false) + 1);
+  const s = round(NIGHT), a = lone(s, 'moth');
+  run(s, 90, (e) => e.some((x) => x.type === 'lateFee'));
+  assert.ok(s.fee > 0 && !s.ants.includes(a)); assert.equal(s.candies, R.CANDIES);
+  const pace = (fee) => { const s2 = round(NIGHT), b = lone(s2, 'bee'); s2.fee = fee; const d = b.d; run(s2, 1); return b.d - d; };
+  assert.ok(Math.abs(pace(9) / pace(0) - FEE_FAST) < 0.05);
+});
+
+test('ant decoys: they cost sugar, and three bees each go home with nothing', () => {
+  const s = round(GAMBIT);
+  assert.ok(!sendDecoy(s), 'not between waves');
+  s.wave = 0; R.sendWave(s); s.queue = Array.from({ length: 5 }, (_, i) => ({ kind: 'bee', at: i * 0.3, route: 0 }));
+  run(s, 6); s.sugar = 50;
+  assert.ok(sendDecoy(s)); assert.equal(s.sugar, 50 - DECOY_COST);
+  run(s, 20, (e) => e.some((x) => x.type === 'tada'));
+  assert.equal(s.ants.filter((a) => a.duped && a.dir < 0 && !a.carry).length, 3);
+  assert.equal(s.decoys.length, 0);
+  run(s, 200);
+  assert.equal(s.stolen, 2, 'only the two it missed got any'); assert.equal(s.phase, 'build');
+});
+
+test('the Tribunal: it takes five stamps, a push gets one past the bees, and the last wave waits for them', () => {
+  const s = round(TRIAL), a = lone(s, 'bee'); a.hp = 1e6;
+  assert.ok(!R.canBuildHere(s, s.throne.c, s.throne.r) && !R.canBuildHere(s, s.bench.c, s.bench.r));
+  const c = s.mail.out[0]; run(s, 4);
+  const p = courierAt(s, c), d = c.d; assert.equal(pushStamper(s, p.x, p.y), true); assert.equal(pushStamper(s, p.x, p.y), 'tired');
+  run(s, 1); assert.ok(c.d - d > 100, 'off it goes');
+  // The last wave, with everybody popped and two stamps still to go.
+  const s2 = round(TRIAL); s2.wave = s2.waves - 1; s2.mail.posted = 3; R.sendWave(s2); s2.queue = [];
+  run(s2, 5); assert.equal(s2.phase, 'wave');
+  run(s2, 120); assert.equal(s2.phase, 'won'); assert.equal(s2.mail.posted, 5);
+});
+
+test('the Queen Bee hurries her bees, then changes sides when the syrup comes up', () => {
+  const s = round(TRIAL), a = lone(s, 'bee'); a.hp = 1e6;
+  const ev = run(s, 12); assert.ok(ev.some((e) => e.type === 'royalBuzz') && !ev.some((e) => e.type === 'royalHelp')); assert.equal(a.hp, 1e6);
+  const s2 = round(TRIAL), b = lone(s2, 'syrup', TRIAL && 8); b.hp = 1e6;
+  assert.ok(s2.royal.ours);
+  const ev2 = run(s2, 12); assert.ok(ev2.some((e) => e.type === 'royalHelp') && !ev2.some((e) => e.type === 'royalBuzz')); assert.ok(b.hp < 1e6);
 });

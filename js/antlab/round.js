@@ -87,6 +87,7 @@ import { SPAN, newRings, seat, turnRings, wayIn } from './orbit.js';
 import { ARC1 } from './arc1.js';
 import { beeAt, beeTime, castNet, inAir, inSession, judges, knights, loaded, lullabies, nettable, overhead, pardon, post, setOff, WALK_PACE } from './truce.js';
 import { alone, bounce, chestOf, handOver, snip, tossed, track, waitsForMate, yoke, WOBBLE } from './court.js';
+import { allStamped, decoys, hurry, lateFee, royalty } from './tribunal.js';
 import { chip, couriers, dusty, onMailway, postRound, shine, sneezing, sweep, DUST_SLOW, WAX_FIZZ, WAX_SOFT } from './pollen.js';
 export { delta, gap, inAir };
 
@@ -162,6 +163,8 @@ export const ANTS = Object.freeze({
   bomber: { name: 'Pollen-Bomber Bee', hp: 12, speed: 52, sugar: 5, carry: 1, r: 13, wings: true },
   drone: { name: 'Wax-Armor Drone', hp: 10, speed: 56, sugar: 5, carry: 1, r: 13, wings: true, wax: 14 },
   tow: { name: 'Tether-Tow Bee', hp: 13, speed: 46, sugar: 4, carry: 3, r: 11, wings: true },
+  moth: { name: 'Receipt Moth', hp: 7, speed: 58, sugar: 6, carry: 0, r: 12, wings: true, sneaky: true },
+  syrup: { name: 'Fizzy Syrup Blob', hp: 13, speed: 44, sugar: 4, carry: 1, r: 12 },
   judge: { name: 'Judge Hornet', hp: 110, speed: 34, sugar: 25, carry: 2, r: 21, wings: true, boss: true },
   emperor: { name: 'King Ant', hp: 300, speed: 24, sugar: 0, carry: 0, r: 48, boss: true, unstoppable: true },
 });
@@ -2129,7 +2132,7 @@ export function newRound(levelIndex = 0, opts = {}) {
   for (const rt of routes) if (!hills.some((h) => h.x === rt.points[0].x && h.y === rt.points[0].y)) hills.push(rt.points[0]);
   const first = routes[0];
   // (rocks keep off garden walls and mail trails too)
-  const clear = new Set([...keys, ...[...(base.wall ?? []), ...(base.alley ?? [])].map(([c, r]) => [flipX ? across - 1 - c : c, flipY ? down - 1 - r : r]).map(([c, r]) => (tall ? `${r},${c}` : `${c},${r}`)), ...(base.mail ? makeRoute(base.mail, xf).cells.map((c) => c.join()) : [])]);
+  const clear = new Set([...keys, ...[...(base.wall ?? []), ...(base.alley ?? [])].map(([c, r]) => [flipX ? across - 1 - c : c, flipY ? down - 1 - r : r]).map(([c, r]) => (tall ? `${r},${c}` : `${c},${r}`)), ...[base.throne, base.bench].filter(Boolean).map(([c, r]) => [flipX ? across - 1 - c : c, flipY ? down - 1 - r : r]).map(([c, r]) => (tall ? `${r},${c}` : `${c},${r}`)), ...(base.mail ? makeRoute(base.mail, xf).cells.map((c) => c.join()) : [])]);
   const rockList = placeRocks(levelIndex, routes.map((rt) => rt.cells), clear, cols, rows, rand);
   // Flying ants: a straight line through the air from each anthill to the basket.
   const basketAt = first.points[first.points.length - 1];
@@ -2187,6 +2190,10 @@ export function newRound(levelIndex = 0, opts = {}) {
   if (base.mail) {
     const rt = makeRoute(base.mail, xf);
     s.mail = { route: rt, keys: new Set(rt.cells.map((c) => c.join())), out: [], posted: 0 };
+  }
+  if (base.throne) {
+    const seat = (p) => { const [c, r] = turned(p); s.rocks.add(`${c},${r}`); return { x: (c + 0.5) * TILE, y: (r + 0.5) * TILE, c, r }; };
+    s.throne = seat(base.throne); s.bench = seat(base.bench);
   }
   if (base.puddles) s.puddles = new Set(base.puddles.map((p) => turned(p).join()));
   if (base.grow) { s.grow = new Set(base.grow.map((p) => turned(p).join())); s.shrink = new Set(base.shrink.map((p) => turned(p).join())); }
@@ -3485,6 +3492,8 @@ function tick(s, h) {
   judges(s, h);
   dusty(s, h);
   couriers(s, h);
+  decoys(s, h);
+  royalty(s, h);
   lullabies(s, h);
   moveAnts(s, h);
   rollUp(s, h);
@@ -3498,10 +3507,10 @@ function tick(s, h) {
   // Wave over?
   // (the King Ant never goes home: the wave is over without him)
   if (s.level.raid) return;
-  if (s.phase === 'wave' && !isEndless(s) && !s.queue.length && !s.ants.some((a) => !unstoppable(a))) {
+  if (s.phase === 'wave' && !isEndless(s) && !s.queue.length && !s.ants.some((a) => !unstoppable(a)) && (s.wave < s.waves || allStamped(s))) {
     rollBack(s);
     pardon(s);
-    s.dust = [];
+    s.dust = []; s.decoys = []; s.fee = 0;
     if (s.mail) s.mail.out = [];
     if (s.wave >= s.waves) {
       end(s, 'won', 'done');
@@ -3605,6 +3614,7 @@ function moveAnts(s, h) {
     if (a.size) pace *= a.size > 0 ? BIG_SPEED : SMALL_SPEED;
     if (s.stairs && !over(a) && s.stairs.has(cellOf(s, a).join())) pace *= STAIR_SLOW;
     if (a.walks) pace *= WALK_PACE;
+    if (ANTS[a.kind].wings) pace *= hurry(s);
     pace *= a.lull ?? 1;
     if (a.tow && alone(s, a)) pace *= WOBBLE;
     if (floating(s)) pace *= FLOAT_SPEED;
@@ -3623,6 +3633,7 @@ function moveAnts(s, h) {
     if (s.grow && roams(s, a)) { const z = sizeAt(s, ...cellOf(s, a)); if (z && z !== (a.size ?? 0) && !towerOn(s, ...cellOf(s, a))) resize(s, a, z); }
     if (ANTS[a.kind].rams && s.open) smash(s, a);
     if (!there) continue;
+    if (a.kind === 'moth' && a.dir > 0) { lateFee(s, a); continue; }
     if (a.fooled) { a.fooled = 0; continue; } // (it's only been sent to the wrong end)
     if (ANTS[a.kind].builds && a.dir > 0 && s.planks && !s.planks.done) { a.building = true; continue; }
     if (ANTS[a.kind].scout) { // it's seen enough
@@ -3750,7 +3761,7 @@ function inRange(s, t, range, deep = false) {
     // (sneaky ants: only up close, unless a lantern lights them up; a tower
     // always spots one right beside it)
     const hidden = ANTS[a.kind].sneaky && !lit(s, p.x, p.y);
-    return gap(s, p, t) <= (hidden ? Math.max(range * SNEAKY_SEEN, TILE * 1.5) : range);
+    return gap(s, p, t) <= (hidden ? (a.kind === 'moth' ? TILE : Math.max(range * SNEAKY_SEEN, TILE * 1.5)) : range);
   });
 }
 

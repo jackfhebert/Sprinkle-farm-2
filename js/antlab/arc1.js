@@ -14,6 +14,9 @@
 //   mail, couriers: the way ant couriers walk to the mailbox, and how many a wave.
 //   alley: walls close by the path, just to make it narrow (nobody flies over these).
 //   noFly: the bees have to walk here, all the way.
+//   decoys: tap the basket to send out ant decoys (tribunal.js).
+//   stamps, joins, throne, bench: the Tribunal: stamps it takes to win, the wave the
+//     Queen Bee changes sides, and where she and Judge Hornet sit.
 //   start, outro: the story, said as the level starts and when it's won.
 
 const w = (...groups) => groups;
@@ -149,6 +152,63 @@ export const ARC1 = Object.freeze([
       w(['bomber', 5, 1.4, 1], ['bee', 14, 0.4, 0]),
       w(['bee', 24, 0.3]),
       w(['drone', 8, 0.9], ['bomber', 5, 1], ['bee', 24, 0.3]),
+    ],
+  },
+  {
+    name: 'Night Audit', only: ['lantern', 'lollipop', 'fizzer', 'net', 'guard', 'snipper', 'cannon'], hive: true, theme: 'night', night: 'all', sugar: 92, tough: 2.5, speed: 1.1,
+    start: 'So dark! 🌙 Receipt Moths sneak past with a Late Fee. A Lantern Lolly shows you where they are',
+    outro: 'Lights on! 🏮 Every sneaky receipt is caught. And one says: "All candy to be collected TOMORROW." Uh-oh!',
+    path: [[0, 5], [2, 5], [2, 1], [6, 1], [6, 8], [10, 8], [10, 3], [14, 3]],
+    waves: [
+      w(['bee', 9, 0.9]),
+      w(['moth', 3, 1], ['bee', 12, 0.6]),
+      w(['bee', 9, 0.3], ['moth', 3, 1], ['bee', 9, 0.4]),
+      w(['drone', 5, 1.2], ['moth', 3, 1], ['bee', 9, 0.4]),
+      w(['tow', 3, 2.4], ['moth', 3, 1], ['bee', 12, 0.35]),
+      w(['bomber', 4, 1.4], ['moth', 4, 0.8], ['bee', 18, 0.3]),
+      w(['bee', 12, 0.25], ['moth', 4, 0.7], ['drone', 6, 0.9], ['tow', 3, 1.8], ['bee', 9, 0.25]),
+    ],
+  },
+  {
+    name: 'Repo-Man\'s Gambit', only: ['lollipop', 'fizzer', 'net', 'guard', 'snipper', 'cannon', 'caramel'], hive: true, decoys: true, sugar: 80, tough: 2.3, speed: 1.35,
+    start: 'They want it ALL, and fast! 🏃 Tap your candy basket to send out an Ant Decoy. Bees will chase it home!',
+    outro: 'They ran off with ants in candy costumes! 🍬🐜 Now for the big one: the Royal Comb Tribunal. Bring your stamps!',
+    paths: [
+      [[0, 2], [5, 2], [5, 5], [9, 5], [9, 2], [14, 2]],
+      [[0, 8], [7, 8], [7, 5], [9, 5], [9, 2], [14, 2]],
+    ],
+    waves: [
+      w(['bee', 12, 0.6]),
+      w(['bee', 18, 0.4]),
+      w(['bee', 9, 0.25, 0], ['bee', 9, 0.25, 1], ['drone', 4, 1]),
+      w(['bee', 27, 0.28]),
+      w(['tow', 3, 1.6], ['bee', 18, 0.28]),
+      w(['bomber', 4, 1], ['bee', 24, 0.25]),
+      w(['bee', 18, 0.2, 0], ['bee', 18, 0.2, 1], ['tow', 3, 1.4], ['drone', 6, 0.7]),
+    ],
+  },
+  {
+    name: 'The Royal Comb Tribunal', only: ['net', 'lollipop', 'guard', 'fizzer', 'snipper', 'lamp', 'cannon'], hive: true, couriers: 1, stamps: 5, joins: 8, sugar: 190, tough: 1.5,
+    start: 'The big trial! 👑 Get FIVE stamps into the Queen\'s gavel box. Tap an ant stamper to give it a push!',
+    outro: 'The contract is VOID! 🎉 But the Queen Bee opens her vault, and... it\'s empty. Only pink, fizzy syrup. Who took it all?',
+    paths: [
+      [[0, 0], [4, 0], [4, 4], [7, 4]],
+      [[14, 0], [10, 0], [10, 4], [7, 4]],
+      [[0, 8], [5, 8], [5, 6], [7, 6], [7, 4]],
+      [[14, 8], [9, 8], [9, 6], [7, 6], [7, 4]],
+    ],
+    mail: [[2, 9], [2, 3], [6, 3], [6, 0], [8, 0]],
+    throne: [13, 4], bench: [0, 5],
+    waves: [
+      w(['bee', 12, 0.8]),
+      w(['bee', 8, 0.7, 0], ['bee', 8, 0.7, 3]),
+      w(['drone', 4, 1.6], ['bee', 9, 0.6]),
+      w(['judge', 1, 3, 0], ['bee', 18, 0.4]),
+      w(['tow', 4, 2], ['bee', 15, 0.35]),
+      w(['bomber', 4, 1.3], ['bee', 21, 0.4]),
+      w(['judge', 1, 3, 2], ['tow', 3, 2], ['drone', 8, 0.7], ['bee', 12, 0.3]),
+      w(['syrup', 24, 0.5]),
+      w(['syrup', 16, 0.3], ['judge', 1, 2, 1], ['syrup', 24, 0.3]),
     ],
   },
 ]);
