@@ -5,6 +5,8 @@ import * as A from './nestart.js';
 import * as D from './nestdeep.js';
 import * as G from './nestnight.js';
 import * as K from './nestsky.js';
+import * as V from './nestsea.js';
+import * as Wet from './nestwet.js';
 import { standingAnt } from './under.js';
 import { CANDY, EARTH, SPRINKLES } from '../art/palette.js';
 import { ball, gloss, hash, litFill, mix, outline, oval, rrect, shade, shadow, sparkle, tube } from '../art/kit.js';
@@ -12,7 +14,7 @@ import { drawFarmer } from '../art/characters.js';
 
 const TAU = Math.PI * 2;
 const COLORS = [CANDY.cherry, CANDY.sky, CANDY.lemon, CANDY.mint, CANDY.grape, CANDY.tangerine, CANDY.lime, CANDY.bubblegum, CANDY.blueberry, CANDY.strawberry];
-const HOLE = /* what you hide in */ (ctx, m, x, y, i, front) => (m.night ? G.hideout(ctx, m.look, x, y, i, front) : mushroom(ctx, x, y, i, front));
+const HOLE = /* what you hide in */ (ctx, m, x, y, i, front) => (m.wet ? V.hideout(ctx, m.look, x, y, i, front) : m.night ? G.hideout(ctx, m.look, x, y, i, front) : mushroom(ctx, x, y, i, front));
 const DOOR = { pink: CANDY.strawberry, blue: CANDY.blueberry, amber: CANDY.tangerine };
 const rgba = (hex, a) => `rgba(${parseInt(hex.slice(1, 3), 16)},${parseInt(hex.slice(3, 5), 16)},${parseInt(hex.slice(5, 7), 16)},${a})`;
 const T = 48; // drawing units to a tile; the camera scales them to the screen
@@ -71,17 +73,17 @@ function giantAnt(ctx, s, a, t) {
   const moving = a.st === 'walk' || a.st === 'seek' || a.st === 'chase';
   ctx.save(); ctx.translate(x, y);
   if (asleep) ctx.scale(1.04, 0.95 + Math.sin(t * 1.6 + a.id) * 0.025);
-  if (s.map.night) G.watcher(ctx, a, t, s.map.look); else if (s.map.bees) K.bigBee(ctx, a, t, s.map.choir && N.loud(s)); else standingAnt(ctx, 17.5, kind, moving ? a.gait / 14 * 2.6 : asleep ? 0.02 * Math.sin(t + a.id) : t * 0.12 + a.id, { hx: a.dir * 0.95, hy: 0, hit: dizzy || a.st === 'gummed', id: a.id });
+  if (s.map.wet) V.watcher(ctx, a, t, s.map.look); else if (s.map.night) G.watcher(ctx, a, t, s.map.look); else if (s.map.bees) K.bigBee(ctx, a, t, s.map.choir && N.loud(s)); else standingAnt(ctx, 17.5, kind, moving ? a.gait / 14 * 2.6 : asleep ? 0.02 * Math.sin(t + a.id) : t * 0.12 + a.id, { hx: a.dir * 0.95, hy: 0, hit: dizzy || a.st === 'gummed', id: a.id });
   const k = 17.5 / 11, ex = a.dir * 0.95 * 3.4 * k, ey = -29.5 * k;
   if (asleep) {
     const c = s.map.bees ? CANDY.lemon : CANDY.lime;
-    if (!s.map.night) for (const d of [-1, 1]) { ctx.fillStyle = c; ctx.beginPath(); ctx.arc(ex + d * 2.8 * k, ey, 3.1 * k, 0, TAU); ctx.fill(); ctx.strokeStyle = shade(c, 0.65); ctx.lineWidth = 1.8; ctx.beginPath(); ctx.arc(ex + d * 2.8 * k, ey - 1, 2.2 * k, 0.35, Math.PI - 0.35); ctx.stroke(); }
+    if (!s.map.night && !s.map.wet) for (const d of [-1, 1]) { ctx.fillStyle = c; ctx.beginPath(); ctx.arc(ex + d * 2.8 * k, ey, 3.1 * k, 0, TAU); ctx.fill(); ctx.strokeStyle = shade(c, 0.65); ctx.lineWidth = 1.8; ctx.beginPath(); ctx.arc(ex + d * 2.8 * k, ey - 1, 2.2 * k, 0.35, Math.PI - 0.35); ctx.stroke(); }
     // A stripy nightcap.
     ctx.beginPath(); ctx.moveTo(-12, -53); ctx.quadraticCurveTo(0, -78, 24 * -a.dir, -52); ctx.quadraticCurveTo(4, -60, 13, -53); ctx.quadraticCurveTo(0, -58, -12, -53); ctx.closePath(); ctx.fillStyle = CANDY.sky; ctx.fill(); outline(ctx, CANDY.sky, 1.3); ball(ctx, -24 * a.dir, -50, 4, '#ffffff', { line: 0.9 });
     ctx.fillStyle = CANDY.cream; ctx.strokeStyle = CANDY.licorice; ctx.lineWidth = 3; ctx.textAlign = 'center'; ctx.lineJoin = 'round';
     for (let i = 0; i < 3; i++) { const z = (t * 0.45 + i / 3 + a.id * 0.21) % 1; ctx.globalAlpha = Math.sin(z * Math.PI); ctx.font = `800 ${10 + z * 12}px "Baloo 2",system-ui,sans-serif`; ctx.strokeText('z', a.dir * 22 + Math.sin(z * 6) * 5, -58 - z * 34); ctx.fillText('z', a.dir * 22 + Math.sin(z * 6) * 5, -58 - z * 34); }
     ctx.globalAlpha = 1;
-  } else if (a.kind === 'worker' && !s.map.night) { // a miner's lamp on a strap
+  } else if (a.kind === 'worker' && !s.map.night && !s.map.wet) { // a miner's lamp on a strap
     ctx.strokeStyle = CANDY.cherry; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(a.dir * 1.4 * k, -29 * k, 7.6 * k, Math.PI * 1.15, Math.PI * 1.85); ctx.stroke();
     ball(ctx, a.dir * 7 * k, -34 * k, 3.6, CANDY.lemon, { line: 1 });
   }
@@ -98,7 +100,7 @@ function giantAnt(ctx, s, a, t) {
 }
 /** What it can see: the light of its lamp. */
 function beam(ctx, s, a) {
-  if (a.st === 'sleep' || a.st === 'dizzy' || a.st === 'gummed') return;
+  if (a.st === 'sleep' || ['dizzy', 'gummed', 'dance'].includes(a.st)) return;
   const far = N.sightline(s, a) * T, x = a.x * T + a.dir * 10, y = (a.y - 1.1) * T, hot = a.st === 'chase';
   const c = hot ? CANDY.cherry : a.kind === 'teacher' ? CANDY.grape : CANDY.lemon, g = ctx.createLinearGradient(x, 0, x + a.dir * far, 0);
   g.addColorStop(0, rgba(c, 0.5)); g.addColorStop(1, rgba(c, far < N.sight(s) * T ? 0.16 : 0.03));
@@ -141,6 +143,7 @@ function queen(ctx, s, t) {
 function farmer(ctx, s, t) {
   const p = s.me, x = p.x * T, y = p.y * T, out = s.phase !== 'play';
   ctx.save(); ctx.translate(x, y);
+  if (p.slide) { ctx.translate(0, -4); ctx.rotate(p.dir * 0.35 + Math.sin(t * 9) * 0.06); ctx.scale(1, 0.86); drawFarmer(ctx, 0, 0, 1.16, t, { dir: p.dir, action: 0.6 }); ctx.restore(); return; }
   if (p.tube) { ctx.scale(0.5, 0.5); drawFarmer(ctx, 0, 34, 1.16, t, { dir: p.dir, action: 0.5 }); ctx.restore(); return; }
   if (p.glide) (s.map.zips ? G.canopy : K.gliderWings)(ctx, t, p.dir);
   if (p.safe > 0 && !p.bubble && Math.sin(t * 22) > 0.4) ctx.globalAlpha = 0.55;
@@ -151,7 +154,7 @@ function farmer(ctx, s, t) {
     drawFarmer(ctx, 0, p.bubble ? -4 : 0, S * (p.bubble ? 0.9 : 1), t, { dir: p.dir, hop: 0, action: out ? 0.5 : 0 });
     if (p.bubble) { ctx.fillStyle = rgba(CANDY.bubblegum, 0.32); ctx.beginPath(); ctx.arc(0, -34, 50, 0, TAU); ctx.fill(); ctx.strokeStyle = rgba(CANDY.strawberry, 0.8); ctx.lineWidth = 2.5; ctx.stroke(); gloss(ctx, -18, -56, 20, 0.7); }
   } else if (p.faint) { ctx.translate(p.dir * -30, -9); ctx.rotate(p.dir * Math.PI / 2); drawFarmer(ctx, 0, 0, S, t * 0.2, { dir: p.dir }); } else if (p.cart != null) { if (p.low) ctx.scale(1.05, 0.62); drawFarmer(ctx, 0, 0, S, t, { dir: p.dir, action: 0.4 }); } else if (p.hang) { ctx.translate(p.hang.side * 5, 0); ctx.rotate(p.hang.t ? p.hang.side * 0.12 : Math.sin(t * 5) * 0.05); drawFarmer(ctx, 0, 0, S, t, { dir: p.hang.side, action: 0.7, step: p.hang.t ? t * 14 : null });
-  } else if (p.swim) { ctx.translate(0, -32); ctx.rotate(p.dir * Math.max(-0.5, Math.min(1.5, 0.35 + Math.abs(p.vx) * 0.24 + p.vy * 0.16))); ctx.translate(0, 32); drawFarmer(ctx, 0, 0, S * 0.96, t, { dir: p.dir, step: p.gait * 1.4, action: 0.45 });
+  } else if (p.swim) { ctx.translate(0, -32); ctx.rotate(p.dir * Math.max(-0.5, Math.min(1.5, 0.35 + Math.abs(p.vx) * 0.24 + p.vy * 0.16))); ctx.translate(0, 32); drawFarmer(ctx, 0, 0, S * 0.96, t, { dir: p.dir, step: p.gait * 1.4, action: 0.45 }); if (s.map.wet) { ctx.scale(p.dir, 1); V.snorkel(ctx); }
   } else if (p.low) { ctx.scale(1.1, 0.56); drawFarmer(ctx, 0, 0, S, t, { dir: p.dir, step: running ? p.gait * 1.6 : null }); } else if (p.pogo) {
     const sq = p.vy < -9 ? 6 : 0;
     tube(ctx, () => { ctx.beginPath(); ctx.moveTo(p.dir * 6, 0); ctx.lineTo(p.dir * 6, -56); ctx.quadraticCurveTo(p.dir * 6, -66, p.dir * 16, -64); }, CANDY.cherry, 5.5);
@@ -162,6 +165,7 @@ function farmer(ctx, s, t) {
   else if (!p.ground) drawFarmer(ctx, 0, 0, S, t, { dir: p.dir, step: 1.1, action: p.vy < 0 ? 0.5 : 0.2 });
   else drawFarmer(ctx, 0, 0, S, t, { dir: p.dir, step: running ? p.gait : null });
   if (p.dressed && s.map.costume === 'mask') K.mask(ctx, p, t);
+  else if (p.dressed && s.map.costume === 'barrel') V.inBarrel(ctx, p);
   else if (p.dressed) A.costume(ctx, p, t, s.map.costume); // (squashed with him when he ducks)
   ctx.restore();
 }
@@ -196,8 +200,8 @@ function hillWalls(ctx, t, seesX) {
   // Banners in the Queen's Hall.
   for (const x of [11, 16.5, 23.5, 32]) if (seesX(x)) { ctx.beginPath(); ctx.moveTo(x * T - 20, 24 * T); ctx.lineTo(x * T + 20, 24 * T); ctx.lineTo(x * T + 20, 26 * T); ctx.lineTo(x * T, 25.6 * T); ctx.lineTo(x * T - 20, 26 * T); ctx.closePath(); ctx.fillStyle = CANDY.grape; ctx.fill(); outline(ctx, CANDY.grape, 1.6); ball(ctx, x * T, 24.8 * T, 8, CANDY.gold, { line: 1.1 }); }
 }
-const DECO = { hill: hillWalls, school: A.schoolWalls, mine: A.mineWalls, caves: D.caveWalls, factory: D.factoryWalls, palace: D.palaceWalls, ...K.DECO, ...G.DECO };
-const WALLS = { ...A.WALLS, ...K.WALLS, ...G.WALLS };
+const DECO = { hill: hillWalls, school: A.schoolWalls, mine: A.mineWalls, caves: D.caveWalls, factory: D.factoryWalls, palace: D.palaceWalls, ...K.DECO, ...G.DECO, ...V.DECO };
+const WALLS = { ...A.WALLS, ...K.WALLS, ...G.WALLS, ...V.WALLS };
 /** Is this in a hidden room you haven't found yet? */
 const hidden = (s, x, y) => N.tileAt(s, x, y) === ',' && s.map.secrets.some(({ wall, room }, i) => !s.secrets[i] && [wall, room].some(([rx, ry, w, h]) => x >= rx && x < rx + w && y >= ry && y < ry + h));
 function outSign(ctx, m) {
@@ -231,14 +235,20 @@ export function createNestScene() {
       if (e.type === 'faint') talks.push({ x: s.me.x, y: s.me.y, t: 0, text: 'Bleurgh!' });
       if (e.type === 'getUp') talks.push({ x: s.me.x, y: s.me.y, t: 0, text: 'Ta-da!' });
       if (e.type === 'smash') burst(e.x, e.y, 26, [CANDY.tangerine, EARTH.stone, CANDY.gold]);
-      if (e.type === 'hello') talks.push({ x: e.x, y: e.y, t: 0, text: HELLO[said++ % HELLO.length] });
-      if (e.type === 'hmm') talks.push({ x: s.me.x, y: s.me.y - 0.6, t: 0, text: 'March!' });
-      if (e.type === 'bounce') squash[s.map.beetles.findIndex(([x]) => x === e.x)] = 1;
+      if (e.type === 'hello') talks.push({ x: e.x, y: e.y, t: 0, text: s.map.costume === 'barrel' ? ['Was that barrel there?', 'Hmm. Fish.', 'Morning, barrel'][said++ % 3] : HELLO[said++ % HELLO.length] });
+      if (e.type === 'tumble') { burst(e.x, e.y, 9, e.kind === 'mail' ? [CANDY.cream, CANDY.lemon] : [CANDY.caramel, CANDY.cherry]); talks.push({ x: e.x, y: e.y, t: 0, text: e.kind === 'mail' ? 'No thank you!' : 'Oof!' }); }
+      if (e.type === 'whee' || e.type === 'slide') burst(s.me.x, s.me.y, 12, [CANDY.sky, '#ffffff']);
+      if (e.type === 'achoo') { burst(e.x, e.y, 18, [CANDY.sky, '#ffffff', CANDY.lime]); talks.push({ x: e.x, y: e.y + 1, t: 0, text: 'ACHOO!' }); }
+      if (e.type === 'pearlIn') burst(e.x, e.y, 20, ['#ffffff', CANDY.sky, CANDY.bubblegum]);
+      if (e.type === 'clerk') talks.push({ x: e.x, y: e.y - 1, t: -0.5, text: 'A customer!' });
+      if (e.type === 'spotted' && s.map.look === 'brig') talks.push({ x: e.x, y: e.y - 0.6, t: 0, text: 'SHHHHH!' });
+      if (e.type === 'hmm') talks.push({ x: s.me.x, y: s.me.y - 0.6, t: 0, text: s.map.costume === 'barrel' ? 'Freeze!' : 'March!' });
+      if (e.type === 'bounce') squash[e.i] = 1;
       if (e.type === 'secret' || e.type === 'piece') burst(e.x, e.y, 24, [CANDY.gold, '#ffffff', CANDY.lemon]);
       if (e.type === 'baby') { burst(e.x, e.y, 14, SPRINKLES); talks.push({ x: e.x, y: e.y + 0.8, t: -0.4, text: 'You found me!' }); }
       if (e.type === 'gummed' || e.type === 'splat') burst(e.x, e.y, 9, [CANDY.bubblegum, CANDY.strawberry]);
       if (e.type === 'crumble') burst(e.x, e.y + 0.6, 8, [CANDY.peanut, CANDY.cookie]);
-      if (e.type === 'plop' || e.type === 'splash') burst(s.me.x, s.me.y - 0.6, 10, [s.map.syrup.bath ? '#ffffff' : CANDY.toffee, CANDY.lemon]);
+      if (e.type === 'plop' || e.type === 'splash') burst(s.me.x, s.me.y - 0.6, 10, [s.map.syrup.bath || s.map.syrup.sea ? '#ffffff' : CANDY.toffee, CANDY.lemon]);
       if (e.type === 'monster') talks.push({ x: s.monster.x, y: s.monster.y + 0.3, t: 0, text: 'Mmm, farmer!' });
       if (e.type === 'forgot') talks.push({ x: e.x, y: e.y - 0.6, t: 0, text: 'What was I doing?' });
       if (e.type === 'bonk') burst(e.x, e.y - 1, 8, SPRINKLES);
@@ -255,10 +265,12 @@ export function createNestScene() {
       if (!cam.ready) { cam.x = tx; cam.y = ty; cam.ready = true; }
       cam.x += (tx - cam.x) * Math.min(1, dt * 4.5); cam.y += (ty - cam.y) * Math.min(1, dt * 5);
       const x0 = cam.x, y0 = cam.y, seesX = (x) => x * T > x0 - 80 && x * T < x0 + vw + 80, sees = (x, y) => seesX(x) && y * T > y0 - 90 && y * T < y0 + vh + 130;
-      ctx.save(); ctx.scale(k, k); ctx.translate(-x0, -y0);
+      ctx.save(); ctx.scale(k, k);
+      if (m.tilt) { ctx.translate(vw / 2, vh / 2); ctx.rotate(Wet.lean(s) * 0.03); ctx.scale(1.05, 1.05); ctx.translate(-vw / 2, -vh / 2); } // (the whole ship rocks)
+      ctx.translate(-x0, -y0);
 
       // Earth, with things buried in it.
-      const g = ctx.createLinearGradient(0, 0, 0, m.rows * T); const [light, deep, fleck] = K.OUTSIDE[m.look] ?? G.OUTSIDE[m.look] ?? []; g.addColorStop(0, light ?? EARTH.soilLight); if (!light) g.addColorStop(0.35, EARTH.soil); g.addColorStop(1, deep ?? mix(EARTH.soilDark, CANDY.blackberry, 0.25)); ctx.fillStyle = g; ctx.fillRect(x0 - 2, y0 - 2, vw + 4, vh + 4);
+      const g = ctx.createLinearGradient(0, 0, 0, m.rows * T); const [light, deep, fleck] = K.OUTSIDE[m.look] ?? G.OUTSIDE[m.look] ?? V.OUTSIDE[m.look] ?? []; g.addColorStop(0, light ?? EARTH.soilLight); if (!light) g.addColorStop(0.35, EARTH.soil); g.addColorStop(1, deep ?? mix(EARTH.soilDark, CANDY.blackberry, 0.25)); ctx.fillStyle = g; ctx.fillRect(x0 - 2, y0 - 2, vw + 4, vh + 4);
       const c0 = Math.floor(x0 / T), c1 = Math.ceil((x0 + vw) / T), r0 = Math.floor(y0 / T), r1 = Math.ceil((y0 + vh) / T);
       for (let r = r0; r < r1; r++) for (let c = c0; c < c1; c++) {
         const h = hash(c, r, 1), x = (c + hash(c, r, 2)) * T, y = (r + hash(c, r, 3)) * T;
@@ -282,24 +294,27 @@ export function createNestScene() {
         const q = s.tiles[r * m.cols + c], x = c * T, y = r * T;
         if (q === '~') { rrect(ctx, x + 1, y - 2, T - 2, 20, 4); ctx.fillStyle = litFill(ctx, x + 16, y, 40, CANDY.peanut); ctx.fill(); outline(ctx, CANDY.cookie, 1.5); ctx.fillStyle = rgba(EARTH.soil, 0.6); for (const dx of [12, 24, 36]) for (const dy of [4, 11]) { ctx.beginPath(); ctx.arc(x + dx, y + dy, 1.5, 0, TAU); ctx.fill(); } } else if (q === '#' && r > 0 && !'#~'.includes(s.tiles[(r - 1) * m.cols + c]) && !hidden(s, c + 0.5, r - 0.5)) { ctx.fillStyle = CANDY.cookie; ctx.fillRect(x - 0.5, y - 1, T + 1, 6); ctx.fillStyle = rgba(CANDY.cream, 0.8); ctx.fillRect(x - 0.5, y - 1, T + 1, 2); }
       }
-      for (const [x, y, w] of m.shelves) if (sees(x, y) || sees(x + w, y)) {
+      for (const [n, [x, y, w]] of m.shelves.entries()) if (sees(x, y) || sees(x + w, y) || sees(x + w / 2, y)) {
+        if (m.wet) { V.shelf(ctx, m.look, x, y, w, n); continue; }
         for (let i = 0; i < w; i++) { rrect(ctx, (x + i) * T + 1, y * T - 1, T - 2, 13, 6); ctx.fillStyle = litFill(ctx, (x + i) * T + 16, y * T, 36, CANDY.cookie); ctx.fill(); outline(ctx, CANDY.cookie, 1.5); for (let j = 0; j < 3; j++) { ctx.fillStyle = CANDY.darkChocolate; ctx.beginPath(); ctx.arc((x + i) * T + 10 + j * 14, y * T + 4 + (j % 2) * 4, 2.2, 0, TAU); ctx.fill(); } }
       }
       D.crumblies(ctx, s, t);
       (m.secrets ?? []).forEach((q, i) => { if (!s.secrets[i] && sees(q.wall[0], q.wall[1] + 1)) D.crack(ctx, q, t); });
-      for (const [x, y, text] of m.signs ?? []) if (sees(x, y)) if (m.night) G.placard(ctx, x * T, y * T, text); else D.plank(ctx, x * T, y * T, text, m.bees);
-      K.tubes(ctx, s, t);
+      for (const [x, y, text] of m.signs ?? []) if (sees(x, y)) if (m.night || m.wet) G.placard(ctx, x * T, y * T, text); else D.plank(ctx, x * T, y * T, text, m.bees);
+      if (m.wet) { V.slides(ctx, s, t); V.glass(ctx, s, t); } else K.tubes(ctx, s, t);
       for (const [x, top, bottom] of m.ropes) if (seesX(x)) {
+        if (m.soggy) { V.ladder(ctx, x, top, bottom, t); continue; }
         const mx = (x + 0.5) * T;
         tube(ctx, () => { ctx.beginPath(); ctx.moveTo(mx, top * T); for (let y = top * T; y <= bottom * T - 6; y += 16) ctx.lineTo(mx + Math.sin(y * 0.05 + t) * 1.5, y); }, m.bees ? CANDY.lime : CANDY.cherry, 7);
         ctx.fillStyle = rgba('#ffffff', 0.5); for (let y = top * T + 14; y < bottom * T - 10; y += 22) { ctx.beginPath(); ctx.ellipse(mx, y, 5, 2, 0.6, 0, TAU); ctx.fill(); }
         rrect(ctx, x * T + 1, top * T - 1, T - 2, 9, 4); ctx.fillStyle = EARTH.bark; ctx.fill(); outline(ctx, EARTH.bark, 1.4);
       }
-      for (const [x, y, n] of m.vents) if (sees(x, y)) fizz(ctx, (x + 0.5) * T, y * T, m.choir && !N.loud(s) ? 20 : n * T, t, m.bees ? '#ffffff' : CANDY.sky);
+      for (const [x, y, n, period] of m.vents) if (sees(x, y)) fizz(ctx, (x + 0.5) * T, y * T, (m.choir && !N.loud(s)) || !Wet.blows(s, [x, y, n, period]) ? 20 : n * T, t, m.bees ? '#ffffff' : CANDY.sky);
       if (m.pieces) { if (sees(m.chute.x, m.chute.y)) D.musicBox(ctx, s, t); } else if (sees(m.chute.x, m.chute.y)) fizz(ctx, (m.chute.x + 0.5) * T, m.chute.y * T, N.ready(s) ? 9 * T : 90, t, CANDY.mint, N.ready(s) ? 2 : 1);
       m.lanterns.forEach(([x, y], i) => { if (sees(x, y)) lantern(ctx, (x + 0.5) * T, y * T, t, i === s.lantern); });
       for (const d of s.doors) if (sees(d.x, d.y + 1)) {
         const x = d.x * T, y = d.y * T, h = d.high * T, c = DOOR[d.kind];
+        if (d.kind === 'pearl' || d.kind === 'rosy') { V.shellDoor(ctx, x, y, h, d.kind, d.open); continue; }
         if (d.kind === 'amber') { K.amberDoor(ctx, x, y, h, d.open, t); continue; }
         ctx.save(); if (d.open) { ctx.globalAlpha = 0.9; ctx.translate(0, -h + 14); }
         rrect(ctx, x + 6, y, T - 12, h, 6); ctx.fillStyle = litFill(ctx, x + 16, y + 40, 90, c); ctx.fill(); outline(ctx, c, 2.2);
@@ -307,18 +322,20 @@ export function createNestScene() {
         ctx.restore();
       }
       if (s.queen && (sees(s.queen.x, s.queen.y) || Math.abs(s.queen.x * T - x0 - vw / 2) < vw)) (s.queen.king ? D.king : queen)(ctx, s, t);
-      for (const [x, y] of m.pegs ?? []) if (sees(x, y)) (m.costume === 'mask' ? K.maskPeg : A.peg)(ctx, (x + 0.5) * T, y * T, t, p.dressed && Math.abs(p.x - x - 0.5) < 1.2 && Math.abs(p.y - y) < 1, m.costume);
+      for (const [x, y] of m.pegs ?? []) if (sees(x, y)) (m.costume === 'barrel' ? V.barrelPeg : m.costume === 'mask' ? K.maskPeg : A.peg)(ctx, (x + 0.5) * T, y * T, t, p.dressed && Math.abs(p.x - x - 0.5) < 1.2 && Math.abs(p.y - y) < 1, m.costume);
       for (const g of m.gates ?? []) if (sees(g.x, g.y + 1)) A.gate(ctx, g, t, p.dressed, m.choir ? 'BEES' : 'ANTS');
       if (m.lamps) G.lamps(ctx, s, t);
       if (m.zips) G.lines(ctx, s, t); else if (m.tracks) A.tracks(ctx, s);
-      for (const l of m.levers ?? []) if (sees(l.x, l.y)) A.lever(ctx, l, s.levers[l.kind], t);
+      for (const l of m.levers ?? []) if (sees(l.x, l.y)) (m.look === 'pearl' ? V.valveWheel : A.lever)(ctx, l, s.levers[l.kind], t);
       s.carts.forEach((_, i) => (m.zips ? G.hanger(ctx, s, i, t) : A.cart(ctx, s, i, t, false)));
       if (!p.hid) m.mushrooms.forEach(([x, y], i) => { if (sees(x, y)) HOLE(ctx, m, (x + 0.5) * T, y * T, i); });
       else m.mushrooms.forEach(([x, y], i) => { if (sees(x, y) && !(Math.abs(p.x - x - 0.5) < 0.75 && Math.abs(p.y - y) < 0.1)) HOLE(ctx, m, (x + 0.5) * T, y * T, i); });
       if (m.chandeliers) G.chandeliers(ctx, s, t);
 
       D.movers(ctx, s, t);
-      (m.beetles ?? []).forEach(([x, y], i) => { squash[i] = Math.max(0, (squash[i] ?? 0) - dt * 3.5); if (sees(x, y)) (m.bees || m.zips ? K.dew : D.beetle)(ctx, x * T, y * T, t, squash[i]); });
+      (m.gramophones ?? []).forEach(([x, y], i) => { if (sees(x, y)) V.gramophone(ctx, x * T, y * T, t, s.records[i] > 0); });
+      if (m.clerk && sees(...m.clerk)) V.clerk(ctx, m.clerk[0] * T, m.clerk[1] * T, t, s.met);
+      Wet.bouncers(s).forEach(([x, y], i) => { squash[i] = Math.max(0, (squash[i] ?? 0) - dt * 3.5); if (sees(x, y)) (m.look === 'whale' ? V.trampoline : m.jellies ? V.jelly : m.bees || m.zips ? K.dew : D.beetle)(ctx, x * T, y * T, t, squash[i]); });
       for (const g of s.blasters) if (!g.away && sees(g.x, g.y)) D.blaster(ctx, g.x * T, (g.y - 0.7) * T, t);
       if (s.baby && !s.baby.got && sees(s.baby.x, s.baby.y) && !hidden(s, s.baby.x, s.baby.y - 0.5)) D.baby(ctx, s.baby.x * T, s.baby.y * T, t);
       for (const c of s.cubes) if (!c.got && !(m.secrets && hidden(s, c.x, c.y - 0.5)) && sees(c.x, c.y)) { const x = c.x * T, y = (c.y - 0.42) * T + Math.sin(t * 2.4 + c.id) * 2.5; rrect(ctx, x - 7, y - 7, 14, 14, 3); ctx.fillStyle = litFill(ctx, x - 3, y - 3, 11, '#ffffff'); ctx.fill(); outline(ctx, CANDY.sky, 1.2); }
@@ -333,6 +350,7 @@ export function createNestScene() {
       } else tail.length = 0;
       farmer(ctx, s, t);
       if (s.gum && s.phase === 'play' && !p.hang && !p.swim && p.cart == null && !p.rope) { ctx.save(); ctx.translate(p.x * T + p.dir * 21, (p.y - (p.low ? 0.4 : 0.72)) * T); ctx.scale(p.dir, 1); D.blaster(ctx, 0, 0, t, 0.62); ctx.restore(); }
+      V.rolling(ctx, s, t, sees);
       D.gumShots(ctx, s, t);
       D.monster(ctx, s, t);
       if (m.syrup) D.syrup(ctx, s, t);
@@ -367,9 +385,10 @@ export function createNestScene() {
       // A soft dark edge.
       const v = ctx.createRadialGradient(W / 2, H * 0.5, Math.min(W, H) * 0.45, W / 2, H * 0.5, Math.max(W, H) * 0.72); v.addColorStop(0, 'rgba(46,34,48,0)'); v.addColorStop(1, 'rgba(46,34,48,0.5)'); ctx.fillStyle = v; ctx.fillRect(0, 0, W, H);
       // Ant writing, big enough to work out.
-      const near = s.phase === 'play' && !p.bubble && !m.night ? (m.signs ?? []).find(([x, y]) => Math.abs(p.x - x) < 2.4 && p.y > y - 0.5 && N.roomAt(s, p.x, p.y)?.[1] <= y) : null;
+      const near = s.phase === 'play' && !p.bubble && !m.night && !m.wet ? (m.signs ?? []).find(([x, y]) => Math.abs(p.x - x) < 2.4 && p.y > y - 0.5 && N.roomAt(s, p.x, p.y)?.[1] <= y) : null;
       reading = Math.max(0, Math.min(1, (reading ?? 0) + (near ? dt * 5 : -dt * 7))); if (near) lastSign = near[2];
       if (reading > 0.02 && lastSign) { ctx.globalAlpha = reading; D.readSign(ctx, W, H - pad.bottom - (W < 560 ? 150 : 175) + (1 - reading) * 20, lastSign, m.bees ? scene.hexes : scene.letters, m.bees); ctx.globalAlpha = 1; }
+      if (m.ending && s.phase !== 'play') V.ending(ctx, s, W, H, t);
       if (m.window && s.phase !== 'play') G.lookOut(ctx, W, H, s.outT ?? N.LOOKOUT, t);
     },
   };

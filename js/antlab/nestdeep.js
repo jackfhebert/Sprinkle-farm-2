@@ -2,6 +2,7 @@
 // Factory, the Ant King's Throne), and the things that turn up all over:
 // hidden rooms, ant writing, baby ants, sliding biscuits. T units to a tile.
 import * as N from './nest.js';
+import * as V from './nestsea.js';
 import { ANT_COLOR } from './scene.js';
 import { standingAnt } from './under.js';
 import { bubble, hexGlyph } from './nestsky.js';
@@ -97,7 +98,8 @@ export function movers(ctx, s, t) {
     } else if (m.look === 'snowball') {
       const r = 43; shadow(ctx, x, y + 86, 40, 8, 0.3); ball(ctx, x, y + r, r, '#ffffff', { line: 2.2 });
       for (let k = 0; k < 6; k++) { const a = x / r + k * TAU / 6, rr = r * (0.45 + 0.3 * (k % 2)); ball(ctx, x + Math.cos(a) * rr, y + r + Math.sin(a) * rr, 4.5, SPRINKLES[k % SPRINKLES.length], { line: 0.8 }); }
-    } else if (m.look === 'bubble') bubble(ctx, x, y, w, t);
+    } else if (m.nose || m.look === 'raft' || m.look === 'party') V.mover(ctx, m, x, y, w, t, i, s.me.on === i ? s.me.tickle ?? 0 : 0);
+    else if (m.look === 'bubble') bubble(ctx, x, y, w, t);
     else if (m.look === 'peg') bigPeg(ctx, x, y, w, t);
     else if (m.look === 'cloud') { // a cardboard one, on strings
       for (const d of [-1, 1]) line(ctx, [[x + d * w * 0.3, y], [x + d * w * 0.3, y - 260]], CANDY.cream, 1.8);
@@ -144,12 +146,12 @@ export function gummed(ctx, left, t) {
 
 export function syrup(ctx, s, t) {
   const m = s.map.syrup; if (!m) return;
-  const y = N.tide(s) * T, bath = m.bath, c = bath ? CANDY.sky : m.fizzy ? CANDY.bubblegum : CANDY.toffee;
+  const y = N.tide(s) * T, bath = m.bath, c = m.sea ? CANDY.blueberry : bath ? CANDY.sky : m.fizzy ? CANDY.bubblegum : CANDY.toffee;
   for (const [rx, ry, w, h] of m.pools) {
     const top = Math.max(ry * T, y), bottom = (ry + h) * T; if (top >= bottom) continue;
     const g = ctx.createLinearGradient(0, top, 0, bottom); g.addColorStop(0, rgba(c, 0.5)); g.addColorStop(1, rgba(shade(c, 0.45), 0.68)); ctx.fillStyle = g;
     ctx.beginPath(); ctx.moveTo(rx * T, bottom); for (let x = rx * T; x <= (rx + w) * T; x += 16) ctx.lineTo(x, top + (y > ry * T ? Math.sin(x * 0.03 + t * 1.6) * 3 : 0)); ctx.lineTo((rx + w) * T, bottom); ctx.closePath(); ctx.fill();
-    if (y > ry * T) { ctx.strokeStyle = rgba(bath ? '#ffffff' : CANDY.lemon, 0.85); ctx.lineWidth = 4; ctx.beginPath(); for (let x = rx * T; x <= (rx + w) * T; x += 16) ctx.lineTo(x, top + Math.sin(x * 0.03 + t * 1.6) * 3); ctx.stroke(); if (bath) for (let i = 0; i < w * 3; i++) ball(ctx, (rx + (i + 0.5) / 3) * T, top - 3 + Math.sin(t * 2 + i) * 2, 8 + hash(i, 4) * 8, '#ffffff', { glossy: false, line: 0.7 }); }
+    if (y > ry * T) { ctx.strokeStyle = rgba(bath || m.sea ? '#ffffff' : CANDY.lemon, 0.85); ctx.lineWidth = 4; ctx.beginPath(); for (let x = rx * T; x <= (rx + w) * T; x += 16) ctx.lineTo(x, top + Math.sin(x * 0.03 + t * 1.6) * 3); ctx.stroke(); if (bath) for (let i = 0; i < w * 3; i++) ball(ctx, (rx + (i + 0.5) / 3) * T, top - 3 + Math.sin(t * 2 + i) * 2, 8 + hash(i, 4) * 8, '#ffffff', { glossy: false, line: 0.7 }); }
     for (let i = 0; i < w; i++) { const k = (hash(i, 2) + t * 0.12) % 1, bx = (rx + hash(i, 1) * w) * T, by = bottom - k * (bottom - top); ctx.globalAlpha = 0.45 * (1 - k); ball(ctx, bx + Math.sin(t + i) * 5, by, 3 + hash(i, 3) * 5, bath ? '#ffffff' : CANDY.lemon, { line: 0.6 }); ctx.globalAlpha = 1; }
   }
 }
@@ -164,6 +166,7 @@ export function monster(ctx, s, t) {
   ctx.beginPath(); ctx.ellipse(66, 14, 17, 5 + open * 25, 0, 0, TAU); ctx.fillStyle = CANDY.berryRed; ctx.fill(); outline(ctx, c, 5);
   for (const [dx, dy, r] of [[34, -28, 17], [62, -26, 14]]) { ball(ctx, dx, dy, r, '#ffffff', { glossy: false, line: 1.8 }); ctx.fillStyle = CANDY.licorice; ctx.beginPath(); ctx.arc(dx + 4, dy + (chase ? 1 : 5), r * 0.36, 0, TAU); ctx.fill(); ctx.fillStyle = c; ctx.beginPath(); ctx.arc(dx, dy, r + 0.5, Math.PI + (chase ? 0.75 : 0.05), -(chase ? 0.75 : 0.05)); ctx.closePath(); ctx.fill(); }
   for (const d of [0, 1]) line(ctx, [[60, 4 + d * 26], [88, -4 + d * 30 + Math.sin(t * 4 + d) * 5], [104, 14 + d * 24 + Math.sin(t * 4 + d) * 8]], CANDY.licorice, 4);
+  if (m.hat) V.bicorne(ctx);
   ctx.restore();
   if (m.st === 'huh') { const y = m.y * T - 92; ball(ctx, m.x * T, y, 19, '#ffffff', { glossy: false, line: 1.6 }); words(ctx, '?', m.x * T, y + 10, 28, CANDY.grape); }
 }

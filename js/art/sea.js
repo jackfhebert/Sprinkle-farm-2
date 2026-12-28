@@ -450,7 +450,7 @@ function drawKraken(ctx, t) {
 // water, each a different candy colour, bobbing out of step. One wears
 // glasses, one blows a bubblegum bubble, one has its tongue out.
 
-function dragonHead(ctx, x, y, t, color, i) {
+export function dragonHead(ctx, x, y, t, color, i) {
   // Neck: a thick curving tube from the water up to the head.
   ctx.save();
   ctx.lineCap = 'round';

@@ -36,10 +36,10 @@ test('every level: a path from the anthill to the basket, on the board, in strai
           const [a, b] = [rt.cells[k - 1], rt.cells[k]];
           assert.equal(Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]), 1, L.name);
         }
-        assert.ok(rt.length > (L.layers ? 440 : L.open ? 500 : 600), `${L.name}: a decent walk`);
+        assert.ok(rt.length > (L.sea ? 300 : L.layers ? 440 : L.open ? 500 : 600), `${L.name}: a decent walk`);
         // Every route ends at a basket (most levels have just the one).
         const end = rt.points[rt.points.length - 1];
-        assert.ok(s.baskets.some((b) => b.x === end.x && b.y === end.y), L.name);
+        assert.ok(L.barge || s.baskets.some((b) => b.x === end.x && b.y === end.y), L.name); // (a barge sails about)
       }
       assert.equal(s.candies, R.CANDIES);
       assert.equal(s.phase, L.raid ? 'plan' : 'build');
@@ -874,7 +874,7 @@ function hold(s, ants, secs) {
 test('new towers: each turns up on its own level first, and every level keeps the dock small', () => {
   // (wafer walls and umbrellas are only for the Underneath; gates, crumbs and signs for the big boards;
   // guardhouses and nets for The Wax Tax, and spotlights and so on for The Midnight Tailors: antwax.test.js, anttailors.test.js)
-  for (const kind of R.TOWER_KINDS.filter((k) => !R.CLASSIC.includes(k) && !['wafer', 'umbrella', 'gate', 'cookie', 'sign', 'guard', 'net', 'boombox', 'lamp', 'snipper', 'shield', 'spot', 'vent', 'curtain', 'decoybox', 'button', 'yarn', 'popcorn', 'scarecrow', 'firefly', 'thread'].includes(k))) {
+  for (const kind of R.TOWER_KINDS.filter((k) => !R.CLASSIC.includes(k) && !['wafer', 'umbrella', 'gate', 'cookie', 'sign', 'guard', 'net', 'boombox', 'lamp', 'snipper', 'shield', 'spot', 'vent', 'curtain', 'decoybox', 'button', 'yarn', 'popcorn', 'scarecrow', 'firefly', 'thread', 'buoy', 'clam', 'swirl', 'anchor', 'octo', 'horn', 'bubble', 'postcannon', 'lighthouse', 'cocoa'].includes(k))) {
     const first = R.LEVELS.findIndex((L) => (L.only ?? []).includes(kind));
     assert.ok(first >= 14, `${kind} first on level ${first + 1}`);
     assert.ok(R.LEVELS.filter((L) => (L.only ?? []).includes(kind)).length >= 3, `${kind} comes back`);

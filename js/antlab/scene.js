@@ -14,6 +14,9 @@ import { seat } from './orbit.js';
 import { drawBeam, drawBee, drawBench, drawBlob, drawBridges, drawChest, drawCourier, drawDecoy, drawHeadlamp, drawStampCount, drawThrone, drawDust, drawMailway, drawKnight, drawNetFx, drawStamp, drawWall, drawZs, truceTower } from './truceart.js';
 import { drawBarn, drawBurrow, drawCord, drawCritter, drawFog, drawGoods, drawMoonlight, drawMud, drawPaws, drawPeeyew, drawPerch, drawRunner, drawSpotBeam, drawStink, drawStitches, drawTricks, nightTower } from './nightart.js';
 import { runnerAt, stunk } from './night.js';
+import { drawBoat, drawReefGate, drawRubberRing, drawSeaBoard, drawSeaOver, drawSunk, drawSwimmer, isBag, seaThings, seaTower } from './tideart.js';
+import { COSY, FLOATS, RAFT, raftAt, raftPoint } from './tide.js';
+import { SEA } from '../art/sea.js';
 import { GLIDE_SECS, NET_WIDE } from './truce.js';
 import { chests } from './court.js';
 import { canDecoy, DECOY_COST } from './tribunal.js';
@@ -29,6 +32,7 @@ export const rgba = (hex, a) => {
 };
 
 export const ANT_COLOR = {
+  barnacle: EARTH.stone, kelpbee: CANDY.lime, gull: '#ffffff', bubblesub: CANDY.sky, jellyfish: CANDY.sky, kelpdigger: EARTH.leaf, crab: CANDY.cherry, admiral: CANDY.blueberry,
   fox: CHARACTER.fox, raccoon: EARTH.stone, skunk: CANDY.licorice, possum: EARTH.stone, owl: EARTH.bark, crow: CHARACTER.shadowBand, bat: CANDY.grape,
   snail: CANDY.peanut, worker: CANDY.chocolate, runner: CANDY.cherry, soldier: CANDY.grape, queen: CANDY.strawberry, fire: CANDY.tangerine, flyer: CANDY.sky, jelly: CANDY.lime, bean: CANDY.bubblegum,
   tiny: CANDY.caramel, leaf: CANDY.chocolate, digger: EARTH.soil, sneaky: CANDY.blueberry, hopper: CANDY.lime, beetle: CANDY.blueberry, king: CANDY.berryRed,
@@ -57,6 +61,7 @@ export function drawAnt(ctx, x, y, a, r, kind, t, opts = {}) {
   const c = ANT_COLOR[kind] ?? CANDY.chocolate;
   const k = r / 11;
   if (R.ANTS[kind]?.crew) { const at = drawCritter(ctx, x, y, a, r, kind, t, opts); if (opts.carry) for (let i = 0; i < opts.carry; i++) drawGoods(ctx, at.x + i * 7, at.y - i * 5, 0.9, opts); return; }
+  if (R.ANTS[kind]?.sea) { const at = drawSwimmer(ctx, x, y, a, r, kind, t, opts); for (let i = 0; i < (opts.carry ?? 0); i++) gumdrop(ctx, at.x + i * 8, at.y - i * 5, 6.5, CANDY_COLORS[((opts.id ?? 0) + i) % CANDY_COLORS.length]); return; }
   if (R.ANTS[kind]?.wings) { carried(ctx, x, y - drawBee(ctx, x, y, a, r, t, { wax: 1, ...opts, kind, judge: kind === 'judge' }), a, k, opts); return; }
   if (kind === 'syrup') { drawBlob(ctx, x, y, r, t, opts.hit); carried(ctx, x, y, a, k, opts); return; }
   const fly = R.ANTS[kind]?.fly;
@@ -330,13 +335,13 @@ export function drawTower(ctx, kind, x, y, s, t, opts = {}) {
   if (kind === 'wafer') return waferWall(ctx, x, y, k, level, chewed);
   if (!opts.deep) shadow(ctx, x + 3 * k, y + 14 * k, 22 * k, 9 * k, 0.25);
   // A round cookie pad.
-  if (!FLAT.has(kind)) oval(ctx, x, y + 10 * k, 22 * k, 11 * k, CANDY.cookie, { glossy: false, line: 1.4 * k });
+  if (!FLAT.has(kind) && !FLOATS.has(kind)) oval(ctx, x, y + 10 * k, 22 * k, 11 * k, CANDY.cookie, { glossy: false, line: 1.4 * k });
   ctx.fillStyle = rgba(CANDY.chocolate, 0.5);
-  if (!FLAT.has(kind)) for (let i = 0; i < 5; i++) { ctx.beginPath(); ctx.arc(x + (hash(i, 3) - 0.5) * 30 * k, y + 10 * k + (hash(i, 5) - 0.5) * 12 * k, 1.8 * k, 0, TAU); ctx.fill(); }
+  if (!FLAT.has(kind) && !FLOATS.has(kind)) for (let i = 0; i < 5; i++) { ctx.beginPath(); ctx.arc(x + (hash(i, 3) - 0.5) * 30 * k, y + 10 * k + (hash(i, 5) - 0.5) * 12 * k, 1.8 * k, 0, TAU); ctx.fill(); }
   ctx.save();
   ctx.translate(x, y);
   ctx.scale(k, k);
-  if (nightTower(ctx, kind, t, opts)) { /* (a Night Shift tower: nightart.js) */ } else if (kind === 'lollipop') {
+  if (seaTower(ctx, kind, t, opts)) { /* (a seaside tower: tideart.js) */ } else if (nightTower(ctx, kind, t, opts)) { /* (a Night Shift tower: nightart.js) */ } else if (kind === 'lollipop') {
     const lean = Math.cos(opts.aim ?? 0) * 0.25;
     ctx.rotate(lean);
     tube(ctx, () => { ctx.beginPath(); ctx.moveTo(0, 10); ctx.lineTo(0, -12); }, CANDY.cream, 3.4);
@@ -597,6 +602,33 @@ export function createScene() {
         case 'peeyew': text(e.x, e.y - 38, 'Pee-yew!', CANDY.lime, 14); break;
         case 'ventPuff': fx.push({ kind: 'gust', x: e.x, y: e.y, life: 0, max: 0.45, color: e.stink ? CANDY.lime : '#ffffff', r: e.range }); break;
         case 'curtain': recoil[`${e.x},${e.y}`] = 2; text(e.x, e.y - 44, 'Bravo!', CANDY.bubblegum, 17); break;
+        case 'stamped': recoil[`${e.x},${e.y}`] = 0.4; break;
+        case 'returned': text(e.x, e.y - 40, 'RETURN TO SENDER!', CANDY.cherry, 16); confetti(e.x, e.y, 8, [CANDY.cream, CANDY.cherry], 110); break;
+        case 'pearl': recoil[`${e.x},${e.y}`] = 0.8; text(e.x, e.y - 40, `Snap! +${e.sugar}`, '#ffffff', 17); break;
+        case 'toot': recoil[`${e.x},${e.y}`] = 1; text(e.x, e.y - 48, 'TOOOT!', CANDY.lemon, 20); for (const q of [0.55, 0.8, 1.05]) fx.push({ kind: 'ring', x: e.x, y: e.y - 14, life: 0, max: 0.4 + q * 0.3, color: '#ffffff', r: e.range * q * 0.75 }); break;
+        case 'squawk': text(e.x, e.y - 44, 'SQUAWK!', '#ffffff', 17); confetti(e.x, e.y - 18, 8, ['#ffffff', CANDY.cream], 120); break;
+        case 'blown': recoil[`${e.x},${e.y}`] = 0.6; break;
+        case 'whirled': text(e.x, e.y - 34, 'Wheee!', CANDY.sky, 14); break;
+        case 'tube': recoil[`${e.x},${e.y}`] = 0.8; text(e.x, e.y - 48, `Posted! +${e.sugar}`, CANDY.lime, 15); break;
+        case 'hugged': text(e.x, e.y - 42, 'Hug!', CANDY.strawberry, 17); break;
+        case 'spotted': text(e.x, e.y - 34, 'Found you!', CANDY.lemon, 14); break;
+        case 'plop': if (e.down) confetti(e.x, e.y, 5, ['#ffffff', CANDY.sky], 70); break;
+        case 'iced': text(e.x, e.y - 48, 'Brrr!', CANDY.sky, 18); break;
+        case 'thawed': text(e.x, e.y - 46, `Cosy! +${e.sugar}`, CANDY.tangerine, 18); confetti(e.x, e.y - 10, 14, [CANDY.strawberry, CANDY.cream, CANDY.tangerine], 130); break;
+        case 'weighed': text(e.x, e.y - 60, 'So heavy!', CANDY.tangerine, 17); break;
+        case 'broadside': confetti(e.x, e.y - 22, 9, ['#ffffff', CANDY.cream], 90); break;
+        case 'shellPop': fx.push({ kind: 'fizz', x: e.x, y: e.y, life: 0, max: 0.45, color: CANDY.bubblegum, r: e.r }); confetti(e.x, e.y, 10, SPRINKLES, 140); break;
+        case 'flagged': confetti(e.x, e.y, 8, [CANDY.cherry, CANDY.cream], 90); break;
+        case 'sorted': text(e.x, e.y - 40, `Right! +${e.sugar}`, CANDY.lime, 18); confetti(e.x, e.y, 12, SPRINKLES, 130); break;
+        case 'wrongDock': text(e.x, e.y - 40, 'Oops! Not that one', CANDY.tangerine, 16); break;
+        case 'bigHug': text(e.x, e.y - 90, 'BIG HUG!', CANDY.strawberry, 30); confetti(e.x, e.y - 30, 34, [CANDY.strawberry, CANDY.bubblegum, CANDY.cherry], 220); shake = 0.3; break;
+        case 'achoo': text(e.x + 24, e.y - 40, 'ACHOOO!', CANDY.lime, 28); confetti(e.x, e.y, 24, ['#ffffff', CANDY.lime, CANDY.sky], 210); shake = 0.25; break;
+        case 'bag': text(e.x, e.y - 70, 'The mailbag! TAP!', CANDY.gold, 24); break;
+        case 'heave': confetti(e.x, e.y, 6, ['#ffffff', CANDY.sky], 110); break;
+        case 'bagHome': text(e.x, e.y - 60, `Got it! +${e.sugar}`, CANDY.gold, 26); confetti(e.x, e.y, 40, [CANDY.gold, CANDY.lemon, '#ffffff'], 220); break;
+        case 'bagSank': text(e.x, e.y - 50, 'Glug glug...', CANDY.sky, 20); break;
+        case 'bottle': text(e.x, e.y - 40, 'BUUURP! A bottle!', CANDY.mint, 32); confetti(e.x, e.y, 40, ['#ffffff', CANDY.mint, CANDY.sky], 220); break;
+        case 'tide': text(e.x, e.y, e.low ? 'Low tide!' : 'High tide!', e.low ? CANDY.peanut : CANDY.sky, 30); break;
         case 'yarn': recoil[`${e.x},${e.y}`] = 1; break;
         case 'wool': text(e.x, e.y - 34, 'Bonk!', CANDY.sky, 13); break;
         case 'popcorn': recoil[`${e.x},${e.y}`] = 1; text(e.x, e.y - 46, 'POP POP POP!', CANDY.lemon, 17); break;
@@ -758,8 +790,11 @@ export function createScene() {
         return best;
       }
       if (this.under) return pickCell(this.under, this.tiltView, px, py, Boolean(this.picked));
-      return R.cellAt((px - view.ox) / view.k, (py - view.oy) / view.k);
+      const x = (px - view.ox) / view.k, y = (py - view.oy) / view.k, i = this.sea ? raftAt(this.sea, x, y) : -1;
+      return i >= 0 ? [RAFT + i, 0] : R.cellAt(x, y);
     },
+    /** Screen → a point on the (flat) board. */
+    toBoard(px, py) { return { x: (px - view.ox) / view.k, y: (py - view.oy) / view.k }; },
     /** A board point → screen (for placing the tower panel). */
     toScreen(x, y) {
       if (this.under || this.orbit) return this.tiltView.project(x, y);
@@ -770,6 +805,7 @@ export function createScene() {
       const t = now / 1000;
       this.under = s.open ? s : null;
       this.orbit = s.rings ? s : null;
+      this.sea = s.whirl ? s : null;
       if (s.rings) { drawRings(ctx, s, W, H, t, pad, this, recoil, fx, shake * 10); return; }
       if (s.globe) { this.aimAt(s); drawRound(ctx, s, W, H, t, pad, this, recoil, fx, shake * 10); return; }
       if (s.open) { drawUnder(ctx, s, W, H, t, pad, this, recoil, fx, this.tip, shake * 10); return; }
@@ -779,8 +815,8 @@ export function createScene() {
       view.oy = pad.top + (H - pad.top - pad.bottom - s.H * k) / 2;
       // Grass all round.
       const g = ctx.createLinearGradient(0, 0, W, H);
-      g.addColorStop(0, EARTH.grassLight);
-      g.addColorStop(1, EARTH.grassDark);
+      g.addColorStop(0, s.level.sea ? SEA.deep : EARTH.grassLight);
+      g.addColorStop(1, s.level.sea ? SEA.mid : EARTH.grassDark);
       ctx.fillStyle = g;
       ctx.fillRect(0, 0, W, H);
       ctx.save();
@@ -819,14 +855,16 @@ export function createScene() {
         ring(ctx, this.selected.x, this.selected.y, R.reach(s, this.selected), CANDY.cream);
       }
       // Anthill and basket.
-      (s.hills ?? [s.hill]).forEach((h, i) => { if (s.level.moon) drawBurrow(ctx, h.x, h.y, t); else if (s.level.hive && !(s.level.comb && i === 0)) hive(ctx, h.x, h.y, t, s, i === 0 || Boolean(s.level.comb)); else if (!s.level.rocket) anthill(ctx, h.x, h.y, t, s, i === 0 && !s.level.comb); });
+      (s.hills ?? [s.hill]).forEach((h, i) => { if (s.level.sea) { if (!s.path.routes.every((rt) => rt.air || rt.points[0] !== h)) drawReefGate(ctx, h.x, h.y, t); } else if (s.level.moon) drawBurrow(ctx, h.x, h.y, t); else if (s.level.hive && !(s.level.comb && i === 0)) hive(ctx, h.x, h.y, t, s, i === 0 || Boolean(s.level.comb)); else if (!s.level.rocket) anthill(ctx, h.x, h.y, t, s, i === 0 && !s.level.comb); });
       const bs = s.baskets ?? [s.basket];
       if (s.level.cord) drawCord(ctx, s, t);
       if (s.level.barn || s.level.letters) drawBarn(ctx, s.basket.x, s.basket.y, t, { dark: s.dark > 0, n: s.level.letters ? s.stolen : Math.min(s.run?.home ?? 0, s.level.panels ?? 0), of: s.level.panels, letters: s.level.letters });
-      else bs.forEach((b, i) => basket(ctx, b.x, b.y, Math.floor(s.candies / bs.length) + (i < s.candies % bs.length ? 1 : 0), t));
+      else if (s.barge) { /* (it's with everybody else, below: it sails) */ } else bs.forEach((b, i) => { if (s.level.sea) drawBoat(ctx, b.x, b.y, t); basket(ctx, b.x, b.y, Math.floor(s.candies / bs.length) + (i < s.candies % bs.length ? 1 : 0), t); });
       // Towers and ants, back to front.
       const things = [
-        ...s.towers.map((tw) => ({ y: tw.y, draw: () => drawTower(ctx, tw.kind, tw.x, tw.y, R.TILE, t, { level: tw.level, aim: tw.aim, uses: tw.uses, playing: (tw.playing || tw.beam || tw.kind === 'popcorn' || tw.kind === 'firefly') && s.phase === 'wave', recoil: recoil[`${tw.x},${tw.y}`] ?? 0, chewed: tw.chewer ? Math.max(0.05, tw.chewed ?? 0) : 0 }) })),
+        ...(s.level.sea ? seaThings(ctx, s, t) : []),
+        ...(s.barge ? [{ y: s.barge.y + 10, draw: () => { drawBoat(ctx, s.barge.x, s.barge.y, t, { weigh: s.barge.weigh }); basket(ctx, s.barge.x, s.barge.y, s.candies, t); } }] : []),
+        ...s.towers.map((tw) => ({ y: tw.y, draw: () => drawTower(ctx, tw.kind, tw.x, tw.y, R.TILE, t, { level: tw.level, aim: tw.aim, uses: tw.uses, bag: isBag(s, tw), playing: (tw.playing || tw.pouring || tw.beam || tw.kind === 'popcorn' || tw.kind === 'firefly') && s.phase === 'wave', recoil: recoil[`${tw.x},${tw.y}`] ?? 0, chewed: tw.chewer ? Math.max(0.05, tw.chewed ?? 0) : 0 }) })),
         ...(s.level.owls ? s.towers.map((tw) => ({ y: tw.y + 1, draw: () => drawPerch(ctx, tw.x, tw.y, t) })) : []),
         ...(s.run?.out ?? []).filter((c) => c.wait <= 0).map((c) => ({ y: runnerAt(s, c).y + 1, draw: () => drawRunner(ctx, s, c, t) })),
         ...(s.level.comb ? [{ y: 5000, draw: () => drawBridges(ctx, s) }] : []), // (over whoever's on the ground, and under the bees)
@@ -839,12 +877,14 @@ export function createScene() {
         ...s.ants.map((a) => {
           const p = R.antAt(s, a);
           const ang = Math.atan2(p.dy * a.dir, p.dx * a.dir);
+          if (R.isUnder(s, a) && s.level.sea) return { y: p.y - 100, draw: () => drawSunk(ctx, p.x, p.y, R.ANTS[a.kind].r, a.kind, t + a.wob * 3) };
           if (R.isUnder(s, a)) return { y: p.y - 100, draw: () => mound(ctx, p.x, p.y, R.ANTS[a.kind].r, t + a.wob * 3) };
           const glide = a.glide ? a.glide.t / GLIDE_SECS : 0, lift = !R.ANTS[a.kind].wings ? 0 : R.inAir(a) ? 1 - glide : glide;
           return { y: p.y + (s.level.comb && lift > 0.5 ? 6000 : lift * 40), draw: () => {
             const r = R.ANTS[a.kind].r;
             const wob = Math.sin(t * 9 + a.wob * 6) * 1.2;
-            drawAnt(ctx, p.x + (a.dir > 0 ? -1 : 1) * p.dy * wob, p.y + (a.dir > 0 ? 1 : -1) * p.dx * wob, ang, r, a.kind, a.chew ? t : t + a.wob * 3, { lift, busy: a.busy, faint: a.faint, dash: a.dash > 0, clapping: a.busy > 0 && a.clapped === a.dir && !(a.lit > 0 && a.shy > 3), spray: a.kind === 'skunk' && ((a.trick ?? 0) + 0.8) % 4.4 < 1.4, letters: s.level.letters, nap: a.nap, wax: a.wax > 0 ? a.wax / (R.ANTS[a.kind].wax * s.level.tough) : 0, stamping: a.stamping, carry: a.carry, hit: a.hit / 0.15, id: a.id, chew: !!a.chew, shield: a.shield, doodling: a.doodling, coffee: a.coffee || a.trip?.phase === 'sip', sipping: a.trip?.phase === 'sip' });
+            if (s.level.sea && !R.ANTS[a.kind].sea) drawRubberRing(ctx, p.x, p.y + 3, r);
+            drawAnt(ctx, p.x + (a.dir > 0 ? -1 : 1) * p.dy * wob, p.y + (a.dir > 0 ? 1 : -1) * p.dx * wob, ang, r, a.kind, a.chew ? t : t + a.wob * 3, { lift, cold: a.cold, heat: a.cold ? a.heat / a.max / COSY : 0, bare: a.bare, stamps: a.stamps, scared: a.scared, dim: a.dive > 0 && !(a.shown > 0), bubbled: a.inBubble > s.time, busy: a.busy, faint: a.faint, dash: a.dash > 0, clapping: a.busy > 0 && a.clapped === a.dir && !(a.lit > 0 && a.shy > 3), spray: a.kind === 'skunk' && ((a.trick ?? 0) + 0.8) % 4.4 < 1.4, letters: s.level.letters, nap: a.nap, wax: a.wax > 0 ? a.wax / (R.ANTS[a.kind].wax * s.level.tough) : 0, stamping: a.stamping, carry: a.carry, hit: a.hit / 0.15, id: a.id, chew: !!a.chew, shield: a.shield, doodling: a.doodling, coffee: a.coffee || a.trip?.phase === 'sip', sipping: a.trip?.phase === 'sip' });
             if (a.nap) drawZs(ctx, p.x, p.y - r - 8, t);
             if (a.slow < 1) { ctx.fillStyle = rgba(CANDY.caramel, 0.6); ctx.beginPath(); ctx.ellipse(p.x, p.y + r * 0.6, r * 1.1, r * 0.4, 0, 0, TAU); ctx.fill(); }
             if (a.hp < a.max) hpBar(ctx, p.x, p.y - r - 12 - (R.ANTS[a.kind].fly ? 16 * r / 11 : lift * 18), r * 2.2, a.hp / a.max);
@@ -878,6 +918,7 @@ export function createScene() {
       weather(ctx, s, t);
       if (s.phase === 'wave' || s.phase === 'raid') for (const tw of s.towers) if (tw.shining) drawSpotBeam(ctx, tw);
       if (s.level.moon) drawTricks(ctx, s, t);
+      if (s.level.sea) drawSeaOver(ctx, s, t);
       if (s.level.stamps) { const p = s.mail.route.points.at(-1); drawStampCount(ctx, { x: Math.min(p.x, s.W - s.level.stamps * 13 - 40), y: p.x > s.W - s.level.stamps * 13 - 40 ? p.y + 34 : p.y }, s.mail.posted, s.level.stamps); }
       if (canDecoy(s)) for (const b of s.baskets ?? [s.basket]) { ctx.font = '800 15px "Baloo 2",system-ui,sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 4; ctx.strokeStyle = CANDY.licorice; ctx.fillStyle = CANDY.lemon; const y = b.y - 46 - Math.abs(Math.sin(t * 3)) * 5; ctx.strokeText(`TAP! Decoy ${DECOY_COST}`, Math.min(b.x, s.W - 52), y); ctx.fillText(`TAP! Decoy ${DECOY_COST}`, Math.min(b.x, s.W - 52), y); }
       if (s.level.rocket) rocket(ctx, s.hill.x, s.hill.y + 14, t, { fuel: s.stolen / R.CANDIES, fire: this.fire, up: this.launch });
@@ -890,6 +931,7 @@ export function createScene() {
 }
 
 function board(ctx, s, t) {
+  if (s.level.sea) { drawSeaBoard(ctx, s, t); return; }
   const T = R.TILE;
   const theme = s.level.theme ?? 'grass';
   const [ca, cb, edge] = THEMES[theme] ?? THEMES.grass;
@@ -1247,8 +1289,8 @@ function ring(ctx, x, y, r, color) {
 }
 
 function ghost(ctx, s, kind, c, r, t) {
-  if (c < 0 || r < 0 || c >= s.cols || r >= s.rows) return;
-  const x = (c + 0.5) * R.TILE, y = (r + 0.5) * R.TILE;
+  if (c < RAFT && (c < 0 || r < 0 || c >= s.cols || r >= s.rows)) return;
+  const { x, y } = c >= RAFT ? raftPoint(s, c - RAFT) : { x: (c + 0.5) * R.TILE, y: (r + 0.5) * R.TILE };
   const ok = R.canBuildHere(s, c, r, kind) && s.sugar >= R.TOWERS[kind].cost && R.towersLeft(s) > 0;
   if (R.towerOn(s, c, r)) return;
   ring(ctx, x, y, R.reach(s, { kind, level: 1, x, y }), ok ? CANDY.cream : CANDY.cherry);
