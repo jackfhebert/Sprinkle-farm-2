@@ -13,7 +13,7 @@ import { ball, outline, shade, mix, gloss, shadow, rrect, sparkle, hash } from '
 import { eyes, smile } from '../art/disasters.js';
 import { CROPS, drawCrop } from '../art/crops.js';
 import { LEAN, mouldsNow, nextOut } from './toys.js';
-import { drawCup, drawToys, drawToysBehind, drawToysFront } from './toyart.js';
+import { drawCup, drawPlaced, drawToys, drawToysBehind, drawToysFront } from './toyart.js';
 
 const TAU = Math.PI * 2;
 const rgba = (hex, a) => {
@@ -21,7 +21,7 @@ const rgba = (hex, a) => {
   return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
 };
 /** The chocolates. */
-export const CHOC = { milk: CANDY.chocolate, white: CANDY.cream, pink: CANDY.strawberry, swirl: CANDY.caramel };
+export const CHOC = { milk: CANDY.chocolate, white: CANDY.cream, pink: CANDY.strawberry, swirl: CANDY.caramel, pop: CANDY.grape };
 const chocEdge = (c) => (c === 'white' ? CANDY.caramel : c === 'pink' ? shade(CANDY.strawberry, 0.35) : c === 'swirl' ? CANDY.chocolate : CANDY.darkChocolate);
 const CROP_ROW = [0, 1, 3, 7, 2, 5, 0, 3, 1, 7, 5, 2, 0, 3, 1, 7, 2, 5, 0, 3];
 
@@ -290,7 +290,7 @@ export function drawGravity(ctx, x, y, g, t) {
 
 /** All the drops, run together. */
 export function drawDrops(ctx, drops) {
-  for (const c of ['white', 'milk', 'swirl', 'pink']) {
+  for (const c of ['white', 'milk', 'swirl', 'pink', 'pop']) {
     const ds = drops.filter((d) => d.c === c);
     if (!ds.length) continue;
     const R = G.DROP_R;
@@ -316,13 +316,15 @@ export function createScene() {
   let splats = [];
   let floaters = [];   // chocolate floating off into the sky (upside-down levels)
   let crumbs = [];     // a biscuit in bits
+  let bangs = [];      // popping candy, going pop
   let time = 0;
   let wobble = 0;
   let view = { k: 1, ox: 0, oy: 0 };
   return {
     get view() { return view; },
-    reset() { splats = []; floaters = []; crumbs = []; wobble = 0; },
+    reset() { splats = []; floaters = []; crumbs = []; bangs = []; wobble = 0; },
     onEvent(e, s) {
+      if (e.type === 'bang') bangs.push({ x: e.x, y: e.y, age: 0 });
       if (e.type === 'crumble') { const b = s.level.biscuits[e.i]; for (let i = 0; i < 26; i++) { const k = i / 25; crumbs.push({ x: b.x0 + (b.x1 - b.x0) * k, y: b.y0 + (b.y1 - b.y0) * k, r: 8 + hash(i, 5) * 9, vx: (hash(i, 3) - 0.5) * 120, vy: -60 * hash(i, 8), age: 0 }); } }
       if (e.type === 'splat' && e.up) {
         if (floaters.length < 60) floaters.push({ x: e.x, y: G.SKY, c: e.c, age: 0 });
@@ -337,6 +339,8 @@ export function createScene() {
       time += dt;
       wobble = Math.max(0, wobble - dt * 2);
       for (const s of splats) s.age += dt;
+      for (const b of bangs) b.age += dt;
+      bangs = bangs.filter((b) => b.age < 0.5);
       for (const c of crumbs) { c.age += dt; c.vy += 900 * dt; c.x += c.vx * dt; c.y += c.vy * dt; }
       crumbs = crumbs.filter((c) => c.age < 1.2);
       for (const f of floaters) { f.age += dt; f.y -= 60 * dt; }
@@ -434,18 +438,24 @@ export function createScene() {
       if (ui.stroke) drawStroke(ctx, ui.stroke, G.PEN_W, true);
       s.planks.forEach((p, i) => {
         const [x0, y0, x1, y1] = G.plankEnds(p);
+        if (p.kind) { drawPlaced(ctx, p, [x0, y0, x1, y1], t, i === ui.sel || i === ui.hot); return; }
         drawWafer(ctx, x0, y0, x1, y1, G.PLANK_W, CANDY.cookie, i === ui.sel || i === ui.hot);
       });
       for (const c of crumbs) { ctx.fillStyle = CANDY.caramel; ctx.fillRect(c.x - c.r / 2, c.y - c.r / 2, c.r, c.r); outline(ctx, shade(CANDY.caramel, 0.4), 1.2); }
       drawDrops(ctx, s.drops);
       drawToysFront(ctx, s, t, B);
-      for (const sp of L.spouts) drawSpout(ctx, sp.batches ? { ...sp, c: nextOut(sp, s.phase === 'build' ? 0 : s.t) } : sp, t, s.phase === 'build');
+      for (const b of bangs) {
+        const q = b.age / 0.5; ctx.globalAlpha = 1 - q;
+        for (let i = 0; i < 9; i++) { const a = i * TAU / 9 + b.x, r = 20 + q * 70; ctx.fillStyle = [CANDY.lemon, CANDY.bubblegum, CANDY.mint][i % 3]; ctx.beginPath(); ctx.arc(b.x + Math.cos(a) * r, b.y + Math.sin(a) * r, 9 * (1 - q) + 2, 0, TAU); ctx.fill(); }
+        ctx.font = '800 26px "Baloo 2", system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = CANDY.berryRed; ctx.fillText('POP!', b.x, b.y - 20 - q * 30); ctx.globalAlpha = 1;
+      }
+      for (const sp of L.spouts) if (!sp.bag) drawSpout(ctx, sp.batches ? { ...sp, c: nextOut(sp, s.phase === 'build' ? 0 : s.t) } : sp, t, s.phase === 'build');
       if (L.wobble || L.gravity != null) {
         const g = s.phase === 'pour' ? G.gravityAt(L, s.t) : L.wobble ? G.gravityAt(L, t % L.wobble.period) : G.gravityAt(L, 99);
         drawGravity(ctx, B.w - 60, 70, g, t);
       }
       // Rotate knobs on the picked plank.
-      if (ui.handles && ui.sel != null && s.planks[ui.sel] && s.phase === 'build') {
+      if (ui.handles && ui.sel != null && s.planks[ui.sel] && !['magnet', 'ice'].includes(s.planks[ui.sel].kind) && s.phase === 'build') {
         const [x0, y0, x1, y1] = G.plankEnds(s.planks[ui.sel]);
         for (const [x, y] of [[x0, y0], [x1, y1]]) {
           ball(ctx, x, y, 13, CANDY.lemon, { line: 2 });

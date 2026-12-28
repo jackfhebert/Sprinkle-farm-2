@@ -16,11 +16,18 @@
 // down, up and down again before settling, and a topsy-turvy finale.
 //
 // Levels 16 to 30 each bring a toy (toys.js): some are played while it pours.
+// From 31, there are toys you place yourself (tricks.js). They're kept with the planks, with a kind.
 //
 // Units: px on a board BOARD.w x BOARD.h, y down. Time in seconds.
 
 import { TOY_LEVELS } from './toylevels.js';
-import { afterBumps, batchOf, mouldsNow, pouredBy, pullOn, push, setUp, stir, toyStep, toyWalls } from './toys.js';
+import { TRICK_LEVELS } from './tricklevels.js';
+import { FIZZ_LEVELS } from './fizzlevels.js';
+import { SNAP_LEVELS } from './snaplevels.js';
+import { inBag, outOfBag } from './snap.js';
+import { BELT_GRIP, COLD } from './fizz.js';
+import { KIT, MAGNET, kindOf, kitLeft } from './tricks.js';
+import { afterBumps, batchOf, jellyWall, mouldsNow, pouredBy, pullOn, push, setUp, stir, toyStep, toyWalls } from './toys.js';
 
 export const BOARD = Object.freeze({ w: 1200, h: 700 });
 /** The crops: chocolate that gets this low has spilled. */
@@ -166,6 +173,9 @@ export const LEVELS = Object.freeze([
     hint: { planks: [{ x: 142, y: 403, a: 0.5 }, { x: 1160, y: 477, a: -0.52 }, { x: 699, y: 256, a: 0.05 }] },
   },
   ...TOY_LEVELS,
+  ...TRICK_LEVELS,
+  ...FIZZ_LEVELS,
+  ...SNAP_LEVELS,
 ]);
 
 // ---- Building --------------------------------------------------------------------------------
@@ -205,17 +215,17 @@ export function takeEvents(s) {
 
 /** A plank's two ends. */
 export function plankEnds(p) {
-  const dx = Math.cos(p.a) * PLANK_LEN / 2, dy = Math.sin(p.a) * PLANK_LEN / 2;
+  const len = KIT[kindOf(p)].len, dx = Math.cos(p.a) * len / 2, dy = Math.sin(p.a) * len / 2;
   return [p.x - dx, p.y - dy, p.x + dx, p.y + dy];
 }
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-/** Keep a plank on the board, above the crops. */
-export function placePlank(s, i, x, y, a) {
+/** Put down (or move) a plank, or another toy from the level's kit. It's kept on the board, above the crops. */
+export function placePlank(s, i, x, y, a, kind = kindOf(s.planks[i] ?? {})) {
   if (s.phase !== 'build') return false;
-  const p = { x: clamp(x, 40, BOARD.w - 40), y: clamp(y, 60, FLOOR - 40), a: Math.atan2(Math.sin(a), Math.cos(a)) };
+  const p = { x: clamp(x, 40, BOARD.w - 40), y: clamp(y, 60, FLOOR - 40), a: Math.atan2(Math.sin(a), Math.cos(a)), ...(kind !== 'plank' && { kind }) };
   if (i >= s.planks.length) {
-    if (s.planks.length >= s.level.planks) return false;
+    if (kitLeft(s, kind) < 1) return false;
     s.planks.push(p);
   } else s.planks[i] = p;
   return true;
@@ -282,7 +292,12 @@ export function walls(s) {
   const L = s.level, out = [];
   for (const [x0, y0, x1, y1] of L.walls ?? []) out.push({ x0, y0, x1, y1, w: WALL_W });
   for (const m of mouldsNow(s)) for (const [x0, y0, x1, y1] of mouldWalls(m)) out.push({ x0, y0, x1, y1, w: 12 });
-  for (const p of s.planks) { const [x0, y0, x1, y1] = plankEnds(p); out.push({ x0, y0, x1, y1, w: PLANK_W }); }
+  for (const p of s.planks) {
+    const [x0, y0, x1, y1] = plankEnds(p), kind = kindOf(p);
+    if (kind === 'plank') out.push({ x0, y0, x1, y1, w: PLANK_W });
+    else if (kind === 'jelly') out.push(jellyWall(x0, y0, x1, y1));
+    else if (kind === 'magnet') out.push({ x0: p.x, y0: p.y, x1: p.x, y1: p.y, w: MAGNET.r * 2 });
+  }
   for (const st of s.ink) for (let i = 1; i < st.length; i++) out.push({ x0: st[i - 1][0], y0: st[i - 1][1], x1: st[i][0], y1: st[i][1], w: PEN_W });
   // A marshmallow: a wall that's just a fat dot.
   for (const m of L.marshmallows ?? []) out.push({ x0: m.x, y0: m.y, x1: m.x, y1: m.y, w: m.r * 2 });
@@ -337,22 +352,23 @@ export function step(s) {
   s.t += DT;
   // New drops from each spout.
   for (const [k, sp] of L.spouts.entries()) {
-    const want = sp.batches ? pouredBy(sp, s.t, EMIT_RATE) : Math.min(sp.n, Math.floor(s.t * EMIT_RATE));
+    const want = sp.bag ? outOfBag(s, sp, k) : sp.batches ? pouredBy(sp, s.t, EMIT_RATE) : Math.min(sp.n, Math.floor(s.t * EMIT_RATE));
     const have = s.drops.filter((d) => d.src === k).length + (s.lost?.[k] ?? 0);
     for (let i = have; i < want; i++) {
-      s.drops.push({ x: sp.x + (s.rand() - 0.5) * 10, y: sp.y, vx: sp.vx + (s.rand() - 0.5) * 30, vy: sp.vy, c: sp.batches ? batchOf(sp, i) : sp.c, src: k });
+      s.drops.push({ x: sp.x + (s.rand() - 0.5) * 10, y: sp.y, vx: sp.vx + (s.rand() - 0.5) * 30, vy: sp.vy, c: sp.batches ? batchOf(sp, i) : sp.c, src: k, ...(sp.cold && { cold: true }), ...(sp.pops && { pops: true }), ...(sp.bag && inBag(s, sp, k, i)) });
       s.made++;
     }
   }
   const ds = s.drops;
   const g = gravityAt(L, s.t);
   toyStep(s);
+  for (let i = ds.length - 1; i >= 0; i--) if (ds[i].gone) { s.lost[ds[i].src] = (s.lost[ds[i].src] ?? 0) + 1; ds.splice(i, 1); } // (popped)
   // Move.
   for (const d of ds) {
     if (d.ice) { d.px = d.x; d.py = d.y; continue; }
     if (d.air > 0) d.air -= DT;
     pullOn(s, d);
-    d.vy += g * DT;
+    if (d.in == null) d.vy += g * DT;
     for (const f of L.fans ?? []) {
       if (d.x > f.x0 && d.x < f.x1 && d.y > f.y0 && d.y < f.y1) { d.vx += f.fx * DT; d.vy += f.fy * DT; }
     }
@@ -372,10 +388,10 @@ export function step(s) {
     }
   }
   const W = walls(s);
-  const bounce = L.bounce ?? WALL_BOUNCE, touching = L.biscuits || L.frosts ? [] : null;
+  const bounce = L.bounce ?? WALL_BOUNCE, touching = L.biscuits || L.frosts || L.sleepers || L.dominoes || L.spouts.some((sp) => sp.pops) ? [] : null;
   for (let it = 0; it < ITER; it++) {
     pushApart(ds, L.mix);
-    for (const d of ds) if (!d.ice) hitWalls(d, W, bounce, touching);
+    for (const d of ds) if (!d.ice && d.in == null) hitWalls(d, W, bounce, touching);
   }
   if (touching) afterBumps(s, touching);
   // Speed from how far each drop really moved, so a pile comes to rest;
@@ -409,7 +425,7 @@ export function step(s) {
   const moving = ds.filter(fast).length > Math.max(2, ds.length * 0.03);
   const wobbling = L.wobble && s.t < L.wobble.secs;
   s.quiet = allOut && !moving && !wobbling ? s.quiet + DT : 0;
-  if (allOut && (s.quiet > 0.6 || s.t > (L.secs ?? 16) + (L.wobble?.secs ?? 0))) finish(s);
+  if (allOut && ((s.quiet > 0.6 && !ds.some((d) => d.fuse > 0)) || s.t > (L.secs ?? 16) + (L.wobble?.secs ?? 0))) finish(s);
 }
 
 function pushApart(ds, mix) {
@@ -431,7 +447,7 @@ function pushApart(ds, mix) {
         for (const j of c) {
           if (j <= i) continue;
           const b = ds[j];
-          if (a.air > 0 || b.air > 0) continue;
+          if (a.air > 0 || b.air > 0 || a.in !== b.in) continue;
           let dx = b.x - a.x, dy = b.y - a.y;
           let d2 = dx * dx + dy * dy;
           if (d2 >= R2 * R2) continue;
@@ -480,6 +496,7 @@ function hitWalls(d, W, bouncy, touching) {
     // The wall's own speed there (a spinning lolly flicks things).
     let wx = 0, wy = 0;
     if (w.spin) { const om = w.spin.speed; wx = -om * (py - w.spin.y); wy = om * (px - w.spin.x); d.kick = true; }
+    if (w.belt) { [wx, wy] = w.belt; d.kick = true; }
     if (w.rotor) { const om = w.rotor.om; wx = -om * (py - w.q.y); wy = om * (px - w.q.x); }
     const rvx = d.vx - wx, rvy = d.vy - wy;
     const vn = rvx * nx + rvy * ny;
@@ -490,9 +507,9 @@ function hitWalls(d, W, bouncy, touching) {
     }
     if (vn < 0) {
       if (w.rotor) { push(w, px, py, nx, ny, -vn); if (Math.abs(w.rotor.om) > 0.6) d.kick = true; }
-      const tvx = rvx - vn * nx, tvy = rvy - vn * ny;
-      d.vx = wx + tvx * (1 - WALL_SLIP) - vn * nx * bounce;
-      d.vy = wy + tvy * (1 - WALL_SLIP) - vn * ny * bounce;
+      const tvx = rvx - vn * nx, tvy = rvy - vn * ny, slip = w.belt ? BELT_GRIP : d.cold ? COLD.grip : WALL_SLIP;
+      d.vx = wx + tvx * (1 - slip) - vn * nx * bounce;
+      d.vy = wy + tvy * (1 - slip) - vn * ny * bounce;
       // A real bounce (bouncy levels): keep the new speed this step.
       if (bounce > 0.2 && vn < -120) d.kick = true;
     }
@@ -512,7 +529,7 @@ export function tally(s) {
     const i = moulds.findIndex((mm) => inMould(mm, d)), m = moulds[i];
     if (!m || d.ice) continue;
     if (m.want && got[i] >= m.want) continue; // (this one's had enough)
-    if (!m.c || m.c === d.c) { good++; got[i]++; } else wrong++;
+    if (d.pops) wrong++; else if (!m.c || m.c === d.c) { good++; got[i]++; } else wrong++;
   }
   return { total, good, wrong, got, spilled: s.spilled, share: Math.min(1, good / total) };
 }
