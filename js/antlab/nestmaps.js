@@ -9,6 +9,8 @@
 // how high they blow you]. cubes: [x, floor, how many]. folk: [kind, x, floor,
 // walks from, to, facing].
 
+import { SKY } from './skymaps.js';
+
 const ANTHILL = {
   name: 'Into the Anthill', look: 'hill', cols: 69, rows: 37,
   rooms: [
@@ -261,4 +263,5 @@ const PALACE = {
   ],
 };
 
-export const MAPS = [ANTHILL, SCHOOL, MINE, CAVES, FACTORY, PALACE];
+export const HOMES = 6; // (the first six are under the anthill, and on its walk-around map)
+export const MAPS = [ANTHILL, SCHOOL, MINE, CAVES, FACTORY, PALACE, ...SKY];

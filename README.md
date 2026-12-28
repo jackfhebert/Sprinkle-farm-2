@@ -1117,7 +1117,8 @@ js/antlab/           Sugar Ants: round.js (pure rules: path, waves, towers,
                      ants), scene.js (top-down board), main.js; the story
                      arcs: arc1.js (levels), truce.js (bees and allies),
                      pollen.js (dust, wax, couriers), court.js (tow bees, courthouse steps),
-                     tribunal.js (moths, decoys, the Queen Bee), truceart.js (drawing them)
+                     tribunal.js (moths, decoys, the Queen Bee), truceart.js (drawing them),
+                     skymaps.js (the arc's sneaking levels), nestsky.js (drawing those)
 js/robotlab/         Robot Rescue: round.js (pure rules: levels, cards,
                      running a program, the fewest-cards solver),
                      scene.js (the board and robot), main.js

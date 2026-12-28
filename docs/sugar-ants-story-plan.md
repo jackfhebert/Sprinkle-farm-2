@@ -705,7 +705,7 @@ Built in story order, one batch per PR (one full `npm test`, one version bump ea
 | 4 | *Tether Alley*, *The Wax Courthouse Steps* | Tether-Tow Bee, Bramble Snippers, tilted board | Built (0.136.0) |
 | 5 | *Night Audit*, *Repo-Man's Gambit* | Receipt Moth, Ant Decoys | Built (0.137.0) |
 | 6 | *The Royal Comb Tribunal* | Queen Bee, Ant Stampers | Built (0.137.0) |
-| 7 | *Up the Sticky Beanstalk*, *The Hex-Script Post Office* | Honey-Glider, honey-tubes | Next |
-| 8 | *The Drone Choir Loft*, *The Empty Vault* | Buzz-Mask, Wax-Melt Lantern | |
+| 7 | *Up the Sticky Beanstalk*, *The Hex-Script Post Office* | Honey-Glider, honey-tubes | Built (0.138.0) |
+| 8 | *The Drone Choir Loft*, *The Empty Vault* | Buzz-Mask, Wax-Melt Lantern | Built (0.138.0) |
 
-Where things go: levels in `js/antlab/arc1.js`, bee and ally rules in `js/antlab/truce.js`, `js/antlab/pollen.js`, `js/antlab/court.js` and `js/antlab/tribunal.js`, their art in `js/antlab/truceart.js`, tests in `test/antwax.test.js`. New levels go on the end, so saved stars stay put.
+Where things go: levels in `js/antlab/arc1.js`, bee and ally rules in `js/antlab/truce.js`, `js/antlab/pollen.js`, `js/antlab/court.js` and `js/antlab/tribunal.js`, their art in `js/antlab/truceart.js`, tests in `test/antwax.test.js`. The side-view maps are in `js/antlab/skymaps.js` (rules in `nest.js`), their art in `js/antlab/nestsky.js`, tests in `test/antsky.test.js` and `test/antvault.test.js`. New levels go on the end, so saved stars stay put.

@@ -133,7 +133,7 @@ function start(i = level) {
   status(startTip(round), round.level.start ? 7000 : 4000);
 }
 
-const nest = createNestPage({ $, status, sound, onWin: nestWon, save: saveNest, extra: (progress.nestExtra = { babies: [], letters: false, ...progress.nestExtra }), keep: saveProgress });
+const nest = createNestPage({ $, status, sound, onWin: nestWon, save: saveNest, extra: (progress.nestExtra = { babies: [], letters: false, hexes: false, ...progress.nestExtra }), keep: saveProgress });
 /** The walk-around map of the anthill, with a door to each sneaking level. */
 function openMap() {
   playing = true; paused = false; endAt = 0; result = null;
@@ -141,7 +141,7 @@ function openMap() {
   closePop();
   document.body.classList.remove('raid');
   $('candyStat').title = 'Stars from under the anthill'; $('sugarStat').title = 'Baby ants you have found';
-  nest.openMap(R.NESTS.map((page, i) => ({ name: N.MAPS[i].name, stars: progress.best[page] ?? 0, open: unlocked(page), baby: progress.nestExtra.babies.includes(i) })), Math.max(0, R.nestOf(level)), (i) => start(R.NESTS[i]));
+  nest.openMap(R.NESTS.slice(0, N.HOMES).map((page, i) => ({ name: N.MAPS[i].name, stars: progress.best[page] ?? 0, open: unlocked(page), baby: progress.nestExtra.babies.includes(i) })), Math.max(0, R.nestOf(level)) % N.HOMES, (i) => start(R.NESTS[i]));
 }
 canvas.addEventListener('pointerdown', (e) => { if (nest.map && $('end').hidden && $('intro').hidden) nest.tap(W, H, e.clientX, e.clientY); });
 $('mapBtn').onclick = openMap;
@@ -160,14 +160,14 @@ function startNest() {
   $('candyStat').title = 'Candies you have found'; $('sugarStat').title = 'Sugar cubes you have picked up';
   nest.start(savedNest(R.nestOf(level)), level + 1, R.nestOf(level));
 }
-const NEST_WHOOSH = ['out of the top of the anthill', 'out of the school chimney', 'up out of the mine', 'up from the Syrup Caves', 'out of the factory chimney'];
+const NEST_WHOOSH = ['out of the top of the anthill', 'out of the school chimney', 'up out of the mine', 'up from the Syrup Caves', 'out of the factory chimney', '', 'off the top of the beanstalk', 'out of the letter box', 'out of the biggest organ pipe', 'up out of the vault'];
 function nestWon(sum) {
   result = { won: true, why: 'out', stars: sum.stars, kept: N.CANDIES, level };
   if (!embedded) { progress.best[level] = Math.max(progress.best[level] ?? 0, sum.stars); saveProgress(); }
-  $('mapBtn').hidden = embedded;
+  $('mapBtn').hidden = embedded || R.nestOf(level) >= N.HOMES;
   $('endTitle').textContent = N.MAPS[R.nestOf(level)].pieces ? 'Sweet dreams, Your Majesty!' : 'You got it ALL back!';
   const whoosh = N.MAPS[R.nestOf(level)].pieces ? `The King is asleep at last, and the ants say sorry. They only took your candy because somebody has been taking THEIRS… You did it in ${clock(sum.secs)}!` : `Whoosh, ${NEST_WHOOSH[R.nestOf(level)]} with all ${N.CANDIES} candies in ${clock(sum.secs)}!`;
-  $('endLine').textContent = `${whoosh} ${sum.caught ? `The ants caught you ${sum.caught === 1 ? 'once' : `${sum.caught} times`}.` : 'And nobody ever caught you!'}${sum.stars < 3 ? ` For 3 stars, get caught ${N.STAR_CAUGHT[0]} times at most.` : ''} You found ${sum.cubes} of ${sum.allCubes} sugar cubes.${embedded ? ' Your farm gets a reward!' : ''}`;
+  $('endLine').textContent = `${whoosh}${N.MAPS[R.nestOf(level)].look === 'vault' ? ' But the bees\' gold is gone, and who was THAT in the tiny wig?' : ''} ${sum.caught ? `The ${N.MAPS[R.nestOf(level)].bees ? 'bees' : 'ants'} caught you ${sum.caught === 1 ? 'once' : `${sum.caught} times`}.` : 'And nobody ever caught you!'}${sum.stars < 3 ? ` For 3 stars, get caught ${N.STAR_CAUGHT[0]} times at most.` : ''} You found ${sum.cubes} of ${sum.allCubes} sugar cubes.${embedded ? ' Your farm gets a reward!' : ''}`;
   $('endStars').innerHTML = `${'★'.repeat(sum.stars)}<i>${'★'.repeat(3 - sum.stars)}</i>`;
   $('nextBtn').hidden = embedded || level >= COUNT - 1;
   $('againBtn').textContent = 'Play again';
@@ -375,6 +375,10 @@ const BLURBS = [
   'Lanterns out! Catch the sneaky Receipt Moths',
   'Tap your basket to send out candy-ant decoys!',
   'The big trial! Five stamps in the Queen\'s gavel box 👑',
+  'Climb the vines, bounce on dewdrops, and glide!',
+  'Ride the honey-tubes, and learn to read bee writing',
+  'Put on a Buzz-Mask, and only move while they sing',
+  'Melt the amber doors. But where did all the gold go?',
 ];
 const RAID_TIPS = {
   'Your Turn, Ants!': 'Now you\'re the ants! 🐜 Tap an ant below to send it for the candy',
@@ -455,6 +459,12 @@ function showLevels() {
       const h = document.createElement('div');
       h.className = 'lvhead';
       h.innerHTML = 'More hordes! 🐜🐜🐜<small>New kinds of ants, new places, and one horde that never ends</small>';
+      out.push(h);
+    }
+    if (i === R.NESTS[N.HOMES]) {
+      const h = document.createElement('div');
+      h.className = 'lvhead';
+      h.innerHTML = 'Up to the Queen Bee\'s vault 🌱<small>You\'re the farmer again! Climb, glide and sneak to find out who emptied it</small>';
       out.push(h);
     }
     if (L.hive && !R.LEVELS[R.levelOf(i) - 1]?.hive) {

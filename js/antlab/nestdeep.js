@@ -4,6 +4,7 @@
 import * as N from './nest.js';
 import { ANT_COLOR } from './scene.js';
 import { standingAnt } from './under.js';
+import { bubble, hexGlyph } from './nestsky.js';
 import { CANDY, EARTH, SPRINKLES } from '../art/palette.js';
 import { ball, gloss, hash, litFill, mix, outline, oval, rrect, shade, shadow, sparkle, tube } from '../art/kit.js';
 
@@ -41,28 +42,28 @@ export function glyph(ctx, ch, x, y, k, c) {
     if (kind === 'o') { ctx.arc(x + n[0] * u, y + n[1] * u, n[2] * u, 0, TAU); ctx.stroke(); } else if (kind === 'd') { ctx.arc(x + n[0] * u, y + n[1] * u, u * 0.55, 0, TAU); ctx.fill(); } else if (kind === 'l') { for (let i = 0; i < n.length; i += 2) if (i) ctx.lineTo(x + n[i] * u, y + n[i + 1] * u); else ctx.moveTo(x + n[0] * u, y + n[1] * u); ctx.stroke(); }
   }
 }
-function writing(ctx, text, cx, y, k, c) { const w = text.length * k * 1.25; [...text].forEach((ch, i) => glyph(ctx, ch, cx - w / 2 + i * k * 1.25 + k * 0.12, y, k, c)); return w; }
-/** A plank with ant writing on it. */
-export function plank(ctx, x, y, text) {
+function writing(ctx, text, cx, y, k, c, bees) { const w = text.length * k * 1.25; [...text].forEach((ch, i) => (bees ? hexGlyph : glyph)(ctx, ch, cx - w / 2 + i * k * 1.25 + k * 0.12, y, k, c)); return w; }
+/** A plank with ant writing on it (or bee writing). */
+export function plank(ctx, x, y, text, bees) {
   const w = text.length * 20 + 22;
   for (const d of [-0.32, 0.32]) line(ctx, [[x + w * d, y - 17], [x + w * d, y - 30]], CANDY.cream, 2);
-  box(ctx, x - w / 2, y - 18, w, 34, 6, EARTH.bark, 2); writing(ctx, text, x, y - 9, 16, CANDY.cream);
+  box(ctx, x - w / 2, y - 18, w, 34, 6, EARTH.bark, 2); writing(ctx, text, x, y - 9, 16, CANDY.cream, bees);
 }
 /** Every letter, and what it means: the poster in the school library. */
-function letters(ctx, cx, y, k, fill, soft) {
+function letters(ctx, cx, y, k, fill, soft, bees) {
   const cols = 9, cw = k * 2.55, ch = k * 2.1;
-  LETTERS.forEach((l, i) => { const gx = cx + (i % cols - (cols - 1) / 2) * cw - k * 0.95, gy = y + Math.floor(i / cols) * ch; glyph(ctx, l, gx, gy, k, fill); words(ctx, l, gx + k * 1.6, gy + k * 0.86, k * 0.95, soft); });
+  LETTERS.forEach((l, i) => { const gx = cx + (i % cols - (cols - 1) / 2) * cw - k * 0.95, gy = y + Math.floor(i / cols) * ch; (bees ? hexGlyph : glyph)(ctx, l, gx, gy, k, fill); words(ctx, l, gx + k * 1.6, gy + k * 0.86, k * 0.95, soft); });
 }
-export function poster(ctx, x, y) {
+export function poster(ctx, x, y, bees) {
   box(ctx, x - 158, y - 72, 316, 142, 8, EARTH.bark, 2); rrect(ctx, x - 151, y - 65, 302, 128, 5); ctx.fillStyle = CANDY.cream; ctx.fill();
-  words(ctx, 'ANT WRITING', x, y - 44, 18, CANDY.berryRed); letters(ctx, x, y - 30, 13, EARTH.soilDark, CANDY.berryRed);
+  words(ctx, bees ? 'BEE HEX-SCRIPT' : 'ANT WRITING', x, y - 44, 18, CANDY.berryRed); letters(ctx, x, y - 30, 13, EARTH.soilDark, CANDY.berryRed, bees);
 }
 /** Next to a sign, it's shown big; once you've seen the poster, with the letters to work it out. */
-export function readSign(ctx, W, y, text, known) {
+export function readSign(ctx, W, y, text, known, bees) {
   const small = W < 560, k = Math.min(small ? 20 : 30, (W - 60) / (text.length * 1.25)), w = Math.min(W - 16, known ? (small ? 366 : 470) : Math.max(300, text.length * k * 1.25 + 50)), lk = small ? 14.5 : 18.5, h = k + 40 + (known ? lk * 1.55 * 3 + 14 : 18);
   ctx.save(); ctx.globalAlpha = 0.96; box(ctx, (W - w) / 2, y, w, h, 14, CANDY.cream, 2.5); ctx.globalAlpha = 1;
-  writing(ctx, text, W / 2, y + 16, k, CANDY.berryRed);
-  if (known) letters(ctx, W / 2, y + k + 36, lk, EARTH.soilDark, EARTH.soilLight); else words(ctx, 'Ant writing! The letters are in the school library', W / 2, y + k + 40, small ? 13 : 15, EARTH.soilDark);
+  writing(ctx, text, W / 2, y + 16, k, CANDY.berryRed, bees);
+  if (known) letters(ctx, W / 2, y + k + 36, lk, EARTH.soilDark, EARTH.soilLight, bees); else words(ctx, bees ? 'Bee writing! The letters are in the Post Office' : 'Ant writing! The letters are in the school library', W / 2, y + k + 40, small ? 13 : 15, EARTH.soilDark);
   ctx.restore();
 }
 
@@ -95,7 +96,8 @@ export function movers(ctx, s, t) {
     } else if (m.look === 'snowball') {
       const r = 43; shadow(ctx, x, y + 86, 40, 8, 0.3); ball(ctx, x, y + r, r, '#ffffff', { line: 2.2 });
       for (let k = 0; k < 6; k++) { const a = x / r + k * TAU / 6, rr = r * (0.45 + 0.3 * (k % 2)); ball(ctx, x + Math.cos(a) * rr, y + r + Math.sin(a) * rr, 4.5, SPRINKLES[k % SPRINKLES.length], { line: 0.8 }); }
-    } else {
+    } else if (m.look === 'bubble') bubble(ctx, x, y, w, t);
+    else {
       const from = m.from, to = m.to; ctx.save(); ctx.setLineDash([3, 10]); line(ctx, [[from[0] * T, from[1] * T + 7], [to[0] * T, to[1] * T + 7]], rgba(CANDY.cream, 0.4), 3); ctx.restore();
       box(ctx, x - w / 2, y - 1, w, 16, 8, CANDY.cookie, 1.8); for (let k = 0; k < 6; k++) ball(ctx, x - w * 0.4 + k * w * 0.16, y + 5 + (k % 2) * 4, 3, COLORS[k], { line: 0.6 });
       for (const d of [-1, 1]) poly(ctx, [[x + d * (w / 2 + 5), y + 2], [x + d * (w / 2 + 5), y + 12], [x + d * (w / 2 + 13), y + 7]], CANDY.lemon, 1);
@@ -135,7 +137,7 @@ export function gummed(ctx, left, t) {
 
 export function syrup(ctx, s, t) {
   const m = s.map.syrup; if (!m) return;
-  const y = N.tide(s) * T, bath = m.bath, c = bath ? CANDY.sky : CANDY.toffee;
+  const y = N.tide(s) * T, bath = m.bath, c = bath ? CANDY.sky : m.fizzy ? CANDY.bubblegum : CANDY.toffee;
   for (const [rx, ry, w, h] of m.pools) {
     const top = Math.max(ry * T, y), bottom = (ry + h) * T; if (top >= bottom) continue;
     const g = ctx.createLinearGradient(0, top, 0, bottom); g.addColorStop(0, rgba(c, 0.5)); g.addColorStop(1, rgba(shade(c, 0.45), 0.68)); ctx.fillStyle = g;

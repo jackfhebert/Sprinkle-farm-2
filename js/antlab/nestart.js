@@ -110,13 +110,13 @@ export function peg(ctx, x, y, t, worn, look) {
   ctx.restore();
 }
 /** Ants only: a striped arch with a sign. */
-export function gate(ctx, g, t, ok) {
+export function gate(ctx, g, t, ok, who = 'ANTS') {
   const x = (g.side > 0 ? g.x : g.x + 1) * T, y = (g.y + g.high) * T, top = g.y * T, c = ok ? CANDY.mint : CANDY.strawberry;
   line(ctx, [[x, y], [x, top]], CANDY.cream, 9);
   ctx.save(); ctx.setLineDash([12, 12]); line(ctx, [[x, y - 6], [x, top]], c, 9); ctx.restore();
   for (let i = 0; i < 4; i++) { const by = y - 24 - i * 24; ctx.globalAlpha = 0.6 + Math.sin(t * 5 + i) * 0.3; ball(ctx, x, by, 5.5, ok ? CANDY.lime : CANDY.lemon, { line: 1 }); ctx.globalAlpha = 1; }
   box(ctx, x - 40, top + 8, 80, 40, 7, c, 2);
-  words(ctx, 'ANTS', x, top + 25, 15, '#ffffff', shade(c, 0.5)); words(ctx, 'ONLY', x, top + 41, 15, '#ffffff', shade(c, 0.5));
+  words(ctx, who, x, top + 25, 15, '#ffffff', shade(c, 0.5)); words(ctx, 'ONLY', x, top + 41, 15, '#ffffff', shade(c, 0.5));
 }
 /** What a teacher wears over being an ant: glasses, a square hat, and a pointer. (k: how big, d: facing) */
 export function teacherKit(ctx, k, d, t) {

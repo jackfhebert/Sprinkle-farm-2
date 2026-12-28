@@ -29,7 +29,8 @@ export function explore(from, open, { which = 0, carts: rolling = true } = {}) {
   const half = (n) => Math.round(n * 2);
   const key = (p, carts) => {
     const c = p.cart != null ? carts[p.cart] : null;
-    const flags = (p.ground ? 1 : 0) + (p.low ? 2 : 0) + (p.rope ? 4 : 0) + (p.pogo ? 8 : 0) + (p.was.up && (p.ground || p.cart != null) ? 16 : 0) + (p.dressed ? 32 : 0) + (p.push > 0 ? 64 : 0) + (p.push < 0 ? 128 : 0) + (p.swim ? 256 : 0);
+    const flags = (p.ground ? 1 : 0) + (p.low ? 2 : 0) + (p.rope ? 4 : 0) + (p.pogo ? 8 : 0) + (p.was.up && (p.ground || p.cart != null) ? 16 : 0) + (p.was.down && s.map.tubes ? 512 : 0) + (p.dressed ? 32 : 0) + (p.push > 0 ? 64 : 0) + (p.push < 0 ? 128 : 0) + (p.swim ? 256 : 0);
+    if (p.tube) return `t${p.tube.i},${p.tube.dir},${Math.round(p.tube.d)}`;
     if (p.hang) return `h${p.hang.x},${p.hang.y},${Math.floor(p.hang.t * 4)}`;
     const when = moment(s, p)?.bin ?? '';
     if (p.swim) return `s${Math.round(p.x)},${Math.round(p.y)},${Math.sign(Math.round(p.vx / 3))},${Math.sign(Math.round(p.vy / 3))},${when}`;

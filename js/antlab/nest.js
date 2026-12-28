@@ -6,8 +6,8 @@
 // is the middle of their feet. Getting caught only means floating back to the
 // last lantern in a bubble: every candy and key you found stays found.
 
-import { MAPS } from './nestmaps.js';
-export { MAPS };
+import { HOMES, MAPS } from './nestmaps.js';
+export { HOMES, MAPS };
 export const CANDIES = 10;
 export const STAR_CAUGHT = [2, 6]; // caught at most this often for 3 and 2 stars
 
@@ -22,6 +22,7 @@ const DIZZY = 5, BUBBLE = 1.7, SAFE = 1.4;
 export const QUEEN_WAIT = 1.7, QUEEN_LOOK = 3.2; // her eyes open: this long to hide, then she looks about
 
 const MARCH = 3;                             // walking in a costume
+const OFFBEAT = 0.8;                         // and how long you can move when the choir isn't singing
 const WONDER = 1.5;                          // a teacher's first look at an ant who isn't marching (seconds)
 export const CART = 6;                       // how fast a cart rolls
 const REACH = 1.35;                          // how far over your feet your hands hold on
@@ -29,6 +30,8 @@ const PULL = 0.32;                           // seconds to pull yourself up a le
 const SWIM = 3.3, FLOAT = 0.75;              // how fast you swim; how deep you sit in the syrup
 export const CRUMBLE = 0.7, MEND = 3;        // a crumbly biscuit lasts this long, and is back after this
 export const SHOTS = 3, STUCK = 9;           // a gum blaster's shots; how long gum holds an ant (seconds)
+export const GLIDE = 2.3;                    // how fast you sink, gliding
+const TUBE = 15;                             // and how fast a honey-tube is
 const EMPTY = 11, WAIT = 0.55, SEAT = 0.35;  // coming to fetch you; before it sets off; how high you sit
 
 // ---- The map -----------------------------------------------------------------------------------
@@ -75,7 +78,7 @@ export function newNest(saved = null, which = 0) {
     nagged: { locked: -9, notYet: -9, gate: -9 }, // when it last told you
   };
   const [x, y] = map.lanterns[s.lantern];
-  s.me = { x: x + 0.5, y, vx: 0, vy: 0, dir: 1, ground: true, low: false, rope: false, pogo: false, hid: false, bubble: null, safe: SAFE, gait: 0, cut: false, was: {}, dressed: false, cart: null, off: null, push: 0, hang: null, swim: false, on: null, leap: false, since: 9 };
+  s.me = { x: x + 0.5, y, vx: 0, vy: 0, dir: 1, ground: true, low: false, rope: false, pogo: false, hid: false, bubble: null, safe: SAFE, gait: 0, cut: false, was: {}, dressed: false, cart: null, off: null, push: 0, hang: null, swim: false, on: null, leap: false, since: 9, tube: null, glide: false };
   return s;
 }
 /** What to remember, so nothing you found is ever lost. */
@@ -136,10 +139,13 @@ export const loud = (s) => Boolean(s.map.drums && s.t % s.map.drums.period < s.m
 export function moveMe(s, keys, h) {
   const p = s.me, was = p.was, press = (k) => keys[k] && !was[k];
   const side = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
-  const fresh = { up: press('up'), pogo: press('pogo') };
-  p.was = { up: Boolean(keys.up), pogo: Boolean(keys.pogo) };
+  const fresh = { up: press('up'), pogo: press('pogo'), down: press('down') };
+  p.was = { up: Boolean(keys.up), pogo: Boolean(keys.pogo), down: Boolean(keys.down) };
+  p.glide = false;
   if (side) p.dir = side;
 
+  if (p.tube) { whoosh(s, h); return; }
+  if (fresh.down && p.ground && s.map.tubes && intoTube(s)) return;
   if (p.cart != null) { ride(s, keys, fresh); return; }
   if (board(s)) return;
   if (p.hang) { hanging(s, keys, side, h); return; }
@@ -189,7 +195,8 @@ export function moveMe(s, keys, h) {
   if (!keys.up && !p.cut && p.vy < -4 && !p.pogo) { p.vy *= 0.5; p.cut = true; } // (a little tap: a little hop)
   p.vy = Math.min(FALL, p.vy + GRAV * h);
   const vent = s.map.vents.find(([x, y, n]) => Math.abs(p.x - x - 0.5) < 0.6 && p.y <= y + 0.01 && p.y > y - n);
-  if (vent && !keys.down) { p.vy += (-7.5 - p.vy) * Math.min(1, h * 9); p.cut = true; p.pogo = false; undress(s); }
+  if (s.map.glider && keys.up && !p.ground && !p.pogo && p.vy > GLIDE) { p.vy = GLIDE; p.glide = true; }
+  if (vent && !keys.down && (!s.map.choir || loud(s))) { p.vy += (-7.5 - p.vy) * Math.min(1, h * 9); p.cut = true; p.pogo = false; undress(s); }
 
   // Sideways, then up and down.
   let nx = p.x + p.vx * h;
@@ -275,9 +282,28 @@ function swimming(s, keys, side, fresh, h) {
   p.y = ny;
   return true;
 }
-/** Off it falls (there's always another on the peg). */
-function undress(s) {
-  if (!s.me.dressed) return;
+/** Into a honey-tube, if you're ducking at the end of one. */
+function intoTube(s) {
+  const p = s.me;
+  for (const [i, pts] of s.map.tubes.entries()) for (const [dir, [x, y]] of [[1, pts[0]], [-1, pts[pts.length - 1]]]) {
+    if (Math.abs(p.x - x) > 0.6 || Math.abs(p.y - y) > 0.1) continue;
+    Object.assign(p, { tube: { i, dir, d: dir > 0 ? 0 : trackLong(pts) }, vx: 0, vy: 0, pogo: false, low: false, ground: false });
+    s.events.push({ type: 'tube' });
+    return true;
+  }
+  return false;
+}
+/** Along the tube, and out of the other end. */
+function whoosh(s, h) {
+  const p = s.me, pts = s.map.tubes[p.tube.i], L = trackLong(pts), d = p.tube.d + p.tube.dir * TUBE * h, end = p.tube.dir > 0 ? d >= L : d <= 0;
+  const q = alongTrack(pts, Math.max(0, Math.min(L, d)));
+  p.x = q.x; p.y = q.y;
+  p.tube = end ? null : { ...p.tube, d };
+  if (end) { p.ground = true; s.events.push({ type: 'tubeOut', x: q.x, y: q.y }); }
+}
+/** Off it falls (there's always another on the peg). A Buzz-Mask stays on, unless they've found you out. */
+function undress(s, sure = false) {
+  if (!s.me.dressed || (s.map.costume === 'mask' && !sure)) return;
   s.me.dressed = false;
   s.events.push({ type: 'undressed', x: s.me.x, y: s.me.y });
 }
@@ -430,8 +456,9 @@ export function atHome(s) {
 }
 function sees(s, a) {
   const p = s.me;
-  if (p.hid || p.cart != null || atHome(s) || p.bubble || p.safe > 0 || p.swim || a.st === 'sleep' || away(a)) return false;
-  if (p.dressed && !(a.kind === 'teacher' && Math.abs(p.vx) < 1 && !p.rope)) return false; // (just another ant)
+  if (p.hid || p.tube || p.cart != null || atHome(s) || p.bubble || p.safe > 0 || p.swim || a.st === 'sleep' || away(a)) return false;
+  if (p.dressed && s.map.choir) { if (loud(s) || (Math.abs(p.vx) < 0.8 && p.ground)) return false; } // (still, or in time with the song: just another bee)
+  else if (p.dressed && !(a.kind === 'teacher' && Math.abs(p.vx) < 1 && !p.rope)) return false; // (just another ant)
   const dx = p.x - a.x, dy = p.y - a.y;
   if (a.st !== 'chase' && dx * a.dir < -0.2) return false;
   const far = sight(s, p.low) + (a.st === 'chase' ? 2 : 0);
@@ -444,11 +471,11 @@ function moveAnt(s, a, h) {
   a.t -= h;
   const go = (speed) => { const x = a.x + a.dir * speed * h; a.x = Math.max(a.lo, Math.min(a.hi, x)); a.gait += speed * h * 2.2; return a.x === x; };
   const seen = sees(s, a);
-  a.see = Math.max(0, Math.min(1, a.see + (seen ? h / (p.dressed ? WONDER : NOTICE) : -h * 1.2)));
+  a.see = Math.max(0, Math.min(1, a.see + (seen ? h / (!p.dressed ? NOTICE : s.map.choir ? OFFBEAT : WONDER) : -h * 1.2)));
   if (p.dressed && seen && a.see > 0.3 && !a.asked) { a.asked = true; s.events.push({ type: 'hmm' }); } else if (!a.see) a.asked = false;
   a.hi5 = Math.max(0, (a.hi5 ?? 0) - h);
   if (p.dressed && !a.hi5 && a.st === 'walk' && Math.abs(p.x - a.x) < 1.6 && Math.abs(p.y - a.y) < 0.5) { a.hi5 = 5; s.events.push({ type: 'hello', x: a.x, y: a.y }); }
-  if (a.see >= 1 && a.st !== 'chase') { undress(s); a.st = 'chase'; a.t = 2.2; s.events.push({ type: 'spotted', x: a.x, y: a.y }); }
+  if (a.see >= 1 && a.st !== 'chase') { undress(s, true); a.st = 'chase'; a.t = 2.2; s.events.push({ type: 'spotted', x: a.x, y: a.y }); }
   if (a.st === 'walk') { if (!go(WALK)) { a.st = 'pause'; a.t = 1; } } else if (a.st === 'pause') { if (a.t <= 0) { a.dir = a.x >= a.hi ? -1 : a.x <= a.lo ? 1 : -a.dir; a.st = 'walk'; } } else if (a.st === 'chase') {
     if (seen) a.t = 2.2;
     if (Math.abs(p.x - a.x) > 0.2 && !p.hid) a.dir = Math.sign(p.x - a.x);
@@ -462,7 +489,7 @@ function moveAnt(s, a, h) {
   } else if ((a.st === 'huh' || away(a)) && a.t <= 0) { a.st = a.kind === 'sleeper' ? 'sleep' : 'walk'; }
 
   // Touching: a bop on the head, or a bubble ride.
-  if (p.bubble || p.hid || p.dressed || p.cart != null || p.safe > 0 || atHome(s) || away(a)) return;
+  if (p.bubble || p.hid || p.tube || p.dressed || p.cart != null || p.safe > 0 || atHome(s) || away(a)) return;
   const high = p.low ? LOW : TALL, dx = Math.abs(p.x - a.x);
   if (dx > 0.62 || p.y <= a.y - 1.45 || p.y - high >= a.y) return;
   if (p.vy > 1 && p.y < a.y - 0.75) {
@@ -479,7 +506,7 @@ export function goBack(s) { bubbleUp(s, 'you'); s.events.length = 0; }
 function bubbleUp(s, by) {
   const p = s.me, [x, y] = s.map.lanterns[s.lantern];
   p.bubble = { t: 0, x0: p.x, y0: p.y, x1: x + 0.5, y1: y };
-  Object.assign(p, { vx: 0, vy: 0, pogo: false, rope: false, low: false, hid: false, dressed: false, cart: null, push: 0, hang: null, swim: false, on: null });
+  Object.assign(p, { vx: 0, vy: 0, pogo: false, rope: false, low: false, hid: false, dressed: false, cart: null, push: 0, hang: null, swim: false, on: null, tube: null });
   if (['ant', 'queen', 'king', 'monster'].includes(by)) s.caught += 1; // (a bump in a mine cart is nobody catching you)
   for (const a of s.ants) if (a.st === 'chase' || a.st === 'seek') { a.st = 'huh'; a.t = 1.5; a.see = 0; }
   s.events.push({ type: 'caught', by });
