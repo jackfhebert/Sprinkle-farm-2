@@ -85,8 +85,8 @@
 import { delta, gap, tileAt, widthAt, wrapX, wrapY } from './globe.js';
 import { SPAN, newRings, seat, turnRings, wayIn } from './orbit.js';
 import { ARC1 } from './arc1.js';
-import { beeAt, beeTime, castNet, inAir, knights, loaded, nettable, post, setOff, WALK_PACE } from './truce.js';
-export { gap, inAir };
+import { beeAt, beeTime, castNet, inAir, inSession, judges, knights, loaded, lullabies, nettable, overhead, pardon, post, setOff, WALK_PACE } from './truce.js';
+export { delta, gap, inAir };
 
 export const TILE = 56;
 export const COLS = 16;
@@ -157,6 +157,7 @@ export const ANTS = Object.freeze({
   // candy; he just strolls about, wandering off the path for coffee.
   // The Wax Tax (arc1.js, truce.js): bees fly along the path, or walk it.
   bee: { name: 'Worker bee', hp: 8, speed: 64, sugar: 3, carry: 1, r: 11, wings: true },
+  judge: { name: 'Judge Hornet', hp: 110, speed: 34, sugar: 25, carry: 2, r: 21, wings: true, boss: true },
   emperor: { name: 'King Ant', hp: 300, speed: 24, sugar: 0, carry: 0, r: 48, boss: true, unstoppable: true },
 });
 
@@ -186,6 +187,7 @@ export const TOWERS = Object.freeze({
   // The Wax Tax: the ants are on your side now (truce.js).
   guard: { name: 'Ant Guardhouse', say: 'Ant knights stop walking bees', cost: 14, range: 100, every: 0.7, dmg: 4, hold: 3.5 },
   net: { name: 'Pollen Net', say: 'Pulls flying bees to the ground', cost: 12, range: 130, every: 2.6, dmg: 1, catch: 3, down: 7 },
+  boombox: { name: 'Lullaby Boombox', say: 'Makes bees slow and sleepy', cost: 13, range: 126, every: 3.2, slow: 0.55, nap: 3 },
 });
 /** A marching band: how far its tune carries, and how much quicker it makes everybody. */
 export const TUNE = 115, TUNE_FAST = 1.45;
@@ -237,6 +239,7 @@ export function towerStats(kind, level = 1) {
     fool: b.fool ? b.fool + 0.5 * up : 0,          // signpost: how long an ant goes the wrong way
     hold: b.hold ? b.hold + up : 0,                // guardhouse: how long a knight can stop a bee
     catch: b.catch ? b.catch + up : 0,             // net: how many bees at once, and how long they stay down
+    nap: b.nap ? b.nap + 0.7 * up : 0,             // boombox: how long a nap is
     down: b.down ? b.down + 1.5 * up : 0,
   };
 }
@@ -2120,6 +2123,10 @@ export function newRound(levelIndex = 0, opts = {}) {
   // Flying ants: a straight line through the air from each anthill to the basket.
   const basketAt = first.points[first.points.length - 1];
   if (base.endless || base.hold || base.wall || base.waves.some((g) => g.some(([kind]) => ANTS[kind]?.fly)) || (base.insects ?? []).some((k) => ANTS[k]?.fly)) for (const h of hills) routes.push(lineRoute([h, base.hold ? nearest(h, routes.filter((rt) => !rt.air && !rt.under).map((rt) => rt.points[rt.points.length - 1])) : basketAt], { air: true }));
+  if (base.comb) { // (the wax bridges start at a hive of their own)
+    const rt = { ...makeRoute(base.comb, xf), air: true, comb: true };
+    routes.push(rt); hills.push(rt.points[0]);
+  }
   const s = {
     levelIndex, level: base, tall, cols, rows,
     globe: base.globe ?? null, // 'ball' or 'donut': the edges join up (globe.js)
@@ -3426,7 +3433,7 @@ export const antHp = (s, kind) => Math.round(ANTS[kind].hp * s.level.tough * (1 
 export const braveOf = (s) => (s.level.raid ? Math.min(RAID_BRAVE_MAX, 1 + RAID_BRAVE * (s.stats?.dizzy ?? 0)) : 1);
 
 function tick(s, h) {
-  s.waveT += h;
+  if (!inSession(s)) s.waveT += h; // (everybody waits while the judge is stamping)
   if (s.level.raid) s.raidT += h;
   // Out of the anthill.
   if (isEndless(s)) { pourOut(s, h); if (holdLeft(s) === 0) { heldOut(s); return; } }
@@ -3435,7 +3442,7 @@ function tick(s, h) {
     const { kind, route: given, cost } = s.queue.shift();
     // Take turns down the routes (unless the wave says which); clever ants
     // pick a quieter route; flying ants take the air.
-    const route = ANTS[kind].fly || (ANTS[kind].wings && s.level.wall) ? airRoute(s) : given ?? chooseRoute(s);
+    const route = ANTS[kind].fly || (ANTS[kind].wings && overhead(s)) ? airRoute(s) : given ?? chooseRoute(s);
     s.spawned += 1;
     const ant = newAnt(s, kind, route);
     if (s.open) Object.assign(ant, { x: s.path.routes[route].points[0].x, y: s.path.routes[route].points[0].y, hx: 0, hy: 0 });
@@ -3459,6 +3466,8 @@ function tick(s, h) {
   if (s.gulps) blackHoles(s, h);
   if (s.bridge) riverTime(s, h);
   knights(s, h);
+  judges(s, h);
+  lullabies(s, h);
   moveAnts(s, h);
   rollUp(s, h);
   evenUp(s);
@@ -3473,6 +3482,7 @@ function tick(s, h) {
   if (s.level.raid) return;
   if (s.phase === 'wave' && !isEndless(s) && !s.queue.length && !s.ants.some((a) => !unstoppable(a))) {
     rollBack(s);
+    pardon(s);
     if (s.wave >= s.waves) {
       end(s, 'won', 'done');
     } else {
@@ -3489,6 +3499,7 @@ function tick(s, h) {
       s.phase = 'build';
       s.events.push({ type: 'waveDone', wave: s.wave, sugar: bonus });
       if (s.level.tip === s.wave) tipOver(s);
+      if (s.level.moves === s.wave) moveCandy(s);
       // (an early surprise: the new anthill shows up now, so there's time to build by it)
       for (const sp of [s.level.surprise ?? []].flat()) if (sp.early && sp.wave === s.wave + 1) surpriseHill(s, sp);
     }
@@ -3537,7 +3548,7 @@ function moveAnts(s, h) {
     // The Queen is too grand to get very stuck.
     a.slow = grand(a) ? Math.max(slow, 0.75) : slow;
     if (s.gulps && roams(s, a) && gulped(s, a, h)) continue;
-    if (a.held) continue; // (a knight's got it)
+    if (a.held || a.nap || a.stamping) continue; // (a knight's got it, or it's asleep, or it's busy)
     if (a.bath) { bathing(s, a, h); continue; }
     if (s.open) {
       a.waiting = false;
@@ -3572,6 +3583,7 @@ function moveAnts(s, h) {
     if (a.size) pace *= a.size > 0 ? BIG_SPEED : SMALL_SPEED;
     if (s.stairs && !over(a) && s.stairs.has(cellOf(s, a).join())) pace *= STAIR_SLOW;
     if (a.walks) pace *= WALK_PACE;
+    pace *= a.lull ?? 1;
     if (floating(s)) pace *= FLOAT_SPEED;
     if (bands.length && !ANTS[a.kind].band && bands.some((b) => gap(s, b, p) <= TUNE)) pace *= TUNE_FAST; // (left, right, left, right!)
     const rush = (s.endT ?? 0) / (s.level.slowly ?? 1) - 110;
@@ -3742,7 +3754,7 @@ function jawbreak(s, t) {
 
 function fireTower(s, t, h) {
   if (t.kind === 'jawbreaker') return jawbreak(s, t);
-  if (t.kind === 'guard') return; // (its knights do the work: truce.js)
+  if (t.kind === 'guard' || t.kind === 'boombox') return; // (its knights do the work: truce.js)
   if (!TOWERS[t.kind].every) return; // caramel, lanterns and honey just sit there
   if (t.dazed) { t.dazed = Math.max(0, t.dazed - h); return; } // (seeing stars)
   t.cool -= h;
@@ -3872,6 +3884,7 @@ function hurt(s, a, dmg) {
   s.ants = s.ants.filter((o) => o !== a);
   stopChew(s, a);
   if (s.level.raid) return dizzy(s, a, p);
+  if (a.kind === 'judge' && !s.ants.some((o) => o.kind === 'judge')) pardon(s);
   remember(s, a);
   note(s, a);
   if (ANTS[a.kind].scout && s.scouting) scouted(s, false, p);
@@ -4030,15 +4043,9 @@ export const isAir = (s, a) => Boolean(s.path.routes[a.route ?? 0]?.air);
  */
 function surpriseHill(s, sp) {
   const rt = makeRoute(sp.path, s.xf);
+  clearWay(s, rt.cells);
   for (const [c, r] of rt.cells) {
     const k = `${c},${r}`;
-    const t = towerOn(s, c, r);
-    if (t) {
-      s.sugar += t.spent;
-      s.towers = s.towers.filter((o) => o !== t);
-      s.events.push({ type: 'bumped', kind: t.kind, x: t.x, y: t.y, sugar: t.spent });
-    }
-    if (s.rocks.has(k)) { s.rocks.delete(k); s.rockList = s.rockList.filter(([rc, rr]) => rc !== c || rr !== r); }
     if (!s.path.keys.has(k)) { s.path.keys.add(k); s.path.cells.push([c, r]); }
   }
   s.path.routes.push(rt);
@@ -4050,6 +4057,29 @@ function surpriseHill(s, sp) {
 }
 
 /** Switcheroo: the anthill and the basket swap places (every route turns round). */
+/** Towers and rocks on this new bit of path: sold back in full, and rolled off. */
+function clearWay(s, cells) {
+  for (const [c, r] of cells) {
+    const k = `${c},${r}`, t = towerOn(s, c, r);
+    if (t) {
+      s.sugar += t.spent;
+      s.towers = s.towers.filter((o) => o !== t);
+      s.events.push({ type: 'bumped', kind: t.kind, x: t.x, y: t.y, sugar: t.spent });
+    }
+    if (s.rocks.has(k)) { s.rocks.delete(k); s.rockList = s.rockList.filter(([rc, rr]) => rc !== c || rr !== r); }
+  }
+}
+/** The Sticky Audit: Judge Hornet moves the candy, so the path goes somewhere else. */
+function moveCandy(s) {
+  const rt = makeRoute(s.level.after, s.xf);
+  clearWay(s, rt.cells);
+  s.path = { routes: [rt], points: rt.points, seg: rt.seg, length: rt.length, cells: [...rt.cells], keys: new Set(rt.cells.map((c) => c.join())) };
+  s.danger = [0];
+  s.basket = rt.points[rt.points.length - 1];
+  s.baskets = basketsOf(s);
+  for (const t of s.towers) if (t.kind === 'guard') post(s, t);
+  s.events.push({ type: 'candyMoved', x: s.basket.x, y: s.basket.y });
+}
 function swapEnds(s) {
   const ground = s.path.routes.filter((rt) => !rt.air && !rt.under);
   const turned = ground.map((rt) => ({ ...lineRoute([...rt.points].reverse()), cells: [...rt.cells].reverse() }));
@@ -4152,9 +4182,9 @@ export function summary(s) {
 export function bestSpots(s, range = 100) {
   // (on the rings everywhere's as good, sooner or later: spread them out, and share them between the rings)
   if (s.rings) return s.rings.flatMap((o, r) => Array.from({ length: o.n }, (_, c) => ({ c, r, n: 40 - ((c * 5) % o.n) - r }))).filter((p) => canBuildHere(s, p.c, p.r)).sort((a, b) => b.n - a.n);
-  // (a garden wall: most bees go over it, so the way they fly counts as well)
-  const over = s.level.wall ? s.path.routes.filter((rt) => rt.air).flatMap((rt) => Array.from({ length: Math.floor(rt.length / TILE) }, (_, i) => { const k = (i + 0.5) * TILE / rt.length, [a, b] = rt.points; return [(a.x + (b.x - a.x) * k) / TILE - 0.5, (a.y + (b.y - a.y) * k) / TILE - 0.5]; })) : [];
-  const cells = [...s.path.cells, ...over, ...over];
+  // (a garden wall, or wax bridges: the way the bees go counts as well)
+  const over = !overhead(s) ? [] : s.path.routes.flatMap((rt, q) => (rt.air ? Array.from({ length: Math.floor(rt.length / TILE) }, (_, i) => { const p = pointAt(s, (i + 0.5) * TILE, q); return [p.x / TILE - 0.5, p.y / TILE - 0.5]; }) : []));
+  const cells = [...s.path.cells, ...over, ...(s.level.wall ? over : [])];
   const spots = [];
   for (let c = 0; c < s.cols; c++) for (let r = 0; r < s.rows; r++) {
     if (!canBuildHere(s, c, r)) continue;
@@ -4173,7 +4203,7 @@ export function autoBuild(s) {
   const kinds = towerKinds(s).filter((k) => !(s.level.melt && k === 'lollipop'));
   if (s.ride) for (const i of [0, 1]) build(s, i ? 'fizzer' : 'lollipop', RIDE + i, 0);
   if (s.holes) bestHole(s);
-  const mix = ['net', 'lollipop', 'guard', 'cannon', 'lollipop', 'caramel', 'spinner', 'fizzer', 'lantern', 'lollipop', 'licorice', 'fan', 'honey']
+  const mix = ['net', 'lollipop', 'boombox', 'guard', 'cannon', 'lollipop', 'caramel', 'spinner', 'fizzer', 'lantern', 'lollipop', 'licorice', 'fan', 'honey']
     .filter((k) => kinds.includes(k));
   s.botN ??= 0;
   // Jawbreakers: keep two on the path, where the most routes cross.

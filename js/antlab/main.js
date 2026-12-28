@@ -68,6 +68,7 @@ let calling = null;  // the kind of ant coming out now
 let hordeAt = -1e9;  // when the last horde set off (its first few seconds are its own)
 const SOUND_FOR = {
   raise: 'plow', splash: 'splash', ford: 'splash', plank: 'crunch', planks: 'fanfare', scouted: 'whistle', scoutPopped: 'ready', gate: 'tick', gateStuck: 'crunch', signRead: 'yip', lob: 'whistle', lobbed: 'crunch', smash: 'crunch',
+  net: 'rustle', clash: 'tick', nap: 'tick', stamp: 'crunch', candyMoved: 'plow', pardon: 'ready',
   build: 'plant', upgrade: 'unlock', sell: 'buy', pop: 'pop', fizz: 'splash', gust: 'rustle',
   whee: 'whistle', merge: 'fanfare', gulp: 'pop', burp: 'plow', flip: 'rustle', holeMoved: 'whistle', holeHop: 'rustle', puff: 'plow', gravity: 'whistle', send: 'tick', go: 'whistle', home: 'harvest', dizzy: 'pop', tunnel: 'plow', path: 'tick',
   balloonPop: 'pop', rolled: 'rustle', burst: 'splash', emptied: 'ready', grab: 'yip', loose: 'tick', relay: 'yip', stolen: 'sneak', chomp: 'crunch', eaten: 'crunch', dig: 'plow', newHill: 'plow', bumped: 'buy', saved: 'harvest', wave: 'whistle', waveDone: 'ready', win: 'fanfare', lose: 'sneak',
@@ -361,6 +362,8 @@ const BLURBS = [
   // Arc 1: The Wax Tax
   'Bees took the ants\' candy! Now the ants are on your side.',
   'Bees fly right over the wall. Pull them down!',
+  'Bees up on the bridges, ants down below!',
+  'Judge Hornet moves the candy!',
 ];
 const RAID_TIPS = {
   'Your Turn, Ants!': 'Now you\'re the ants! 🐜 Tap an ant below to send it for the candy',
@@ -510,7 +513,7 @@ function status(text, ms = 2200, kind = null) {
   if (ms) statusTimer = setTimeout(() => $('status').classList.add('fade'), ms);
 }
 
-const SHORT = { fizzer: 'Fizzer', caramel: 'Caramel', guard: 'Guardhouse', net: 'Pollen Net', fan: 'Mint Fan', cannon: 'Cannon', spinner: 'Spinner', licorice: 'Licorice', lantern: 'Lantern', honey: 'Honey', wafer: 'Wafer', umbrella: 'Umbrella', gate: 'Gate', cookie: 'Crumbs', sign: 'Silly Sign' };
+const SHORT = { fizzer: 'Fizzer', caramel: 'Caramel', guard: 'Guardhouse', net: 'Pollen Net', boombox: 'Boombox', fan: 'Mint Fan', cannon: 'Cannon', spinner: 'Spinner', licorice: 'Licorice', lantern: 'Lantern', honey: 'Honey', wafer: 'Wafer', umbrella: 'Umbrella', gate: 'Gate', cookie: 'Crumbs', sign: 'Silly Sign' };
 
 function buildDock() {
   $('towers').replaceChildren(...R.TOWER_KINDS.map((kind, i) => {
@@ -707,6 +710,10 @@ function handle(e) {
   if (e.type === 'wave') status(e.wave === e.of ? 'Last wave!' : `Wave ${e.wave}! Here they come`, 1800);
   if (e.type === 'wave' && round.level.dew && e.wave === round.level.dew + 1) { status('The sun dried their wings! ☀️ Now they fly in. But bees with candy still have to walk', 5000); calling = 'bee'; return; }
   if (e.type === 'net' && !seen.net) { seen.net = true; status('Gotcha! Now it has to walk for a bit. Quick, pop it!', 3000); }
+  if (e.type === 'nap' && !seen.nap) { seen.nap = true; status('Shhh... one fell asleep! 😴 Pop it while it naps', 2800); }
+  if (e.type === 'stamp') status(seen.stamp ? 'STAMP! Another bit of grass you can\'t use' : 'STAMP! You can\'t build there now. Pop the Judge to rub it off!', 3000), seen.stamp = true;
+  if (e.type === 'pardon') status('The stamps all rubbed off! You can build there again', 2400);
+  if (e.type === 'candyMoved') { status('Hey! Judge Hornet moved the candy! 😠 The path goes a new way. Move your towers!', 7000); return; }
   if (e.type === 'clash' && !seen.clash) { seen.clash = true; status('Your ant knights stopped one! 🛡️', 2400); }
   if (e.type === 'waveDone' && round.level.tip && !round.open) { status(e.wave === 1 ? `Wave done! +${e.sugar} sugar. Rumble... what was that?` : `+${e.sugar} sugar. The ants are digging a LOT of holes...`, 3400); return; }
   if (e.type === 'tip') { closePop(); status('Whoaaa! One hole too many!', 0); tipTalk = setTimeout(() => { hud(); status('There\'s no path down here! Move your towers for free: tap one, then Pack up', 8000); }, 5200); sound.play('plow'); }
@@ -944,6 +951,8 @@ function tap(e) {
     status('Leave the ants one way through!', 1800);
   } else if (round.gulps?.[0].spots.some((p) => p[0] === c && p[1] === r)) {
     status('That\'s where the burps land! Build beside it', 1800);
+  } else if (round.stamps?.some((p) => p[0] === c && p[1] === r)) {
+    status('The Judge stamped that! Pop him to rub it off', 1800);
   } else if (round.wall?.some((p) => p[0] === c && p[1] === r)) {
     status('That\'s the garden wall! Build beside it', 1800);
   } else if (R.isRock(round, c, r)) {

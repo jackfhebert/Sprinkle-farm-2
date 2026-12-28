@@ -8,7 +8,7 @@ const WORD = {
   worker: 'worker', runner: 'speedy', soldier: 'big', queen: 'QUEEN', fire: 'fire', flyer: 'flying', jelly: 'jelly', bean: 'jelly bean',
   tiny: 'tiny', leaf: 'leaf', digger: 'digger', sneaky: 'sneaky', hopper: 'hopper', beetle: 'beetle', king: 'GIANT', unfinished: 'unfinished', emperor: 'KING',
   scout: 'SCOUT', builder: 'builder', ladder: 'ladder', ram: 'RAM', catapult: 'CATAPULT',
-  balloon: 'balloon', coat: 'trench-coat', band: 'marching band', snowball: 'SNOWBALL', bee: 'worker bee',
+  balloon: 'balloon', coat: 'trench-coat', band: 'marching band', snowball: 'SNOWBALL', bee: 'worker bee', judge: 'JUDGE HORNET',
 };
 /** (any new kind falls back to its own name) */
 export const antWord = (kind) => WORD[kind] ?? ANTS[kind]?.name.toLowerCase() ?? 'ant';
@@ -38,11 +38,12 @@ const TIPS = {
   band: 'Marching band ants! 🥁 Everybody near them goes faster!',
   snowball: 'Snowball ants! ⛄ They roll up other ants and get bigger and bigger!',
   bee: 'Worker bees! 🐝 Up in the air, only lollipops can reach them. On foot, anything can!',
+  judge: 'Judge Hornet! 🔨 He stamps the grass so you can\'t build there. Pop him and the stamps rub off!',
   snail: 'Snails! 🐌 A hit sends them into their shell. Ants zoom along their slime!',
   unfinished: 'Unfinished ants! ✏️ They stop to draw themselves in.',
   emperor: 'The King Ant! ☕ He can\'t be stopped, but he only wants coffee. Stop the others!',
 };
-const ONE = { queen: 'The Queen Ant! 👑', scout: 'Scout ant! 🔭 Pop it!', king: 'The Giant Ant! 💪', emperor: 'The King Ant! ☕' };
+const ONE = { queen: 'The Queen Ant! 👑', scout: 'Scout ant! 🔭 Pop it!', king: 'The Giant Ant! 💪', judge: 'Judge Hornet! 🔨', emperor: 'The King Ant! ☕' };
 
 /** What to say when a new kind starts coming out: { text, ms }. first: the first time on this level. */
 export function callOut(s, kind, first) {

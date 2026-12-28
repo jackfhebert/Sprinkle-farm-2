@@ -11,7 +11,13 @@
 //   on its way in and once on its way out, so it always gets somewhere.
 //   Ant Guardhouse: ant knights who patrol the path. Each stops one walking
 //   bee and bonks it, then needs a rest; a knight only stops a bee once each way.
-import { ANTS, TILE, antAt, aloft, gap, hurtAnt, isUnder, pointAt, routeLength, towerStats } from './round.js';
+//   Lullaby Boombox: everybody it points at goes slowly, in the air or not, and
+//   now and then one of them lies down for a nap (once each way).
+//
+// Judge Hornet is a mini-boss. Every so often he stops to bang his gavel, and
+// stamps a bit of grass: nothing can be built there until he's popped, or the
+// wave's over. Nobody else sets off while he's at it.
+import { ANTS, TILE, antAt, aloft, canBuildHere, delta, gap, hurtAnt, isUnder, pointAt, routeLength, towerStats } from './round.js';
 
 export const WALK_PACE = 0.7;       // a bee on foot goes at this much of its flying speed
 export const GLIDE_SECS = 0.45;     // coming down, or going up
@@ -20,12 +26,14 @@ export const KNIGHT_REST = 2.2;     // after holding a bee, a knight gets its br
 const KNIGHT_RUN = 95, KNIGHT_WALK = 34, KNIGHT_BEAT = 62, KNIGHT_ARMS = 20;
 const IN_LINE = 11;                 // bees fly three across
 
+/** Is there a way over the top on this level (a wall to fly over, or wax bridges)? */
+export const overhead = (s) => Boolean(s.level.wall || s.level.comb);
 export const inAir = (a) => Boolean(ANTS[a.kind].wings) && !a.walks;
 
 /** Where a bee is: three across, gliding for a moment when it lands or takes off. */
 export function beeAt(s, a) {
   const p = pointAt(s, a.d, a.route ?? 0), rt = s.path.routes[a.route ?? 0];
-  if (rt?.air) { // (a straight line: which way it really goes)
+  if (rt?.air && rt.points.length === 2) { // (a straight line: which way it really goes)
     const [from, to] = [rt.points[0], rt.points[rt.points.length - 1]], len = Math.hypot(to.x - from.x, to.y - from.y) || 1;
     p.dx = (to.x - from.x) / len; p.dy = (to.y - from.y) / len;
   }
@@ -56,7 +64,7 @@ function nearestRoute(s, p, air) {
 }
 /** Swap a bee between the air and the ground, from where it is now. */
 function change(s, a, walks) {
-  const from = antAt(s, a), to = nearestRoute(s, from, !walks && Boolean(s.level.wall));
+  const from = antAt(s, a), to = nearestRoute(s, from, !walks && overhead(s));
   a.walks = walks;
   if (to && Boolean(s.path.routes[a.route ?? 0]?.air) !== Boolean(s.path.routes[to.route].air)) { a.route = to.route; a.d = to.d; }
   a.glide = null;
@@ -145,4 +153,70 @@ export function knights(s, h) {
       if (near <= KNIGHT_ARMS) { k.foe = foe.a.id; k.hold = st.hold; k.met.add(`${foe.a.id}:${foe.a.dir}`); foe.a.held = true; }
     }
   }
+}
+
+// ---- The Lullaby Boombox ---------------------------------------------------------------------------
+const CONE = 0.95; // how far to each side it plays (radians)
+
+/** Every boombox's turn: who can hear it (lull: how much of their speed they keep), and who nods off. */
+export function lullabies(s, h) {
+  for (const a of s.ants) { a.lull = 1; if (a.nap) a.nap = Math.max(0, a.nap - h); }
+  for (const t of s.towers) {
+    if (t.kind !== 'boombox') continue;
+    const st = towerStats('boombox', t.level);
+    t.cool -= h;
+    const near = s.ants.filter((a) => !isUnder(s, a)).map((a) => ({ a, way: delta(s, t, antAt(s, a)) })).filter((q) => Math.hypot(q.way.dx, q.way.dy) <= st.range);
+    t.playing = near.length > 0;
+    if (!near.length) continue;
+    // It turns to face whoever's closest, and stays on them.
+    const front = near.reduce((p, q) => (Math.hypot(q.way.dx, q.way.dy) < Math.hypot(p.way.dx, p.way.dy) ? q : p));
+    t.aim = Math.atan2(front.way.dy, front.way.dx);
+    const heard = near.filter((q) => Math.cos(Math.atan2(q.way.dy, q.way.dx) - t.aim) >= Math.cos(CONE)).map((q) => q.a);
+    for (const a of heard) a.lull = Math.min(a.lull, ANTS[a.kind].boss ? 0.8 : st.slow);
+    if (t.cool > 0) continue;
+    const sleepy = heard.find((a) => !ANTS[a.kind].boss && a.kind !== 'queen' && !a.held && !a.nap && a.napped !== a.dir);
+    if (!sleepy) continue;
+    t.cool = st.every;
+    sleepy.napped = sleepy.dir;
+    sleepy.nap = st.nap;
+    if (inAir(sleepy)) land(s, sleepy, st.nap + 1);
+    const p = antAt(s, sleepy);
+    s.events.push({ type: 'nap', id: sleepy.id, x: p.x, y: p.y });
+  }
+}
+
+// ---- Judge Hornet ------------------------------------------------------------------------------------
+export const GAVEL_EVERY = 9, GAVEL_SECS = 1.5, STAMPS = 5;
+
+export const inSession = (s) => s.ants.some((a) => a.stamping);
+/** The judge's turn: walk, stop, bang, stamp. */
+export function judges(s, h) {
+  for (const a of s.ants) {
+    if (a.kind !== 'judge') continue;
+    const was = a.stamping;
+    a.gavel = (a.gavel ?? GAVEL_EVERY * 0.55) + h;
+    a.stamping = a.gavel % GAVEL_EVERY > GAVEL_EVERY - GAVEL_SECS;
+    if (a.stamping && !was) stamp(s);
+  }
+}
+/** Stamp a free bit of grass near the path, picked at random. */
+function stamp(s) {
+  s.stamps ??= [];
+  if (s.stamps.length >= STAMPS) return;
+  const free = [];
+  for (let c = 0; c < s.cols; c++) for (let r = 0; r < s.rows; r++) {
+    if (canBuildHere(s, c, r) && s.path.cells.some(([x, y]) => Math.abs(x - c) <= 1 && Math.abs(y - r) <= 1)) free.push([c, r]);
+  }
+  if (free.length < 12) return; // (always plenty of room left)
+  const [c, r] = free[Math.floor(s.pickRoute() * free.length)];
+  s.stamps.push([c, r]);
+  s.rocks.add(`${c},${r}`);
+  s.events.push({ type: 'stamp', x: (c + 0.5) * TILE, y: (r + 0.5) * TILE });
+}
+/** Every stamp rubs off. */
+export function pardon(s) {
+  if (!s.stamps?.length) return;
+  for (const p of s.stamps) s.rocks.delete(p.join());
+  s.stamps = [];
+  s.events.push({ type: 'pardon' });
 }

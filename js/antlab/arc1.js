@@ -7,6 +7,9 @@
 //     fly in, but a bee with a candy is still too heavy to fly home.
 //   wall: a garden wall (tiles nothing can be built on). The path goes through
 //     its gate, but bees fly straight over the top, there and back.
+//   comb: a second way in, up on see-through wax bridges over everything. Bees
+//     use that, while the ants who still work for them march along the path below.
+//   moves: after this many waves, Judge Hornet moves the candy: the path changes.
 //   start, outro: the story, said as the level starts and when it's won.
 
 const w = (...groups) => groups;
@@ -40,6 +43,39 @@ export const ARC1 = Object.freeze([
       w(['bee', 24, 0.45]),
       w(['bee', 9, 0.2], ['bee', 9, 0.2], ['bee', 9, 0.2]),
       w(['bee', 36, 0.35]),
+    ],
+  },
+  {
+    name: 'Honeycomb Overpass', only: ['net', 'guard', 'lollipop', 'cannon', 'fizzer', 'caramel'], hive: true, sugar: 70, tough: 3.8,
+    start: 'Two ways in! 🍯 Bees up on the wax bridges, and ants down below. Those ants still have to work for the bees',
+    outro: 'You popped them upstairs AND downstairs! The ants who worked for the bees want to be on your team now. 🐜',
+    path: [[0, 8], [4, 8], [4, 5], [10, 5], [10, 8], [13, 8], [13, 4]],
+    comb: [[0, 2], [7, 2], [7, 7], [11, 7], [11, 1], [13, 1], [13, 4]],
+    waves: [
+      w(['worker', 8, 1.1]),
+      w(['bee', 9, 0.8]),
+      w(['worker', 10, 0.8], ['bee', 6, 0.5]),
+      w(['runner', 12, 0.5], ['bee', 9, 0.4]),
+      w(['soldier', 6, 1.2], ['bee', 12, 0.4]),
+      w(['bee', 9, 0.25], ['bee', 9, 0.25], ['worker', 14, 0.4]),
+      w(['leaf', 10, 0.7], ['bee', 24, 0.35], ['runner', 10, 0.4]),
+    ],
+  },
+  {
+    name: 'The Sticky Audit', only: ['boombox', 'net', 'guard', 'lollipop', 'fizzer', 'caramel'], hive: true, moves: 4, sugar: 74, tough: 2.4, speed: 1.15,
+    start: 'New tower: Lullaby Boombox! 🎵 It makes bees slow and sleepy. Watch out for the Judge...',
+    outro: 'Judge Hornet dropped his stamp and flew off in a huff! 🔨 "This is NOT over!" he buzzed.',
+    path: [[0, 1], [5, 1], [5, 5], [10, 5], [10, 2], [14, 2]],
+    after: [[0, 1], [5, 1], [5, 5], [8, 5], [8, 8], [1, 8]],
+    waves: [
+      w(['bee', 9, 1]),
+      w(['bee', 9, 0.3], ['bee', 6, 0.3]),
+      w(['bee', 20, 0.5]),
+      w(['judge', 1, 2], ['bee', 12, 0.6]),
+      w(['bee', 9, 0.3], ['bee', 9, 0.3]),
+      w(['bee', 26, 0.4]),
+      w(['bee', 9, 0.2], ['bee', 9, 0.2], ['bee', 9, 0.2]),
+      w(['bee', 12, 0.4], ['judge', 1, 2], ['bee', 18, 0.35]),
     ],
   },
 ]);

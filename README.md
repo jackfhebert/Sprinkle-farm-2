@@ -1115,8 +1115,7 @@ js/invaderslab/      Gumdrop Invaders: round.js (pure rules: the fleet,
                      clouds, beans, mothership, power-ups), scene.js, main.js
 js/antlab/           Sugar Ants: round.js (pure rules: path, waves, towers,
                      ants), scene.js (top-down board), main.js; the story
-                     arcs: arc1.js (levels), truce.js (bees, knights and
-                     nets), truceart.js (drawing them)
+                     arcs: arc1.js (levels), truce.js (bees and allies), truceart.js (drawing them)
 js/robotlab/         Robot Rescue: round.js (pure rules: levels, cards,
                      running a program, the fewest-cards solver),
                      scene.js (the board and robot), main.js

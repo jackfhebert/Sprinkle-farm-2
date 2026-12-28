@@ -700,8 +700,8 @@ Built in story order, one batch per PR (one full `npm test`, one version bump ea
 | Batch | Levels | New pieces | Status |
 |---|---|---|---|
 | 1 | *Fine Print at Dawn*, *The Meadow Fence* | Worker Bee, Ant Guardhouse, Pollen Net, garden wall | Built (0.133.0) |
-| 2 | *Honeycomb Overpass*, *The Sticky Audit* | Two-layer path, Judge Hornet, Lullaby Boombox | Next |
-| 3 | *Pollen Crosswind*, *Double-Signed Contract* | Pollen-Bomber, Wax-Armor Drone, Sun-Lamp, Ant Couriers | |
+| 2 | *Honeycomb Overpass*, *The Sticky Audit* | Two-layer path, Judge Hornet, Lullaby Boombox | Built (0.134.0) |
+| 3 | *Pollen Crosswind*, *Double-Signed Contract* | Pollen-Bomber, Wax-Armor Drone, Sun-Lamp, Ant Couriers | Next |
 | 4 | *Tether Alley*, *The Wax Courthouse Steps* | Tether-Tow Bee, Bramble Snippers, tilted board | |
 | 5 | *Night Audit*, *Repo-Man's Gambit* | Receipt Moth, Ant Decoys | |
 | 6 | *The Royal Comb Tribunal* | Queen Bee, Ant Stampers | |

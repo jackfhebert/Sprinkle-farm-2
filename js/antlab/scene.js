@@ -11,7 +11,7 @@ import { eyes } from '../art/disasters.js';
 import { drawRound } from './roundworld.js';
 import { drawRings } from './ringworld.js';
 import { seat } from './orbit.js';
-import { drawBee, drawKnight, drawNetFx, drawWall, truceTower } from './truceart.js';
+import { drawBee, drawBridges, drawKnight, drawNetFx, drawStamp, drawWall, drawZs, truceTower } from './truceart.js';
 import { GLIDE_SECS, NET_WIDE } from './truce.js';
 import { drawHive } from '../hivelab/scene.js';
 import { PITCH_MAX } from './globe.js';
@@ -28,7 +28,7 @@ export const ANT_COLOR = {
   tiny: CANDY.caramel, leaf: CANDY.chocolate, digger: EARTH.soil, sneaky: CANDY.blueberry, hopper: CANDY.lime, beetle: CANDY.blueberry, king: CANDY.berryRed,
   unfinished: CANDY.grape, emperor: CANDY.chocolate,
   scout: CANDY.mint, builder: CANDY.lemon, ladder: CANDY.peanut, ram: CANDY.chocolate, catapult: CANDY.chocolate,
-  balloon: CANDY.tangerine, coat: CANDY.peanut, band: CANDY.cherry, snowball: CANDY.sky, bee: CANDY.lemon,
+  balloon: CANDY.tangerine, coat: CANDY.peanut, band: CANDY.cherry, snowball: CANDY.sky, bee: CANDY.lemon, judge: CANDY.tangerine,
 };
 /** How each place looks: two tile colours (a checker), and the edge. */
 export const THEMES = {
@@ -50,7 +50,7 @@ export const CANDY_COLORS = [CANDY.cherry, CANDY.lime, CANDY.lemon, CANDY.grape,
 export function drawAnt(ctx, x, y, a, r, kind, t, opts = {}) {
   const c = ANT_COLOR[kind] ?? CANDY.chocolate;
   const k = r / 11;
-  if (kind === 'bee') { carried(ctx, x, y - drawBee(ctx, x, y, a, r, t, opts), a, k, opts); return; }
+  if (kind === 'bee' || kind === 'judge') { carried(ctx, x, y - drawBee(ctx, x, y, a, r, t, { ...opts, judge: kind === 'judge' }), a, k, opts); return; }
   const fly = R.ANTS[kind]?.fly;
   shadow(ctx, x + 2 * k, y + (fly ? 14 : 4) * k, (fly ? 11 : 16) * k, (fly ? 5 : 8) * k, fly ? 0.15 : 0.22);
   if (fly) y -= 16 * k + Math.sin(t * 7) * 2 * k;
@@ -431,7 +431,7 @@ export function drawTower(ctx, kind, x, y, s, t, opts = {}) {
     gloss(ctx, -3.5, -21, 5, 0.6);
   } else if (kind === 'gate' || kind === 'cookie' || kind === 'sign') {
     tool(ctx, kind, t, opts);
-  } else if (kind === 'guard' || kind === 'net') {
+  } else if (kind === 'guard' || kind === 'net' || kind === 'boombox') {
     truceTower(ctx, kind, t, opts);
   } else if (kind === 'umbrella') {
     // A big striped umbrella with a candy-cane handle.
@@ -575,6 +575,9 @@ export function createScene() {
           text(e.x, e.y - 34, e.kind === 'coat' ? 'Three ants!' : 'Splat! Two!', CANDY.lime, 18);
           break;
         case 'net': recoil[`${e.x},${e.y}`] = 0.3; fx.push({ kind: 'net', x: e.tx, y: e.ty, life: 0, max: 0.6, color: CANDY.gold, r: NET_WIDE * 0.7 }); text(e.tx, e.ty - 40, 'Gotcha!', CANDY.lemon, 17); break;
+        case 'nap': text(e.x, e.y - 34, 'Yawn...', CANDY.sky, 15); break;
+        case 'stamp': text(e.x, e.y - 34, 'STAMP!', CANDY.cherry, 20); confetti(e.x, e.y, 8, [CANDY.cherry, CANDY.cream], 90); shake = 0.15; break;
+        case 'candyMoved': text(e.x, e.y - 50, 'Moved!', CANDY.cream, 24); confetti(e.x, e.y, 30, SPRINKLES, 200); shake = 0.4; break;
         case 'clash': confetti(e.x, e.y - 6, 4, [CANDY.lemon, CANDY.cream], 80); break;
         case 'balloonPop': confetti(e.x, e.y - 40, 16, SPRINKLES, 150); text(e.x, e.y - 60, 'POP!', CANDY.bubblegum, 18); break;
         case 'rolled': confetti(e.x, e.y, 6, ['#ffffff', CANDY.sky], 80); break;
@@ -766,12 +769,13 @@ export function createScene() {
         ring(ctx, this.selected.x, this.selected.y, R.reach(s, this.selected), CANDY.cream);
       }
       // Anthill and basket.
-      (s.hills ?? [s.hill]).forEach((h, i) => { if (s.level.hive) hive(ctx, h.x, h.y, t, s, i === 0); else if (!s.level.rocket) anthill(ctx, h.x, h.y, t, s, i === 0); });
+      (s.hills ?? [s.hill]).forEach((h, i) => { if (s.level.hive && !(s.level.comb && i === 0)) hive(ctx, h.x, h.y, t, s, i === 0 || Boolean(s.level.comb)); else if (!s.level.rocket) anthill(ctx, h.x, h.y, t, s, i === 0 && !s.level.comb); });
       const bs = s.baskets ?? [s.basket];
       bs.forEach((b, i) => basket(ctx, b.x, b.y, Math.floor(s.candies / bs.length) + (i < s.candies % bs.length ? 1 : 0), t));
       // Towers and ants, back to front.
       const things = [
-        ...s.towers.map((tw) => ({ y: tw.y, draw: () => drawTower(ctx, tw.kind, tw.x, tw.y, R.TILE, t, { level: tw.level, aim: tw.aim, uses: tw.uses, recoil: recoil[`${tw.x},${tw.y}`] ?? 0, chewed: tw.chewer ? Math.max(0.05, tw.chewed ?? 0) : 0 }) })),
+        ...s.towers.map((tw) => ({ y: tw.y, draw: () => drawTower(ctx, tw.kind, tw.x, tw.y, R.TILE, t, { level: tw.level, aim: tw.aim, uses: tw.uses, playing: tw.playing && s.phase === 'wave', recoil: recoil[`${tw.x},${tw.y}`] ?? 0, chewed: tw.chewer ? Math.max(0.05, tw.chewed ?? 0) : 0 }) })),
+        ...(s.level.comb ? [{ y: 5000, draw: () => drawBridges(ctx, s) }] : []), // (over whoever's on the ground, and under the bees)
         ...s.towers.flatMap((tw) => (tw.knights ?? []).map((n) => ({ y: n.y, draw: () => drawKnight(ctx, n, t + n.i) }))),
         ...s.loose.map((l) => ({ y: l.y, draw: () => looseCandy(ctx, l.x, l.y, l, t) })),
         ...s.ants.map((a) => {
@@ -779,10 +783,11 @@ export function createScene() {
           const ang = Math.atan2(p.dy * a.dir, p.dx * a.dir);
           if (R.isUnder(s, a)) return { y: p.y - 100, draw: () => mound(ctx, p.x, p.y, R.ANTS[a.kind].r, t + a.wob * 3) };
           const glide = a.glide ? a.glide.t / GLIDE_SECS : 0, lift = !R.ANTS[a.kind].wings ? 0 : R.inAir(a) ? 1 - glide : glide;
-          return { y: p.y + lift * 40, draw: () => {
+          return { y: p.y + (s.level.comb && lift > 0.5 ? 6000 : lift * 40), draw: () => {
             const r = R.ANTS[a.kind].r;
             const wob = Math.sin(t * 9 + a.wob * 6) * 1.2;
-            drawAnt(ctx, p.x + (a.dir > 0 ? -1 : 1) * p.dy * wob, p.y + (a.dir > 0 ? 1 : -1) * p.dx * wob, ang, r, a.kind, a.chew ? t : t + a.wob * 3, { lift, carry: a.carry, hit: a.hit / 0.15, id: a.id, chew: !!a.chew, shield: a.shield, doodling: a.doodling, coffee: a.coffee || a.trip?.phase === 'sip', sipping: a.trip?.phase === 'sip' });
+            drawAnt(ctx, p.x + (a.dir > 0 ? -1 : 1) * p.dy * wob, p.y + (a.dir > 0 ? 1 : -1) * p.dx * wob, ang, r, a.kind, a.chew ? t : t + a.wob * 3, { lift, nap: a.nap, stamping: a.stamping, carry: a.carry, hit: a.hit / 0.15, id: a.id, chew: !!a.chew, shield: a.shield, doodling: a.doodling, coffee: a.coffee || a.trip?.phase === 'sip', sipping: a.trip?.phase === 'sip' });
+            if (a.nap) drawZs(ctx, p.x, p.y - r - 8, t);
             if (a.slow < 1) { ctx.fillStyle = rgba(CANDY.caramel, 0.6); ctx.beginPath(); ctx.ellipse(p.x, p.y + r * 0.6, r * 1.1, r * 0.4, 0, 0, TAU); ctx.fill(); }
             if (a.hp < a.max) hpBar(ctx, p.x, p.y - r - 12 - (R.ANTS[a.kind].fly ? 16 * r / 11 : lift * 18), r * 2.2, a.hp / a.max);
           } };
@@ -894,7 +899,7 @@ function board(ctx, s, t) {
   });
   // Where flying ants fly: a dotted trail of little sky-blue dots over the grass.
   for (const rt of s.path.routes ?? []) {
-    if (!rt.air) continue;
+    if (!rt.air || rt.comb) continue;
     ctx.fillStyle = rgba(CANDY.sky, 0.55);
     for (let d = 40; d < rt.length - 40; d += 22) {
       const k = (d + t * 40) % rt.length;
@@ -910,6 +915,7 @@ function board(ctx, s, t) {
     ctx.setLineDash([]);
     for (const h of [tn.a, tn.b]) hole(ctx, h.x, h.y);
   }
+  for (const [c, r] of s.stamps ?? []) drawStamp(ctx, c, r);
   for (const [c, r] of [...(s.wall ?? [])].sort((p, q) => p[1] - q[1])) drawWall(ctx, c, r);
   // Candy rocks: nothing can be built on them.
   for (const [c, r] of s.rockList ?? []) drawRock(ctx, (c + 0.5) * T, (r + 0.5) * T, T, c * 31 + r * 17, t);
