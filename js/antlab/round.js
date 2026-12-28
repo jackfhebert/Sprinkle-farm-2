@@ -92,6 +92,8 @@ import { ARC5 } from './arc5.js';
 import { ARC6 } from './arc6.js';
 import { DROP_HELPERS, aimAt, arrive, dropBuild, dropHit, dropSpot, dropTime, flow as stream, letOut, mopUp, newKit, newStream, openDrop, waiting } from './bazaar.js';
 import { GHOST_POWER, PAPER_HELPERS, ROOK, blank, clearPage, halted, newInk, newLeaf, openPage, paperAim, paperBuild, paperGap, paperHit, paperPace, paperRoute, paperSpot, paperTime } from './paper.js';
+import { ARC7 } from './arc7.js';
+import { DREAM_HELPERS, bedtime, clearNight, dozing, dreamBuild, dreamHit, dreamTime, drift, newDusk, openNight, tuckIn } from './dream.js';
 import { TOY_HELPERS, autoPin, clearShot, fresh, gust, halts, newGame, noise, openBox, roomy, tidyUp, toyHit, toyKinds, toyPace, toyRoute, toyTime, windUp, TINY_REACH } from './toys.js';
 import { FLOATS, RAFT, RAFTS, SEA_HELPERS, atBarge, boarded, bob, calm, footed, idle, isFlat, newTide, raftPoint, sandbag, seaAt, seaKinds, seaTime, setSail, soak, spared, startle, sunk, swim, waits, wetFeet, BAG_SLOW } from './tide.js';
 import { allHome, critterAt, emptyPockets, flop, hustle, HELPERS, nightFall, nightTime, sewSpot, spots as seesIt, stillOut, stopped, stunk, tug, unplug } from './night.js';
@@ -220,6 +222,13 @@ export const ANTS = Object.freeze({
   crayy: { name: 'Yellow Crayon Bee', hp: 10, speed: 52, sugar: 4, carry: 1, r: 12, paper: true, hollow: true, lock: 'y' },
   crayb: { name: 'Blue Crayon Bee', hp: 10, speed: 52, sugar: 4, carry: 1, r: 12, paper: true, hollow: true, lock: 'b' },
   badger: { name: 'Eraser Badger', hp: 120, speed: 32, sugar: 25, carry: 2, r: 24, paper: true, boss: true },
+  // The Backwards Harvest (arc7.js, dream.js). All fast asleep: hp is how sleepy they are. Nobody gets popped.
+  jamfox: { name: 'Pajama Fox', hp: 13, speed: 40, sugar: 4, carry: 1, r: 14, dream: true },
+  pal: { name: 'Sleepy Friend', hp: 12, speed: 44, sugar: 3, carry: 1, r: 13, dream: true },
+  moflin: { name: 'Sleepwalking Moflin', hp: 22, speed: 32, sugar: 5, carry: 1, r: 16, dream: true },
+  sloth: { name: 'Rewind Sloth', hp: 19, speed: 27, sugar: 5, carry: 1, r: 16, dream: true },
+  snorebee: { name: 'Snoring Bee', hp: 15, speed: 36, sugar: 5, carry: 1, r: 14, dream: true },
+  echodino: { name: 'Echo Dino', hp: 17, speed: 36, sugar: 4, carry: 1, r: 15, dream: true },
   // The Toybox Coup (arc4.js, toys.js): everything with a key in its back.
   mouse: { name: 'Clockwork Mouse', hp: 10, speed: 92, sugar: 3, carry: 1, r: 12, toy: true },
   mechanic: { name: 'Mechanic Mouse', hp: 14, speed: 104, sugar: 6, carry: 1, r: 12, toy: true },
@@ -289,6 +298,12 @@ export const TOWERS = Object.freeze({
   amoeba: { name: 'Bouncy Amoeba', say: 'Goes on the path. BOING, three tiles further!', cost: 7, range: 34, every: 0.7 },
   sponge: { name: 'Squeaky Sponge', say: 'Soaks up foam, soft and safe', cost: 10, range: 100, every: 1.3, dmg: 5 },
   blower: { name: 'Tissue Blower', say: 'Soothes a tickly nose, or puffs clumps back', cost: 12, range: 120, every: 2.6, dmg: 4, push: 60 },
+  // The Backwards Harvest (dream.js). They only wake people up.
+  rooster: { name: 'Alarm-Clock Rooster', say: 'COCK-A-DOODLE-DOO! Wakes up everybody near it', cost: 11, range: 104, every: 2.7, dmg: 5.5 },
+  pillow: { name: 'Pillow-Catcher', say: 'Catches one on a soft pillow, and holds it there', cost: 9, range: 122, every: 3, dmg: 4, nap: 2.6 },
+  sunmirror: { name: 'Sunbeam Mirror', say: 'Put it IN the sunbeam, and it bounces round the corner', cost: 8, range: 40 },
+  toast: { name: 'Toast-Smell Fan', say: 'Mmm, toast! Friends stay awake, and tip you sugar', cost: 10, range: 90, dmg: 0.8 },
+  pedestal: { name: 'Echo Pedestal', say: 'Copies the tower next to it, two seconds later', cost: 9, range: 118, every: 2.9 },
   // The Unfinished Margins (paper.js).
   paint: { name: 'Paint-Blob Cannon', say: 'Colours in the hollow ones, so candy can pop them', cost: 10, range: 118, every: 0.95, dmg: 2 },
   foldfan: { name: 'Fold-Fan', say: 'Folds spiky boxes, and knocks flying cranes flat', cost: 12, range: 132, every: 3, dmg: 6, uses: 4 },
@@ -2126,6 +2141,7 @@ export const LEVELS = Object.freeze([
   ...ARC4,
   ...ARC5,
   ...ARC6,
+  ...ARC7,
 ]);
 
 /**
@@ -2363,6 +2379,7 @@ export function newRound(levelIndex = 0, opts = {}) {
   if (base.sea) setSail(s, turned);
   if (base.toy) { openBox(s, turned); s.spare = (q, kind, route, d) => q.ants.push(newAnt(q, kind, route, d)); }
   if (base.paper) { openPage(s, turned); s.spare = (q, kind, route, d) => q.ants.push(newAnt(q, kind, route, d)); }
+  if (base.dream) { openNight(s, turned); s.spare = (q, kind, route, d) => { const a = newAnt(q, kind, route, d); bedtime(q, a); q.ants.push(a); return a; }; }
   if (base.drop) { openDrop(s, turned); s.spare = (q, kind, route, d) => q.ants.push(newAnt(q, kind, route, d)); if (base.points) for (const f of s.forks) s.towers.push({ id: nextId++, kind: 'sieve', c: f.c, r: f.r, x: f.x, y: f.y, level: 1, spent: 0, cool: 0, aim: 0, points: true, flip: false }); }
   if (base.river) riverRun(s, turned);
   if (base.wits) { s.heat = null; s.heatNext = null; s.bumps = new Float32Array(cols * rows); }
@@ -3203,7 +3220,7 @@ export function pointAt(s, d, route = 0) {
   const k = seg[i] === seg[i - 1] ? 0 : (d - seg[i - 1]) / (seg[i] - seg[i - 1]);
   return { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k, dx: Math.sign(b.x - a.x), dy: Math.sign(b.y - a.y) };
 }
-export const antAt = (s, a) => (a.trip ? tripAt(a) : roams(s, a) ? { x: a.x, y: a.y, dx: (a.hx ?? 0) * a.dir, dy: (a.hy ?? 0) * a.dir } : ANTS[a.kind]?.sea || ANTS[a.kind]?.toy || ANTS[a.kind]?.drop || ANTS[a.kind]?.paper ? seaAt(s, a) : ANTS[a.kind]?.wings ? beeAt(s, a) : ANTS[a.kind]?.crew ? critterAt(s, a) : pointAt(s, a.d, a.route ?? 0));
+export const antAt = (s, a) => (a.trip ? tripAt(a) : roams(s, a) ? { x: a.x, y: a.y, dx: (a.hx ?? 0) * a.dir, dy: (a.hy ?? 0) * a.dir } : ANTS[a.kind]?.sea || ANTS[a.kind]?.toy || ANTS[a.kind]?.drop || ANTS[a.kind]?.paper || ANTS[a.kind]?.dream ? seaAt(s, a) : ANTS[a.kind]?.wings ? beeAt(s, a) : ANTS[a.kind]?.crew ? critterAt(s, a) : pointAt(s, a.d, a.route ?? 0));
 /** Where the King Ant is on his coffee trip (k: 0 on the path, 1 at the coffee). */
 function tripAt(a) {
   const { from, to, k, phase } = a.trip;
@@ -3493,6 +3510,7 @@ export function build(s, kind, c, r) {
   if (s.level.toy) fresh(t);
   if (s.level.drop) newKit(s, t);
   if (s.level.paper) newInk(s, t);
+  if (s.level.dream) tuckIn(s, t);
   s.towers.push(t);
   if (s.open) flow(s);
   s.stats.built += 1;
@@ -3556,6 +3574,7 @@ export function sendWave(s) {
   newTide(s);
   newGame(s, s.pickRoute);
   newLeaf(s);
+  newDusk(s);
   if (s.level.drop) newStream(s);
   if (isEndless(s)) { s.endT = 0; s.pack = 0; s.met = new Set(); }
   if (s.open) freshTools(s);
@@ -3612,6 +3631,7 @@ function tick(s, h) {
     if (ANTS[kind].wings) setOff(s, ant);
     if (s.level.sea) wetFeet(s, ant);
     if (s.level.toy) windUp(s, ant);
+    if (s.level.dream) bedtime(s, ant);
     if (cost) ant.cost = cost;
     s.ants.push(ant);
     if (kind === 'tow') { const b = newAnt(s, kind, route); setOff(s, b); yoke(ant, b); s.ants.push(b); }
@@ -3638,6 +3658,7 @@ function tick(s, h) {
   seaTime(s, h);
   toyTime(s, h);
   paperTime(s, h);
+  dreamTime(s, h);
   if (s.level.drop) { dropTime(s, h); if (s.stolen >= CANDIES) { end(s, 'lost', 'stolen'); return; } }
   couriers(s, h);
   decoys(s, h);
@@ -3662,6 +3683,7 @@ function tick(s, h) {
     calm(s);
     tidyUp(s);
     clearPage(s);
+    clearNight(s);
     if (s.level.drop) mopUp(s);
     if (s.mail) s.mail.out = [];
     if (s.wave >= s.waves) {
@@ -3771,6 +3793,7 @@ function moveAnts(s, h) {
     if (s.level.sea) { if (waits(s, a)) continue; pace *= swim(a); }
     if (s.level.toy) { if (halts(s, a)) continue; pace *= toyPace(s, a); }
     if (s.level.paper) { if (halted(s, a, h)) continue; pace *= paperPace(s, a); }
+    if (s.level.dream) { if (dozing(a)) continue; pace *= drift(s, a); }
     if (s.level.drop) { if (waiting(s, a, h)) continue; pace *= stream(s, a); }
     if (ANTS[a.kind].crew) pace *= hustle(s, a);
     if (a.tow && alone(s, a)) pace *= WOBBLE;
@@ -3956,7 +3979,7 @@ function jawbreak(s, t) {
 function fireTower(s, t, h) {
   if (t.kind === 'jawbreaker') return jawbreak(s, t);
   if (t.kind === 'lamp') return shine(s, t, h);
-  if (t.kind === 'guard' || t.kind === 'boombox' || HELPERS.has(t.kind) || SEA_HELPERS.has(t.kind) || TOY_HELPERS.has(t.kind) || DROP_HELPERS.has(t.kind) || PAPER_HELPERS.has(t.kind)) return; // (its knights do the work: truce.js)
+  if (t.kind === 'guard' || t.kind === 'boombox' || HELPERS.has(t.kind) || SEA_HELPERS.has(t.kind) || TOY_HELPERS.has(t.kind) || DROP_HELPERS.has(t.kind) || PAPER_HELPERS.has(t.kind) || DREAM_HELPERS.has(t.kind)) return; // (its knights do the work: truce.js)
   if (!TOWERS[t.kind].every) return; // caramel, lanterns and honey just sit there
   if (t.dazed) { t.dazed = Math.max(0, t.dazed - h); return; } // (seeing stars)
   if (s.level.moon && stunk(s, t)) return; // (pee-yew!)
@@ -4065,6 +4088,7 @@ function hurt(s, a, dmg, how) {
   if (ANTS[a.kind].sea) { if (how === 'fizz') startle(s, a); dmg = soak(a, dmg, how); }
   if (ANTS[a.kind].toy) { dmg = toyHit(s, a, dmg, how); if (!dmg) return; }
   if (ANTS[a.kind].paper) { dmg = paperHit(s, a, dmg); if (!dmg) return; }
+  if (s.level.dream) { dmg = dreamHit(s, a, dmg, how); if (!dmg) return; }
   if (ANTS[a.kind].drop) { dmg = dropHit(s, a, dmg, how); if (!dmg) return; }
   if (a.wax > 0) { a.hit = 0.15; chip(s, a, dmg * (how === 'fizz' ? WAX_FIZZ : WAX_SOFT)); return; }
   if (a.shield > 0) {
@@ -4114,7 +4138,7 @@ function hurt(s, a, dmg, how) {
   s.events.push({ type: 'pop', kind: a.kind, x: p.x, y: p.y, sugar });
   if (a.inside) letOut(s, a);
   if (a.tow && handOver(s, a)) return;
-  if (a.carry && !s.level.fall) {
+  if (a.carry && !s.level.fall && !s.level.dream) {
     // It drops the candy, and the next ant along can pick it up.
     let { x, y } = p;
     if (s.craters && a.leap) { x = a.leap.from.x; y = a.leap.from.y; }
@@ -4425,6 +4449,7 @@ export function bestSpots(s, range = 100) {
 export function autoBuild(s) {
   if (s.level.drop) return dropBuild(s, build, upgrade);
   if (s.level.paper) return paperBuild(s, build, upgrade);
+  if (s.level.dream) return dreamBuild(s, build, upgrade);
   // (it knows lollipops melt, and it likes a ride)
   const kinds = towerKinds(s).filter((k) => !(s.level.melt && k === 'lollipop'));
   if (s.ride) for (const i of [0, 1]) build(s, i ? 'fizzer' : 'lollipop', RIDE + i, 0);

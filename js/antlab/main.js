@@ -8,6 +8,7 @@ import { antWord, callOut } from './names.js';
 import { CARDS, CARD_KINDS, FUSE_TURNS, poke, setCard, setPin, tip } from './toys.js';
 import { icon } from './toyart.js';
 import { drawWall, nextInk, tapPage } from './paper.js';
+import { tapNight, turnMirror } from './dream.js';
 import { flipGate, nextHue, prod, tapTower, turnBlower } from './bazaar.js';
 import { HUE_NAME, mark } from './dropart.js';
 import { FLOATS, isFlat, isLand, lowTide, placeFlag, postTo, pullBag, sneeze } from './tide.js';
@@ -75,6 +76,7 @@ let calling = null;  // the kind of ant coming out now
 let hordeAt = -1e9;  // when the last horde set off (its first few seconds are its own)
 const SOUND_FOR = {
   raise: 'plow', splash: 'splash', ford: 'splash', plank: 'crunch', planks: 'fanfare', scouted: 'whistle', scoutPopped: 'ready', gate: 'tick', gateStuck: 'crunch', signRead: 'yip', lob: 'whistle', lobbed: 'crunch', smash: 'crunch',
+  cockadoodle: 'yip', flump: 'step', caughtSoft: 'rustle', slipped: 'whistle', fiveMore: 'rustle', awake: 'giggle', nodded: 'rustle', breakfast: 'harvest', snore: 'rustle', zzzPop: 'pop', lulled: 'rustle', towerUp: 'ready', mirror: 'tick', unpicked: 'tick', listening: 'tick', rumble: 'crunch', mama: 'boom', stomp: 'crunch', bellReady: 'ready', dawnBell: 'crystal', eclipse: 'whistle', rewind: 'whistle', echoes: 'giggle', sameAgain: 'tick',
   splat: 'splash', painted: 'pop', scribbled: 'giggle', wrongInk: 'tick', legs: 'tick', popUp: 'rustle', flattened6: 'rip', whited: 'rustle', inked: 'splash', spiked: 'rustle', poked: 'crunch', wall: 'tick', unwall: 'rustle', rubbedOut: 'rip', slipping: 'whistle', slid: 'step', dripped: 'splash', blot: 'splash', scrubbed: 'fanfare', fetch: 'yip', patted: 'giggle', twist: 'fanfare', cameAlive: 'ready', foldUp: 'cannon', foldDown: 'rustle', pageTurn: 'whistle', inkHue: 'tick', drained: 'rustle', sleepy: 'rustle',
   sold: 'harvest', fuss: 'yip', halved: 'crunch', soaked: 'splash', swelled: 'splash', squeak: 'pop', miteOff: 'tick', clung: 'tick', gulped: 'splash', letOut: 'pop', bounceOn: 'rustle', wobble: 'plow', opening: 'ready', nextUp: 'tick', boil: 'splash', giggle: 'yip', happySneeze: 'fanfare', held: 'unlock', flipped: 'tick', hue: 'tick', turned: 'tick', breathIn: 'whistle', puffUp: 'rustle', drifting: 'rustle', dribble: 'splash',
   wound: 'tick', sprang: 'plow', fort: 'tick', cork: 'crunch', offEdge: 'whistle', pinned: 'tick', twang: 'plow', card: 'tick', ding: 'ready', toppled: 'crunch', flattened: 'plow', stoodUp: 'tick', clonk: 'plow', woke: 'yip', fur: 'splash', zapped: 'fanfare', shrunk: 'fanfare', spark: 'whistle', twist: 'tick', fuseLit: 'ready', fuseOut: 'fanfare', blew: 'splash', drawUp: 'plow', sweptUp: 'harvest', dice: 'crunch',
@@ -469,6 +471,17 @@ const BLURBS = [
   'RUN! A giant pink rubber is tidying up behind you',
   'The oldest page of all. Every jump swaps the blocks',
   'Bump the hair-dryers, and climb the wet paint',
+  'Shhh! Don\'t pop the sleepwalkers. WAKE them up',
+  'Sloths walk backwards, off with your candy',
+  'Humming moflins! Bounce a sunbeam at them',
+  'Pop the Zzz bubbles, and make some toast',
+  'Every tower you build comes back as a dino',
+  'Mama Dino\'s stomps wake everybody in her way',
+  'Turn the mirrors, and light up the whole valley',
+  'Your basket\'s empty! Get all ten candies back',
+  'Every other wave runs backwards',
+  'All your old friends, in pajamas. Ring the dawn bell!',
+  'The biggest conga line ever, under a purple moon',
 ];
 const RAID_TIPS = {
   'Burglar\'s Confession': 'Now you\'re the critters! 💌 Tiptoe past the sleepy owls with letters. Pick a path, dig a tunnel, and go',
@@ -588,6 +601,12 @@ function showLevels() {
       h.innerHTML = 'The Toybox Coup 🧸<small>Every toy in the loft has woken up, and they\'ve built something brass...</small>';
       out.push(h);
     }
+    if (L.dream && !R.LEVELS[R.levelOf(i) - 1]?.dream) {
+      const h = document.createElement('div');
+      h.className = 'lvhead';
+      h.innerHTML = 'The Backwards Harvest 🌙<small>Everybody\'s sleepwalking, and all the rules are inside out. Wake them. Don\'t pop them!</small>';
+      out.push(h);
+    }
     if (L.paper && !R.LEVELS[R.levelOf(i) - 1]?.paper) {
       const h = document.createElement('div');
       h.className = 'lvhead';
@@ -667,7 +686,7 @@ function status(text, ms = 2200, kind = null) {
   if (ms) statusTimer = setTimeout(() => $('status').classList.add('fade'), ms);
 }
 
-const SHORT = { paint: 'Paint', foldfan: 'Fold-Fan', wheel: 'Colours', inkwell: 'Inkwell', sieve: 'Sieve Gate', magpost: 'Magnet', prism: 'Prism', amoeba: 'Amoeba', sponge: 'Sponge', blower: 'Tissues',  progbot: 'Program-Bot', rubber: 'Rubber Band', bell: 'Sleepy Bell', domino: 'Dominoes', drone: 'Drone', salt: 'Salt', magnet: 'Magnet', buoy: 'Buoy', clam: 'Clam', swirl: 'Swirly Straw', anchor: 'Kraken Hug', octo: 'Octopus', horn: 'Foghorn', bubble: 'Bubbles', postcannon: 'Post-Cannon', lighthouse: 'Lighthouse', cocoa: 'Cocoa', yarn: 'Yarn', popcorn: 'Popcorn', scarecrow: 'Scarecrow', firefly: 'Fireflies', thread: 'Thread', spot: 'Spotlight', vent: 'Fan-Vent', curtain: 'Curtain', decoybox: 'Decoy', button: 'Buttons', fizzer: 'Fizzer', caramel: 'Caramel', guard: 'Guardhouse', net: 'Pollen Net', boombox: 'Boombox', lamp: 'Sun-Lamp', snipper: 'Snippers', shield: 'Shield', fan: 'Mint Fan', cannon: 'Cannon', spinner: 'Spinner', licorice: 'Licorice', lantern: 'Lantern', honey: 'Honey', wafer: 'Wafer', umbrella: 'Umbrella', gate: 'Gate', cookie: 'Crumbs', sign: 'Silly Sign' };
+const SHORT = { rooster: 'Rooster', pillow: 'Pillows', sunmirror: 'Mirror', toast: 'Toast Fan', pedestal: 'Echo', paint: 'Paint', foldfan: 'Fold-Fan', wheel: 'Colours', inkwell: 'Inkwell', sieve: 'Sieve Gate', magpost: 'Magnet', prism: 'Prism', amoeba: 'Amoeba', sponge: 'Sponge', blower: 'Tissues',  progbot: 'Program-Bot', rubber: 'Rubber Band', bell: 'Sleepy Bell', domino: 'Dominoes', drone: 'Drone', salt: 'Salt', magnet: 'Magnet', buoy: 'Buoy', clam: 'Clam', swirl: 'Swirly Straw', anchor: 'Kraken Hug', octo: 'Octopus', horn: 'Foghorn', bubble: 'Bubbles', postcannon: 'Post-Cannon', lighthouse: 'Lighthouse', cocoa: 'Cocoa', yarn: 'Yarn', popcorn: 'Popcorn', scarecrow: 'Scarecrow', firefly: 'Fireflies', thread: 'Thread', spot: 'Spotlight', vent: 'Fan-Vent', curtain: 'Curtain', decoybox: 'Decoy', button: 'Buttons', fizzer: 'Fizzer', caramel: 'Caramel', guard: 'Guardhouse', net: 'Pollen Net', boombox: 'Boombox', lamp: 'Sun-Lamp', snipper: 'Snippers', shield: 'Shield', fan: 'Mint Fan', cannon: 'Cannon', spinner: 'Spinner', licorice: 'Licorice', lantern: 'Lantern', honey: 'Honey', wafer: 'Wafer', umbrella: 'Umbrella', gate: 'Gate', cookie: 'Crumbs', sign: 'Silly Sign' };
 
 function buildDock() {
   $('towers').replaceChildren(...R.TOWER_KINDS.map((kind, i) => {
@@ -827,7 +846,7 @@ function placePop() {
   $('upBtn').textContent = cost != null ? `Upgrade ${cost} 🧊` : t.level < R.MAX_LEVEL ? 'No more upgrades here' : 'Top level!';
   $('upBtn').disabled = cost == null || round.sugar < cost;
   const row = $('cardRow'), bot = t.kind === 'progbot', pins = t.kind === 'rubber';
-  const kit = { paint: 'paint', sieve: !t.points && 'sieve', magpost: 'magpost', blower: round.nose && 'blower' }[t.kind];
+  const kit = { sunmirror: 'sunmirror', paint: 'paint', sieve: !t.points && 'sieve', magpost: 'magpost', blower: round.nose && 'blower' }[t.kind];
   row.hidden = !bot && !pins && !kit;
   if (kit) kitRow(row, t, kit);
   if (t.points) $('sellBtn').textContent = 'Always here';
@@ -849,10 +868,10 @@ function kitRow(row, t, kit) {
   const b = document.createElement('button'), c = document.createElement('canvas'); b.type = 'button'; b.className = 'card';
   c.width = c.height = 68; const g = c.getContext?.('2d');
   if (g) { if (kit === 'magpost' || kit === 'paint') mark(g, t.hue, 34, 34, 22); else if (kit === 'sieve') { mark(g, 'small', 18, 34, 15); mark(g, 'big', 50, 34, 15); } }
-  const say = { paint: `${INK_NAME[t.hue]} ▸`, sieve: '🔁 Swap', magpost: `${HUE_NAME[t.hue]} ▸`, blower: t.at === 'nose' ? '🤧 Nose' : '➡️ Path' }[kit];
+  const say = { sunmirror: '🔄 Turn', paint: `${INK_NAME[t.hue]} ▸`, sieve: '🔁 Swap', magpost: `${HUE_NAME[t.hue]} ▸`, blower: t.at === 'nose' ? '🤧 Nose' : '➡️ Path' }[kit];
   if (kit === 'blower') b.append(say); else b.append(c, say);
-  b.setAttribute('aria-label', { paint: `${INK_NAME[t.hue]} paint. Tap for the next colour`, sieve: 'Swap who goes which way', magpost: `${HUE_NAME[t.hue]} magnet. Tap for the next colour`, blower: `Points at the ${t.at}. Tap to turn it` }[kit]);
-  b.onclick = () => { if (kit === 'paint') nextInk(round, t); else if (kit === 'sieve') flipGate(round, t); else if (kit === 'magpost') nextHue(round, t); else turnBlower(round, t); flush(); hud(); };
+  b.setAttribute('aria-label', { sunmirror: 'Turn the mirror', paint: `${INK_NAME[t.hue]} paint. Tap for the next colour`, sieve: 'Swap who goes which way', magpost: `${HUE_NAME[t.hue]} magnet. Tap for the next colour`, blower: `Points at the ${t.at}. Tap to turn it` }[kit]);
+  b.onclick = () => { if (kit === 'sunmirror') turnMirror(round, t); else if (kit === 'paint') nextInk(round, t); else if (kit === 'sieve') flipGate(round, t); else if (kit === 'magpost') nextHue(round, t); else turnBlower(round, t); flush(); hud(); };
   row.replaceChildren(b);
 }
 function cardButton(card, go) {
@@ -936,6 +955,18 @@ function handle(e) {
   if (e.type === 'puffUp') first('puffUp', 'Steam! It lifts everybody up the spout', 2400);
   if (e.type === 'drifting') first('drifting', 'Wild foam! It pops their helmets. Sponges soak it up, blowers puff it away', 3400);
   if (e.type === 'boil' && round.phase === 'wave') status(e.heat === 'warm' ? '🍯 Warm syrup: slow and sticky. The stalls slid back!' : e.heat === 'fizz' ? '🫧 ROLLING FIZZ! TINY and BIG swapped places. TAP the gate!' : '💨 STEAM! The magnets\' stalls swapped, and plain gates float open', 4200);
+  if (e.type === 'awake') first('awake', 'Good morning! Everybody you wake goes safely home', 3000);
+  if (e.type === 'fiveMore') first('fiveMore', '"Five more minutes..." Foxes need waking TWICE', 3000);
+  if (e.type === 'slipped') first('slipped', 'It tiptoed right under! The next pillow will get it', 2800);
+  if (e.type === 'nodded') first('nodded', 'A moflin hummed it back to sleep! Sunbeams and toast stop that', 3400);
+  if (e.type === 'snore') first('snore', 'A Zzz bubble! TAP it before it gets to your tower', 3400);
+  if (e.type === 'lulled') first('lulled', 'That tower\'s nodded off! TAP it to wake it', 3200);
+  if (e.type === 'unpicked') first('unpicked', 'It un-picked a candy! Wake it before it gets home, and the candy comes back', 3600);
+  if (e.type === 'rumble') first('rumble', 'Rumble, rumble... Here comes MAMA DINO!', 2600);
+  if (e.type === 'bellReady') status('The DAWN BELL is ready! TAP it when it\'s busy 🔔', 3400);
+  if (e.type === 'eclipse') first('eclipse', 'The moon\'s in front of the sun! No sunbeam for a bit', 3000);
+  if (e.type === 'rewind') status('⏪ This wave starts at the BASKET, and goes home backwards!', 3600);
+  if (e.type === 'echoes') status(`${e.n === 1 ? 'An Echo Dino is' : `${e.n} Echo Dinos are`} coming, from the towers you built before! 🦕`, 3600);
   if (e.type === 'legs') first('legs', 'It\'s drawing on more legs! Paint it sooner', 2800);
   if (e.type === 'wrongInk') first('wrongInk', `Wrong colour! Tap a Paint Cannon to change it${round.level.only?.includes('wheel') ? ', or build a Colour Wheel' : ''}`, 3600);
   if (e.type === 'scribbled' && e.left) first('scribbled', 'One colour done! It needs all three before it falls apart', 3200);
@@ -1089,6 +1120,7 @@ function finish(e) {
     : round.level.lift ? `All 100 levels! You kept ${sum.kept} of ${R.CANDIES} candies, and that pink thing is getting very close...`
     : round.level.outro ? `${round.level.outro} You kept ${sum.kept} of ${R.CANDIES} ${goods()}.`
     : `The ants gave up and went home. You kept ${sum.kept} of ${R.CANDIES} candies and popped ${sum.popped} ants.`
+    : round.level.dream ? 'They sleepwalked off with all the candy! Put your roosters where the path bends, so they reach it twice.'
     : round.level.paper ? 'They walked off with all the candy! Paint the outlines early on, near where they come in.'
     : round.level.drop ? 'All the pearls rolled away in the muddle! Look at where each fork goes, and build your sorting towers first.'
     : round.level.escort ? `The ${foes()} got every parcel. Try more towers by the start of the path, where your friends set out!` : `The ${foes()} carried every ${goods() === 'parcels' ? 'parcel' : 'candy'} home. Try more towers near the ${round.level.barn ? 'barn' : 'basket'}, and upgrade them!`;
@@ -1156,6 +1188,7 @@ function tap(e) {
   if (round.level.toy && toyTap(e, c, r)) return;
   if (round.level.drop && dropTap(e, c, r)) return;
   if (round.level.paper && pageTap(e, c, r)) return;
+  if (round.level.dream && nightTap(e)) return;
   for (const g of round.gulps ?? []) {
     // (its tummy is taller than its tiles, and it may be hanging over a tower)
     const p = scene.toScreen(g.x, g.y), f = (p.f ?? 1) * g.reach / R.GULP_REACH;
@@ -1286,6 +1319,13 @@ function toyTap(e, c, r) {
   closePop();
   if (POKES[got]) { status(POKES[got], 1600); return true; }
   return done();
+}
+const NIGHT_SAYS = { bellSoon: 'The bell isn\'t ready. Wake some more friends first', bellLater: 'Save the bell for when they\'re all here!' };
+/** Things in the dark to tap: a Zzz bubble, a hedge's mirror, a tower that's nodded off, the dawn bell. */
+function nightTap(e) {
+  const p = scene.toBoard(e.clientX, e.clientY), did = tapNight(round, p.x, p.y); if (!did) return false;
+  closePop(); if (NIGHT_SAYS[did]) status(NIGHT_SAYS[did], 1800); else { flush(); hud(); }
+  return true;
 }
 const PAGE_SAYS = { later: 'Draw your walls BEFORE the wave starts', noCrayon: 'No crayon left just now!', foldLater: 'Fold it in the middle of a wave, when it\'s busy', foldRest: 'The page needs a rest before it folds again', foldOn: 'It\'s folded already!' };
 /** Things on the page to tap: a square to draw a wall on, the fold, a smudge, a badger. */

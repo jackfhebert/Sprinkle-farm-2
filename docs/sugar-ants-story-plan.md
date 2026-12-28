@@ -758,3 +758,12 @@ Where things go: levels in `js/antlab/arc5.js`, rules in `js/antlab/bazaar.js`, 
 | 2 | The five adventure levels | Paint jars to jump on that colour the platforms in, ruler springboards, dotted lines to duck on that fold a paper town up, paper cranes to ride, a giant rubber to run from, blocks that swap with every jump, the first Mumbles on a sticky-note, hair-dryers to bump that dry the paint into stairs, slidy wet paint, and clock hands that crawl out backwards | Built (0.148.0) |
 
 Where things go: levels in `js/antlab/arc6.js`, rules in `js/antlab/paper.js`, art in `js/antlab/paperart.js`, tests in `test/antpaper.test.js` and `test/antpaperplay.test.js` (a robot plays them all); the adventure levels' maps in `js/antlab/inkmaps.js`, rules in `js/antlab/nestink.js`, art in `js/antlab/nestpaper.js`, tests in `test/antink.test.js` and one file a map.
+
+### Arc 7 build batches
+
+| Batch | Levels | New pieces | Status |
+|---|---|---|---|
+| 1 | *The Lavender Moon* to *The Eclipse Conga* | Sleepwalkers you wake up and never pop, conga lines that hold hands, Alarm-Clock Rooster (a ring that rolls out), Pillow Catcher, Sunbeam Mirror (bounces a ray of dawn), Toast Fan (breakfast sugar), Echo Pedestal (does what it heard, two seconds later), foxes who want five more minutes, moflins that hum people back to sleep, sloths that start at the basket, Zzz bubbles to tap, Echo Dinos that shrug off the tower they copied, Mama Dino's stomping lane, hedges with mirrors to turn, a basket that starts empty, waves that run backwards, old friends from every arc in pajamas, the dawn bell, eclipses | Built (0.149.0) |
+| 2 | The four adventure levels | | To do |
+
+Where things go: levels in `js/antlab/arc7.js`, rules in `js/antlab/dream.js`, art in `js/antlab/dreamart.js`, tests in `test/antdream.test.js` and `test/antdreamplay.test.js` (a robot plays them all).

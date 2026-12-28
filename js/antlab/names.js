@@ -5,6 +5,7 @@ import { ANTS } from './round.js';
 
 /** The next-wave line: "12 speedy". */
 const WORD = {
+  jamfox: 'pajama fox', pal: 'sleepy friend', moflin: 'moflin', sloth: 'rewind sloth', snorebee: 'snoring bee', echodino: 'echo dino',
   sketch: 'sketch ant', crane: 'crane-bee', hedge: 'chalk hedgehog', inksnail: 'paint snail', scrib: 'scribble', shape: 'loose shape', crayr: 'red crayon bee', crayy: 'yellow crayon bee', crayb: 'blue crayon bee', badger: 'BADGER',
   dot: 'tiny dot', bub: 'big bubble', bear: 'Water Bear', clump: 'bubble clump', mite: 'static mite', spore: 'foam spore', hiccup: 'HICCUP', tourant: 'tourist ant', tourbee: 'tourist bee',
   mouse: 'wind-up mouse', mechanic: 'mechanic', tank: 'tank-ant', marcher: 'ginger bot', tinbee: 'tin bee', gift: 'present', architect: 'architect', toyturret: 'toy turret', bigbot: 'CAPTAIN',
@@ -20,6 +21,12 @@ export const antWord = (kind) => WORD[kind] ?? ANTS[kind]?.name.toLowerCase() ??
 
 /** The first time one comes out on a level: what's special about it. */
 const TIPS = {
+  jamfox: 'Pajama Foxes! 🦊 They slip under the first pillow, and always want five more minutes',
+  pal: 'Sleepy Friends! 😴 Holding hands in a conga line makes them harder to wake',
+  moflin: 'Sleepwalking Moflins! 🐹 Humming sends friends back to sleep. Sunshine stops it',
+  sloth: 'Rewind Sloths! 🦥 They walk backwards, from the basket, with your candy',
+  snorebee: 'Snoring Bees! 🐝 TAP their Zzz bubbles before they reach a tower',
+  echodino: 'Echo Dinos! 🦕 The tower on its back hardly wakes it. Use a different one',
   sketch: 'Sketch Ants! ✏️ Only outlines. Paint them, or they\'ll draw more legs and get faster',
   crane: 'Crane-Bees! 🕊️ Flat till the dotted line, then up they fly',
   hedge: 'Chalk Hedgehogs! 🦔 Their dust turns your towers white for a bit',
