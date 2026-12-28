@@ -176,6 +176,11 @@ export function buildTrack({ start, pieces }) {
     if (p.flag != null) T.flags.push(along(p.flag));
     T.marks.push({ ...p, d0: d, d1 });
   }
+  // The tops still to climb: hills, and the insides of loops.
+  T.tops = T.marks.filter((m) => m.loop || (m.up && !m.gap && !m.cannon)).map((m) => {
+    const d = m.loop ? (m.d0 + m.d1) / 2 : m.d1;
+    return { d, h: trackAt(T, d).h };
+  });
   const last = pts[pts.length - 1];
   T.length = last.d; T.endX = last.x;
   T.low = Math.min(...pts.map((p) => p.h));
@@ -218,7 +223,7 @@ export function newCoaster(index, level) {
   const s = {
     index, level, endless: false, coaster: true, track: T,
     d: 0, v: START_V, x: 0, h: T.pts[0].h, vx: 0, vy: 0, a: 0, tilt: 0, air: false, duck: false,
-    energy0: 0, rolled: false, rolls: 0, far: 0, stillT: 0, pushes: 0, loops: 0, topSpeed: 0,
+    energy0: 0, heat: 0, rolled: false, rolls: 0, far: 0, stillT: 0, pushes: 0, loops: 0, topSpeed: 0,
     boost: !!level.boost, fizz: level.boost ? 1 : 0, boostT: 0, boosts: 0, strip: 0, // (Boost, if the level has it)
     flags: 0, misses: 0, missed: T.gaps.map(() => 0), offT: 9, gap: null,             // flags passed; the gap it's over
     wait: null, shot: null, bubble: null,                                          // in a cannon; fired; in a bubble
@@ -271,10 +276,20 @@ export function energy(s) {
   if (s.air) kinetic = Math.min(kinetic, Math.max(0, s.energy0 + HOP_V ** 2 / 2 - potential));
   return { kinetic, potential, total: kinetic + potential };
 }
-/** The same for the gauges: 0 to 1, all on one scale. */
+/** The energy it takes to get over the next hill or loop (rubbing and all), or null if a cannon comes first. */
+export function hillNeeds(s) {
+  const top = s.track.tops.find((p) => p.d > s.d), can = s.track.cannons.find((c) => c.d0 >= s.d);
+  if (!top || s.shot || (can && can.d0 < top.d)) return null;
+  return COASTER_G * (top.h - s.track.low) + RUB * (top.d - s.d);
+}
+/**
+ * The same for the gauges: 0 to 1, all on one scale. heat is what rubbing
+ * and soft landings have taken so far; hill is what the next climb needs
+ * (null if there isn't one), and enough says if there's that much.
+ */
 export function gauges(s) {
-  const e = energy(s), f = (v) => Math.max(0, Math.min(1, v / s.cap));
-  return { kinetic: f(e.kinetic), potential: f(e.potential), total: f(e.total) };
+  const e = energy(s), need = hillNeeds(s), f = (v) => Math.max(0, Math.min(1, v / s.cap));
+  return { kinetic: f(e.kinetic), potential: f(e.potential), total: f(e.total), heat: f(s.heat), hill: need == null ? null : f(need), enough: need == null || e.total >= need };
 }
 
 /** The next loop (or cannon), if the cart's nearly there. */
@@ -379,7 +394,8 @@ function countdown(s, dt) {
   if (W.t > 0) return;
   const c = W.cannon;
   s.wait = null; s.shot = c; s.air = true; s.rolls = 0;
-  s.vx = c.vx; s.vy = c.vy; s.energy0 = energy(s).total;
+  s.vx = c.vx; s.vy = c.vy;
+  s.energy0 = (c.vx ** 2 + c.vy ** 2) / 2 + COASTER_G * (s.h - s.track.low);
   ev(s, 'fire');
 }
 
@@ -392,7 +408,10 @@ function ride(s, dt) {
   const back = Math.max(0, ...T.flags.slice(0, s.flags), ...[...T.gaps, ...T.cannons].map((g) => g.d1).filter((d) => d <= was));
   s.d = Math.max(back, Math.min(T.length, s.d + s.v * dt));
   s.v += (pull(s.d) * dt) / 2;
+  // Rubbing: a little speed turns to heat.
+  const quick = s.v;
   s.v -= Math.sign(s.v) * Math.min(Math.abs(s.v), RUB * dt);
+  s.heat += (quick ** 2 - s.v ** 2) / 2;
   if (s.d <= back && s.v < 0) { s.v = -s.v; ev(s, 'bounce'); }
   const gap = T.gaps.find((g) => was <= g.d0 && s.d > g.d0);
   if (gap) {
@@ -438,8 +457,8 @@ function fly(s, dt) {
   s.offT += dt;
   const flying = () => { const a = floorAt(T, s.x).a; s.a += (unwind(Math.atan2(s.vy, s.vx) * 0.6, a) - s.a) * Math.min(1, dt * 6); };
   if (s.shot) {
-    // (It lands on a big marshmallow, which soaks up the fall.)
-    if (s.x >= s.shot.x1) { const c = s.shot; touchDown(s, trackAt(T, c.d1)); s.v = c.vx; ev(s, 'shotDown'); } else { s.d = floorAt(T, s.x).d; flying(); }
+    // (It lands on a big marshmallow, which soaks up the fall: heat.)
+    if (s.x >= s.shot.x1) { const c = s.shot; touchDown(s, trackAt(T, c.d1)); s.heat += Math.max(0, s.v ** 2 - c.vx ** 2) / 2; s.v = c.vx; ev(s, 'shotDown'); } else { s.d = floorAt(T, s.x).d; flying(); }
     return;
   }
   const can = T.cannons.find((c) => was <= c.x0 && s.x >= c.x0);

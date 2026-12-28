@@ -77,7 +77,8 @@ export function createCoasterView({ themes, drawRunner, drawSweet, flag }) {
       ox += (look.x - s.x - ox) * e; oh += (look.h - s.h - oh) * e; zoom += (fast - zoom) * (1 - Math.exp(-dt * 1.6));
       const k = Math.max(0.5, Math.min(1.25, H / 620, W / 760)) * (1.1 - 0.32 * zoom);
       const cx = s.x + ox, ch = s.h + oh;
-      const ax = W * (0.36 - 0.08 * zoom), ay = pad.top + (H - pad.top - pad.bottom * 0.6) * 0.6;
+      // (Clear of the gauges, on a wide screen.)
+      const ax = Math.max(W * (0.36 - 0.08 * zoom), W > H ? Math.min(W * 0.42, 300) : 0), ay = pad.top + (H - pad.top - pad.bottom * 0.6) * 0.6;
       const X = (x) => ax + (x - cx) * k, Y = (h) => ay - (h - ch) * k;
       const ground = Y(GROUND);
       const th = themes[s.level.theme] ?? themes.fair;

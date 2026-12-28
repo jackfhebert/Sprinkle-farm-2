@@ -109,7 +109,11 @@ function showGauges() {
   const g = gauges(round);
   $('kinFill').style.height = `${g.kinetic * 100}%`;
   $('potFill').style.height = `${g.potential * 100}%`;
+  $('heatFill').style.height = `${g.heat * 100}%`;
   $('totLine').style.bottom = `${g.total * 100}%`;
+  $('hillLine').hidden = g.hill == null;
+  if (g.hill != null) $('hillLine').style.bottom = `${g.hill * 100}%`;
+  $('hillLine').classList.toggle('ok', g.enough);
   if (!round.boost) return;
   [...$('tank').children].forEach((b, i) => b.style.setProperty('--full', `${Math.max(0, Math.min(1, round.fizz - i)) * 100}%`));
   $('tank').setAttribute('aria-label', `${Math.floor(round.fizz)} of ${TANK} boosts`);
@@ -250,10 +254,11 @@ function handle(e) {
   if (e.type === 'bubble') status('A bubble ride! Wheee!', 1400);
   if (e.type === 'stomp' && round.stomps === 1) status('Stomp! Big dinos squash candy. Hop the crops!', 2400);
   if (e.type === 'pillow') status('Flump! It turned into a pillow.', 1400);
-  if (e.type === 'rollback') status(e.fizz ? 'Too slow! Your fizz is full: tap Boost!' : 'Too slow! Rolling back...', 2200);
+  if (e.type === 'rollback') status(e.fizz ? 'Not enough energy! Your fizz is full: tap Boost!' : 'Not enough energy! Rolling back...', 2200);
   if (e.type === 'flag') status('A flag! Your spot is saved.', 1400);
   if (e.type === 'bubbleBack') status('Back to the flag! Hop at the edge of the gap.', 2200);
   if (e.type === 'bubbleOver') status('The bubble will take you over!', 1800);
+  if (e.type === 'shotDown') status('Soft landing! Some energy turned into heat.', 1800);
   if (e.type === 'load') status('Hold tight!', 1200);
   if (e.type === 'push') status('Here comes a push!', 1400);
   if (e.type === 'loopOut') status('Loop-de-loop!', 1200);
@@ -290,6 +295,8 @@ function finish(e) {
     $('againBtn').hidden = embedded && sum.won;
     $('nextBtn').hidden = embedded || !sum.won || level >= D.LEVELS.length - 1;
   }
+  $('learn').hidden = !(sum.won && round.level.learn);
+  $('learnText').textContent = round.level.learn ?? '';
   endAt = performance.now() + 1500;
 }
 

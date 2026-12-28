@@ -19,6 +19,10 @@ is lost to rubbing along the way, so each hill has to be a bit lower than the la
 Syrup pours from one tube to the other on every hill. Both use the same scale, and a line marks the total, so he can see
 that only a boost lifts the total for good (a hop nudges it up, then gives it back on landing). The gauges read the real numbers the cart runs on, not a pretend version.
 
+**More physics.** A third tube, **Heat**, fills with what rubbing and soft landings take, so energy is never just gone.
+A **Hill** line marks how much energy the next climb needs: red if the total is under it (boost!), green if there's
+enough. Words pop up when the total changes, and each level ends with a one-line physics fact.
+
 **Boost.** The Duck button becomes **Boost** in these levels. It uses fizz from a tank with three bubbles, and candy
 fills the tank. Fizzy strips on the track give a free boost.
 

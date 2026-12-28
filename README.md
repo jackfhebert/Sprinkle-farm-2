@@ -366,7 +366,9 @@ Live at **https://jackfhebert.github.io/Sprinkle-farm-2/**, published from
   canyons with, a dark wood lit by fireflies) and mixes of it all.
   Levels 66-75 are a roller coaster: the dino rides a cookie cart, with no
   hearts to lose. Racing down makes it faster, climbing slower, and two
-  gauges show kinetic and potential energy trading places. Tap to hop.
+  gauges show kinetic and potential energy trading places. A third shows energy lost as heat, a line
+  marks what the next hill needs, and each level ends with a short
+  physics fact. Tap to hop.
   First loops, and a Boost button (candy fills its fizz tank); then gaps
   to hop, with checkpoint flags (miss, and a bubble carries you back; the
   third time, it carries you over); then cannons that fire the cart

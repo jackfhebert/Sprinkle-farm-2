@@ -318,10 +318,10 @@ export function createScene() {
       if (e.type === 'stomp') { burst(e.ox + 20, e.h + 10, 12, SPRINKLES, 200); text(e.ox, e.h + 150, 'Stomp!', CANDY.lemon, 26); }
       if (e.type === 'pillow') { burst(e.ox + 20, e.h + 40, 10, ['#ffffff', CANDY.bubblegum], 120); text(e.ox, e.h + 120, 'Flump!', CANDY.cream, 24); }
       if (e.type === 'flag') { burst(e.x, e.h + 90, 14, [CANDY.lime, CANDY.gold, '#ffffff'], 160); text(e.x, e.h + 130, 'Flag!', CANDY.lime, 24); }
-      if (e.type === 'boost' || e.type === 'strip') { burst(e.x - 30, e.h + 24, 14, [CANDY.sky, CANDY.cream, CANDY.lemon], 200); text(e.x + 40, e.h + 120, e.type === 'boost' ? 'Fizz!' : 'Whoosh!', CANDY.cream, 28); }
+      if (e.type === 'boost' || e.type === 'strip') { burst(e.x - 30, e.h + 24, 14, [CANDY.sky, CANDY.cream, CANDY.lemon], 200); text(e.x + 40, e.h + 120, '+ Energy!', CANDY.cream, 28); }
       if (e.type === 'count') text(e.x + (2 - e.n) * 46, e.h + 150, `${e.n}`, CANDY.lemon, 44);
-      if (e.type === 'fire') { burst(e.x + 50, e.h + 80, 34, SPRINKLES, 320); text(e.x + 80, e.h + 180, 'Whoosh!', CANDY.lemon, 36); }
-      if (e.type === 'shotDown') { burst(e.x, e.h + 8, 14, ['#ffffff', CANDY.bubblegum], 180); text(e.x, e.h + 120, 'Boing!', CANDY.cream, 26); }
+      if (e.type === 'fire') { burst(e.x + 50, e.h + 80, 34, SPRINKLES, 320); text(e.x + 80, e.h + 180, '+ Energy! Whoosh!', CANDY.lemon, 32); }
+      if (e.type === 'shotDown') { burst(e.x, e.h + 8, 14, ['#ffffff', CANDY.bubblegum], 180); text(e.x, e.h + 120, 'Energy to heat!', CANDY.cream, 26); }
       if (e.type === 'go') burst(e.x, e.h + 40, 14, ['#ffffff', CANDY.sky], 180);
       if (e.type === 'loopIn') text(e.x + 60, e.h + 130, 'Wheeee!', CANDY.lemon, 34);
       if (e.type === 'push') { burst(e.x - 30, e.h + 14, 12, SPRINKLES, 180); text(e.x, e.h + 120, 'Push!', CANDY.cream, 26); }

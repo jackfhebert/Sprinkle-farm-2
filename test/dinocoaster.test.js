@@ -55,10 +55,56 @@ test('the gauges stay in their tubes, and share one scale', () => {
     while (s.phase === 'run' && s.t < 90) {
       D.autoplay(s); D.step(s, 1 / 60);
       const g = C.gauges(s);
-      for (const v of Object.values(g)) assert.ok(v >= 0 && v <= 1);
+      for (const v of [g.kinetic, g.potential, g.total, g.heat, g.hill ?? 0]) assert.ok(v >= 0 && v <= 1);
       assert.ok(Math.abs(g.kinetic + g.potential - g.total) < 0.01);
     }
   }
+});
+
+test('heat: what the total loses, heat gains (rubbing, and landing on a marshmallow)', () => {
+  for (const i of COASTERS.filter((q) => !D.LEVELS[q].boost)) {
+    const s = D.newRound(i), e0 = C.energy(s).total;
+    ride(s);
+    assert.ok(s.heat > 0 && Math.abs(C.energy(s).total + s.heat - e0) < e0 * 0.01, `${C.energy(s).total + s.heat} of ${e0}`);
+  }
+  const s = D.newRound(COASTERS[7]);
+  let was = null, seen = 0;
+  while (s.phase === 'run' && s.t < 60) {
+    was = { heat: s.heat, total: C.energy(s).total };
+    D.autoplay(s); D.step(s, 1 / 60);
+    if (!D.takeEvents(s).some((e) => e.type === 'shotDown')) continue;
+    seen++;
+    assert.ok(s.heat - was.heat > 1e4);
+    assert.ok(Math.abs(s.heat - was.heat - (was.total - C.energy(s).total)) < was.total * 0.03);
+  }
+  assert.ok(seen >= 2);
+});
+
+test('the Hill line tells the truth: under it, the cart rolls back; over it, it gets to the top', () => {
+  let short = 0, plenty = 0;
+  for (const i of COASTERS) {
+    const T = D.newRound(i).track;
+    for (const top of T.tops) for (const k of [0.95, 1.03]) {
+      // Just before the climb, with a bit less or a bit more than it needs.
+      const from = [...T.marks].reverse().find((m) => m.d0 < top.d && (m.loop || m.up))?.d0 - 5;
+      const s = D.newRound(i);
+      s.d = from; s.x = C.trackAt(T, from).x; s.h = C.trackAt(T, from).h;
+      const e = C.hillNeeds(s) * k - C.COASTER_G * (s.h - T.low);
+      if (e <= 0) continue;
+      s.v = Math.sqrt(2 * e);
+      assert.equal(C.gauges(s).enough, k > 1);
+      let back = false;
+      for (let n = 0; n < 1200 && s.d < top.d && !back && s.phase === 'run'; n++) { D.step(s, 1 / 60); back = D.takeEvents(s).some((q) => q.type === 'rollback' || q.type === 'push'); }
+      if (s.phase !== 'run') continue;
+      assert.equal(back, k < 1, `${D.LEVELS[i].name}: top at ${Math.round(top.d)}, ${k}`);
+      if (k < 1) short++; else plenty++;
+    }
+  }
+  assert.ok(short > 10 && plenty > 10);
+});
+
+test('every coaster level ends with a short physics fact', () => {
+  for (const i of COASTERS) { const f = D.LEVELS[i].learn; assert.ok(f && f.length < 100, D.LEVELS[i].name); }
 });
 
 test('a hop leaves the rails and comes back with the same energy', () => {

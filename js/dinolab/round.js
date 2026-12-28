@@ -296,16 +296,16 @@ export const LEVELS = Object.freeze([
     ],
   },
   // ---- The roller coaster (docs/dino-dash-coaster-plan.md). ----
-  { name: 'Cookie Cart', say: 'Zoom down, climb up! Tap to hop.', theme: 'fair', coaster: COOKIE_CART, length: coasterLength(COOKIE_CART) },
-  { name: 'Loop-de-Loop', say: 'Big hill, big loop!', theme: 'lolly', coaster: TRACKS.loops, length: coasterLength(TRACKS.loops) },
-  { name: 'Fizz Boost', say: 'Tap Boost to go faster!', theme: 'sunset', coaster: TRACKS.fizz, boost: true, length: coasterLength(TRACKS.fizz) },
-  { name: 'Loopy Lollipops', say: 'Loop after loop! Save your fizz!', theme: 'lolly', coaster: TRACKS.lollipops, boost: true, length: coasterLength(TRACKS.lollipops) },
-  { name: 'Mind the Gap', say: 'Hop the gaps! Flags save your spot.', theme: 'meadow', coaster: TRACKS.gaps, boost: true, length: coasterLength(TRACKS.gaps) },
-  { name: 'The Big Drop', say: 'Race down the ramp, then hop!', theme: 'snow', coaster: TRACKS.drop, boost: true, length: coasterLength(TRACKS.drop) },
-  { name: 'Loop and Leap', say: 'Round the loop, then hop!', theme: 'sunset', coaster: TRACKS.leap, boost: true, length: coasterLength(TRACKS.leap) },
-  { name: 'Candy Cannon', say: 'Hold tight! 3, 2, 1... whoosh!', theme: 'fair', coaster: TRACKS.cannon, boost: true, length: coasterLength(TRACKS.cannon) },
-  { name: 'Sky Track', say: 'Fly from track to track!', theme: 'dream', coaster: TRACKS.sky, boost: true, length: coasterLength(TRACKS.sky) },
-  { name: 'Thunder Fudge Mountain', say: 'The biggest coaster of all!', theme: 'night', coaster: TRACKS.thunder, boost: true, length: coasterLength(TRACKS.thunder) },
+  { name: 'Cookie Cart', say: 'Zoom down, climb up! Tap to hop.', theme: 'fair', coaster: COOKIE_CART, length: coasterLength(COOKIE_CART), learn: 'High up, you store potential energy. Rolling down turns it into kinetic energy.' },
+  { name: 'Loop-de-Loop', say: 'Big hill, big loop!', theme: 'lolly', coaster: TRACKS.loops, length: coasterLength(TRACKS.loops), learn: 'A higher start gives you more speed at the bottom. That gets you round a bigger loop!' },
+  { name: 'Fizz Boost', say: 'Tap Boost to go faster!', theme: 'sunset', coaster: TRACKS.fizz, boost: true, length: coasterLength(TRACKS.fizz), learn: 'A boost adds energy. The more energy you have, the higher you can climb.' },
+  { name: 'Loopy Lollipops', say: 'Loop after loop! Save your fizz!', theme: 'lolly', coaster: TRACKS.lollipops, boost: true, length: coasterLength(TRACKS.lollipops), learn: 'Rubbing on the rails turns a little energy into heat, so you slowly lose speed.' },
+  { name: 'Mind the Gap', say: 'Hop the gaps! Flags save your spot.', theme: 'meadow', coaster: TRACKS.gaps, boost: true, length: coasterLength(TRACKS.gaps), learn: 'In the air, you keep moving forwards while gravity pulls you down.' },
+  { name: 'The Big Drop', say: 'Race down the ramp, then hop!', theme: 'snow', coaster: TRACKS.drop, boost: true, length: coasterLength(TRACKS.drop), learn: 'A long drop gives you more speed, and more speed carries you further through the air.' },
+  { name: 'Loop and Leap', say: 'Round the loop, then hop!', theme: 'sunset', coaster: TRACKS.leap, boost: true, length: coasterLength(TRACKS.leap), learn: 'Going up a loop slows you down. Coming down the other side speeds you up again.' },
+  { name: 'Candy Cannon', say: 'Hold tight! 3, 2, 1... whoosh!', theme: 'fair', coaster: TRACKS.cannon, boost: true, length: coasterLength(TRACKS.cannon), learn: 'Things you throw fly in a curve: up, over and down. Gravity bends their path.' },
+  { name: 'Sky Track', say: 'Fly from track to track!', theme: 'dream', coaster: TRACKS.sky, boost: true, length: coasterLength(TRACKS.sky), learn: 'Energy never disappears. It just changes into height, speed or heat.' },
+  { name: 'Thunder Fudge Mountain', say: 'The biggest coaster of all!', theme: 'night', coaster: TRACKS.thunder, boost: true, length: coasterLength(TRACKS.thunder), learn: 'Real roller coasters work like this too: one big climb gives the energy for the ride!' },
 ]);
 /** Endless: every kind, speeding up as you go, until the dino's too tired. */
 export const ENDLESS = Object.freeze({ name: 'Endless Run', say: 'How far can you go?', theme: 'castle', length: Infinity, speed: [380, 720], ramp: 40000, gap: [1.0, 1.7], kinds: ['gumdrop', 'puddle', 'tall', 'lolly'] });
