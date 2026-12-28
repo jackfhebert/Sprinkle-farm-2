@@ -153,6 +153,17 @@ test('Fizz Boost: too tall to coast; Boost takes a bubble of fizz, lifts the tot
   assert.ok(!C.boostCart(D.newRound(COOKIE)), 'no Boost on Cookie Cart');
 });
 
+test('Boost matters: every level from Fizz Boost on has a climb you can only coast up with one', () => {
+  for (const i of COASTERS.filter((q) => D.LEVELS[q].boost)) {
+    const name = D.LEVELS[i].name, good = D.newRound(i), without = D.newRound(i);
+    assert.ok(!ride(good, D.autoplay).some((e) => e.type === 'rollback'), `${name}: boosting gets up every hill`);
+    assert.ok(good.boosts >= 1 && good.pushes === 0, name);
+    const ev = ride(without, (s) => { s.boostAt = Infinity; D.autoplay(s); }, 1 / 60, 150);
+    assert.ok(ev.some((e) => e.type === 'rollback'), `${name}: too slow without`);
+    assert.equal(without.phase, 'won', `${name}: but it still gets home`);
+  }
+});
+
 test('a missed gap: back to the last flag with the candy kept; the third miss, over it goes', () => {
   const s = D.newRound(at('Mind the Gap')), g = s.track.gaps[0];
   let got = 0;

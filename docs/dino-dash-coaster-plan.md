@@ -46,7 +46,7 @@ the last flag, and the fizz tank fills up for another go. If that isn't enough, 
 | --- | --- | --- | --- | --- |
 | 70 | Mind the Gap | Jump the gaps! Flags save your spot. | Short gaps in the track, with a flag before each one. | Jumps, checkpoints |
 | 71 | The Big Drop | Race down the ramp, then jump! | Climb high, race down, and jump. The higher the climb, the wider the gap you can clear. | Speed makes long jumps |
-| 72 | Loop and Leap | Round the loop, then jump! | A loop straight into a jump. A loop uses up some speed, so boost in time. | Mix of batches 1 and 2 |
+| 72 | Loop and Leap | Round the loop, then jump! | A loop straight into a jump. A loop uses up some speed, so boost up the ramp to reach the next jump. | Mix of batches 1 and 2 |
 
 ### Batch 3: Launches (73 to 75)
 
@@ -70,7 +70,7 @@ Stars work as they do now, by how much candy you get. Going back to a flag doesn
   the loop; the picture stays the right way up.
 - **Tracks made by hand**, from pieces (hill, drop, loop, gap, cannon, flag), not at random like the earlier levels.
 - **Tests:** the energy total stays the same without boost or rubbing; a robot player finishes every level with 3 stars;
-  Fizz Boost can't be coasted; every flag gives enough speed to reach the next one; auto launches always land.
+  every level from 68 on has a climb that needs Boost; every flag gives enough speed to reach the next one; auto launches always land.
 - **On the farm:** the Dino Egg race follows on to the new levels. A farm that has already won level 65 wins it once
   more to open 66.
 
