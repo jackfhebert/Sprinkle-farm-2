@@ -52,6 +52,23 @@ button,a{font:inherit;color:inherit}
 .pad.jump{background:linear-gradient(180deg,#8be08b,#4cbf5a);box-shadow:0 6px 0 #2f8f3c;width:150px}
 .pad.on{transform:translateY(4px);box-shadow:0 2px 0 rgba(0,0,0,.3)}
 
+/* The roller coaster: two tubes of syrup, kinetic and potential, and no hearts or Duck. */
+.coaster .heartsStat,.coaster .duck{display:none}
+.coaster .pads{justify-content:flex-end}
+.gauges{position:absolute;left:12px;top:76px;display:grid;justify-items:center;gap:4px;padding:8px 10px 7px;border-radius:20px;pointer-events:none}
+.tubes{position:relative;display:flex;gap:26px;height:clamp(96px,30vh,190px);padding:0 14px}
+.tube{position:relative;width:28px;height:100%;border-radius:14px;overflow:hidden;background:#f1dfc6;box-shadow:inset 0 2px 4px rgba(90,50,20,.3),0 0 0 2px #e3c9a8}
+.tube span{position:absolute;left:0;right:0;bottom:0}
+.tube::after{content:"";position:absolute;left:5px;top:8px;bottom:8px;width:5px;border-radius:3px;background:rgba(255,255,255,.55)}
+.tube.kin span{background:linear-gradient(180deg,#ffb35c,#f0642f)}
+.tube.pot span{background:linear-gradient(180deg,#8fc9ff,#4a7de0)}
+#totLine{position:absolute;left:2px;right:2px;height:0;border-top:3px dashed #7a4528;margin-bottom:-1px}
+.gnames{display:flex;gap:6px;text-align:center}
+.gnames b{width:66px;font:800 14px/1 "Baloo 2",system-ui,sans-serif}
+.gnames small{display:block;font:800 11px/1.2 Nunito,system-ui,sans-serif;color:#8a5a6a}
+@media (max-width:760px){.coaster .status{top:auto;bottom:118px}}
+.gnames .kin{color:#c2461a}.gnames .pot{color:#2f5fc0}
+
 .overlay{position:absolute;inset:0;display:grid;place-items:center;padding:16px;pointer-events:none;background:rgba(58,40,20,.22);z-index:3}
 .panel{pointer-events:auto;max-width:600px;width:100%;text-align:center;padding:24px 26px 22px;border-radius:28px;background:rgba(255,248,236,.96);box-shadow:0 20px 50px rgba(60,40,20,.35);animation:pop .45s cubic-bezier(.2,1.6,.4,1);max-height:calc(100vh - 32px);overflow-y:auto}
 .panel h1{margin:0 0 6px;font:800 40px/1.05 "Baloo 2",system-ui,sans-serif;color:#3f9a45}
@@ -83,7 +100,7 @@ body.embedded .lab{display:none}
 
 <div class="hud">
   <div class="stats glass">
-    <div class="stat" title="Hearts: a bump costs one"><div class="hearts" id="hearts">❤️❤️❤️</div><small>HEARTS</small></div>
+    <div class="stat heartsStat" title="Hearts: a bump costs one"><div class="hearts" id="hearts">❤️❤️❤️</div><small>HEARTS</small></div>
     <div class="stat" title="Candy grabbed"><b id="candyNum">0</b><small>CANDY</small></div>
   </div>
   <div class="mid glass">
@@ -105,6 +122,14 @@ body.embedded .lab{display:none}
   </div>
 </div>
 <div class="lab">Prototype · <span id="ver"></span></div>
+<div class="gauges glass" id="gauges" hidden role="img" aria-label="Energy gauges: kinetic for speed, potential for height. The dashed line is the total.">
+  <div class="tubes">
+    <div class="tube kin"><span id="kinFill"></span></div>
+    <div class="tube pot"><span id="potFill"></span></div>
+    <i id="totLine"></i>
+  </div>
+  <div class="gnames"><b class="kin">Kinetic<small>speed</small></b><b class="pot">Potential<small>height</small></b></div>
+</div>
 <div class="status fade" id="status"></div>
 <div class="tapgo" id="tapGo" hidden>Tap to run!</div>
 
@@ -121,6 +146,7 @@ body.embedded .lab{display:none}
       <li>⬆️ Tap, or press <b>Space</b>, to <b>jump</b>. Tap again in the air to jump <b>higher</b>.</li>
       <li>⬇️ Hold <b>Duck</b> (or the down arrow) to duck under the <b>flying lollipops</b>.</li>
       <li>🍬 Grab the candy. A <b>golden egg</b> up high is worth 5!</li>
+      <li>🎢 On the <b>roller coaster</b>, hills give you speed: high up means fast later. Watch the gauges!</li>
       <li>❤️ A bump costs a heart. Three bumps and the dino needs a nap.</li>
     </ul>
     <div class="levels" id="levels"></div>

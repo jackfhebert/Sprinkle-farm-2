@@ -14,6 +14,7 @@
 import * as D from './round.js';
 import { CANDY, EARTH, SPRINKLES } from '../art/palette.js';
 import { ball, oval, outline, shade, mix, sparkle, hash, shadow, sprinkle, gloss, litFill } from '../art/kit.js';
+import { createCoasterView } from './coasterscene.js';
 import { eyes, smile } from '../art/disasters.js';
 import { PAINT_THEMES, drawBackdrop, drawSoil, drawSkyGap, drawBeatBlock, drawFrame, drawArtThing } from './paintings.js';
 import { WORLD_THEMES, drawWorldBack, drawWorldThing, drawSquashed, drawPillow, drawBubble, drawCurrent, drawIce, drawSkiFlags, drawShelf, drawEgg, drawNest, drawChaser, drawTramp, drawBelt, drawBalloon, drawMagnet, drawUmbrella, drawGusts, drawDark, drawFireflies } from './worlds.js';
@@ -276,6 +277,7 @@ export function createScene() {
   const view = { k: 1, ground: 0, camX: 0, dinoX: 0 };
   let camH = 0; // the camera rises and falls with the hills (eased)
   let blinkT = 0;
+  const coaster = createCoasterView({ themes: THEMES, drawRunner, drawSweet, flag });
 
   function burst(x, h, n, colors, speed = 160) {
     for (let i = 0; i < n; i++) {
@@ -287,7 +289,7 @@ export function createScene() {
 
   const scene = {
     view,
-    reset() { fx.length = 0; camH = 0; },
+    reset() { fx.length = 0; camH = 0; coaster.reset(); },
     onEvent(e) {
       if (e.type === 'candy') burst(e.cx, e.ch, 6, SPRINKLES, 120);
       if (e.type === 'golden') { burst(e.cx, e.ch, 22, [CANDY.gold, CANDY.lemon, '#ffffff'], 220); text(e.cx, e.ch + 20, '+5!', CANDY.lemon, 26); }
@@ -315,6 +317,8 @@ export function createScene() {
       if (e.type === 'bubblePop') burst(e.x, e.h + 40, 10, ['#ffffff', CANDY.sky], 140);
       if (e.type === 'stomp') { burst(e.ox + 20, e.h + 10, 12, SPRINKLES, 200); text(e.ox, e.h + 150, 'Stomp!', CANDY.lemon, 26); }
       if (e.type === 'pillow') { burst(e.ox + 20, e.h + 40, 10, ['#ffffff', CANDY.bubblegum], 120); text(e.ox, e.h + 120, 'Flump!', CANDY.cream, 24); }
+      if (e.type === 'loopIn') text(e.x + 60, e.h + 130, 'Wheeee!', CANDY.lemon, 34);
+      if (e.type === 'push') { burst(e.x - 30, e.h + 14, 12, SPRINKLES, 180); text(e.x, e.h + 120, 'Push!', CANDY.cream, 26); }
       if (e.type === 'grow') text(e.x, e.h + 150, e.big ? 'Big dino!' : 'Tiny dino!', CANDY.lemon, 24);
     },
     update(dt) {
@@ -329,6 +333,11 @@ export function createScene() {
 
     /** Draw the round. pad: room the HUD (top) and buttons (bottom) take. */
     draw(ctx, s, W, H, now, pad = { top: 70, bottom: 110 }) {
+      if (s.coaster) {
+        const v = coaster.draw(ctx, s, W, H, now, pad);
+        for (const p of fx) drawFx(ctx, p, v.X, v.Y, v.k, null);
+        return;
+      }
       if (s.level.shadow) { drawShadowShow(ctx, s, W, H, now, pad); return; }
       if (!s.level.turns) { drawScene(ctx, s, W, H, now, pad, null); return; }
       // A turning track: the sky stays put, and the track (and the dino

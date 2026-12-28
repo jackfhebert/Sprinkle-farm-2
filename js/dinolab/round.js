@@ -53,8 +53,12 @@
 // umbrellas: jump, jump again, then tap once more to glide over a canyon),
 // then all of it mixed with the old rules.
 //
+// Level 66 on is a roller coaster, with rules of its own in coaster.js: the
+// functions here hand a coaster round over to it.
+//
 // Units: x along the track in px (the dino's front-ish middle), h is height
 // above the ground in px (up is +).
+import { COOKIE_CART, coasterLength, newCoaster, stepCoaster, hopCart, autoCoaster } from './coaster.js';
 
 export const GRAVITY = 2600;
 export const JUMP_V = 900;      // a jump: about 155 px high, 0.7 s in the air
@@ -291,6 +295,8 @@ export const LEVELS = Object.freeze([
       { theme: 'fair', balloons: true, magnets: true, to: Infinity, kinds: ['gumdrop', 'tall', 'lolly', 'pond', 'marsh'], land: { chance: 0.4, kinds: ['tramp', 'bridge'] } },
     ],
   },
+  // ---- The roller coaster (docs/dino-dash-coaster-plan.md). ----
+  { name: 'Cookie Cart', say: 'Zoom down, climb up! Tap to hop.', theme: 'fair', coaster: COOKIE_CART, length: coasterLength(COOKIE_CART) },
 ]);
 /** Endless: every kind, speeding up as you go, until the dino's too tired. */
 export const ENDLESS = Object.freeze({ name: 'Endless Run', say: 'How far can you go?', theme: 'castle', length: Infinity, speed: [380, 720], ramp: 40000, gap: [1.0, 1.7], kinds: ['gumdrop', 'puddle', 'tall', 'lolly'] });
@@ -391,6 +397,7 @@ export function beatOpen(s, f) {
 export function newRound(index, opts = {}) {
   const endless = index === 'endless';
   const level = endless ? ENDLESS : LEVELS[index];
+  if (level.coaster) return newCoaster(index, level);
   const s = {
     index, level, endless,
     x: 0, h: 0, vy: 0, jumps: 0, duck: false,
@@ -686,6 +693,7 @@ export const takeEvents = (s) => s.events.splice(0);
 
 /** Tap: jump, or a double jump in the air. */
 export function jump(s) {
+  if (s.coaster) return hopCart(s);
   if (s.phase !== 'run' || s.rewinding) return false;
   const mode = modeAt(s.level, s.x);
   if (mode === 'flip') return flip(s);
@@ -761,7 +769,7 @@ function hurt(s, kind, extra = {}) {
 
 /** Hold down to duck (in the air: drop faster). */
 export function setDuck(s, on) {
-  if (s.duck === on) return;
+  if (s.duck === on || s.coaster) return;
   s.duck = on;
   if (on) s.umb = false;
   if (on && s.phase === 'run') ev(s, 'duck');
@@ -785,6 +793,7 @@ function landOn(s, h, bridge = null) {
 }
 
 export function step(s, dt) {
+  if (s.coaster) { stepCoaster(s, dt); return; }
   if (s.phase !== 'run') return;
   if (s.rewinding) {
     // Going back in time: the frames play backwards, quickly.
@@ -1053,6 +1062,7 @@ export function summary(s) {
  * in time, duck the lollipops, and double-jump for golden eggs when `greedy`.
  */
 export function autoplay(s, greedy = true) {
+  if (s.coaster) { autoCoaster(s); return; }
   if (s.phase !== 'run' || s.rewinding) return;
   const b = box(s);
   const mode = modeAt(s.level, s.x);

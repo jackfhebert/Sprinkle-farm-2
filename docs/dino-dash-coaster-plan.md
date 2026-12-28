@@ -17,7 +17,7 @@ is lost to rubbing along the way, so each hill has to be a bit lower than the la
 - **Potential** (height): fills as you go higher.
 
 Syrup pours from one tube to the other on every hill. Both use the same scale, and a line marks the total, so he can see
-that the total only jumps up when he boosts. The gauges read the real numbers the cart runs on, not a pretend version.
+that only a boost lifts the total for good (a hop nudges it up, then gives it back on landing). The gauges read the real numbers the cart runs on, not a pretend version.
 
 **Boost.** The Duck button becomes **Boost** in these levels. It uses fizz from a tank with three bubbles, and candy
 fills the tank. Fizzy strips on the track give a free boost.
@@ -35,7 +35,7 @@ fills up for another go. The cart holds on to the rails, so it never drops off a
 
 | # | Level | Say line | The idea | New |
 | --- | --- | --- | --- | --- |
-| 66 | Cookie Cart | Zoom down, climb up! | Rolling hills to learn the gauges, ending in one big easy loop. Nothing to miss. | Cart, gauges, a loop |
+| 66 | Cookie Cart | Zoom down, climb up! | Rolling hills to learn the gauges, ending in one big easy loop. Nothing to miss; tap to hop for candy. | Cart, gauges, a loop |
 | 67 | Loop-de-Loop | Big hill, big loop! | Three loops, each bigger, each after a higher drop. High up means fast later. | Loop sizes |
 | 68 | Fizz Boost | Tap Boost to go faster! | A hill just too tall to coast over, then a loop that needs a boost. | Boost, fizz tank |
 | 69 | Loopy Lollipops | Loop after loop! Save your fizz! | Double and triple loops. Choose where to spend your fizz. | Mix of batch 1 |
@@ -77,7 +77,7 @@ Stars work as they do now, by how much candy you get. Going back to a flag doesn
 
 | Step | What | Status |
 | --- | --- | --- |
-| 1 | Level 66 alone: cart, hills, one loop, gauges. Play it and tune the feel. | Planned |
+| 1 | Level 66 alone: cart, hills, one loop, gauges. Play it and tune the feel. | Built, ready to try |
 | 2 | Rest of batch 1: boost, 67 to 69 | Planned |
 | 3 | Batch 2: jumps and checkpoints, 70 to 72 | Planned |
 | 4 | Batch 3: launches, 73 to 75 | Planned |

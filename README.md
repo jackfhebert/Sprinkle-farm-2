@@ -364,6 +364,10 @@ Live at **https://jackfhebert.github.io/Sprinkle-farm-2/**, published from
   Levels 51-65 are a candy fair (trampolines, conveyor belts, balloons,
   block towers, a candy magnet), weather (wind, umbrellas to glide over
   canyons with, a dark wood lit by fireflies) and mixes of it all.
+  Level 66, Cookie Cart, starts a roller coaster: the dino rides a cart
+  over hills and round a loop, with no hearts to lose. Racing down makes
+  it faster, climbing slower, and two gauges show kinetic and potential
+  energy trading places. Tap to hop for candy.
   Levels 21-50 go five to a world. Snowy Peaks: snowmen,
   slippy ice that speeds you up, rolling snowballs, igloos to duck all
   the way through, and ski ramps that fling you over a gap (with a big
@@ -1166,7 +1170,9 @@ js/robotlab/         Robot Rescue: round.js (pure rules: levels, cards,
                      scene.js (the board and robot), main.js
 js/dinolab/          Dino Dash: round.js (pure rules: the course, jumps,
                      bumps, candy, a robot player), scene.js (side-on
-                     parallax drawing), main.js
+                     parallax drawing), coaster.js (the roller coaster's
+                     rules: curved track, energy) and coasterscene.js
+                     (its drawing), main.js
 js/gumlab/           Gum Roll: round.js (pure rules: the endless world,
                      rolling, sticking, growing, a robot player),
                      scene.js (top-down drawing on a planet),
