@@ -364,10 +364,13 @@ Live at **https://jackfhebert.github.io/Sprinkle-farm-2/**, published from
   Levels 51-65 are a candy fair (trampolines, conveyor belts, balloons,
   block towers, a candy magnet), weather (wind, umbrellas to glide over
   canyons with, a dark wood lit by fireflies) and mixes of it all.
-  Level 66, Cookie Cart, starts a roller coaster: the dino rides a cart
-  over hills and round a loop, with no hearts to lose. Racing down makes
-  it faster, climbing slower, and two gauges show kinetic and potential
-  energy trading places. Tap to hop for candy.
+  Levels 66-75 are a roller coaster: the dino rides a cookie cart, with no
+  hearts to lose. Racing down makes it faster, climbing slower, and two
+  gauges show kinetic and potential energy trading places. Tap to hop.
+  First loops, and a Boost button (candy fills its fizz tank); then gaps
+  to hop, with checkpoint flags (miss, and a bubble carries you back; the
+  third time, it carries you over); then cannons that fire the cart
+  through the air to the next bit of track.
   Levels 21-50 go five to a world. Snowy Peaks: snowmen,
   slippy ice that speeds you up, rolling snowballs, igloos to duck all
   the way through, and ski ramps that fling you over a gap (with a big

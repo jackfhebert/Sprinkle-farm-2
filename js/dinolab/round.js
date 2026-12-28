@@ -58,7 +58,7 @@
 //
 // Units: x along the track in px (the dino's front-ish middle), h is height
 // above the ground in px (up is +).
-import { COOKIE_CART, coasterLength, newCoaster, stepCoaster, hopCart, autoCoaster } from './coaster.js';
+import { COOKIE_CART, TRACKS, coasterLength, newCoaster, stepCoaster, hopCart, autoCoaster } from './coaster.js';
 
 export const GRAVITY = 2600;
 export const JUMP_V = 900;      // a jump: about 155 px high, 0.7 s in the air
@@ -297,6 +297,15 @@ export const LEVELS = Object.freeze([
   },
   // ---- The roller coaster (docs/dino-dash-coaster-plan.md). ----
   { name: 'Cookie Cart', say: 'Zoom down, climb up! Tap to hop.', theme: 'fair', coaster: COOKIE_CART, length: coasterLength(COOKIE_CART) },
+  { name: 'Loop-de-Loop', say: 'Big hill, big loop!', theme: 'lolly', coaster: TRACKS.loops, length: coasterLength(TRACKS.loops) },
+  { name: 'Fizz Boost', say: 'Tap Boost to go faster!', theme: 'sunset', coaster: TRACKS.fizz, boost: true, length: coasterLength(TRACKS.fizz) },
+  { name: 'Loopy Lollipops', say: 'Loop after loop! Save your fizz!', theme: 'lolly', coaster: TRACKS.lollipops, boost: true, length: coasterLength(TRACKS.lollipops) },
+  { name: 'Mind the Gap', say: 'Hop the gaps! Flags save your spot.', theme: 'meadow', coaster: TRACKS.gaps, boost: true, length: coasterLength(TRACKS.gaps) },
+  { name: 'The Big Drop', say: 'Race down the ramp, then hop!', theme: 'snow', coaster: TRACKS.drop, boost: true, length: coasterLength(TRACKS.drop) },
+  { name: 'Loop and Leap', say: 'Round the loop, then hop!', theme: 'sunset', coaster: TRACKS.leap, boost: true, length: coasterLength(TRACKS.leap) },
+  { name: 'Candy Cannon', say: 'Hold tight! 3, 2, 1... whoosh!', theme: 'fair', coaster: TRACKS.cannon, boost: true, length: coasterLength(TRACKS.cannon) },
+  { name: 'Sky Track', say: 'Fly from track to track!', theme: 'dream', coaster: TRACKS.sky, boost: true, length: coasterLength(TRACKS.sky) },
+  { name: 'Thunder Fudge Mountain', say: 'The biggest coaster of all!', theme: 'night', coaster: TRACKS.thunder, boost: true, length: coasterLength(TRACKS.thunder) },
 ]);
 /** Endless: every kind, speeding up as you go, until the dino's too tired. */
 export const ENDLESS = Object.freeze({ name: 'Endless Run', say: 'How far can you go?', theme: 'castle', length: Infinity, speed: [380, 720], ramp: 40000, gap: [1.0, 1.7], kinds: ['gumdrop', 'puddle', 'tall', 'lolly'] });

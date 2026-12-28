@@ -8,6 +8,11 @@
 // rails (not in a loop: the rails hold on). Too slow for a hill? It rolls
 // back, and gets a push that's sure to be enough. Nothing here costs a heart.
 //
+// Boost (from the fizz tank, filled by candy) and fizzy strips add energy.
+// Gaps in the track have to be hopped: miss one and a bubble carries the cart
+// back to the last flag, which sets it off again; the third time, the bubble
+// carries it over. Cannons fire it through the air to the next bit of track.
+//
 // Units: px and seconds, h is up. d is how far along the track the cart is.
 
 /** Much gentler than the runner's gravity, so there's room for big hills. */
@@ -22,6 +27,15 @@ export const HOP_MIN = 60;
 export const CART_MID = 34, CART_REACH = 50;
 /** Coming up to a loop (this many seconds away): no hops, and down you come. */
 export const LOOP_NEAR = 0.35;
+/** Each fizz adds this much energy (as much as a 122 px climb), over this long. */
+export const FIZZ = 110000, FIZZ_SECS = 0.5, TANK = 3;
+export const CANDY_FIZZ = 1 / 8; // a candy fills this much of a bubble
+/** Just off the end of the track, there's still this long to hop. */
+export const COYOTE = 0.13;
+/** Fall this far below a gap's edge, and it's a miss. After this many misses at one gap, the bubble carries you over. */
+export const MISS_DROP = 170, MISSES = 3;
+export const BUBBLE_SECS = 1.1, COUNTDOWN = 1.2;
+const LIP_HOP = 0.22;        // the robot hops this many seconds before a gap
 const SAMPLE = 6;            // the curve is made of points this far apart
 const SUB = 1 / 240;         // small steps inside each step, so slow frames ride the same
 const TAU = Math.PI * 2;
@@ -50,15 +64,82 @@ export const COOKIE_CART = Object.freeze({
   ],
 });
 
-/** Lay the pieces end to end: a curve of points { x, h, a (angle), d }, and what's along it. */
+/** The rest of the coaster. More pieces: { gap } (seconds wide, at a good speed) and { cannon, secs } (up / down: where the far side is), and
+ * boost, strip, flag: how far along a piece a boost is meant, a fizzy strip or a checkpoint flag is. */
+const hill = (h, over = h * 2.6, top = {}, f = 140) => [{ up: h, over }, { flat: f, ...top }, { down: h, over }];
+export const TRACKS = Object.freeze({
+  loops: { start: 640, pieces: [
+    { flat: 420, row: true }, { down: 300, over: 800 }, { flat: 500 }, { loop: 110, row: true }, { flat: 1000, hop: 0.3 },
+    ...hill(200, 600, { row: true }), { down: 340, over: 900, row: true }, { flat: 500 }, { loop: 170, row: true }, { flat: 1100, hop: 0.3 },
+    ...hill(330, 850, { hop: 0.3, egg: true }, 260), { flat: 1000 }, { loop: 205, row: true }, { flat: 1000, hop: 0.3 },
+    ...hill(180, 600), { flat: 900, hop: 0.2 }, { up: 200, over: 650 }, { flat: 700, row: true },
+  ] },
+  fizz: { start: 420, pieces: [
+    { flat: 420, row: true }, { down: 420, over: 1050, row: true }, { flat: 1100, hop: 0.15, flag: 0.95 },
+    { flat: 500, boost: 0.6 }, ...hill(470, 1200, { row: true }), { flat: 1200, hop: 0.15 },
+    ...hill(180, 550, { row: true }), { flat: 900, strip: 0.3, flag: 0.15 }, ...hill(330, 850, { hop: 0.3, egg: true }, 260), { flat: 900, row: true },
+    { flat: 600, boost: 0.1 }, { loop: 215, row: true }, { flat: 1100, hop: 0.3, flag: 0.95 },
+    { flat: 500, boost: 0.5 }, { up: 640, over: 1500 }, { flat: 700, row: true },
+  ] },
+  lollipops: { start: 560, pieces: [
+    { flat: 420, row: true }, { down: 560, over: 1300, row: true }, { flat: 600 }, { loop: 130, row: true }, { flat: 260 }, { loop: 160, row: true },
+    { flat: 1300, hop: 0.35, flag: 0.95 }, ...hill(330, 850, { row: true }), { flat: 800, boost: 0.2 },
+    { loop: 120, row: true }, { flat: 220 }, { loop: 170, row: true }, { flat: 220 }, { loop: 215, row: true },
+    { flat: 1400, hop: 0.35, flag: 0.95 }, ...hill(260, 700, { hop: 0.3, egg: true }, 260), { flat: 900, strip: 0.5, flag: 0.9 },
+    { flat: 300, boost: 0.3 }, ...hill(720, 1600, { row: true }), { flat: 700 }, { loop: 215, row: true }, { flat: 1000, hop: 0.3 }, { up: 200, over: 600 }, { flat: 650, row: true },
+  ] },
+  gaps: { start: 460, pieces: [
+    { flat: 420, row: true }, { down: 300, over: 850, row: true }, { flat: 1000, flag: 0.25 }, { gap: 0.36 }, { flat: 1300, row: true },
+    ...hill(150, 500), { flat: 1200, flag: 0.3 }, { gap: 0.42 }, { flat: 1300, row: true },
+    { down: 160, over: 500 }, { flat: 1100, flag: 0.2 }, { gap: 0.45, egg: true }, { flat: 1400, strip: 0.75 },
+    ...hill(260, 700, { row: true }), { flat: 1200, flag: 0.3 }, { gap: 0.5 }, { flat: 1300 }, { up: 180, over: 600 }, { flat: 700, row: true },
+  ] },
+  drop: { start: 520, pieces: [
+    { flat: 420, row: true }, { down: 260, over: 700 }, { flat: 1000, flag: 0.2 }, { gap: 0.42 }, { flat: 1200, row: true },
+    { flat: 500, boost: 0.5 }, { up: 280, over: 750 }, { flat: 300, row: true }, { down: 540, over: 1200, row: true }, { flat: 1100, flag: 0.15 }, { gap: 0.52 }, { flat: 1500, row: true },
+    { flat: 500, boost: 0.4 }, { up: 470, over: 1100 }, { flat: 300, row: true }, { down: 470, over: 1050, row: true }, { flat: 1100, flag: 0.15 }, { gap: 0.56, egg: true }, { flat: 1500, hop: 0.6 },
+    { up: 260, over: 700 }, { flat: 700, row: true },
+  ] },
+  leap: { start: 560, pieces: [
+    { flat: 420, row: true }, { down: 560, over: 1300, row: true }, { flat: 900, flag: 0.3 }, { loop: 150, row: true }, { flat: 800 }, { gap: 0.46 }, { flat: 1400, row: true },
+    ...hill(330, 850, { row: true }), { flat: 1000, strip: 0.2, flag: 0.5 }, { loop: 180, row: true }, { flat: 800 }, { gap: 0.48, egg: true }, { flat: 1500, boost: 0.7 },
+    ...hill(420, 1000, { row: true }), { flat: 900, flag: 0.4 }, { loop: 190, row: true }, { flat: 1000, boost: 0.1 }, { gap: 0.52 }, { flat: 1400 }, { up: 220, over: 650 }, { flat: 700, row: true },
+  ] },
+  cannon: { start: 300, pieces: [
+    { flat: 420, row: true }, { down: 300, over: 800, row: true }, { flat: 1000, hop: 0.12, egg: true }, { flat: 260, flag: 0.2 },
+    { cannon: 1300, up: 300, secs: 1.9 }, { down: 100, over: 400 }, { flat: 900, row: true }, { down: 200, over: 600 }, { flat: 1300, flag: 0.3 },
+    { gap: 0.45 }, { flat: 1500, row: true }, { flat: 260 },
+    { cannon: 1700, up: 420, secs: 2.2 }, { down: 420, over: 1000, row: true }, { flat: 800 }, { loop: 190, row: true }, { flat: 1200, hop: 0.3 }, { flat: 260, flag: 0.2 },
+    { cannon: 2000, up: 200, secs: 2.4 }, { flat: 1200, row: true },
+  ] },
+  sky: { start: 500, pieces: [
+    { flat: 500, row: true }, { cannon: 1300, up: 200, secs: 1.8 }, { down: 300, over: 800, row: true }, { flat: 1100, flag: 0.2 }, { gap: 0.48 }, { flat: 1500, row: true }, { flat: 200 },
+    { cannon: 1500, up: 350, secs: 2 }, { down: 500, over: 1100, row: true }, { flat: 700, flag: 0.5 }, { loop: 180, row: true }, { flat: 850 }, { gap: 0.5, egg: true }, { flat: 1500, row: true }, { flat: 200 },
+    { cannon: 1500, up: 450, secs: 2.1 }, { down: 150, over: 500 }, { flat: 1000, flag: 0.2 }, { gap: 0.52, down: 80 }, { flat: 1300 }, { flat: 200 },
+    { cannon: 1500, up: 250, secs: 2 }, { flat: 1000, row: true },
+  ] },
+  thunder: { start: 420, pieces: [
+    { flat: 420, row: true }, { down: 420, over: 1000, row: true }, { flat: 900, strip: 0.3 }, { up: 420, over: 1000, row: true }, { flat: 300 },
+    { cannon: 1100, up: 380, secs: 1.8 }, { flat: 500, row: true }, { down: 800, over: 1700, row: true }, { flat: 900, flag: 0.4 }, { loop: 260, row: true }, { flat: 1100 }, { gap: 0.5, egg: true }, { flat: 1700, row: true },
+    { flat: 500, boost: 0.3 }, ...hill(560, 1250, { row: true }), { flat: 900, flag: 0.4 }, { loop: 170, row: true }, { flat: 240 }, { loop: 200, row: true }, { flat: 1000 }, { gap: 0.52 }, { flat: 1600, row: true }, { flat: 200, flag: 0.3 },
+    { cannon: 1900, up: 500, secs: 2.4 }, { flat: 1100, row: true },
+  ] },
+});
+
+/**
+ * Lay the pieces end to end: a curve of points { x, h, a (angle), d }, and
+ * what's along it. As it goes it keeps the energy a good ride has left
+ * (plan), so candy arcs, flags and pushes all know a good speed.
+ */
 export function buildTrack({ start, pieces }) {
   const pts = [{ x: 0, h: start, a: 0, d: 0 }];
-  const loops = [], marks = [];
+  const T = { pts, loops: [], marks: [], gaps: [], cannons: [], flags: [], strips: [], boosts: [], plan: [{ d: 0, e: START_V ** 2 / 2 + COASTER_G * start }] };
   let turns = 0; // whole turns so far: the angle keeps counting up through a loop
-  const add = (x, h, a) => {
+  const add = (x, h, a, hole = false) => {
     const p = pts[pts.length - 1];
-    pts.push({ x, h, a, d: p.d + Math.hypot(x - p.x, h - p.h) });
+    pts.push({ x, h, a, d: p.d + Math.hypot(x - p.x, h - p.h), ...(hole ? { hole } : null) });
   };
+  const more = (d, e) => T.plan.push({ d, e: planAt(T, d) + e });
   for (const p of pieces) {
     const { x, h, d } = pts[pts.length - 1];
     if (p.loop) {
@@ -69,7 +150,19 @@ export function buildTrack({ start, pieces }) {
           turns * TAU + unwind(Math.atan2(r * Math.sin(q), r * Math.cos(q) + shift / TAU), q));
       }
       turns++;
-      loops.push({ d0: d, d1: pts[pts.length - 1].d, x0: x, x1: x + shift, r, h });
+      T.loops.push({ d0: d, d1: pts[pts.length - 1].d, x0: x, x1: x + shift, r, h });
+    } else if (p.gap || p.cannon) {
+      const w = p.gap ? Math.round(p.gap * planV(T, d)) : p.cannon, rise = p.up ?? -(p.down ?? 0);
+      add(x + w, h + rise, turns * TAU, true);
+      const hole = { d0: d, d1: pts[pts.length - 1].d, x0: x, x1: x + w, h0: h, h1: h + rise };
+      if (p.gap) T.gaps.push(hole);
+      else {
+        // Fired so that it comes down just on the next bit of track.
+        const secs = p.secs, vx = w / secs, vy = rise / secs + (COASTER_G * secs) / 2;
+        T.cannons.push({ ...hole, secs, vx, vy });
+        T.plan.push({ d, e: (vx * vx + vy * vy) / 2 + COASTER_G * h });
+        T.plan.push({ d: hole.d1, e: (vx * vx) / 2 + COASTER_G * hole.h1 });
+      }
     } else {
       const len = p.flat ?? p.over, rise = p.up ?? -(p.down ?? 0), n = Math.ceil(len / SAMPLE);
       for (let i = 1; i <= n; i++) {
@@ -77,16 +170,26 @@ export function buildTrack({ start, pieces }) {
         add(x + len * k, h + rise * smooth(k), turns * TAU + Math.atan((rise * 6 * k * (1 - k)) / len));
       }
     }
-    marks.push({ ...p, d0: d, d1: pts[pts.length - 1].d });
+    const d1 = pts[pts.length - 1].d, along = (k) => d + k * (d1 - d);
+    if (p.boost != null) { T.boosts.push(along(p.boost)); more(along(p.boost), FIZZ); }
+    if (p.strip != null) { T.strips.push({ d: along(p.strip), len: 200 }); more(along(p.strip), FIZZ); }
+    if (p.flag != null) T.flags.push(along(p.flag));
+    T.marks.push({ ...p, d0: d, d1 });
   }
   const last = pts[pts.length - 1];
-  return {
-    pts, loops, marks, length: last.d, endX: last.x,
-    low: Math.min(...pts.map((p) => p.h)),
-    // The points outside the loops, where there's just one height for each x.
-    floor: pts.filter((p) => !loops.some((l) => p.d > l.d0 && p.d < l.d1)),
-  };
+  T.length = last.d; T.endX = last.x;
+  T.low = Math.min(...pts.map((p) => p.h));
+  // The points outside the loops, where there's just one height for each x.
+  T.floor = pts.filter((p) => !T.loops.some((l) => p.d > l.d0 && p.d < l.d1));
+  return T;
 }
+/** The energy (from h = 0) a good ride has left, this far along; and its speed. */
+function planAt(T, d) {
+  let q = T.plan[0];
+  for (const p of T.plan) if (p.d <= d) q = p;
+  return q.e - RUB * (d - q.d);
+}
+export const planV = (T, d) => Math.sqrt(Math.max(0, 2 * (planAt(T, d) - COASTER_G * trackAt(T, d).h)));
 /** The angle a, plus whole turns, nearest to q. */
 function unwind(a, q) { return a + TAU * Math.round((q - a) / TAU); }
 
@@ -103,6 +206,9 @@ export const trackAt = (T, d) => between(T.pts, 'd', d);
 export const floorAt = (T, x) => between(T.floor, 'x', x);
 export const loopAt = (T, d) => T.loops.find((l) => d > l.d0 && d < l.d1) ?? null;
 
+/** The gap (or cannon's flight) under x, if there is one. */
+export const holeAt = (T, x) => T.gaps.find((g) => x > g.x0 && x < g.x1) ?? T.cannons.find((g) => x > g.x0 && x < g.x1) ?? null;
+
 /** How long a level's track is from left to right (where the flag is). */
 export const FLAG_BACK = 240; // the flag is this far before the very end
 export const coasterLength = (def) => Math.round(buildTrack(def).endX - FLAG_BACK);
@@ -112,16 +218,18 @@ export function newCoaster(index, level) {
   const s = {
     index, level, endless: false, coaster: true, track: T,
     d: 0, v: START_V, x: 0, h: T.pts[0].h, vx: 0, vy: 0, a: 0, tilt: 0, air: false, duck: false,
-    energy0: 0, rolled: false, stillT: 0, pushes: 0, loops: 0, topSpeed: 0,
+    energy0: 0, rolled: false, rolls: 0, far: 0, stillT: 0, pushes: 0, loops: 0, topSpeed: 0,
+    boost: !!level.boost, fizz: level.boost ? 1 : 0, boostT: 0, boosts: 0, strip: 0, // (Boost, if the level has it)
+    flags: 0, misses: 0, missed: T.gaps.map(() => 0), offT: 9, gap: null,             // flags passed; the gap it's over
+    wait: null, shot: null, bubble: null,                                          // in a cannon; fired; in a bubble
     speed: START_V, hearts: 3, bumps: 0, stomps: 0, pillows: 0,
-    got: 0, total: 0, golden: 0, candies: [], hops: [], hopAt: 0,
+    got: 0, total: 0, golden: 0, candies: [], hops: [], hopAt: 0, boostAt: 0,
     // (The runner's things: none of them on a coaster.)
     obstacles: [], land: [], bridges: [], bubbles: [], currents: [],
     phase: 'run', t: 0, events: [],
   };
   const candy = (x, h, gold = false) => { if (x > level.length - 40) return; const value = gold ? 5 : 1; s.candies.push({ x, h, gold, value, got: false }); s.total += value; };
-  // How fast a cart that just rolls is going, this far along.
-  const coast = (d) => Math.sqrt(Math.max(0, START_V ** 2 + 2 * COASTER_G * (T.pts[0].h - trackAt(T, d).h) - 2 * RUB * d));
+  const arc = (d, qs) => { const p = trackAt(T, d), v = planV(T, d); for (const q of qs) candy(p.x + v * q, p.h + CART_MID + HOP_V * q - (COASTER_G * q * q) / 2); return [p, v]; };
   for (const m of T.marks) {
     if (m.row) {
       const n = Math.max(2, Math.round((m.d1 - m.d0) / 130));
@@ -131,14 +239,25 @@ export function newCoaster(index, level) {
       }
     }
     if (m.hop != null) {
-      const d = m.d0 + m.hop * (m.d1 - m.d0), p = trackAt(T, d), v = coast(d);
+      const d = m.d0 + m.hop * (m.d1 - m.d0);
       s.hops.push(d);
-      for (const q of [0.29, 0.41, 0.53, 0.65, 0.77]) candy(p.x + v * q, p.h + CART_MID + HOP_V * q - (COASTER_G * q * q) / 2);
+      const [p, v] = arc(d, [0.29, 0.41, 0.53, 0.65, 0.77]);
       if (m.egg) candy(p.x + v * 0.53, p.h + CART_MID + 168, true);
     }
+    if (m.gap) {
+      // An arc of candy over the gap shows where to hop.
+      const d = m.d0 - planV(T, m.d0) * LIP_HOP;
+      s.hops.push(d);
+      const [p, v] = arc(d, [0.3, 0.43, 0.56, 0.69]);
+      if (m.egg) candy(p.x + v * 0.53, p.h + CART_MID + 168, true);
+    }
+    if (m.cannon) {
+      const c = T.cannons.find((q) => q.d0 === m.d0), n = Math.round(c.secs * 5);
+      for (let i = 1; i < n; i++) { const q = (i / n) * c.secs; candy(c.x0 + c.vx * q, c.h0 + CART_MID + c.vy * q - (COASTER_G * q * q) / 2); }
+    }
   }
-  // The very top of the gauges: the most energy a level starts with, and a hop.
-  s.cap = START_V ** 2 / 2 + COASTER_G * (T.pts[0].h - T.low) + HOP_V ** 2 / 2;
+  // The very top of the gauges: the most energy a good ride ever has, and a hop (and a boost to spare).
+  s.cap = Math.max(...T.plan.map((q) => q.e)) - COASTER_G * T.low + HOP_V ** 2 / 2 + (s.boost ? FIZZ : 0);
   return s;
 }
 
@@ -146,8 +265,10 @@ const ev = (s, type, extra = {}) => s.events.push({ type, x: s.x, h: s.h, ...ext
 
 /** The two energies now (per bit of cart), measured from the lowest rails. */
 export function energy(s) {
-  const kinetic = (s.air ? s.vx ** 2 + s.vy ** 2 : s.v ** 2) / 2;
+  let kinetic = (s.bubble || s.wait ? 0 : s.air ? s.vx ** 2 + s.vy ** 2 : s.v ** 2) / 2;
   const potential = COASTER_G * (s.h - s.track.low);
+  // (Being pulled down before a loop isn't energy it gets to keep.)
+  if (s.air) kinetic = Math.min(kinetic, Math.max(0, s.energy0 + HOP_V ** 2 / 2 - potential));
   return { kinetic, potential, total: kinetic + potential };
 }
 /** The same for the gauges: 0 to 1, all on one scale. */
@@ -156,36 +277,110 @@ export function gauges(s) {
   return { kinetic: f(e.kinetic), potential: f(e.potential), total: f(e.total) };
 }
 
-/** The next loop, if the cart's nearly there. */
-const loopNear = (s, vx) => s.track.loops.find((l) => l.x0 >= s.x && l.x0 - s.x < vx * LOOP_NEAR && !(s.d > l.d0));
+/** The next loop (or cannon), if the cart's nearly there. */
+const loopNear = (s, vx) => [...s.track.loops, ...s.track.cannons].find((l) => l.x0 >= s.x && l.x0 - s.x < vx * LOOP_NEAR && !(s.d > l.d0));
 
 /** Tap: hop off the rails. (Not in a loop or just before one, or rolling back.) */
 export function hopCart(s) {
-  if (s.phase !== 'run' || s.air || s.v < HOP_MIN) return false;
-  if (loopAt(s.track, s.d) || loopNear(s, s.v)) return false;
-  const p = trackAt(s.track, s.d);
-  s.energy0 = energy(s).total;
-  s.vx = s.v * Math.cos(p.a); s.vy = s.v * Math.sin(p.a) + HOP_V;
-  s.air = true;
+  if (s.phase !== 'run' || s.wait || s.bubble || s.shot) return false;
+  if (s.air) {
+    // Just off the edge of a gap: not too late.
+    if (s.offT > COYOTE) return false;
+    s.offT = 9; s.h = s.gap.h0; s.vy = HOP_V;
+    ev(s, 'jump');
+    return true;
+  }
+  if (s.v < HOP_MIN || loopAt(s.track, s.d) || loopNear(s, s.v)) return false;
+  leave(s, HOP_V);
   ev(s, 'jump');
   return true;
+}
+function leave(s, up) {
+  const p = trackAt(s.track, s.d);
+  s.energy0 = energy(s).total;
+  s.vx = s.v * Math.cos(p.a); s.vy = s.v * Math.sin(p.a) + up;
+  s.air = true; s.offT = 9;
+}
+
+/** The Boost button: a bubble of fizz from the tank, and off you go. */
+export function boostCart(s) {
+  if (!s.boost || s.phase !== 'run' || s.wait || s.bubble || s.shot || s.boostT > 0 || s.fizz < 1) return false;
+  s.fizz--; s.boosts++;
+  s.boostT = FIZZ_SECS;
+  if (s.v < 0) { s.v = -s.v; s.rolled = false; }
+  ev(s, 'boost');
+  return true;
+}
+/** Boosting (or on a fizzy strip): a bit more energy, up to the top of the gauges. */
+function fizzUp(s, dt) {
+  if (s.boostT <= 0) return;
+  const q = Math.min(dt, s.boostT);
+  s.boostT -= dt;
+  const e = Math.min((FIZZ / FIZZ_SECS) * q, Math.max(0, s.cap * 0.98 - energy(s).total));
+  if (s.air) { s.vx = Math.sqrt(s.vx ** 2 + 2 * e); s.energy0 += e; } else if (s.v >= 0) s.v = Math.sqrt(s.v ** 2 + 2 * e);
 }
 
 /** Back on the rails at a point, with just the energy it had before the hop: a hop never costs speed, or gains any. */
 function touchDown(s, p) {
   s.v = Math.sqrt(Math.max(0, 2 * (s.energy0 - COASTER_G * (p.h - s.track.low))));
-  s.air = false; s.d = p.d; s.x = p.x; s.h = p.h; s.vx = 0; s.vy = 0;
+  s.air = false; s.gap = null; s.shot = null; s.offT = 9; s.d = p.d; s.x = p.x; s.h = p.h; s.vx = 0; s.vy = 0;
   s.tilt = s.a - p.a; s.a = p.a;
   ev(s, 'land');
 }
 
-/** A push that's sure to be enough for everything still ahead. */
+/** A push that's sure to be enough for everything up to the next cannon: over the hills, and fast enough for the gaps. */
 function push(s) {
-  let need = 0;
-  for (const p of s.track.pts) if (p.d > s.d) need = Math.max(need, 2 * (COASTER_G * (p.h - s.h) + RUB * (p.d - s.d)));
-  s.v = Math.max(s.v, Math.sqrt(need + START_V ** 2));
-  s.rolled = false; s.stillT = 0; s.pushes++;
+  const T = s.track, end = T.cannons.find((c) => c.d0 >= s.d)?.d0 ?? T.length;
+  let need = START_V ** 2;
+  const want = (d, h, v) => { need = Math.max(need, v * v + 2 * (COASTER_G * (h - s.h) + RUB * (d - s.d))); };
+  for (const p of T.pts) if (p.d > s.d && p.d <= end) want(p.d, p.h, START_V * 0.8);
+  for (const g of T.gaps) if (g.d0 >= s.d && g.d0 < end) want(g.d0, g.h0, planV(T, g.d0));
+  s.v = Math.max(s.v, Math.sqrt(need));
+  s.rolled = false; s.rolls = 0; s.stillT = 0; s.pushes++;
   ev(s, 'push');
+}
+
+/** Into a bubble, off to a place on the track (d), and off again at a good speed. */
+function carry(s, d, over) {
+  s.bubble = { x: s.x, h: s.h, d, t: 0, over };
+  s.air = false; s.gap = null; s.v = 0; s.vx = 0; s.vy = 0; s.boostT = 0;
+  ev(s, over ? 'bubbleOver' : 'bubbleBack');
+}
+function miss(s) {
+  const i = s.track.gaps.indexOf(s.gap);
+  s.misses++; s.missed[i]++;
+  const over = s.missed[i] >= MISSES;
+  carry(s, over ? s.gap.d1 + 40 : [0, ...s.track.flags].filter((d) => d < s.gap.d0).pop(), over);
+}
+function float(s, dt) {
+  const B = s.bubble, p = trackAt(s.track, B.d);
+  B.t = Math.min(1, B.t + dt / BUBBLE_SECS);
+  const k = smooth(B.t);
+  s.x = B.x + (p.x - B.x) * k;
+  s.h = B.h + (p.h - B.h) * k + Math.sin(Math.PI * k) * 90;
+  s.a += (p.a - s.a) * Math.min(1, dt * 8);
+  if (B.t < 1) return;
+  s.bubble = null;
+  s.d = B.d; s.x = p.x; s.h = p.h; s.a = p.a; s.tilt = 0;
+  s.v = Math.max(START_V, planV(s.track, B.d));
+  if (s.boost) s.fizz = Math.max(s.fizz, 1);
+  s.rolled = false; s.stillT = 0;
+  // (The robot has another go at whatever is ahead.)
+  s.hopAt = s.hops.findIndex((d) => d > s.d); if (s.hopAt < 0) s.hopAt = s.hops.length;
+  s.boostAt = s.track.boosts.findIndex((d) => d > s.d); if (s.boostAt < 0) s.boostAt = s.track.boosts.length;
+  ev(s, 'go');
+}
+/** In the cannon: 3, 2, 1... */
+function countdown(s, dt) {
+  const W = s.wait, was = Math.ceil(W.t / (COUNTDOWN / 3));
+  W.t -= dt;
+  const n = Math.ceil(W.t / (COUNTDOWN / 3));
+  if (n !== was && n > 0) ev(s, 'count', { n });
+  if (W.t > 0) return;
+  const c = W.cannon;
+  s.wait = null; s.shot = c; s.air = true; s.rolls = 0;
+  s.vx = c.vx; s.vy = c.vy; s.energy0 = energy(s).total;
+  ev(s, 'fire');
 }
 
 function ride(s, dt) {
@@ -193,10 +388,21 @@ function ride(s, dt) {
   const pull = (d) => -COASTER_G * Math.sin(trackAt(T, d).a);
   const was = s.d;
   s.v += (pull(s.d) * dt) / 2;
-  s.d = Math.max(0, Math.min(T.length, s.d + s.v * dt));
+  // (Rolling back, it bounces off the last flag, or the edge of a gap behind.)
+  const back = Math.max(0, ...T.flags.slice(0, s.flags), ...[...T.gaps, ...T.cannons].map((g) => g.d1).filter((d) => d <= was));
+  s.d = Math.max(back, Math.min(T.length, s.d + s.v * dt));
   s.v += (pull(s.d) * dt) / 2;
   s.v -= Math.sign(s.v) * Math.min(Math.abs(s.v), RUB * dt);
-  if (s.d <= 0 && s.v < 0) s.v = 0;
+  if (s.d <= back && s.v < 0) { s.v = -s.v; ev(s, 'bounce'); }
+  const gap = T.gaps.find((g) => was <= g.d0 && s.d > g.d0);
+  if (gap) {
+    // Off the edge.
+    s.d = gap.d0; s.x = gap.x0; s.h = gap.h0;
+    leave(s, 0); s.gap = gap; s.offT = 0;
+    return;
+  }
+  const can = T.cannons.find((c) => was <= c.d0 && s.d >= c.d0);
+  if (can) { load(s, can); return; }
   const p = trackAt(T, s.d);
   s.x = p.x; s.h = p.h; s.a = p.a;
   for (const l of T.loops) {
@@ -205,25 +411,57 @@ function ride(s, dt) {
   }
   // Too slow: back it rolls, then a push once it's rolling forwards again.
   // (The same if it comes to rest somewhere flat.)
-  if (s.v < 0 && !s.rolled) { s.rolled = true; ev(s, 'rollback'); }
+  if (s.v < 0 && !s.rolled) {
+    if (s.d > s.far + 400) s.rolls = 0; // (somewhere new)
+    s.rolled = true; s.rolls++; s.far = Math.max(s.far, s.d);
+    // (Where there's Boost, the tank fills up: have a go yourself first.)
+    if (s.boost && s.rolls < 2) s.fizz = TANK;
+    ev(s, 'rollback', { fizz: s.boost && s.rolls < 2 });
+  }
   s.stillT = Math.abs(s.v) < 8 ? s.stillT + dt : 0;
-  if ((s.rolled && s.v >= 0) || s.stillT > 0.3) push(s);
+  if (s.rolled && s.v >= 0) { if (s.boost && s.rolls < 2) s.rolled = false; else push(s); }
+  if (s.stillT > 0.3) push(s);
+}
+function load(s, c) {
+  s.air = false; s.gap = null; s.d = c.d0; s.x = c.x0; s.h = c.h0; s.v = 0; s.vx = 0; s.vy = 0; s.boostT = 0;
+  s.wait = { cannon: c, t: COUNTDOWN };
+  ev(s, 'load'); ev(s, 'count', { n: 3 });
 }
 
 function fly(s, dt) {
-  const T = s.track;
-  // The rails before a loop pull the cart down onto them, in time to go round.
-  const g = COASTER_G * (loopNear(s, s.vx) ? 6 : 1);
+  const T = s.track, was = s.x;
+  // The rails before a loop (or a cannon) pull the cart down onto them, in time.
+  const g = COASTER_G * (!s.shot && loopNear(s, s.vx) ? 6 : 1);
   s.h += s.vy * dt - (g * dt * dt) / 2;
   s.vy -= g * dt;
   s.x += s.vx * dt;
+  s.offT += dt;
+  const flying = () => { const a = floorAt(T, s.x).a; s.a += (unwind(Math.atan2(s.vy, s.vx) * 0.6, a) - s.a) * Math.min(1, dt * 6); };
+  if (s.shot) {
+    // (It lands on a big marshmallow, which soaks up the fall.)
+    if (s.x >= s.shot.x1) { const c = s.shot; touchDown(s, trackAt(T, c.d1)); s.v = c.vx; ev(s, 'shotDown'); } else { s.d = floorAt(T, s.x).d; flying(); }
+    return;
+  }
+  const can = T.cannons.find((c) => was <= c.x0 && s.x >= c.x0);
+  if (can) { load(s, can); return; }
+  const gap = T.gaps.find((q) => s.x > q.x0 && was < q.x1);
+  if (gap) {
+    if (s.gap !== gap) s.gap = gap;
+    s.d = Math.min(gap.d1 - 1, gap.d0 + ((s.x - gap.x0) / (gap.x1 - gap.x0)) * (gap.d1 - gap.d0));
+    if (s.x < gap.x1) {
+      if (s.h < Math.max(T.low - 46, Math.min(gap.h0, gap.h1) - MISS_DROP)) { miss(s); return; } // (or down at the grass)
+      flying(); return;
+    }
+    // The far edge: near enough counts; lower than that, it bumps down into the gap.
+    if (s.h < gap.h1 - 45) { s.x = gap.x1 - 1; s.vx = 0; return; }
+    if (s.h <= gap.h1) { touchDown(s, trackAt(T, gap.d1)); return; }
+    s.gap = null;
+  }
   const l = T.loops.find((q) => s.d <= q.d0 && s.x >= q.x0);
   const p = l ? trackAt(T, l.d0) : floorAt(T, s.x);
   if (l || s.h <= p.h) { touchDown(s, p); return; }
   s.d = p.d;
-  // Tip gently the way it's flying.
-  const way = unwind(Math.atan2(s.vy, s.vx) * 0.6, p.a);
-  s.a += (way - s.a) * Math.min(1, dt * 6);
+  flying(); // tip gently the way it's going
 }
 
 /** The middle of the cart. */
@@ -235,17 +473,24 @@ export function stepCoaster(s, dt) {
   for (let i = 0; i < n; i++) {
     s.t += q;
     s.tilt *= Math.exp(-q * 12);
-    if (s.air) fly(s, q); else ride(s, q);
+    const was = s.d;
+    fizzUp(s, q);
+    if (s.bubble) float(s, q); else if (s.wait) countdown(s, q); else if (s.air) fly(s, q); else ride(s, q);
+    if (!s.bubble) {
+      while (s.flags < s.track.flags.length && s.d >= s.track.flags[s.flags]) { s.flags++; ev(s, 'flag'); }
+      if (!s.air && s.track.strips.some((r) => was <= r.d && s.d > r.d)) { s.boostT = FIZZ_SECS; ev(s, 'strip'); }
+    }
     const m = cartMid(s);
     for (const c of s.candies) {
       if (c.got || Math.abs(c.x - m.x) > CART_REACH || Math.hypot(c.x - m.x, c.h - m.h) > CART_REACH) continue;
       c.got = true; s.got += c.value;
       if (c.gold) s.golden++;
+      if (s.boost) s.fizz = Math.min(TANK, s.fizz + c.value * CANDY_FIZZ);
       ev(s, c.gold ? 'golden' : 'candy', { cx: c.x, ch: c.h });
     }
-    s.speed = s.air ? Math.hypot(s.vx, s.vy) : Math.abs(s.v);
+    s.speed = s.bubble || s.wait ? 0 : s.air ? Math.hypot(s.vx, s.vy) : Math.abs(s.v);
     s.topSpeed = Math.max(s.topSpeed, s.speed);
-    if (s.x >= s.level.length) { s.phase = 'won'; ev(s, 'finish'); return; }
+    if (s.x >= s.level.length && !s.bubble) { s.phase = 'won'; ev(s, 'finish'); return; }
   }
 }
 
@@ -253,11 +498,13 @@ export function stepCoaster(s, dt) {
 export function lookAt(s) {
   const l = !s.air && loopAt(s.track, s.d);
   if (l) return { x: l.x0 + ((l.x1 - l.x0) * (s.d - l.d0)) / (l.d1 - l.d0), h: l.h + (s.h - l.h) / 2 };
+  if (s.gap || s.bubble || s.shot || s.wait) return { x: s.x, h: s.h + 40 };
   if (s.air) return { x: s.x, h: (s.h + floorAt(s.track, s.x).h) / 2 };
   return { x: s.x, h: s.h };
 }
 
-/** The robot player: hops for each arc of candy. */
+/** The robot player: hops for each arc of candy and each gap, and boosts where it's needed. */
 export function autoCoaster(s) {
   while (s.hopAt < s.hops.length && s.d >= s.hops[s.hopAt]) { hopCart(s); s.hopAt++; }
+  while (s.boost && s.boostAt < s.track.boosts.length && s.d >= s.track.boosts[s.boostAt]) { boostCart(s); s.boostAt++; }
 }

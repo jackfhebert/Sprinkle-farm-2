@@ -39,7 +39,7 @@ test('levels bring in each thing in turn', () => {
 
 test('later levels bring rolling gumballs, pairs, bouncing marshmallows and big ponds', () => {
   const kinds = (i) => { const s = D.newRound(i); D.fill(s, D.LEVELS[i].length); return s.obstacles; };
-  assert.equal(D.LEVELS.length, 66);
+  assert.equal(D.LEVELS.length, 75);
   assert.ok(kinds(5).some((o) => o.kind === 'gumball'));
   assert.ok(kinds(6).some((o) => o.pair), 'pairs');
   assert.ok(kinds(7).some((o) => o.kind === 'marsh'));

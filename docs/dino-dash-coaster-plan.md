@@ -26,8 +26,8 @@ fills the tank. Fizzy strips on the track give a free boost.
 it again at a good speed. No hearts here and no nap: you keep your candy and try again as often as you like. After three
 misses at the same jump, the bubble carries you across.
 
-**Never stuck.** Too slow for a hill or a loop? The cart rolls back down, the gauges swap back, and the fizz tank
-fills up for another go. The cart holds on to the rails, so it never drops off a loop.
+**Never stuck.** Too slow for a hill or a loop? The cart rolls back down, the gauges swap back, it bounces off
+the last flag, and the fizz tank fills up for another go. If that isn't enough, it gets a push. The cart holds on to the rails, so it never drops off a loop.
 
 ## The levels
 
@@ -65,11 +65,12 @@ Stars work as they do now, by how much candy you get. Going back to a flag doesn
   and Dino Dash picks the right one for each level.
 - **Lighter gravity.** With today's gravity, the fastest run in the game would only coast up a hill about the height of
   the dino. The coaster uses about a third of it, and higher top speeds, so there's room for big hills and loops.
+- **Soft landings.** Every flight ends on a big marshmallow, which soaks up the fall, so the next bit starts at a sensible speed.
 - **Zooming camera.** It pulls back as the cart speeds up, so there's time to see the next jump. The cart turns round
   the loop; the picture stays the right way up.
 - **Tracks made by hand**, from pieces (hill, drop, loop, gap, cannon, flag), not at random like the earlier levels.
 - **Tests:** the energy total stays the same without boost or rubbing; a robot player finishes every level with 3 stars;
-  the fizz levels can't be coasted; every flag gives enough speed to reach the next one; auto launches always land.
+  Fizz Boost can't be coasted; every flag gives enough speed to reach the next one; auto launches always land.
 - **On the farm:** the Dino Egg race follows on to the new levels. A farm that has already won level 65 wins it once
   more to open 66.
 
@@ -77,10 +78,10 @@ Stars work as they do now, by how much candy you get. Going back to a flag doesn
 
 | Step | What | Status |
 | --- | --- | --- |
-| 1 | Level 66 alone: cart, hills, one loop, gauges. Play it and tune the feel. | Built, ready to try |
-| 2 | Rest of batch 1: boost, 67 to 69 | Planned |
-| 3 | Batch 2: jumps and checkpoints, 70 to 72 | Planned |
-| 4 | Batch 3: launches, 73 to 75 | Planned |
+| 1 | Level 66 alone: cart, hills, one loop, gauges. Play it and tune the feel. | Built |
+| 2 | Rest of batch 1: boost, 67 to 69 | Built |
+| 3 | Batch 2: jumps and checkpoints, 70 to 72 | Built |
+| 4 | Batch 3: launches, 73 to 75 | Built |
 
 Each step is one release with its own pull request. **Hardest to get right:** jumps that feel fair at high speed, which
 is why step 1 comes first and jumps wait until the speed feels good.

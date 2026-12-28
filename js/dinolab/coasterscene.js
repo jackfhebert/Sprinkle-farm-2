@@ -7,7 +7,7 @@
 import * as C from './coaster.js';
 import { CANDY, SPRINKLES } from '../art/palette.js';
 import { ball, outline, shade, mix, sparkle, hash, shadow, rrect } from '../art/kit.js';
-import { drawWorldBack } from './worlds.js';
+import { drawWorldBack, drawBubble } from './worlds.js';
 
 const TAU = Math.PI * 2;
 /** The grass is this far under the lowest rails. */
@@ -31,6 +31,35 @@ function cartFront(ctx, spin) {
     ctx.strokeStyle = CANDY.cream; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.moveTo(x - Math.cos(spin) * 5, -7 - Math.sin(spin) * 5); ctx.lineTo(x + Math.cos(spin) * 5, -7 + Math.sin(spin) * 5); ctx.stroke();
   }
+}
+
+/** A checkpoint: a little flag by the track, green and waving once it's yours. */
+function checkFlag(ctx, t, got) {
+  const c = got ? CANDY.lime : CANDY.cream;
+  ctx.fillStyle = CANDY.cookie; ctx.fillRect(-3, -92, 6, 92);
+  ball(ctx, 0, -95, 5, got ? CANDY.gold : CANDY.cookie, { line: 1 });
+  ctx.beginPath(); ctx.moveTo(3, -90);
+  const w = got ? Math.sin(t * 7) * 4 : 0;
+  ctx.quadraticCurveTo(24, -92 + w, 46, -74 + w); ctx.quadraticCurveTo(24, -64 - w, 3, -58); ctx.closePath();
+  ctx.fillStyle = c; ctx.fill(); outline(ctx, c, 1.5);
+}
+/** A candy cannon pointing up at angle a: the back half, or the front that hides the cart. */
+function cannon(ctx, a, front) {
+  if (!front) { ctx.beginPath(); ctx.moveTo(-34, 14); ctx.lineTo(0, -34); ctx.lineTo(34, 14); ctx.closePath(); ctx.fillStyle = CANDY.cookie; ctx.fill(); outline(ctx, CANDY.cookie, 1.6); return; }
+  ctx.save(); ctx.translate(0, -24); ctx.rotate(-a);
+  ctx.beginPath(); rrect(ctx, -50, -34, 124, 68, 22);
+  const g = ctx.createLinearGradient(0, -34, 0, 34);
+  g.addColorStop(0, mix(CANDY.grape, '#ffffff', 0.35)); g.addColorStop(1, CANDY.grape);
+  ctx.fillStyle = g; ctx.fill(); outline(ctx, CANDY.grape, 1.8);
+  for (const x of [-22, 14]) { ctx.fillStyle = CANDY.lemon; ctx.fillRect(x, -33, 11, 66); }
+  ctx.beginPath(); rrect(ctx, 64, -40, 18, 80, 8); ctx.fillStyle = CANDY.strawberry; ctx.fill(); outline(ctx, CANDY.strawberry, 1.6);
+  ctx.restore();
+  ball(ctx, 0, 0, 17, CANDY.cherry);
+}
+/** The marshmallow a flight lands on. */
+function landing(ctx) {
+  ctx.beginPath(); rrect(ctx, -46, -3, 130, 30, 14);
+  ctx.fillStyle = mix(CANDY.bubblegum, '#ffffff', 0.6); ctx.fill(); outline(ctx, CANDY.bubblegum, 1.6);
 }
 
 /** A coaster view: keeps its own camera. draw() returns { X, Y, k } to draw the bits that fly about. */
@@ -83,7 +112,7 @@ export function createCoasterView({ themes, drawRunner, drawSweet, flag }) {
       // Wafer posts under it (from the bottom of a loop, not its top).
       for (let i = Math.floor((cx - ax / k) / 170) - 1; X(i * 170) < W + 40; i++) {
         const x = i * 170;
-        if (x < 0 || x > T.endX) continue;
+        if (x < 0 || x > T.endX || C.holeAt(T, x)) continue;
         const y = Y(C.floorAt(T, x).h) + 5 * k, w = 9 * k;
         if (y > H) continue;
         ctx.fillStyle = shade(CANDY.cookie, 0.08); ctx.fillRect(X(x) - w / 2, y, w, Math.max(0, Math.min(ground, H) - y));
@@ -92,7 +121,7 @@ export function createCoasterView({ themes, drawRunner, drawSweet, flag }) {
       const line = (w, color, up = 0) => {
         if (seen.length < 2) return;
         ctx.beginPath();
-        seen.forEach((p, i) => { const x = X(p.x - Math.sin(p.a) * up), y = Y(p.h + Math.cos(p.a) * up); if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y); });
+        seen.forEach((p, i) => { const x = X(p.x - Math.sin(p.a) * up), y = Y(p.h + Math.cos(p.a) * up); if (i && !p.hole) ctx.lineTo(x, y); else ctx.moveTo(x, y); });
         ctx.lineWidth = w * k; ctx.strokeStyle = color; ctx.stroke();
       };
       ctx.lineJoin = 'round'; ctx.lineCap = 'butt';
@@ -107,6 +136,22 @@ export function createCoasterView({ themes, drawRunner, drawSweet, flag }) {
       ctx.stroke();
       line(2, mix(CANDY.cherry, '#ffffff', 0.6), -2);
 
+      // Round lemon buffers where the track stops and starts at a gap.
+      const near = (x) => X(x) > -140 && X(x) < W + 140;
+      const at = (x, h, draw) => { if (!near(x)) return; ctx.save(); ctx.translate(X(x), Y(h)); ctx.scale(k * 1.15, k * 1.15); draw(); ctx.restore(); };
+      for (const q of T.gaps) for (const [x, h] of [[q.x0, q.h0], [q.x1, q.h1]]) at(x, h, () => ball(ctx, 0, 6, 9, CANDY.lemon));
+      for (const q of T.cannons) { at(q.x1, q.h1, () => landing(ctx)); at(q.x0, q.h0, () => cannon(ctx, 0, false)); }
+      // Fizzy strips: arrows of sherbet running along the rails.
+      for (const r of T.strips) {
+        const p = C.trackAt(T, r.d);
+        for (let i = 0; i < 5; i++) at(p.x + i * 40, p.h, () => {
+          ctx.globalAlpha = 0.5 + 0.5 * Math.max(0, Math.sin(t * 6 - i));
+          ctx.beginPath(); ctx.moveTo(-10, -14); ctx.lineTo(8, -5); ctx.lineTo(-10, 4); ctx.lineTo(-3, -5); ctx.closePath();
+          ctx.fillStyle = CANDY.sky; ctx.fill(); outline(ctx, CANDY.sky, 1.2);
+        });
+      }
+      T.flags.forEach((d, i) => { const p = C.trackAt(T, d); at(p.x, p.h, () => checkFlag(ctx, t, s.flags > i)); });
+
       const fx = X(s.level.length);
       if (fx > -100 && fx < W + 100) { ctx.save(); ctx.translate(fx, Y(C.floorAt(T, s.level.length).h)); ctx.scale(k, k); flag(ctx, 0, 0, t); ctx.restore(); }
 
@@ -117,13 +162,24 @@ export function createCoasterView({ themes, drawRunner, drawSweet, flag }) {
       }
 
       // The cart, its shadow on the rails when it hops, and the dino (arms up when it's flying down).
-      if (s.air) shadow(ctx, X(s.x), Y(C.floorAt(T, s.x).h), 30 * k, 6 * k, 0.2);
+      if (s.air && !C.holeAt(T, s.x)) shadow(ctx, X(s.x), Y(C.floorAt(T, s.x).h), 30 * k, 6 * k, 0.2);
       ctx.save();
       ctx.translate(X(s.x), Y(s.h)); ctx.rotate(-(s.a + s.tilt)); ctx.scale(k * 1.15, k * 1.15);
+      if (s.boostT > 0) for (let i = 0; i < 7; i++) {
+        // Fizz fizzing out behind.
+        const q = (t * 3 + i / 7) % 1;
+        ball(ctx, -40 - q * 60, -16 + Math.sin(i * 2.4 + t * 9) * 12, 7 * (1 - q) + 1.5, [CANDY.sky, CANDY.cream, CANDY.lemon][i % 3], { glossy: false, line: 0 });
+      }
       cartBack(ctx);
       drawRunner(ctx, -4, -12, 0.95, t, { air: true, happy: s.speed > 450 || s.air || s.phase === 'won', shadow: 0 });
       cartFront(ctx, s.x / 9);
       ctx.restore();
+      if (s.bubble) { ctx.save(); ctx.translate(X(s.x), Y(s.h + 40)); ctx.scale(k * 1.9, k * 1.9); drawBubble(ctx, 0, 0, t); ctx.restore(); }
+      // The cannon swings up as it counts down (in front, so the cart's inside).
+      for (const q of T.cannons) {
+        const up = Math.atan2(q.vy, q.vx), here = s.wait?.cannon === q;
+        at(q.x0, q.h0, () => cannon(ctx, here ? up * Math.min(1, 1.6 * (1 - s.wait.t / C.COUNTDOWN)) : s.d >= q.d0 ? up : 0, true));
+      }
 
       // Wind when it's going fast (soft lines, streaming back).
       if (s.phase === 'run' && s.speed > 650) {

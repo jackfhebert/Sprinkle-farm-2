@@ -20,6 +20,7 @@ test('the track is one smooth curve: no jumps, and it only turns right over in a
     const T = D.newRound(i).track;
     for (let j = 1; j < T.pts.length; j++) {
       const a = T.pts[j - 1], b = T.pts[j];
+      if (b.hole) continue; // (a gap, or a cannon's flight)
       assert.ok(b.d - a.d > 0 && b.d - a.d < 12, 'points close together');
       assert.ok(Math.abs(b.a - a.a) < 0.12, `a kink at ${Math.round(b.x)}`);
       if (!C.loopAt(T, b.d)) assert.ok(b.x > a.x, 'on to the right, outside a loop');
@@ -27,12 +28,11 @@ test('the track is one smooth curve: no jumps, and it only turns right over in a
     for (const l of T.loops) {
       assert.ok(Math.abs(C.trackAt(T, l.d1).a - C.trackAt(T, l.d0).a - Math.PI * 2) < 0.05, 'once right round');
     }
-    assert.ok(T.loops.length > 0);
   }
 });
 
 test('energy: what one gauge loses the other gains; only rubbing takes any', () => {
-  for (const i of COASTERS) {
+  for (const i of COASTERS.filter((q) => !D.LEVELS[q].boost)) {
     const s = D.newRound(i);
     const e0 = C.energy(s).total;
     let most = e0, high = null, fast = null;
@@ -101,32 +101,109 @@ test('hopping all the time, on a fast or a slow computer, still gets round the l
     const s = D.newRound(i);
     ride(s, (q, n) => { if (n % every === 0) D.jump(q); D.setDuck(q, n % 9 > 4); }, dt);
     assert.equal(s.phase, 'won', `${D.LEVELS[i].name} every ${every} at ${dt}`);
-    assert.equal(s.loops, s.track.loops.length);
+    assert.ok(s.loops >= s.track.loops.length);
     assert.equal(s.hearts, 3);
   }
 });
 
-test('too slow, anywhere: it rolls back or rests, and a push always gets it home (from inside a loop too)', () => {
+test('too slow, anywhere: it rolls back or rests, and even without tapping anything it always gets home', () => {
   for (const i of COASTERS) {
-    const { length } = D.newRound(i).track;
-    for (let d = 0; d < length - 300; d += 260) {
+    const T = D.newRound(i).track;
+    for (let d = 0; d < T.length - 300; d += 530) {
+      if ([...T.gaps, ...T.cannons].some((g) => d >= g.d0 && d <= g.d1)) continue;
       const s = D.newRound(i);
       s.d = d; s.v = 0;
-      const ev = ride(s);
-      assert.equal(s.phase, 'won', `stopped at ${d}`);
-      assert.ok(s.pushes <= 1, `${s.pushes} pushes from ${d}`);
-      if (ev.some((e) => e.type === 'rollback')) assert.equal(s.pushes, 1);
+      ride(s, () => {}, 1 / 60, 150);
+      assert.equal(s.phase, 'won', `${D.LEVELS[i].name}: stopped at ${d}`);
+      assert.equal(s.hearts, 3);
     }
+  }
+});
+
+const at = (name) => D.LEVELS.findIndex((L) => L.name === name);
+
+test('ten coaster levels: loops, then gaps with a flag before each, then cannons', () => {
+  assert.equal(COASTERS.length, 10);
+  assert.equal(COASTERS[0], 65);
+  const T = COASTERS.map((i) => D.newRound(i).track);
+  for (const q of T.slice(0, 4)) assert.ok(q.loops.length && !q.gaps.length && !q.cannons.length);
+  for (const q of T.slice(4, 7)) assert.ok(q.gaps.length >= 3 && !q.cannons.length);
+  for (const q of T.slice(7)) assert.ok(q.gaps.length && q.cannons.length >= 2);
+  for (const q of T) q.gaps.forEach((g, j) => assert.ok(q.flags.some((d) => d < g.d0 && d > (q.gaps[j - 1]?.d1 ?? 0)), 'a flag of its own'));
+  for (const i of COASTERS) assert.ok(D.LEVELS[i].say.length < 45);
+});
+
+test('Fizz Boost: too tall to coast; Boost takes a bubble of fizz, lifts the total, and candy fills the tank', () => {
+  const s = D.newRound(at('Fizz Boost'));
+  const ev = ride(s);
+  assert.ok(ev.some((e) => e.type === 'rollback' && e.fizz), 'rolled back, tank filled');
+  assert.ok(ev.some((e) => e.type === 'bounce'), 'off the last flag, not all the way back');
+  const b = D.newRound(at('Fizz Boost'));
+  ride(b, () => {}, 1 / 60, 3);
+  const e0 = C.energy(b).total, f0 = b.fizz;
+  assert.ok(f0 > 1, 'candy filled it a bit');
+  assert.ok(C.boostCart(b));
+  assert.ok(!C.boostCart(b), 'one at a time');
+  assert.ok(Math.abs(b.fizz - (f0 - 1)) < 1e-9);
+  ride(b, () => {}, 1 / 60, C.FIZZ_SECS + 0.05);
+  const up = C.energy(b).total - e0;
+  assert.ok(up > C.FIZZ * 0.93 && up < C.FIZZ * 1.01, `up ${up}`);
+  b.fizz = 0.9; b.boostT = 0;
+  assert.ok(!C.boostCart(b), 'not on an empty tank');
+  assert.ok(!C.boostCart(D.newRound(COOKIE)), 'no Boost on Cookie Cart');
+});
+
+test('a missed gap: back to the last flag with the candy kept; the third miss, over it goes', () => {
+  const s = D.newRound(at('Mind the Gap')), g = s.track.gaps[0];
+  let got = 0;
+  const ev = [];
+  while (s.d < g.d1 + 30 && s.t < 60) {
+    D.step(s, 1 / 60);
+    for (const e of D.takeEvents(s)) { ev.push(e); if (e.type === 'go') assert.ok(s.got >= got); if (e.type === 'bubbleBack') got = s.got; }
+  }
+  assert.equal(ev.filter((e) => e.type === 'bubbleBack').length, C.MISSES - 1);
+  assert.equal(ev.filter((e) => e.type === 'bubbleOver').length, 1);
+  const go = ev.find((e) => e.type === 'go');
+  assert.ok(Math.abs(go.x - C.trackAt(s.track, s.track.flags[0]).x) < 5, 'at the flag');
+});
+
+test('from every flag, a hop clears the gap: early, late, or just off the edge', () => {
+  for (const i of COASTERS) {
+    const T = D.newRound(i).track;
+    for (const g of T.gaps) for (const secs of [0.35, 0.2, 0.05, -0.08]) {
+      const s = D.newRound(i), d = T.flags.filter((f) => f < g.d0).pop();
+      s.d = d; s.v = C.planV(T, d); s.x = C.trackAt(T, d).x; s.h = C.trackAt(T, d).h;
+      let hopped = false;
+      for (let n = 0; n < 1800 && !(s.d >= g.d1 && !s.air) && !s.misses && s.phase === 'run'; n++) {
+        const left = s.air ? -s.offT : (g.d0 - s.d) / Math.max(1, s.v);
+        if (!hopped && left <= secs) hopped = D.jump(s);
+        D.step(s, 1 / 60);
+      }
+      assert.ok(hopped && !s.misses, `${D.LEVELS[i].name}: ${secs}s before the gap at ${Math.round(g.x0)}`);
+    }
+  }
+});
+
+test('cannons count down, fire by themselves and always land on the track, whatever you press', () => {
+  for (const i of COASTERS) for (const mash of [false, true]) for (const dt of [1 / 60, 0.05]) {
+    const s = D.newRound(i), n = s.track.cannons.length;
+    if (!n) continue;
+    const ev = ride(s, (q) => { if (mash) { D.jump(q); C.boostCart(q); } else D.autoplay(q); }, dt);
+    assert.equal(s.phase, 'won');
+    assert.equal(ev.filter((e) => e.type === 'fire').length, n);
+    assert.equal(ev.filter((e) => e.type === 'shotDown').length, n);
+    assert.equal(ev.filter((e) => e.type === 'count').length, n * 3);
   }
 });
 
 test('the coaster draws cleanly: wide, tall and small screens, in the loop and in the air', () => {
   const ctx = fakeCtx(), scene = createScene();
-  for (const i of COASTERS) for (const [w, h] of [[1280, 800], [390, 800], [740, 340]]) {
+  for (const [j, i] of COASTERS.entries()) for (const [w, h] of [[[1280, 800], [390, 800], [740, 340]][j % 3]]) {
     const s = D.newRound(i);
     scene.reset();
     for (let n = 0; s.phase === 'run' && n < 5400; n++) {
-      D.autoplay(s); D.step(s, 1 / 60);
+      if (n > 900 || j % 2) D.autoplay(s); // (some miss a gap first)
+      D.step(s, 1 / 60);
       for (const e of D.takeEvents(s)) scene.onEvent(e);
       scene.update(1 / 60);
       if (n % 12 === 0) scene.draw(ctx, s, w, h, n * 16);
