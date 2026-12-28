@@ -82,3 +82,8 @@ export function starsFrom(text, levels) {
     return 0;
   }
 }
+
+/** What a link to a game's level picker is called: games.html#ants. */
+export const linkName = (g) => g.file.replace(/(-lab)?\.html$/, '');
+/** The game whose level picker a link (location.hash) is for, if there is one. */
+export const linkedGame = (hash) => GAME_LIST.find((g) => g.levels && `#${linkName(g)}` === String(hash).toLowerCase());

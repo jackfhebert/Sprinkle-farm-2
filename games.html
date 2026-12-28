@@ -123,9 +123,10 @@ small{display:block;text-align:center;margin-top:24px;color:var(--soft)}
 </main>
 <script type="module">
 import { APP_VERSION } from './js/version.js';
-import { GAME_LIST, starsFrom, starsByLevel, levelHref } from './js/gamelist.js';
+import { GAME_LIST, starsFrom, starsByLevel, levelHref, linkName, linkedGame } from './js/gamelist.js';
 document.getElementById('ver').textContent = APP_VERSION;
 const read = (key) => { try { return localStorage.getItem(key); } catch { return null; } };
+const pickers = new Map(); // game -> its "Pick a level" box
 const items = GAME_LIST.map((g) => {
   const li = document.createElement('li');
   const a = document.createElement('a');
@@ -152,6 +153,7 @@ const items = GAME_LIST.map((g) => {
 function levelPicker(g) {
   const box = document.createElement('details');
   box.className = 'levels';
+  pickers.set(g, box);
   const sum = document.createElement('summary');
   sum.textContent = 'Pick a level';
   const grid = document.createElement('div');
@@ -178,6 +180,11 @@ function levelPicker(g) {
     grid.append(a);
   });
   box.append(sum, grid);
+  // The address follows the picker, so it can be shared (games.html#ants), and Back from a level finds it open again.
+  box.addEventListener('toggle', () => {
+    const mine = linkedGame(location.hash) === g;
+    if (box.open !== mine) history.replaceState(history.state, '', location.pathname + location.search + (box.open ? `#${linkName(g)}` : ''));
+  });
   let named = false;
   box.addEventListener('toggle', async () => {
     if (!box.open || named) return;
@@ -199,6 +206,15 @@ function levelPicker(g) {
   return box;
 }
 document.getElementById('games').replaceChildren(...items);
+/** Came in by a link to one game's levels? Open them. */
+function openLinked() {
+  const box = pickers.get(linkedGame(location.hash));
+  if (!box) return;
+  box.open = true;
+  box.parentElement.scrollIntoView({ block: 'start' });
+}
+window.addEventListener('hashchange', openLinked);
+openLinked();
 </script>
 <script type="module" src="js/analytics.js"></script>
 </body>
