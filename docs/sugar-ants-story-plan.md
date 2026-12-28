@@ -746,6 +746,6 @@ Where things go: levels in `js/antlab/arc4.js`, rules in `js/antlab/toys.js`, ar
 | Batch | Levels | New pieces | Status |
 |---|---|---|---|
 | 1 | *Welcome to the Drop* to *The Teapot Boil* | Paths that fork, stalls and Water Bear shopkeepers, fusses (two mix-ups cost a pearl), Sieve Gate, Magnet, Prism, Amoeba, Sponge, Tissue Blower, foam walls to tap, static mites, dribbling jellies, the Heavy-Sugar Blob, stalls that open and shut, tourists in bubble helmets, stuck booths, the breath that lifts everybody, Hiccup Bubbles, a tickly nose, the boil that slides the stalls about | Built (0.145.0) |
-| 2 | The three adventure levels | | Next |
+| 2 | The three adventure levels | Floaty jumps, sticky walls to cling to and twang off, a moving staircase of bubbles, blood-orange globules, rolling foam, dew that makes you tiny or heavy, crystal bars and buttons, Mumbles in a fishbowl, fizz rings, a baby dragon, and out through a rip in the sky | Built (0.146.0) |
 
 Where things go: levels in `js/antlab/arc5.js`, rules in `js/antlab/bazaar.js`, art in `js/antlab/dropart.js`, tests in `test/antbazaar.test.js` and `test/antbazaarplay.test.js` (a robot plays them all).
