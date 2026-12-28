@@ -17,6 +17,7 @@ const HALF = 0.28, TALL = 1.45, LOW = 0.82;
 export const SIGHT = 5.5, SIGHT_LOW = 3;     // how far an ant sees you, and when you're ducking
 export const HOME = 1.1;                     // how far your lantern's glow keeps you safe
 const NOTICE = 0.55;                         // seconds of being seen before "Hey!"
+const PERCH = 2.6;                           // an owl on a perch looks the other way this often (seconds)
 const WALK = 1.5, SEEK = 2.5, CHASE = 3.7;
 const DIZZY = 5, BUBBLE = 1.7, SAFE = 1.4;
 export const QUEEN_WAIT = 1.7, QUEEN_LOOK = 3.2; // her eyes open: this long to hide, then she looks about
@@ -32,6 +33,8 @@ export const CRUMBLE = 0.7, MEND = 3;        // a crumbly biscuit lasts this lon
 export const SHOTS = 3, STUCK = 9;           // a gum blaster's shots; how long gum holds an ant (seconds)
 export const GLIDE = 2.3;                    // how fast you sink, gliding
 const TUBE = 15;                             // and how fast a honey-tube is
+export const LAMP = 0.8, DROP = 0.45, STARS = 9; // how long the lamplight takes to find you; how long a chandelier falls, and crows see stars
+export const LOOKOUT = 7;                    // seconds at the Burglar's window
 const EMPTY = 11, WAIT = 0.55, SEAT = 0.35;  // coming to fetch you; before it sets off; how high you sit
 
 // ---- The map -----------------------------------------------------------------------------------
@@ -78,7 +81,8 @@ export function newNest(saved = null, which = 0) {
     nagged: { locked: -9, notYet: -9, gate: -9 }, // when it last told you
   };
   const [x, y] = map.lanterns[s.lantern];
-  s.me = { x: x + 0.5, y, vx: 0, vy: 0, dir: 1, ground: true, low: false, rope: false, pogo: false, hid: false, bubble: null, safe: SAFE, gait: 0, cut: false, was: {}, dressed: false, cart: null, off: null, push: 0, hang: null, swim: false, on: null, leap: false, since: 9, tube: null, glide: false };
+  s.drops = (map.chandeliers ?? []).map(() => 0); // seconds since each one was let go (0: it's up there)
+  s.me = { faint: false, glare: 0, x: x + 0.5, y, vx: 0, vy: 0, dir: 1, ground: true, low: false, rope: false, pogo: false, hid: false, bubble: null, safe: SAFE, gait: 0, cut: false, was: {}, dressed: false, cart: null, off: null, push: 0, hang: null, swim: false, on: null, leap: false, since: 9, tube: null, glide: false };
   return s;
 }
 /** What to remember, so nothing you found is ever lost. */
@@ -142,6 +146,7 @@ export function moveMe(s, keys, h) {
   const fresh = { up: press('up'), pogo: press('pogo'), down: press('down') };
   p.was = { up: Boolean(keys.up), pogo: Boolean(keys.pogo), down: Boolean(keys.down) };
   p.glide = false;
+  if (p.faint) { if (side || fresh.up || !p.ground) { p.faint = false; s.events.push({ type: 'getUp' }); } else { p.vx = 0; p.low = true; return; } } // (dead to the world)
   if (side) p.dir = side;
 
   if (p.tube) { whoosh(s, h); return; }
@@ -195,7 +200,7 @@ export function moveMe(s, keys, h) {
   if (!keys.up && !p.cut && p.vy < -4 && !p.pogo) { p.vy *= 0.5; p.cut = true; } // (a little tap: a little hop)
   p.vy = Math.min(FALL, p.vy + GRAV * h);
   const vent = s.map.vents.find(([x, y, n]) => Math.abs(p.x - x - 0.5) < 0.6 && p.y <= y + 0.01 && p.y > y - n);
-  if (s.map.glider && keys.up && !p.ground && !p.pogo && p.vy > GLIDE) { p.vy = GLIDE; p.glide = true; }
+  if (s.map.glider && keys.up && !p.ground && !p.pogo && p.vy > GLIDE) { p.vy = GLIDE; p.glide = true; p.push = 0; } // (a canopy soon stops you whooshing along)
   if (vent && !keys.down && (!s.map.choir || loud(s))) { p.vy += (-7.5 - p.vy) * Math.min(1, h * 9); p.cut = true; p.pogo = false; undress(s); }
 
   // Sideways, then up and down.
@@ -419,7 +424,7 @@ function levers(s) {
   const p = s.me;
   for (const l of s.map.levers ?? []) {
     const near = Math.abs(p.x - l.x) < 0.5 && Math.abs(p.y - l.y) < 0.4;
-    if (near && s.pulling !== l.kind) { s.levers[l.kind] ^= 1; s.pulling = l.kind; s.events.push({ type: 'lever', kind: l.kind, on: s.levers[l.kind], x: l.x, y: l.y }); } else if (!near && s.pulling === l.kind && Math.abs(p.x - l.x) > 0.8) s.pulling = null;
+    if (near && s.pulling !== l.kind) { s.map.chandeliers?.forEach((c, i) => { if (c.kind === l.kind && !s.drops[i]) s.drops[i] = 0.001; }); s.levers[l.kind] ^= 1; s.pulling = l.kind; s.events.push({ type: 'lever', kind: l.kind, on: s.levers[l.kind], x: l.x, y: l.y }); } else if (!near && s.pulling === l.kind && Math.abs(p.x - l.x) > 0.8) s.pulling = null;
   }
 }
 
@@ -456,7 +461,7 @@ export function atHome(s) {
 }
 function sees(s, a) {
   const p = s.me;
-  if (p.hid || p.tube || p.cart != null || atHome(s) || p.bubble || p.safe > 0 || p.swim || a.st === 'sleep' || away(a)) return false;
+  if ((p.faint && a.st !== 'chase') || p.hid || p.tube || p.cart != null || atHome(s) || p.bubble || p.safe > 0 || p.swim || a.st === 'sleep' || away(a)) return false;
   if (p.dressed && s.map.choir) { if (loud(s) || (Math.abs(p.vx) < 0.8 && p.ground)) return false; } // (still, or in time with the song: just another bee)
   else if (p.dressed && !(a.kind === 'teacher' && Math.abs(p.vx) < 1 && !p.rope)) return false; // (just another ant)
   const dx = p.x - a.x, dy = p.y - a.y;
@@ -476,7 +481,7 @@ function moveAnt(s, a, h) {
   a.hi5 = Math.max(0, (a.hi5 ?? 0) - h);
   if (p.dressed && !a.hi5 && a.st === 'walk' && Math.abs(p.x - a.x) < 1.6 && Math.abs(p.y - a.y) < 0.5) { a.hi5 = 5; s.events.push({ type: 'hello', x: a.x, y: a.y }); }
   if (a.see >= 1 && a.st !== 'chase') { undress(s, true); a.st = 'chase'; a.t = 2.2; s.events.push({ type: 'spotted', x: a.x, y: a.y }); }
-  if (a.st === 'walk') { if (!go(WALK)) { a.st = 'pause'; a.t = 1; } } else if (a.st === 'pause') { if (a.t <= 0) { a.dir = a.x >= a.hi ? -1 : a.x <= a.lo ? 1 : -a.dir; a.st = 'walk'; } } else if (a.st === 'chase') {
+  if (a.kind === 'perch' && a.st === 'walk') { a.gait += h; if (a.gait > PERCH) { a.gait = 0; a.dir = -a.dir; } } else if (a.st === 'walk') { if (!go(WALK)) { a.st = 'pause'; a.t = 1; } } else if (a.st === 'pause') { if (a.t <= 0) { a.dir = a.x >= a.hi ? -1 : a.x <= a.lo ? 1 : -a.dir; a.st = 'walk'; } } else if (a.st === 'chase') {
     if (seen) a.t = 2.2;
     if (Math.abs(p.x - a.x) > 0.2 && !p.hid) a.dir = Math.sign(p.x - a.x);
     if (Math.abs(p.x - a.x) > 0.3) go(CHASE);
@@ -489,7 +494,7 @@ function moveAnt(s, a, h) {
   } else if ((a.st === 'huh' || away(a)) && a.t <= 0) { a.st = a.kind === 'sleeper' ? 'sleep' : 'walk'; }
 
   // Touching: a bop on the head, or a bubble ride.
-  if (p.bubble || p.hid || p.tube || p.dressed || p.cart != null || p.safe > 0 || atHome(s) || away(a)) return;
+  if (p.bubble || p.hid || (p.faint && a.st !== 'chase') || p.tube || p.dressed || p.cart != null || p.safe > 0 || atHome(s) || away(a)) return;
   const high = p.low ? LOW : TALL, dx = Math.abs(p.x - a.x);
   if (dx > 0.62 || p.y <= a.y - 1.45 || p.y - high >= a.y) return;
   if (p.vy > 1 && p.y < a.y - 0.75) {
@@ -506,8 +511,8 @@ export function goBack(s) { bubbleUp(s, 'you'); s.events.length = 0; }
 function bubbleUp(s, by) {
   const p = s.me, [x, y] = s.map.lanterns[s.lantern];
   p.bubble = { t: 0, x0: p.x, y0: p.y, x1: x + 0.5, y1: y };
-  Object.assign(p, { vx: 0, vy: 0, pogo: false, rope: false, low: false, hid: false, dressed: false, cart: null, push: 0, hang: null, swim: false, on: null, tube: null });
-  if (['ant', 'queen', 'king', 'monster'].includes(by)) s.caught += 1; // (a bump in a mine cart is nobody catching you)
+  Object.assign(p, { vx: 0, vy: 0, pogo: false, rope: false, low: false, hid: false, dressed: false, cart: null, push: 0, hang: null, swim: false, on: null, tube: null, faint: false, glare: 0 });
+  if (['ant', 'lamp', 'queen', 'king', 'monster'].includes(by)) s.caught += 1; // (a bump in a mine cart is nobody catching you)
   for (const a of s.ants) if (a.st === 'chase' || a.st === 'seek') { a.st = 'huh'; a.t = 1.5; a.see = 0; }
   s.events.push({ type: 'caught', by });
 }
@@ -528,6 +533,36 @@ function moveMonster(s, h) {
   m.x = Math.max(rx + 2, Math.min(rx + w - 2, m.x + m.vx * h));
   m.y = Math.max(Math.min(tide(s) + 1.5, ry + high - 1.3), Math.min(ry + high - 1.3, m.y + m.vy * h));
   if (m.st === 'chase' && p.swim && !p.bubble && p.safe <= 0 && Math.abs(p.x - m.x - m.dir) < 1.1 && Math.abs(p.y - 0.7 - m.y) < 1.1) { m.st = 'huh'; m.t = 4; bubbleUp(s, 'monster'); }
+}
+/** Play-Dead Cloak: duck, press Faint, and down you go, till you walk or jump. */
+function playDead(s, keys) {
+  const p = s.me;
+  if (keys.gum && !s.gumHeld && !p.bubble && !p.faint && p.ground && p.on == null && p.cart == null) {
+    if (p.low) { Object.assign(p, { faint: true, vx: 0, pogo: false }); s.events.push({ type: 'faint' }); } else s.events.push({ type: 'duckFirst' });
+  }
+  s.gumHeld = Boolean(keys.gum);
+}
+/** Is this lamp on? */
+export const lit = (s, l) => s.levers[l.kind] === l.on;
+/** Barn lamps: stand in the light too long and it's found you. */
+function lamps(s, h) {
+  const p = s.me, l = s.map.lamps.find((q) => lit(s, q) && p.x > q.x0 && p.x < q.x1 && p.y <= q.y + 0.1 && p.y > q.y - q.high);
+  if (!l || p.hid || p.faint || p.bubble || p.safe > 0 || atHome(s)) { p.glare = Math.max(0, p.glare - h * 2); return; }
+  if (!p.glare) s.events.push({ type: 'glare' });
+  p.glare += h / LAMP;
+  if (p.glare >= 1) bubbleUp(s, 'lamp');
+}
+/** Chandeliers come down (they're only sponge cake), and go up again when the crows have got over it. */
+function chandeliers(s, h) {
+  s.map.chandeliers.forEach((c, i) => {
+    if (!s.drops[i]) return;
+    const was = s.drops[i], now = s.drops[i] = was + h;
+    if (was < DROP && now >= DROP) {
+      s.events.push({ type: 'chandelier', x: c.x, y: c.y });
+      for (const a of s.ants) if (Math.abs(a.y - c.y) < 0.5 && Math.abs(a.x - c.x) < 4.5) { a.st = 'dizzy'; a.t = STARS; a.see = 0; }
+    }
+    if (now > DROP + STARS + 1) s.drops[i] = 0;
+  });
 }
 /** Bubblegum: pop! And whoever it hits is stuck for a bit. */
 function blast(s, keys, h) {
@@ -554,6 +589,7 @@ export function step(s, keys, h) {
   const p = s.me;
   s.clock += h;
   if (s.phase === 'out' && s.map.pieces) { s.outT += h; if (s.outT > LULLABY) { s.phase = 'won'; s.events.push({ type: 'win' }); } return; }
+  if (s.phase === 'out' && s.map.window) { s.outT += h; if (s.outT > LOOKOUT) { s.phase = 'won'; s.events.push({ type: 'win' }); } return; }
   if (s.phase === 'out') { p.y -= (3 + s.outT * 9) * h; s.outT += h; if (s.outT > 2.6) { s.phase = 'won'; s.events.push({ type: 'win' }); } return; }
   if (s.phase !== 'play') return;
   s.secs += h; s.lost += h;
@@ -577,7 +613,9 @@ export function step(s, keys, h) {
     pickUp(s);
   }
   for (const k of Object.keys(s.crumbs)) { const was = s.crumbs[k]; s.crumbs[k] -= h; if (was > 0 && s.crumbs[k] <= 0) s.events.push({ type: 'crumble', x: (k % s.map.cols) + 0.5, y: Math.floor(k / s.map.cols) }); if (s.crumbs[k] < -MEND) delete s.crumbs[k]; }
-  blast(s, keys, h);
+  if (s.map.cloak) playDead(s, keys); else blast(s, keys, h);
+  if (s.map.lamps) lamps(s, h);
+  if (s.map.chandeliers) chandeliers(s, h);
   if (s.monster) moveMonster(s, h);
   for (const a of s.ants) moveAnt(s, a, h);
   // The Queen: noise makes her stir, then her eyes open, then she looks about.

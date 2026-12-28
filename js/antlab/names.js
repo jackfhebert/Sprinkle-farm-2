@@ -5,6 +5,7 @@ import { ANTS } from './round.js';
 
 /** The next-wave line: "12 speedy". */
 const WORD = {
+  fox: 'fox', raccoon: 'raccoon', skunk: 'skunk', possum: 'opossum', owl: 'owl', crow: 'crow', bat: 'bat',
   worker: 'worker', runner: 'speedy', soldier: 'big', queen: 'QUEEN', fire: 'fire', flyer: 'flying', jelly: 'jelly', bean: 'jelly bean',
   tiny: 'tiny', leaf: 'leaf', digger: 'digger', sneaky: 'sneaky', hopper: 'hopper', beetle: 'beetle', king: 'GIANT', unfinished: 'unfinished', emperor: 'KING',
   scout: 'SCOUT', builder: 'builder', ladder: 'ladder', ram: 'RAM', catapult: 'CATAPULT',
@@ -15,6 +16,13 @@ export const antWord = (kind) => WORD[kind] ?? ANTS[kind]?.name.toLowerCase() ??
 
 /** The first time one comes out on a level: what's special about it. */
 const TIPS = {
+  fox: 'Cheeky Foxes! 🦊 They dash, and hop from path to path. Freeze them in a spotlight!',
+  raccoon: 'Masked Raccoons! 🦝 They pocket sugar you haven\'t spent. Pop them to get it back!',
+  skunk: 'Skunk Sprayers! 🦨 Towers stop in their stink. Fan-Vents blow it back!',
+  possum: 'Drama Opossums! 🎭 One bonk and they play dead. Then... TA-DA!',
+  owl: 'Fog-Owl Lookouts! 🦉 When they hoot, all the bats hurry. Hoo-HOO!',
+  crow: 'Snitch Crows! 🐦 Caw! Everybody else goes faster until you pop them!',
+  bat: 'Fog-Bats! 🦇 Tiny, quick, and lots of them!',
   runner: 'Speedy ants! Red headbands and quick feet.',
   soldier: 'Big ants! Slow, but hard to pop.',
   queen: 'The Queen Ant! 👑 She can carry three candies!',
@@ -48,6 +56,7 @@ const TIPS = {
   unfinished: 'Unfinished ants! ✏️ They stop to draw themselves in.',
   emperor: 'The King Ant! ☕ He can\'t be stopped, but he only wants coffee. Stop the others!',
 };
+const PLURAL = { fox: 'Cheeky Foxes!' };
 const ONE = { queen: 'The Queen Ant! 👑', scout: 'Scout ant! 🔭 Pop it!', king: 'The Giant Ant! 💪', judge: 'Judge Hornet! 🔨', emperor: 'The King Ant! ☕' };
 
 /** What to say when a new kind starts coming out: { text, ms }. first: the first time on this level. */
@@ -56,5 +65,5 @@ export function callOut(s, kind, first) {
   if (first && kind === 'fire' && s.open) return { text: 'Fire ants! 🔥 They chew towers next to them. Pop them fast!', ms: 3600 };
   if (first && kind === 'flyer' && s.open) return { text: 'Flying ants! 🪽 They fly over everything. Caramel can\'t catch them!', ms: 3600 };
   if (first && TIPS[kind]) return { text: TIPS[kind], ms: 3600 };
-  return { text: ONE[kind] ?? `${ANTS[kind].name}s!`, ms: 2000 };
+  return { text: ONE[kind] ?? PLURAL[kind] ?? `${ANTS[kind].name}s!`, ms: 2000 };
 }
