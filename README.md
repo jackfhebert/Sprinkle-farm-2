@@ -450,7 +450,13 @@ Live at **https://jackfhebert.github.io/Sprinkle-farm-2/**, published from
   a fizzy geyser, three hungry moflins, milk and white whisked into
   swirl, a moon with a pull of its own, chocolate that freezes into a
   bridge, a table you lean, and a machine with nearly all of them. The
-  flipper and the table are played while it pours. "Show me" puts down a way that works (the tests
+  flipper and the table are played while it pours. Levels 31 to 40 let
+  you place toys of your own (a jelly, a fan, magnets), and add a sleepy
+  moflin who rolls over when he's dripped on, balancing scales, a cup
+  that lifts a gate, and catapult spoons. Levels 41 to 50 add cold
+  chocolate, candles and ice, cups that float on soda, bubbles to pop
+  and conveyor belts to turn round. Levels 51 to 60 add dominoes, a
+  liquorice bridge, strings to snip and popping candy. "Show me" puts down a way that works (the tests
   check every level's hint gets 3 stars). `?all` unlocks every level,
   `?level=3&play` jumps straight in.
   On the farm, the Chocolate Flood disaster asks "Catch it?". Yes drains
