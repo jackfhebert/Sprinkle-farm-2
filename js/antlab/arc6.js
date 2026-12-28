@@ -75,7 +75,7 @@ export const ARC6 = Object.freeze([
     ],
   },
   {
-    name: 'Watercolor Spill', ...PAGE, look: 'wash', only: ['lollipop', 'fan', 'cannon', 'spinner'], sugar: 56, tough: 3.2,
+    name: 'Watercolor Spill', curvy: true, ...PAGE, look: 'wash', only: ['lollipop', 'fan', 'cannon', 'spinner'], sugar: 56, tough: 3.2,
     start: 'Watercolour Snails leave PUDDLES! 💧 Towers standing in one start to slide away. MINT FANS dry the paint up',
     outro: 'It\'s dried into the loveliest sunset. The snails sign it, very slowly. 🌅',
     path: [[0, 5], [3, 5], [3, 1], [7, 1], [7, 8], [11, 8], [11, 3], [15, 3]], plan: ['lollipop', 'fan', 'cannon', 'spinner'],

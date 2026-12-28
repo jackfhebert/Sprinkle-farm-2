@@ -5,6 +5,7 @@ import { ANTS } from './round.js';
 
 /** The next-wave line: "12 speedy". */
 const WORD = {
+  note: 'runaway note', crabfiddle: 'crab fiddler', staticcrab: 'static-crab', mutemoth: 'mute moth', gobbler: 'sponge', spider9: 'string spider', echo9: 'SILENT MAESTRO',
   skywhale: 'sky whale', mamawhale: 'mama whale', babywhale: 'baby whale', cumulus: 'GRANDPA', stormsheep: 'storm-sheep', sparkflea: 'spark-flea', cometmoth: 'comet moth', tanglecloud: 'tangle-cloud', skyship: 'airship',
   jamfox: 'pajama fox', pal: 'sleepy friend', moflin: 'moflin', sloth: 'rewind sloth', snorebee: 'snoring bee', echodino: 'echo dino',
   sketch: 'sketch ant', crane: 'crane-bee', hedge: 'chalk hedgehog', inksnail: 'paint snail', scrib: 'scribble', shape: 'loose shape', crayr: 'red crayon bee', crayy: 'yellow crayon bee', crayb: 'blue crayon bee', badger: 'BADGER',
@@ -30,6 +31,13 @@ const TIPS = {
   sparkflea: 'Spark-Fleas! ✨ They ride on whales, and make them sneeze',
   cometmoth: 'Comet Moths! ☄️ They sit on your brightest chime. Tempt them with the flower',
   tanglecloud: 'Tangle-Clouds! 🌫️ Tap one three times, or whales get stuck in it',
+  note: 'Runaway Notes! 🎵 They bounce along the music, and carry off candy',
+  crabfiddle: 'Crab Fiddlers! 🦀🎻 Clacksworth\'s own orchestra, and it\'s not very good',
+  staticcrab: 'Off-Beat Static-Crabs! ⚡ Step... wait... DOUBLE JUMP',
+  mutemoth: 'Mute Moths! 🤫 They wash the colour out of everything. Towers on grey tiles go quiet',
+  gobbler: 'Volume-Gobbler Sponges! 🧽 Two different colours at once, and they pop',
+  spider9: 'Broken-String Spiders! ✂️ They snip your strings. Cymbals make them jump',
+  echo9: 'Silent Maestro Echo! 🌑 He conducts the moths, and he can\'t stand the beat',
   skyship: 'Pirate Airships! 🏴‍☠️ Bounce them off a cushion before they bonk a whale',
   jamfox: 'Pajama Foxes! 🦊 They slip under the first pillow, and always want five more minutes',
   pal: 'Sleepy Friends! 😴 Holding hands in a conga line makes them harder to wake',

@@ -38,7 +38,7 @@ export const ARC2 = Object.freeze([
     ],
   },
   {
-    name: 'Stink-Bomb Alley', ...CREW, only: ['vent', 'popcorn', 'cannon', 'caramel'], sugar: 72, tough: 3.6,
+    name: 'Stink-Bomb Alley', curvy: true, ...CREW, only: ['vent', 'popcorn', 'cannon', 'caramel'], sugar: 72, tough: 3.6,
     start: 'Pee-yew! Skunks! 🦨 Towers hold their noses in a stink cloud. New: Fan-Vent blows it back, and a Popcorn Kettle!',
     outro: 'Fresh air again! 🌬️ One skunk dropped a needle and thread. What do skunks need THAT for?',
     path: [[0, 8], [3, 8], [3, 2], [6, 2], [6, 7], [10, 7], [10, 2], [14, 2]],
@@ -52,7 +52,7 @@ export const ARC2 = Object.freeze([
     ],
   },
   {
-    name: 'Ta-Da! Just Kidding', ...CREW, only: ['curtain', 'spinner', 'fizzer', 'thread'], sugar: 72, tough: 3.6,
+    name: 'Ta-Da! Just Kidding', curvy: true, ...CREW, only: ['curtain', 'spinner', 'fizzer', 'thread'], sugar: 72, tough: 3.6,
     start: 'Opossums play dead! 🎭 One bonk and they flop. Only splashes find them. New: Stage Curtain, and Thread to tie them up!',
     outro: 'What a show! 👏 The opossums took a bow. And there were patches of cloth in all their bags...',
     path: [[0, 1], [2, 1], [2, 4], [5, 4], [5, 1], [8, 1], [8, 6], [4, 6], [4, 8], [12, 8], [12, 4], [14, 4]],

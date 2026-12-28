@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { GAME_LIST, starsFrom, starsByLevel, levelHref } from '../js/gamelist.js';
+import { GAME_LIST, starsFrom, starsByLevel, levelHref, linkName, linkedGame } from '../js/gamelist.js';
 
 const root = new URL('../', import.meta.url);
 const read = (f) => fs.readFileSync(new URL(f, root), 'utf8');
@@ -19,9 +19,12 @@ test('level counts and save keys match the games', async () => {
   for (const g of GAME_LIST.filter((q) => q.levels)) {
     const page = read(g.file);
     const dir = page.match(/src="js\/([a-z]+)\/main\.js"/)[1];
-    const { LEVELS, NESTS = [] } = await import(`../js/${dir}/round.js`);
+    const { LEVELS, NESTS = [], PAGE_NAMES = LEVELS.map((L) => L.name) } = await import(`../js/${dir}/round.js`);
     // (Sugar Ants has some without towers too: js/antlab/nest.js)
     assert.equal(g.levels, LEVELS.length + NESTS.length, g.name);
+    // Every level has a name under "Pick a level", right to the last one.
+    assert.equal(PAGE_NAMES.length, g.levels, g.name);
+    if (g.file === 'ants-lab.html') for (const [i, n] of PAGE_NAMES.entries()) assert.ok(n, `${g.name} level ${i + 1} has a name`);
     assert.ok(read(`js/${dir}/main.js`).includes(`'${g.save}'`), `${g.name} saves under ${g.save}`);
   }
 });
@@ -88,4 +91,61 @@ test('every game with levels starts at ?level=, plays straight away with ?play, 
 test('games.html offers a level picker for every game with levels', () => {
   const page = read('games.html');
   assert.ok(page.includes('levelPicker(g)') && page.includes('levelHref'));
+});
+
+test('the picker names Sugar Ants\' sneaking levels as well, each in its own place', async () => {
+  const { PAGE_NAMES, NESTS, LEVELS, pageOf } = await import('../js/antlab/round.js');
+  const { MAPS } = await import('../js/antlab/nestmaps.js');
+  NESTS.forEach((page, n) => assert.equal(PAGE_NAMES[page], MAPS[n].name));
+  LEVELS.forEach((L, i) => assert.equal(PAGE_NAMES[pageOf(i)], L.name));
+  assert.match(read('games.html'), /PAGE_NAMES \? PAGE_NAMES\[i\]/);
+});
+
+test('every level picker has its own link, and only real ones open anything', () => {
+  const picked = GAME_LIST.filter((g) => g.levels), names = picked.map(linkName);
+  assert.equal(new Set(names).size, names.length);
+  for (const g of picked) { assert.match(linkName(g), /^[a-z-]+$/); assert.equal(linkedGame(`#${linkName(g)}`), g); }
+  assert.equal(linkedGame('#ants').name, 'Sugar Ants');
+  assert.equal(linkedGame('#ANTS').name, 'Sugar Ants');
+  for (const junk of ['', '#', '#nope', '#games']) assert.equal(linkedGame(junk), undefined);
+});
+
+// The page's own script, on a make-believe page.
+async function openPage(hash) {
+  const made = [], seen = {};
+  class El {
+    constructor(tag) { this.tag = tag; this.kids = []; this.on = {}; this.style = {}; this.attrs = {}; made.push(this); }
+    append(...k) { for (const q of k) { this.kids.push(q); q.parentElement = this; } }
+    replaceChildren(...k) { this.kids = []; this.append(...k); }
+    setAttribute(k, v) { this.attrs[k] = v; } getAttribute(k) { return this.attrs[k]; }
+    addEventListener(k, f) { (this.on[k] ??= []).push(f); }
+    scrollIntoView() { seen.scrolled = this; }
+    get open() { return Boolean(this.isOpen); }
+    set open(v) { if (this.open === v) return; this.isOpen = v; for (const f of this.on.toggle ?? []) f(); }
+  }
+  const ids = {}, win = new El('window'), location = { pathname: '/games.html', search: '?x=1', hash };
+  const history = { state: null, replaceState(_, __, url) { seen.url = url; location.hash = url.includes('#') ? url.slice(url.indexOf('#')) : ''; } };
+  const list = await import('../js/gamelist.js'), js = read('games.html').match(/<script type="module">([\s\S]*?)<\/script>/)[1].replace(/^import .*$/gm, '');
+  const all = { ...list, APP_VERSION: '0', document: { createElement: (t) => new El(t), getElementById: (i) => (ids[i] ??= new El(i)) }, window: win, location, history, localStorage: { getItem: () => null }, fetch: async () => ({ text: async () => '' }) };
+  new Function(...Object.keys(all), js)(...Object.values(all));
+  const box = (name) => ids.games.kids.find((li) => li.kids[0].href === name).kids[1];
+  return { box, seen, location, go: (h) => { location.hash = h; for (const f of win.on.hashchange) f(); } };
+}
+
+test('opening a level picker changes the address, and that address opens it again', async () => {
+  const page = await openPage('');
+  page.box('ants-lab.html').open = true;
+  assert.equal(page.seen.url, '/games.html?x=1#ants');
+  page.box('gum-lab.html').open = true;
+  assert.equal(page.location.hash, '#gum');
+  page.box('ants-lab.html').open = false; // (not the one in the address)
+  assert.equal(page.location.hash, '#gum');
+  page.box('gum-lab.html').open = false;
+  assert.equal(page.seen.url, '/games.html?x=1');
+  const again = await openPage('#ants');
+  assert.ok(again.box('ants-lab.html').open); assert.ok(!again.box('gum-lab.html').open);
+  assert.equal(again.seen.scrolled, again.box('ants-lab.html').parentElement);
+  assert.equal(again.location.hash, '#ants');
+  again.go('#gum'); assert.ok(again.box('gum-lab.html').open);
+  assert.equal((await openPage('#nope')).seen.scrolled, undefined);
 });

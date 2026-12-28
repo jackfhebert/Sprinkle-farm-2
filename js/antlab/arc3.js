@@ -20,7 +20,7 @@ const CHILLY = { sea: true, theme: 'sea', foe: 'reef bug', foes: 'reef bugs' };
 
 export const ARC3 = Object.freeze([
   {
-    name: 'Harbor of Stamps', ...SEA, look: 'dock', only: ['buoy', 'octo', 'cannon'], sugar: 62, tough: 4.9,
+    name: 'Harbor of Stamps', curvy: true, ...SEA, look: 'dock', only: ['buoy', 'octo', 'cannon'], sugar: 62, tough: 4.9,
     start: 'All aboard! ⚓ Buoys go on the WATER. Everything else goes on the docks',
     outro: 'The pirates aren\'t raiders at all. They\'re the POST! 📮 But who keeps stealing the mail boats?',
     path: [[0, 2], [4, 2], [4, 7], [9, 7], [9, 2], [14, 2]],
@@ -55,7 +55,7 @@ export const ARC3 = Object.freeze([
     ],
   },
   {
-    name: 'The Giggling Reef', ...SEA, look: 'lily', only: ['lighthouse', 'lollipop', 'bubble', 'fizzer'], sugar: 78, tough: 5,
+    name: 'The Giggling Reef', curvy: true, ...SEA, look: 'lily', only: ['lighthouse', 'lollipop', 'bubble', 'fizzer'], sugar: 78, tough: 5,
     start: 'Hee hee! Kelp Bees dive under the lily pads. 🪷 A Lighthouse beam finds them!',
     outro: 'The whole reef was giggling. 🐝 And one bee left a tiny egg blanket behind. Aww!',
     path: [[0, 5], [3, 5], [3, 1], [7, 1], [7, 8], [11, 8], [11, 3], [14, 3]],
@@ -110,7 +110,7 @@ export const ARC3 = Object.freeze([
     ],
   },
   {
-    name: 'Bubble-Sub Blockade', ...SEA, look: 'reef', only: ['octo', 'spinner', 'swirl', 'cannon'], sugar: 92, tough: 3.7,
+    name: 'Bubble-Sub Blockade', curvy: true, ...SEA, look: 'reef', only: ['octo', 'spinner', 'swirl', 'cannon'], sugar: 92, tough: 3.7,
     start: 'A narrow strait, full of Bubble-Subs! 🫧 Jellyfish freeze the first tower they touch',
     outro: 'POP! All clear. 🫧 The jellyfish came from the deep sea, and they\'re FREEZING. How odd!',
     path: [[0, 2], [3, 2], [3, 6], [6, 6], [6, 3], [9, 3], [9, 6], [12, 6], [12, 2], [14, 2]],

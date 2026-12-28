@@ -10,6 +10,7 @@ import { HOMES, MAPS } from './nestmaps.js';
 import { ENDING, blows, bouncers, landOnSlide, ontoSlide, sliding, tickle, tubesNow, valve, wetStep } from './nestwet.js';
 import { FLASH, beltPush, callLift, flip, isOut, lifting, makings, overlay, pushYarn, windMover, windStep, woolly, wound } from './nestwind.js';
 import { SLIDY, bonkDryer, chase, foldHere, slippy, splosh, springy, swapped } from './nestink.js';
+import { blown, handAt, inCloud, muffled, musicStep, pace, powder, touchMusic, twang } from './nestmusic.js';
 import { airStep, basketAt, breeze, cupAt, ferry, frizzy, grabRod, sailing, ting, zipping } from './nestair.js';
 import { marshAt, napStep, sinking, windUp } from './nestnap.js';
 import { clinging, hoop, pull, riseAt, risen, sizeUp, spring } from './nestdrop.js';
@@ -105,8 +106,8 @@ export const saveOf = (s) => ({
 });
 export const found = (s) => s.candies.filter((c) => c.got).length;
 /** Got everything you need for the way out? (The music box needs its pieces too.) */
-export const ready = (s) => found(s) === CANDIES && (s.map.pieces ?? []).every((k) => s.keys.find((q) => q.kind === k).got);
-export const pieces = (s) => (s.map.pieces ?? []).filter((k) => s.keys.find((q) => q.kind === k).got).length;
+export const ready = (s) => found(s) === CANDIES && (s.map.pieces ?? s.map.shards ?? []).every((k) => s.keys.find((q) => q.kind === k).got);
+export const pieces = (s) => (s.map.pieces ?? s.map.shards ?? []).filter((k) => s.keys.find((q) => q.kind === k).got).length;
 export const takeEvents = (s) => s.events.splice(0);
 export function summary(s) {
   const stars = s.caught <= STAR_CAUGHT[0] ? 3 : s.caught <= STAR_CAUGHT[1] ? 2 : 1;
@@ -143,6 +144,7 @@ export const cleared = (s, x, y) => roomFor(s, x, y, s.me.low ? LOW : TALL);
 export function moverAt(s, i, clock = s.clock) {
   const m = s.map.movers[i];
   if (m.rise) return riseAt(m, clock);
+  if (m.tick) return handAt(m, clock);
   if (m.drift) return basketAt(s, i, m);
   if (m.note) return cupAt(s, m);
   if (m.sink) return marshAt(s, i, m);
@@ -180,6 +182,8 @@ export function moveMe(s, keys, h) {
   if (p.zap) { zipping(s, h); return; }
   if (s.map.rods && grabRod(s)) return;
   if (s.map.sails && side) sailing(s, side);
+  if (s.map.pipes) blown(s);
+  if (s.map.bells) touchMusic(s);
   if (p.ground && p.on != null && (fresh.up || fresh.down) && callLift(s, fresh.up ? -1 : 1)) return;
   if (side && p.ground && s.map.slides && ontoSlide(s, side)) return;
   if (fresh.down && p.ground && s.map.tubes && intoTube(s)) return;
@@ -190,7 +194,7 @@ export function moveMe(s, keys, h) {
   if (s.map.hoops) hoop(s);
   if (p.on != null && s.map.movers[p.on].rise && !risen(s.map.movers[p.on], s.clock)) { p.on = null; p.ground = false; s.events.push({ type: 'popped' }); }
   if (p.on != null) { // a ride on a moving biscuit
-    const a = moverAt(s, p.on, s.clock - h), b = moverAt(s, p.on);
+    const a = moverAt(s, p.on, s.clock - h * pace(s)), b = moverAt(s, p.on);
     if (roomFor(s, p.x + b.x - a.x, b.y - 0.01, p.low ? LOW : TALL)) p.x += b.x - a.x;
     p.y = b.y;
   }
@@ -233,7 +237,7 @@ export function moveMe(s, keys, h) {
   if (p.ground) p.push = 0;
   const goal = (p.push ? p.push + side * 2.6 : side * top) + (s.map.breezes && !p.ground ? breeze(s) : 0); // (jumping out of a cart, you fly along with it)
   p.vx += Math.max(-push * h, Math.min(push * h, goal - p.vx));
-  if (fresh.up && p.ground && !p.low && !p.pogo) { p.vy = -JUMP * spring(p) * (s.map.rulers ? springy(s) : 1); p.ground = false; p.cut = false; if (s.map.swaps && !s.map.clocks) p.odd = !p.odd; undress(s); s.events.push({ type: 'jump' }); if (s.map.rods) frizzy(s); }
+  if (fresh.up && p.ground && !p.low && !p.pogo) { p.vy = -JUMP * spring(p) * (s.map.rulers ? springy(s) : 1); p.ground = false; p.cut = false; if (s.map.swaps && !s.map.clocks) p.odd = !p.odd; undress(s); s.events.push({ type: 'jump' }); if (s.map.rods) frizzy(s); if (s.map.prongs) twang(s); }
   if (!keys.up && !p.cut && p.vy < -4 && !p.pogo) { p.vy *= 0.5; p.cut = true; } // (a little tap: a little hop)
   p.vy = Math.min(FALL, p.vy + GRAV * pull(s) * h);
   const vent = s.map.vents.find(([x, y, n, period]) => Math.abs(p.x - x - 0.5) < 0.6 && p.y <= y + 0.01 && p.y > y - n && blows(s, [x, y, n, period]) && (!s.map.clocks || p.odd));
@@ -274,6 +278,7 @@ export function moveMe(s, keys, h) {
   p.y = ny;
   if (s.map.movers) { tickle(s, h); if (s.map.nap) sinking(s, h); if (s.map.air) ferry(s, h); }
   if (s.map.forks) ting(s);
+  if (p.ground && s.map.puffs) powder(s, fell);
   if (s.map.clocks) windUp(s);
   if (s.map.dryers) bonkDryer(s);
   if (s.map.creases && p.low && p.ground) foldHere(s);
@@ -478,8 +483,8 @@ function levers(s) {
 
 /** You made a noise: sleepers near enough wake up, and walkers come to see. */
 export function noise(s, far) {
-  const p = s.me, q = s.queen;
-  if (loud(s)) return;
+  const p = s.me, q = s.queen; far = muffled(s, far);
+  if (loud(s) || !far) return;
   for (const a of s.ants) {
     if (Math.hypot(a.x - p.x, (a.y - p.y) * 1.4) > far) continue;
     if (a.st === 'sleep') { a.st = 'awake'; a.t = 3.6; a.dir = Math.sign(p.x - a.x) || 1; s.events.push({ type: 'woke', x: a.x, y: a.y }); } else if (a.st === 'walk' || a.st === 'pause' || a.st === 'huh') { a.st = 'seek'; a.tx = Math.max(a.lo, Math.min(a.hi, p.x)); a.dir = Math.sign(p.x - a.x) || a.dir; }
@@ -509,7 +514,7 @@ export function atHome(s) {
 }
 function sees(s, a) {
   const p = s.me;
-  if ((p.faint && a.st !== 'chase') || p.hid || p.tube || p.slide || p.cart != null || atHome(s) || p.bubble || p.safe > 0 || p.swim || a.st === 'sleep' || away(a)) return false;
+  if ((p.faint && a.st !== 'chase') || p.hid || p.tube || p.slide || p.cart != null || atHome(s) || p.bubble || p.safe > 0 || p.swim || a.st === 'sleep' || away(a) || (s.clouds && inCloud(s))) return false;
   if (p.dressed && s.map.costume === 'barrel') { if (Math.abs(p.vx) < 0.3 && p.ground) return false; } // (barrels don't walk)
   else if (p.dressed && s.map.choir) { if (loud(s) || (Math.abs(p.vx) < 0.8 && p.ground)) return false; } // (still, or in time with the song: just another bee)
   else if (p.dressed && !(a.kind === 'teacher' && Math.abs(p.vx) < 1 && !p.rope)) return false; // (just another ant)
@@ -638,7 +643,7 @@ function blast(s, keys, h) {
 export function step(s, keys, h) {
   s.t += h;
   const p = s.me;
-  s.clock += h;
+  s.clock += h * pace(s);
   if (s.phase === 'out' && s.map.pieces) { s.outT += h; if (s.outT > LULLABY) { s.phase = 'won'; s.events.push({ type: 'win' }); } return; }
   if (s.phase === 'out' && (s.map.window || s.map.ending)) { s.outT += h; if (s.outT > (s.map.window ? LOOKOUT : s.map.ending === 'shrunk' ? FLASH : ENDING)) { s.phase = 'won'; s.events.push({ type: 'win' }); } return; }
   if (s.phase === 'out') { p.y -= (3 + s.outT * 9) * h; s.outT += h; if (s.outT > 2.6) { s.phase = 'won'; s.events.push({ type: 'win' }); } return; }
@@ -668,6 +673,7 @@ export function step(s, keys, h) {
   if (s.map.toy) windStep(s, h);
   if (s.map.nap) napStep(s, h);
   if (s.map.air) airStep(s, h);
+  if (s.map.music) musicStep(s, h);
   for (const k of Object.keys(s.crumbs)) { const was = s.crumbs[k]; s.crumbs[k] -= h; if (was > 0 && s.crumbs[k] <= 0) s.events.push({ type: 'crumble', x: (k % s.map.cols) + 0.5, y: Math.floor(k / s.map.cols) }); if (s.crumbs[k] < -MEND) delete s.crumbs[k]; }
   if (s.map.cloak) playDead(s, keys); else blast(s, keys, h);
   if (s.map.lamps) lamps(s, h);
@@ -693,7 +699,7 @@ export function step(s, keys, h) {
 export function pickUp(s) {
   const p = s.me, near = (o, r = 0.85) => Math.abs(p.x - o.x) < r - 0.1 && Math.abs(p.y - 0.6 - (o.y - 0.5)) < r + 0.15;
   for (const c of s.candies) if (!c.got && near(c)) { c.got = true; s.lost = 0; s.events.push({ type: 'candy', id: c.id, x: c.x, y: c.y, n: found(s) }); }
-  for (const k of s.keys) if (!k.got && near(k)) { k.got = true; s.lost = 0; s.events.push({ type: s.map.pieces?.includes(k.kind) ? 'piece' : 'key', kind: k.kind, x: k.x, y: k.y }); }
+  for (const k of s.keys) if (!k.got && near(k)) { k.got = true; s.lost = 0; s.events.push({ type: s.map.pieces?.includes(k.kind) ? 'piece' : s.map.shards ? 'shard' : 'key', kind: k.kind, x: k.x, y: k.y }); }
   if (s.baby && !s.baby.got && near(s.baby)) { s.baby.got = true; s.events.push({ type: 'baby', x: s.baby.x, y: s.baby.y }); }
   for (const c of s.cubes) if (!c.got && near(c, 0.7)) { c.got = true; s.events.push({ type: 'cube', x: c.x, y: c.y }); }
   for (const d of s.doors) {
@@ -704,7 +710,7 @@ export function pickUp(s) {
     s.events.push({ type: 'lantern', x: x + 0.5, y }); } });
   const { chute } = s.map;
   if (Math.abs(p.x - chute.x - 0.5) < 0.6 && Math.abs(p.y - chute.y) < 0.4) {
-    if (ready(s)) { s.phase = 'out'; s.outT = 0; p.pogo = p.low = false; p.dressed = false; p.x = chute.x + 0.5; s.events.push({ type: 'out' }); } else if (s.t - s.nagged.notYet > 4) { s.nagged.notYet = s.t; s.events.push({ type: 'notYet', left: CANDIES - found(s), pieces: (s.map.pieces?.length ?? 0) - pieces(s) }); }
+    if (ready(s)) { s.phase = 'out'; s.outT = 0; p.pogo = p.low = false; p.dressed = false; p.x = chute.x + 0.5; s.events.push({ type: 'out' }); } else if (s.t - s.nagged.notYet > 4) { s.nagged.notYet = s.t; s.events.push({ type: 'notYet', left: CANDIES - found(s), pieces: ((s.map.pieces ?? s.map.shards)?.length ?? 0) - pieces(s) }); }
   }
 }
 

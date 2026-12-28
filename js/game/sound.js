@@ -315,6 +315,8 @@ export function createSound() {
   return {
     unlock,
     play,
+    /** One note of a tune: tone()'s own options. */
+    note(freq, opts) { if (enabled && ready() && voices < MAX_VOICES) try { tone(freq, opts); } catch { /* no sound, then */ } },
     loop,
     /** Recorded sounds to use: { name: { urls: [...], vol } }. A name with
      *  one made in code too plays that until the recording has loaded. */

@@ -17,7 +17,7 @@ const TOY = { toy: true, theme: 'toy', foe: 'toy', foes: 'toys' };
 
 export const ARC4 = Object.freeze([
   {
-    name: 'Attic Spark', ...TOY, look: 'loft', only: ['spinner', 'caramel', 'magnet', 'cannon'], sugar: 64, tough: 2.7,
+    name: 'Attic Spark', curvy: true, ...TOY, look: 'loft', only: ['spinner', 'caramel', 'magnet', 'cannon'], sugar: 64, tough: 2.7,
     start: 'The loft\'s wind-up box is awake! ⚡ Clockwork Mice stop dead when their key runs down',
     outro: 'It wasn\'t a mastermind at all. The toys are playing BIGGEST CASTLE EVER! 🏰 But what\'s that brass thing?',
     path: [[0, 1], [6, 1], [6, 4], [2, 4], [2, 7], [10, 7], [10, 3], [14, 3]],
@@ -134,7 +134,7 @@ export const ARC4 = Object.freeze([
     ],
   },
   {
-    name: 'Tin-Wire Armada', ...TOY, look: 'check', only: ['progbot', 'drone', 'snipper', 'magnet'], sugar: 92, tough: 6,
+    name: 'Tin-Wire Armada', curvy: true, ...TOY, look: 'check', only: ['progbot', 'drone', 'snipper', 'magnet'], sugar: 92, tough: 6,
     start: 'Tin-Soldier Bees! 🐝 Each one guards ONE side of its cart, then swings over. Build on BOTH sides',
     outro: 'Wobble, wobble, flop! 🐝 They\'re bent coat-hangers. Somebody\'s mum will want those back.',
     path: [[0, 5], [3, 5], [3, 2], [7, 2], [7, 7], [11, 7], [11, 4], [14, 4]],
@@ -148,7 +148,7 @@ export const ARC4 = Object.freeze([
     ],
   },
   {
-    name: 'Gift-Box Surprise', ...TOY, look: 'gift', only: ['yarn', 'decoybox', 'rubber', 'domino'], sugar: 84, tough: 4.6,
+    name: 'Gift-Box Surprise', curvy: true, ...TOY, look: 'gift', only: ['yarn', 'decoybox', 'rubber', 'domino'], sugar: 84, tough: 4.6,
     start: 'Presents! 🎁 Bonk one and BOING, it jumps three tiles. Leave something waiting past the first corner',
     outro: 'BOING! 🎁 One was a real present: a tiny crown. The Ant King says it fits perfectly.',
     path: [[0, 2], [4, 2], [4, 6], [8, 6], [8, 2], [12, 2], [12, 7], [14, 7]],
