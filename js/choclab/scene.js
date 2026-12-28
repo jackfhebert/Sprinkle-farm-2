@@ -13,7 +13,7 @@ import { ball, outline, shade, mix, gloss, shadow, rrect, sparkle, hash } from '
 import { eyes, smile } from '../art/disasters.js';
 import { CROPS, drawCrop } from '../art/crops.js';
 import { LEAN, mouldsNow, nextOut } from './toys.js';
-import { drawCup, drawToys, drawToysBehind, drawToysFront } from './toyart.js';
+import { drawCup, drawPlaced, drawToys, drawToysBehind, drawToysFront } from './toyart.js';
 
 const TAU = Math.PI * 2;
 const rgba = (hex, a) => {
@@ -434,6 +434,7 @@ export function createScene() {
       if (ui.stroke) drawStroke(ctx, ui.stroke, G.PEN_W, true);
       s.planks.forEach((p, i) => {
         const [x0, y0, x1, y1] = G.plankEnds(p);
+        if (p.kind) { drawPlaced(ctx, p, [x0, y0, x1, y1], t, i === ui.sel || i === ui.hot); return; }
         drawWafer(ctx, x0, y0, x1, y1, G.PLANK_W, CANDY.cookie, i === ui.sel || i === ui.hot);
       });
       for (const c of crumbs) { ctx.fillStyle = CANDY.caramel; ctx.fillRect(c.x - c.r / 2, c.y - c.r / 2, c.r, c.r); outline(ctx, shade(CANDY.caramel, 0.4), 1.2); }
@@ -445,7 +446,7 @@ export function createScene() {
         drawGravity(ctx, B.w - 60, 70, g, t);
       }
       // Rotate knobs on the picked plank.
-      if (ui.handles && ui.sel != null && s.planks[ui.sel] && s.phase === 'build') {
+      if (ui.handles && ui.sel != null && s.planks[ui.sel] && s.planks[ui.sel].kind !== 'magnet' && s.phase === 'build') {
         const [x0, y0, x1, y1] = G.plankEnds(s.planks[ui.sel]);
         for (const [x, y] of [[x0, y0], [x1, y1]]) {
           ball(ctx, x, y, 13, CANDY.lemon, { line: 2 });

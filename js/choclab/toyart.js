@@ -1,6 +1,7 @@
 // Choc Drop: drawing the toys in levels 16 to 30 (rules in toys.js). Board px. PRD §8.0: palette colours only,
 // light from the top-left, darker outlines, soft shadows.
 import * as T from './toys.js';
+import * as K from './tricks.js';
 import { CANDY, EARTH } from '../art/palette.js';
 import { ball, gloss, hash, mix, outline, rrect, shade, shadow, sparkle } from '../art/kit.js';
 import { eyes, smile } from '../art/disasters.js';
@@ -20,6 +21,8 @@ export function drawToysBehind(ctx, s, t) {
     line(ctx, [[x0, y], [x1, y]], shade(EARTH.stone, 0.35), 5);
   }
   for (const f of L.fans ?? []) if (f.up) drawFizz(ctx, f, t);
+  for (const q of L.scales ?? []) drawRope(ctx, s, q);
+  for (const p of s.planks) if (p.kind === 'fan') breeze(ctx, p, t); else if (p.kind === 'magnet') hum(ctx, p, t);
   for (const q of L.frosts ?? []) {
     const cx = (q.x0 + q.x1) / 2, cy = (q.y0 + q.y1) / 2;
     ctx.fillStyle = rgba(CANDY.sky, 0.45); rrect(ctx, q.x0, q.y0, q.x1 - q.x0, q.y1 - q.y0, 26); ctx.fill();
@@ -63,6 +66,80 @@ export function drawCup(ctx, m, got, t) {
   }
 }
 
+// ---- Levels 31 to 40 ----------------------------------------------------------------------------------------------------
+const ROPE = CANDY.berryRed;
+/** The scales: a rope over two wheels, with a cup on each end. */
+function drawRope(ctx, s, q) {
+  const pans = T.mouldsNow(s).filter((m) => m.pan), y = q.y;
+  ctx.fillStyle = CANDY.cookie; rrect(ctx, q.x - 30, 0, 60, y - 6, 8); ctx.fill(); outline(ctx, shade(CANDY.cookie, 0.4), 2);
+  for (const m of pans) { const cx = m.x + m.w / 2; tube(ctx, [[q.x, y], [cx, y], [cx, m.y - 60]], ROPE, 5); tube(ctx, [[m.x, m.y], [cx, m.y - 60], [m.x + m.w, m.y]], ROPE, 4); ball(ctx, cx, y, 17, CANDY.lemon, { line: 2 }); }
+  ball(ctx, q.x, y, 22, CANDY.lemon, { line: 2 });
+}
+function breeze(ctx, p, t) {
+  const { long, wide } = K.BREEZE; ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.a);
+  const g = ctx.createLinearGradient(0, 0, long, 0); g.addColorStop(0, rgba('#ffffff', 0.35)); g.addColorStop(1, rgba('#ffffff', 0)); ctx.fillStyle = g; ctx.fillRect(0, -wide / 2, long, wide);
+  for (let i = 0; i < 7; i++) { const k = (t * 1.1 + hash(i, 7)) % 1, y = wide * ((i + 0.5) / 7 - 0.5), x = 20 + k * (long - 50); line(ctx, [[x, y], [x + 16, y - 4], [x + 34, y]], rgba('#ffffff', 0.75 * (1 - k)), 3); }
+  ctx.restore();
+}
+function hum(ctx, p, t) {
+  for (let i = 0; i < 3; i++) { const k = 1 - ((t * 0.5 + i / 3) % 1); ctx.strokeStyle = rgba(CANDY.grape, 0.4 * (1 - k)); ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(p.x, p.y, 30 + k * 130, 0, TAU); ctx.stroke(); }
+}
+const drawJelly = (ctx, x0, y0, x1, y1, t) => {
+  const wob = Math.sin(t * 6 + x0) * 2.5; shadow(ctx, (x0 + x1) / 2 + 6, Math.max(y0, y1) + 24, Math.abs(x1 - x0) / 2 + 12, 7, 0.18);
+  tube(ctx, [[x0, y0 + wob * 0.4], [(x0 + x1) / 2, (y0 + y1) / 2 - wob * 0.6], [x1, y1 + wob * 0.4]], CANDY.lime, 25);
+  line(ctx, [[x0, y0 - 6], [x0 + (x1 - x0) * 0.6, y0 + (y1 - y0) * 0.6 - 6]], rgba('#ffffff', 0.55), 5);
+  eyes(ctx, (x0 + x1) / 2, (y0 + y1) / 2 - 3, 14, 4, t);
+};
+/** A toy you've put down (planks are the scene's own). */
+export function drawPlaced(ctx, p, ends, t, glow) {
+  const [x0, y0, x1, y1] = ends;
+  if (glow) { if (p.kind === 'jelly') line(ctx, [[x0, y0], [x1, y1]], rgba(CANDY.lemon, 0.6), 42); else { ctx.fillStyle = rgba(CANDY.lemon, 0.55); ctx.beginPath(); ctx.arc(p.x, p.y, 50, 0, TAU); ctx.fill(); } }
+  if (p.kind === 'jelly') return drawJelly(ctx, x0, y0, x1, y1, t);
+  shadow(ctx, p.x + 5, p.y + 42, 30, 7, 0.18);
+  ctx.save(); ctx.translate(p.x, p.y);
+  if (p.kind === 'fan') {
+    ctx.rotate(p.a); ctx.fillStyle = CANDY.sky; rrect(ctx, -34, -38, 34, 76, 14); ctx.fill(); outline(ctx, shade(CANDY.sky, 0.4), 2.5);
+    ctx.fillStyle = CANDY.cream; ctx.beginPath(); ctx.ellipse(2, 0, 13, 36, 0, 0, TAU); ctx.fill(); outline(ctx, shade(CANDY.sky, 0.4), 2.5);
+    for (let i = 0; i < 4; i++) { const a = t * 13 + i * TAU / 4; ctx.fillStyle = i % 2 ? CANDY.mint : CANDY.lemon; ctx.beginPath(); ctx.ellipse(2 + Math.cos(a) * 4, Math.sin(a) * 18, 5, 14 * Math.abs(Math.sin(a)) + 3, 0, 0, TAU); ctx.fill(); }
+    ball(ctx, 3, 0, 6, CANDY.cherry, { glossy: false, line: 1.4 });
+  } else { // (a magnet: a red horseshoe with two silver feet)
+    const shoe = (c, w) => { ctx.strokeStyle = c; ctx.lineWidth = w; ctx.lineCap = 'butt'; ctx.beginPath(); ctx.moveTo(-20, 28); ctx.lineTo(-20, -4); ctx.arc(0, -4, 20, Math.PI, 0); ctx.lineTo(20, 28); ctx.stroke(); };
+    shoe(shade(CANDY.cherry, 0.4), 21); shoe(CANDY.cherry, 16);
+    for (const d of [-20, 20]) { ctx.fillStyle = CANDY.cream; ctx.fillRect(d - 8, 18, 16, 13); outline(ctx, shade(EARTH.stone, 0.4), 2); }
+    gloss(ctx, -6, -18, 12, 0.6); eyes(ctx, 0, -12, 12, 3.5, t);
+  }
+  ctx.restore();
+}
+/** A moflin, napping. Drip on them and they roll over (and don't mind a bit). */
+function drawSleeper(ctx, q, nap, t) {
+  const p = K.sleeperNow(q, nap), up = p.turn > 0, puff = up ? 0 : Math.sin(t * 2) * 1.5; shadow(ctx, p.x + 6, p.y + q.r, q.r * 0.85, 8, 0.18);
+  ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.turn * TAU);
+  for (const d of [-1, 1]) ball(ctx, d * q.r * 0.6, -q.r * 0.72, q.r * 0.26, CANDY.grape, { line: 2 });
+  ball(ctx, 0, 0, q.r + puff * 0.4, CANDY.grape, { line: 2.5 }); ctx.fillStyle = rgba(CANDY.cream, 0.6); ctx.beginPath(); ctx.ellipse(0, q.r * 0.38, q.r * 0.5, q.r * 0.38, 0, 0, TAU); ctx.fill();
+  if (up) { eyes(ctx, 0, -q.r * 0.15, q.r * 0.36, q.r * 0.1, t); smile(ctx, 0, q.r * 0.12, q.r * 0.3); }
+  else { for (const d of [-1, 1]) { ctx.strokeStyle = CANDY.darkChocolate; ctx.lineWidth = 3; ctx.lineCap = 'round'; ctx.beginPath(); ctx.arc(d * q.r * 0.34, -q.r * 0.16, q.r * 0.13, 0.2, Math.PI - 0.2); ctx.stroke(); } smile(ctx, 0, q.r * 0.08, q.r * 0.14); }
+  ctx.restore();
+  if (!up) for (let i = 0; i < 3; i++) { const k = (t * 0.4 + i / 3) % 1; ctx.globalAlpha = 1 - k; label(ctx, 'z', p.x + q.r * 0.7 + k * 30, p.y - q.r - k * 46, 18 + k * 14, CANDY.cream); ctx.globalAlpha = 1; }
+}
+function drawTricks(ctx, s, t, wafer) {
+  const L = s.level;
+  (L.sleepers ?? []).forEach((q, i) => drawSleeper(ctx, q, s.naps?.[i], t));
+  (L.lifts ?? []).forEach((q, i) => {
+    const k = s.lifted?.[i] ?? 0, c = K.liftCup(q, k), g = K.liftGate(q, k), top = Math.min(q.gate.y0, q.cup.y) - 150, cx = c.x + c.w / 2;
+    tube(ctx, [[cx, c.y - 34], [cx, top], [g.x0, top], [g.x0, g.y0]], ROPE, 5); tube(ctx, [[c.x, c.y], [cx, c.y - 34], [c.x + c.w, c.y]], ROPE, 4);
+    for (const x of [cx, g.x0]) ball(ctx, x, top, 15, CANDY.lemon, { line: 2 });
+    wafer(ctx, g.x0, g.y0, g.x1, g.y1, 16, CANDY.grape);
+    ctx.fillStyle = rgba(CANDY.lemon, 0.45); ctx.fillRect(c.x, c.y, c.w, c.h); for (const [x0, y0, x1, y1] of T.cupWalls(c)) tube(ctx, [[x0, y0], [x1, y1]], CANDY.lemon, 9);
+  });
+  (L.spoons ?? []).forEach((q, i) => {
+    const st = s.spoon?.[i], go = Math.max(0, (st?.away ?? 0) / K.SPOON.away), dir = Math.sign(q.vx), b = K.bowlOf(q), px = q.x + dir * (b.w / 2 + 34);
+    ctx.fillStyle = CANDY.berryRed; ctx.beginPath(); ctx.moveTo(px, q.y - 16); ctx.lineTo(px + 24, q.y + 44); ctx.lineTo(px - 24, q.y + 44); ctx.closePath(); ctx.fill(); outline(ctx, shade(CANDY.berryRed, 0.4), 2.5);
+    ctx.save(); ctx.translate(px, q.y - 10); ctx.rotate(dir * go * 1.1); ctx.translate(-px, -(q.y - 10));
+    tube(ctx, [[px + dir * 26, q.y - 14], [b.x + (dir > 0 ? b.w : 0), q.y]], CANDY.tangerine, 11); ctx.fillStyle = rgba(CANDY.tangerine, 0.35); ctx.fillRect(b.x, b.y, b.w, b.h);
+    for (const [x0, y0, x1, y1] of T.cupWalls(b)) tube(ctx, [[x0, y0], [x1, y1]], CANDY.tangerine, 10); ctx.restore(); ball(ctx, px, q.y - 10, 9, CANDY.lemon, { line: 2 });
+  });
+}
+
 /** The solid toys. wafer: the scene's own wafer drawing. */
 export function drawToys(ctx, s, t, wafer) {
   const L = s.level, turn = s.turn ?? [], n = L.seesaws?.length ?? 0;
@@ -84,12 +161,8 @@ export function drawToys(ctx, s, t, wafer) {
     for (const [x0, y0, x1, y1] of T.cupWalls(c)) tube(ctx, [[x0, y0], [x1, y1]], CANDY.lemon, 9);
     label(ctx, open ? 'OPEN!' : `${Math.max(0, g.need - got)}`, c.x + c.w / 2, c.y + c.h + 19, 20, CANDY.darkChocolate);
   });
-  for (const [x0, y0, x1, y1] of L.jellies ?? []) {
-    const wob = Math.sin(t * 6 + x0) * 2.5; shadow(ctx, (x0 + x1) / 2 + 6, Math.max(y0, y1) + 24, Math.abs(x1 - x0) / 2 + 12, 7, 0.18);
-    tube(ctx, [[x0, y0 + wob * 0.4], [(x0 + x1) / 2, (y0 + y1) / 2 - wob * 0.6], [x1, y1 + wob * 0.4]], CANDY.lime, 25);
-    line(ctx, [[x0, y0 - 6], [x0 + (x1 - x0) * 0.6, y0 + (y1 - y0) * 0.6 - 6]], rgba('#ffffff', 0.55), 5);
-    eyes(ctx, (x0 + x1) / 2, (y0 + y1) / 2 - 3, 14, 4, t);
-  }
+  for (const [x0, y0, x1, y1] of L.jellies ?? []) drawJelly(ctx, x0, y0, x1, y1, t);
+  drawTricks(ctx, s, t, wafer);
   (L.biscuits ?? []).forEach((b, i) => {
     const hp = s.hp?.[i] ?? b.hp; if (hp <= 0) return; const worn = 1 - hp / b.hp, shake = worn > 0.6 ? Math.sin(t * 50 + i) * 1.6 : 0;
     wafer(ctx, b.x0, b.y0 + shake, b.x1, b.y1 + shake, 14, CANDY.caramel);

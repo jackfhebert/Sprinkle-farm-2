@@ -3,7 +3,7 @@
 Twelve new physics toys over thirty levels, built in five batches of six. No story. Each toy gets one level that
 teaches it and at least one that uses it in a surprising way, and every batch ends with a mix.
 
-Levels 1 to 30 are built. Names and details here can change once a level is playable.
+Levels 1 to 40 are built. Names and details here can change once a level is playable.
 
 ## Rules for every level
 
@@ -85,13 +85,13 @@ New: **ropes you cut**, and **popping candy** that goes bang and scatters what's
   with the scales in batch 2, and grows in batches 4 and 5.
 - **Hardest to get right:** the floating cup, the sagging bridge, and "Show me" for levels with well-timed taps. If one
   isn't fun once it's playable, swap it for another level with the same toy.
-- Each batch is one release with its own pull request: rules and tests, drawings, page controls, then the level counts
+- Work is tested and committed ten levels at a time (31 to 40, 41 to 50, 51 to 60), as the full test run is slow: rules and tests, drawings, page controls, then the level counts
   on the farm and the games page.
 
 | Batch | Levels | New toys | Status |
 | --- | --- | --- | --- |
-| 1 | 31 to 36 | Place your own, sleepy moflin | Planned |
-| 2 | 37 to 42 | Scales, catapult spoon | Planned |
+| 1 | 31 to 36 | Place your own, sleepy moflin | Built (0.160.0) |
+| 2 | 37 to 42 | Scales, catapult spoon | 37 to 40 built (0.160.0) |
 | 3 | 43 to 48 | Hot and cold, soda tank, bubbles | Planned |
 | 4 | 49 to 54 | Belts, dominoes, liquorice bridge | Planned |
 | 5 | 55 to 60 | Cut ropes, popping candy | Planned |

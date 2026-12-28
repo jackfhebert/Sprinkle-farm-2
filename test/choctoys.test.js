@@ -12,7 +12,7 @@ test('every toy level has something new, a short blurb, and is quick enough to w
   const toys = ['seesaws', 'wheels', 'gates', 'jellies', 'biscuits', 'showers', 'flips', 'mix', 'moons', 'frosts', 'tilts'];
   for (const k of toys) assert.ok(C.LEVELS.slice(15).some((L) => L[k]), k);
   for (const L of C.LEVELS.slice(15)) assert.ok(L.blurb.length < 30 && L.say.length < 45, L.name);
-  assert.equal(new Set(C.LEVELS.map((L) => L.name)).size, 30);
+  assert.equal(new Set(C.LEVELS.map((L) => L.name)).size, C.LEVELS.length);
 });
 
 test('the wheel turns with the chocolate, and a seesaw tips whichever end it lands on', () => {

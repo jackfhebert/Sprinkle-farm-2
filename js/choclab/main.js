@@ -6,6 +6,7 @@
 import * as G from './round.js';
 import { createScene } from './scene.js';
 import { flip, takeOver, tipTo } from './toys.js';
+import { KIT, kitLeft, kitOf } from './tricks.js';
 import { createSound } from '../game/sound.js';
 import { APP_VERSION } from '../version.js';
 import { installTouchText } from '../touchtext.js';
@@ -77,7 +78,7 @@ let round = G.newRound(level);
 let paused = true;
 let endAt = 0;
 let result = null;
-let tool = 'plank';     // 'plank' | 'pen'
+let tool = 'plank';     // 'pen', or something from the level's kit: 'plank' | 'jelly' | 'fan' | 'magnet'
 let sel = null;          // the picked plank
 let hot = null;          // the plank under the mouse
 let undo = [];           // earlier { planks, ink }
@@ -97,7 +98,7 @@ function start(i = level) {
   result = null;
   sel = null;
   undo = [];
-  tool = round.level.planks ? 'plank' : 'pen';
+  tool = round.level.planks ? Object.keys(kitOf(round.level))[0] : 'pen';
   $('intro').hidden = true;
   $('end').hidden = true;
   status(round.level.say, 3500);
@@ -190,10 +191,12 @@ function hud() {
   $('starNum').textContent = '★'.repeat(stars) + '☆'.repeat(3 - stars);
   $('lvlName').textContent = `${s.index + 1}. ${L.name}`;
   $('barFill').style.width = `${Math.min(100, share * 100)}%`;
-  const left = L.planks - s.planks.length;
-  $('plankBtn').hidden = !L.planks;
-  $('plankLeft').textContent = `${left} left`;
-  $('plankBtn').classList.toggle('on', tool === 'plank');
+  if (building && tool !== 'pen' && L.kit && kitLeft(s, tool) < 1) tool = Object.keys(L.kit).find((k) => kitLeft(s, k) > 0) ?? tool; // (on to the next toy)
+  for (const k of Object.keys(KIT)) {
+    $(`${k}Btn`).hidden = !kitOf(L)[k];
+    $(`${k}Left`).textContent = `${kitLeft(s, k)} left`;
+    $(`${k}Btn`).classList.toggle('on', tool === k);
+  }
   $('penBtn').hidden = !L.ink;
   $('penBtn').classList.toggle('on', tool === 'pen');
   $('inkFill').style.width = `${L.ink ? (G.inkLeft(s) / L.ink) * 100 : 0}%`;
@@ -227,6 +230,9 @@ function handle(e) {
   if (e.type === 'flip') sound.play('pop');
   if (e.type === 'gate') { sound.play('unlock'); status('Open sesame! 🔑', 1800); }
   if (e.type === 'crumble') sound.play('rustle');
+  if (e.type === 'twang') sound.play('pop');
+  if (e.type === 'lift') sound.play('tick');
+  if (e.type === 'rollover') { sound.play('giggle'); status('Hee hee, that tickles! 💤➡️😄', 1800); }
   if (e.type === 'done') finish(e);
 }
 let whooshAt = 0;
@@ -242,7 +248,7 @@ function finish(r) {
   const pct = Math.round(r.share * 100);
   $('endTitle').textContent = r.stars === 3 ? 'Perfect pour!' : r.won ? 'Yum!' : 'Oops, splat!';
   $('endStars').innerHTML = `${'★'.repeat(r.stars)}<i>${'★'.repeat(3 - r.stars)}</i>`;
-  let line = r.got.length > 2 ? `${r.got.filter((n, i) => n >= (round.level.moulds[i].want ?? 1)).length} of ${r.got.length} moflins are full up!` : `${pct}% of the chocolate went in the mould.`;
+  let line = round.level.moulds.some((m) => m.want) ? `${r.got.filter((n, i) => n >= (round.level.moulds[i].want ?? 1)).length} of ${r.got.length} moflins are full up!` : round.level.full ? `You got ${pct}% of the chocolate you need.` : `${pct}% of the chocolate went in the mould.`;
   if (r.wrong) line += ` ${r.wrong} drops went in the wrong mould.`;
   if (!r.won) line += ' Move the pieces and pour again!';
   else if (r.stars < 3) line += ' Can you catch even more?';
@@ -265,7 +271,7 @@ const near = (p, x0, y0, x1, y1) => {
   return Math.hypot(p.x - (x0 + ex * k), p.y - (y0 + ey * k));
 };
 function plankAt(p) {
-  for (let i = round.planks.length - 1; i >= 0; i--) if (near(p, ...G.plankEnds(round.planks[i])) < G.PLANK_W / 2 + 12) return i;
+  for (let i = round.planks.length - 1; i >= 0; i--) if (near(p, ...G.plankEnds(round.planks[i])) < G.PLANK_W / 2 + (round.planks[i].kind ? 28 : 12)) return i;
   return null;
 }
 function strokeAt(p) {
@@ -276,7 +282,7 @@ function strokeAt(p) {
   return null;
 }
 function knobAt(p) {
-  if (sel == null || !round.planks[sel]) return null;
+  if (sel == null || !round.planks[sel] || round.planks[sel].kind === 'magnet') return null;
   const [x0, y0, x1, y1] = G.plankEnds(round.planks[sel]);
   if (Math.hypot(p.x - x0, p.y - y0) < 22) return 0;
   if (Math.hypot(p.x - x1, p.y - y1) < 22) return 1;
@@ -359,15 +365,15 @@ canvas.addEventListener('pointerdown', (e) => {
     drag = { kind: 'move', id: e.pointerId, i, dx: round.planks[i].x - p.x, dy: round.planks[i].y - p.y };
     return hud();
   }
-  if (tool === 'plank' && round.planks.length < round.level.planks) {
+  if (tool !== 'pen' && kitLeft(round, tool) > 0) {
     remember();
-    G.placePlank(round, round.planks.length, p.x, p.y, 0);
+    G.placePlank(round, round.planks.length, p.x, p.y, 0, tool);
     sel = round.planks.length - 1;
     drag = { kind: 'move', id: e.pointerId, i: sel, dx: 0, dy: 0 };
     sound.play('plant');
     return hud();
   }
-  if (tool === 'plank' && round.level.planks) status('No planks left. Drag one to move it.', 1800);
+  if (tool !== 'pen' && round.level.planks) status(round.level.kit ? 'All used up! Drag one to move it.' : 'No planks left. Drag one to move it.', 1800);
   sel = null;
   hud();
 });
@@ -480,7 +486,7 @@ function doUndo() {
 
 // The tool bar (for touch, and for anyone who likes buttons).
 const tap = (id, fn) => { $(id).onclick = () => { fn(); $(id).blur(); }; };
-tap('plankBtn', () => { tool = 'plank'; hud(); });
+for (const k of Object.keys(KIT)) tap(`${k}Btn`, () => { if (round.level.kit && kitLeft(round, k) < 1) status('Take a toy away to swap it (🗑️)', 2200); tool = k; hud(); });
 tap('penBtn', () => { tool = 'pen'; sel = null; hud(); });
 tap('leftBtn', () => { if (sel != null && building()) { remember(); tilt(sel, -0.08); hud(); } });
 tap('rightBtn', () => { if (sel != null && building()) { remember(); tilt(sel, 0.08); hud(); } });

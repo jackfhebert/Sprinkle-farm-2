@@ -16,11 +16,14 @@
 // down, up and down again before settling, and a topsy-turvy finale.
 //
 // Levels 16 to 30 each bring a toy (toys.js): some are played while it pours.
+// From 31, there are toys you place yourself (tricks.js). They're kept with the planks, with a kind.
 //
 // Units: px on a board BOARD.w x BOARD.h, y down. Time in seconds.
 
 import { TOY_LEVELS } from './toylevels.js';
-import { afterBumps, batchOf, mouldsNow, pouredBy, pullOn, push, setUp, stir, toyStep, toyWalls } from './toys.js';
+import { TRICK_LEVELS } from './tricklevels.js';
+import { KIT, MAGNET, kindOf, kitLeft } from './tricks.js';
+import { afterBumps, batchOf, jellyWall, mouldsNow, pouredBy, pullOn, push, setUp, stir, toyStep, toyWalls } from './toys.js';
 
 export const BOARD = Object.freeze({ w: 1200, h: 700 });
 /** The crops: chocolate that gets this low has spilled. */
@@ -166,6 +169,7 @@ export const LEVELS = Object.freeze([
     hint: { planks: [{ x: 142, y: 403, a: 0.5 }, { x: 1160, y: 477, a: -0.52 }, { x: 699, y: 256, a: 0.05 }] },
   },
   ...TOY_LEVELS,
+  ...TRICK_LEVELS,
 ]);
 
 // ---- Building --------------------------------------------------------------------------------
@@ -205,17 +209,17 @@ export function takeEvents(s) {
 
 /** A plank's two ends. */
 export function plankEnds(p) {
-  const dx = Math.cos(p.a) * PLANK_LEN / 2, dy = Math.sin(p.a) * PLANK_LEN / 2;
+  const len = KIT[kindOf(p)].len, dx = Math.cos(p.a) * len / 2, dy = Math.sin(p.a) * len / 2;
   return [p.x - dx, p.y - dy, p.x + dx, p.y + dy];
 }
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-/** Keep a plank on the board, above the crops. */
-export function placePlank(s, i, x, y, a) {
+/** Put down (or move) a plank, or another toy from the level's kit. It's kept on the board, above the crops. */
+export function placePlank(s, i, x, y, a, kind = kindOf(s.planks[i] ?? {})) {
   if (s.phase !== 'build') return false;
-  const p = { x: clamp(x, 40, BOARD.w - 40), y: clamp(y, 60, FLOOR - 40), a: Math.atan2(Math.sin(a), Math.cos(a)) };
+  const p = { x: clamp(x, 40, BOARD.w - 40), y: clamp(y, 60, FLOOR - 40), a: Math.atan2(Math.sin(a), Math.cos(a)), ...(kind !== 'plank' && { kind }) };
   if (i >= s.planks.length) {
-    if (s.planks.length >= s.level.planks) return false;
+    if (kitLeft(s, kind) < 1) return false;
     s.planks.push(p);
   } else s.planks[i] = p;
   return true;
@@ -282,7 +286,12 @@ export function walls(s) {
   const L = s.level, out = [];
   for (const [x0, y0, x1, y1] of L.walls ?? []) out.push({ x0, y0, x1, y1, w: WALL_W });
   for (const m of mouldsNow(s)) for (const [x0, y0, x1, y1] of mouldWalls(m)) out.push({ x0, y0, x1, y1, w: 12 });
-  for (const p of s.planks) { const [x0, y0, x1, y1] = plankEnds(p); out.push({ x0, y0, x1, y1, w: PLANK_W }); }
+  for (const p of s.planks) {
+    const [x0, y0, x1, y1] = plankEnds(p), kind = kindOf(p);
+    if (kind === 'plank') out.push({ x0, y0, x1, y1, w: PLANK_W });
+    else if (kind === 'jelly') out.push(jellyWall(x0, y0, x1, y1));
+    else if (kind === 'magnet') out.push({ x0: p.x, y0: p.y, x1: p.x, y1: p.y, w: MAGNET.r * 2 });
+  }
   for (const st of s.ink) for (let i = 1; i < st.length; i++) out.push({ x0: st[i - 1][0], y0: st[i - 1][1], x1: st[i][0], y1: st[i][1], w: PEN_W });
   // A marshmallow: a wall that's just a fat dot.
   for (const m of L.marshmallows ?? []) out.push({ x0: m.x, y0: m.y, x1: m.x, y1: m.y, w: m.r * 2 });
@@ -372,7 +381,7 @@ export function step(s) {
     }
   }
   const W = walls(s);
-  const bounce = L.bounce ?? WALL_BOUNCE, touching = L.biscuits || L.frosts ? [] : null;
+  const bounce = L.bounce ?? WALL_BOUNCE, touching = L.biscuits || L.frosts || L.sleepers ? [] : null;
   for (let it = 0; it < ITER; it++) {
     pushApart(ds, L.mix);
     for (const d of ds) if (!d.ice) hitWalls(d, W, bounce, touching);
