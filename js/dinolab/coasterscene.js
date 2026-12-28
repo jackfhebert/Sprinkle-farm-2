@@ -64,21 +64,27 @@ function landing(ctx) {
 
 /** A coaster view: keeps its own camera. draw() returns { X, Y, k } to draw the bits that fly about. */
 export function createCoasterView({ themes, drawRunner, drawSweet, flag }) {
-  let on = null, ox = 0, oh = 0, zoom = 0, last = 0;
+  let on = null, ox = 0, oh = 0, zoom = 0, wide = 0, span = 1300, last = 0;
   return {
     reset() { on = null; },
     draw(ctx, s, W, H, now, pad) {
       const t = now / 1000, T = s.track;
       const look = C.lookAt(s), fast = Math.min(1, s.speed / 1000);
       // Ease into the loop's steady view (and out again), and in and out.
-      if (on !== s) { on = s; ox = look.x - s.x; oh = look.h - s.h; zoom = fast; last = now; }
+      if (on !== s) { on = s; ox = look.x - s.x; oh = look.h - s.h; zoom = fast; wide = 0; last = now; }
       const dt = Math.max(0, Math.min(0.1, (now - last) / 1000)); last = now;
       const e = 1 - Math.exp(-dt * 6);
       ox += (look.x - s.x - ox) * e; oh += (look.h - s.h - oh) * e; zoom += (fast - zoom) * (1 - Math.exp(-dt * 1.6));
-      const k = Math.max(0.5, Math.min(1.25, H / 620, W / 760)) * (1.1 - 0.32 * zoom);
-      const cx = s.x + ox, ch = s.h + oh;
+      // In a cannon you aim, it pulls back until you can see where to land.
+      const aiming = s.wait?.aim ? s.wait.cannon : s.aimed;
+      if (aiming) span = aiming.x1 - aiming.x0 + 430;
+      wide += ((aiming ? 1 : 0) - wide) * (1 - Math.exp(-dt * 3));
       // (Clear of the gauges, on a wide screen.)
-      const ax = Math.max(W * (0.36 - 0.08 * zoom), W > H ? Math.min(W * 0.42, 300) : 0), ay = pad.top + (H - pad.top - pad.bottom * 0.6) * 0.6;
+      const ax = Math.max(W * (0.36 - 0.08 * zoom), W > H ? Math.min(W * 0.42, 300) : 0);
+      const near = Math.max(0.5, Math.min(1.25, H / 620, W / 760)) * (1.1 - 0.32 * zoom);
+      const k = near + (Math.min(near, (W - ax) / span) - near) * wide;
+      const cx = s.x + ox, ch = s.h + oh;
+      const ay = pad.top + (H - pad.top - pad.bottom * 0.6) * 0.6;
       const X = (x) => ax + (x - cx) * k, Y = (h) => ay - (h - ch) * k;
       const ground = Y(GROUND);
       const th = themes[s.level.theme] ?? themes.fair;
@@ -90,7 +96,7 @@ export function createCoasterView({ themes, drawRunner, drawSweet, flag }) {
       if (th.stars) for (let i = 0; i < 40; i++) sparkle(ctx, hash(i, 21) * W, hash(i, 22) * H * 0.7, 2.5 + hash(i, 23) * 3, t * 2 + i * 1.7, CANDY.cream);
       const far = Math.min(H * 0.86 + (ch - T.low) * 0.12 * k, ground);
       drawWorldBack(ctx, th, { W, H, ground: far, k: k * 1.2, x: s.x, t, surf: 0 });
-      for (let i = 0; i < 7; i++) {
+      for (let i = 0; i < (th.space ? 0 : 7); i++) {
         const px = ((hash(i, 3) * 1700 - s.x * 0.06 * k - t * 8) % 1700 + 1700) % 1700 - 200, py = H * (0.08 + hash(i, 9) * 0.45) + (ch - T.low) * 0.05 * k;
         ctx.fillStyle = 'rgba(255,255,255,0.75)';
         for (const [dx, dy, r] of [[0, 0, 22], [22, -8, 26], [46, 2, 20]]) { ctx.beginPath(); ctx.arc(px + dx * k, py + dy * k, r * k, 0, TAU); ctx.fill(); }
@@ -138,10 +144,10 @@ export function createCoasterView({ themes, drawRunner, drawSweet, flag }) {
       line(2, mix(CANDY.cherry, '#ffffff', 0.6), -2);
 
       // Round lemon buffers where the track stops and starts at a gap.
-      const near = (x) => X(x) > -140 && X(x) < W + 140;
-      const at = (x, h, draw) => { if (!near(x)) return; ctx.save(); ctx.translate(X(x), Y(h)); ctx.scale(k * 1.15, k * 1.15); draw(); ctx.restore(); };
+      const onScreen = (x) => X(x) > -140 && X(x) < W + 140;
+      const at = (x, h, draw) => { if (!onScreen(x)) return; ctx.save(); ctx.translate(X(x), Y(h)); ctx.scale(k * 1.15, k * 1.15); draw(); ctx.restore(); };
       for (const q of T.gaps) for (const [x, h] of [[q.x0, q.h0], [q.x1, q.h1]]) at(x, h, () => ball(ctx, 0, 6, 9, CANDY.lemon));
-      for (const q of T.cannons) { at(q.x1, q.h1, () => landing(ctx)); at(q.x0, q.h0, () => cannon(ctx, 0, false)); }
+      for (const q of T.cannons) { for (let i = 0; i < (q.aim ? 3 : 1); i++) at(q.x1 + i * 150, q.h1, () => landing(ctx)); at(q.x0, q.h0, () => cannon(ctx, 0, false)); }
       // Fizzy strips: arrows of sherbet running along the rails.
       for (const r of T.strips) {
         const p = C.trackAt(T, r.d);
@@ -179,7 +185,23 @@ export function createCoasterView({ themes, drawRunner, drawSweet, flag }) {
       // The cannon swings up as it counts down (in front, so the cart's inside).
       for (const q of T.cannons) {
         const up = Math.atan2(q.vy, q.vx), here = s.wait?.cannon === q;
-        at(q.x0, q.h0, () => cannon(ctx, here ? up * Math.min(1, 1.6 * (1 - s.wait.t / C.COUNTDOWN)) : s.d >= q.d0 ? up : 0, true));
+        const turn = here && s.wait.aim ? C.aimAngle(s.wait.t) : null;
+        at(q.x0, q.h0, () => cannon(ctx, turn != null ? turn : s.aimed === q ? s.aimAt : here ? up * Math.min(1, 1.6 * (1 - s.wait.t / C.COUNTDOWN)) : s.d >= q.d0 ? up : 0, true));
+      }
+
+      if (s.wait?.aim) {
+        // The way it would fly, in dots (all of it, or just the start), and the angle.
+        const q = s.wait.cannon, a = C.aimAngle(s.wait.t), vx = q.power * Math.cos(a), vy = q.power * Math.sin(a);
+        const end = (q.x1 - q.x0 + 120) / vx * q.hint;
+        for (let i = 2; i < 40; i++) {
+          const u = i * 0.09 * T.slow ** 0.5, y = q.h0 + C.CART_MID + vy * u - (T.g * u * u) / 2;
+          if (u > end || y < Math.min(q.h0, q.h1) - 60) break;
+          ball(ctx, X(q.x0 + vx * u), Y(y), Math.max(3, 8 * k), '#ffffff', { glossy: false, line: 1 });
+        }
+        ctx.font = `800 ${Math.max(18, 30 * k)}px "Baloo 2", system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+        ctx.lineWidth = 4; ctx.strokeStyle = CANDY.chocolate; ctx.fillStyle = CANDY.cream;
+        const words = `${Math.round((a * 180) / Math.PI)}°`, wx = X(q.x0) - 16 * k, wy = Y(q.h0 + 175);
+        ctx.strokeText(words, wx, wy); ctx.fillText(words, wx, wy);
       }
 
       // Wind when it's going fast (soft lines, streaming back).

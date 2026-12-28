@@ -364,11 +364,14 @@ Live at **https://jackfhebert.github.io/Sprinkle-farm-2/**, published from
   Levels 51-65 are a candy fair (trampolines, conveyor belts, balloons,
   block towers, a candy magnet), weather (wind, umbrellas to glide over
   canyons with, a dark wood lit by fireflies) and mixes of it all.
-  Levels 66-75 are a roller coaster: the dino rides a cookie cart, with no
+  Levels 66-80 are a roller coaster: the dino rides a cookie cart, with no
   hearts to lose. Racing down makes it faster, climbing slower, and two
   gauges show kinetic and potential energy trading places. A third shows energy lost as heat, a line
   marks what the next hill needs, and each level ends with a short
   physics fact. Tap to hop.
+  Levels 76-80 try things out: the Moon (gentle gravity: long floaty
+  hops), Jupiter (strong gravity: short ones), and cannons you aim
+  (they swing; tap to fire; too flat or too steep falls short).
   First loops, and a Boost button (candy fills its fizz tank); then gaps
   to hop, with checkpoint flags (miss, and a bubble carries you back; the
   third time, it carries you over); then cannons that fire the cart

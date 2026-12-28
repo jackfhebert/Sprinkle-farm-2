@@ -306,6 +306,12 @@ export const LEVELS = Object.freeze([
   { name: 'Candy Cannon', say: 'Hold tight! 3, 2, 1... whoosh!', theme: 'fair', coaster: TRACKS.cannon, boost: true, length: coasterLength(TRACKS.cannon), learn: 'Things you throw fly in a curve: up, over and down. Gravity bends their path.' },
   { name: 'Sky Track', say: 'Fly from track to track!', theme: 'dream', coaster: TRACKS.sky, boost: true, length: coasterLength(TRACKS.sky), learn: 'Energy never disappears. It just changes into height, speed or heat.' },
   { name: 'Thunder Fudge Mountain', say: 'The biggest coaster of all!', theme: 'night', coaster: TRACKS.thunder, boost: true, length: coasterLength(TRACKS.thunder), learn: 'Real roller coasters work like this too: one big climb gives the energy for the ride!' },
+  // ---- Try it and see: other worlds' gravity, and cannons you aim. ----
+  { name: 'Moon Coaster', say: 'The Moon! Hops go high and far.', theme: 'space', coaster: TRACKS.moon, boost: true, length: coasterLength(TRACKS.moon), learn: 'The Moon pulls you down gently, so you float longer and one boost lifts you higher.' },
+  { name: 'Jupiter Jumps', say: 'Jupiter pulls hard! Hops are short.', theme: 'sunset', coaster: TRACKS.jupiter, boost: true, length: coasterLength(TRACKS.jupiter), learn: 'Jupiter has strong gravity. You race downhill, but it is hard to climb or hop.' },
+  { name: 'Aim the Cannon', say: 'Tap to fire when the aim is right!', theme: 'fair', coaster: TRACKS.aim, length: coasterLength(TRACKS.aim), learn: 'Too flat or too steep falls short. About halfway up, 45 degrees, flies the furthest!' },
+  { name: 'Sharp Shooter', say: 'High ledge? Aim steeper!', theme: 'meadow', coaster: TRACKS.sharp, length: coasterLength(TRACKS.sharp), learn: 'To land somewhere higher, aim steeper. To land lower down, you can aim flatter.' },
+  { name: 'Moon Shot', say: 'Aim your cannon on the Moon!', theme: 'space', coaster: TRACKS.moonshot, length: coasterLength(TRACKS.moonshot), learn: 'With gentle gravity, a much slower cannon can still throw you just as far.' },
 ]);
 /** Endless: every kind, speeding up as you go, until the dino's too tired. */
 export const ENDLESS = Object.freeze({ name: 'Endless Run', say: 'How far can you go?', theme: 'castle', length: Infinity, speed: [380, 720], ramp: 40000, gap: [1.0, 1.7], kinds: ['gumdrop', 'puddle', 'tall', 'lolly'] });

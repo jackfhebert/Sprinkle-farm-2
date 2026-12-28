@@ -60,6 +60,21 @@ the last flag, and the fizz tank fills up for another go. If that isn't enough, 
 | 74 | Sky Track | Fly from track to track! | Bits of track up in the clouds: launch, land, loop, jump, launch again. | Launches in a chain |
 | 75 | Thunder Fudge Mountain | The biggest coaster of all! | The finale: a huge climb, the longest drop, a giant loop, a jump and a last launch to the flag. | Everything |
 
+### Batch 4: Try it and see (76 to 80)
+
+Added after the first ten: change one thing, and see what it does.
+
+| # | Level | Say line | The idea | New |
+| --- | --- | --- | --- | --- |
+| 76 | Moon Coaster | The Moon! Hops go high and far. | Gentle gravity: hop right over a hill, and one boost lifts you a long way. | Gravity |
+| 77 | Jupiter Jumps | Jupiter pulls hard! Hops are short. | Strong gravity: fast drops, tiny hops, and boosts that barely lift you. | Strong gravity |
+| 78 | Aim the Cannon | Tap to fire when the aim is right! | The cannon swings up and down. Too flat or too steep falls short. | Aiming |
+| 79 | Sharp Shooter | High ledge? Aim steeper! | Ledges above and below, and only the start of the path is shown. | Targets at different heights |
+| 80 | Moon Shot | Aim your cannon on the Moon! | A much weaker cannon still goes far. | Both together |
+
+Miss with a cannon you aim, and a bubble brings the cart back to it with a tip (aim higher, or lower). After three misses
+it aims itself.
+
 Stars work as they do now, by how much candy you get. Going back to a flag doesn't cost stars.
 
 ## How it's built
@@ -86,6 +101,7 @@ Stars work as they do now, by how much candy you get. Going back to a flag doesn
 | 2 | Rest of batch 1: boost, 67 to 69 | Built |
 | 3 | Batch 2: jumps and checkpoints, 70 to 72 | Built |
 | 4 | Batch 3: launches, 73 to 75 | Built |
+| 5 | Batch 4: gravity and aiming, 76 to 80 | Built |
 
 Each step is one release with its own pull request. **Hardest to get right:** jumps that feel fair at high speed, which
 is why step 1 comes first and jumps wait until the speed feels good.

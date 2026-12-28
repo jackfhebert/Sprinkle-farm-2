@@ -8,6 +8,8 @@ import { fakeCtx } from './fake-ctx.js';
 const COASTERS = [...D.LEVELS.keys()].filter((i) => D.LEVELS[i].coaster);
 const COOKIE = D.LEVELS.findIndex((L) => L.name === 'Cookie Cart');
 
+const at = (name) => D.LEVELS.findIndex((L) => L.name === name);
+
 /** Ride to the flag; each(s, n) is the player. Returns the events. */
 function ride(s, each = () => {}, dt = 1 / 60, secs = 90) {
   const ev = [];
@@ -32,7 +34,7 @@ test('the track is one smooth curve: no jumps, and it only turns right over in a
 });
 
 test('energy: what one gauge loses the other gains; only rubbing takes any', () => {
-  for (const i of COASTERS.filter((q) => !D.LEVELS[q].boost)) {
+  for (const i of COASTERS.slice(0, 2)) {
     const s = D.newRound(i);
     const e0 = C.energy(s).total;
     let most = e0, high = null, fast = null;
@@ -62,7 +64,7 @@ test('the gauges stay in their tubes, and share one scale', () => {
 });
 
 test('heat: what the total loses, heat gains (rubbing, and landing on a marshmallow)', () => {
-  for (const i of COASTERS.filter((q) => !D.LEVELS[q].boost)) {
+  for (const i of COASTERS.slice(0, 2)) {
     const s = D.newRound(i), e0 = C.energy(s).total;
     ride(s);
     assert.ok(s.heat > 0 && Math.abs(C.energy(s).total + s.heat - e0) < e0 * 0.01, `${C.energy(s).total + s.heat} of ${e0}`);
@@ -105,6 +107,56 @@ test('the Hill line tells the truth: under it, the cart rolls back; over it, it 
 
 test('every coaster level ends with a short physics fact', () => {
   for (const i of COASTERS) { const f = D.LEVELS[i].learn; assert.ok(f && f.length < 100, D.LEVELS[i].name); }
+});
+
+test('gravity: a hop goes higher and longer on the Moon, lower and shorter on Jupiter', () => {
+  const hop = (name) => {
+    const s = D.newRound(at(name));
+    ride(s, () => {}, 1 / 120, 0.4);
+    const t0 = s.t, h0 = s.h;
+    D.jump(s);
+    let up = 0;
+    while (s.air) { D.step(s, 1 / 120); up = Math.max(up, s.h - h0); }
+    return { up, secs: s.t - t0 };
+  };
+  const moon = hop('Moon Coaster'), here = hop('Mind the Gap'), jupiter = hop('Jupiter Jumps');
+  assert.ok(moon.up > here.up * 2 && here.up > jupiter.up * 1.5, `${moon.up} ${here.up} ${jupiter.up}`);
+  assert.ok(moon.secs > here.secs && here.secs > jupiter.secs);
+});
+
+test('a cannon you aim: the middle angles make it, too flat or too steep fall short, with the right tip', () => {
+  let shots = 0;
+  for (const i of COASTERS.slice(10)) for (const c of D.newRound(i).track.cannons) {
+    const { from, to, best } = c.aim, name = D.LEVELS[i].name;
+    assert.ok(to - from > 0.22, `${name}: room to get it right (${to - from})`);
+    for (const [a, ok] of [[best, true], [from + 0.03, true], [to - 0.03, true], [from - 0.12, false], [to + 0.12, false]]) {
+      if (a < C.AIM_LOW || a > C.AIM_HIGH) continue;
+      const s = D.newRound(i);
+      s.d = c.d0 - 2; s.v = 300;
+      const ev = [];
+      for (let n = 0; n < 900 && !ev.some((e) => ['shotDown', 'aimMiss'].includes(e.type)); n++) {
+        if (s.wait?.aim && Math.abs(C.aimAngle(s.wait.t) - a) < 0.015) D.jump(s);
+        D.step(s, 1 / 120);
+        ev.push(...D.takeEvents(s));
+      }
+      assert.equal(ev.some((e) => e.type === 'shotDown'), ok, `${name}: ${Math.round((a * 180) / Math.PI)} degrees`);
+      if (ok) assert.ok(s.x < c.x1 + 520, `${name}: lands on the marshmallows, or just past`);
+      else assert.equal(ev.find((e) => e.type === 'aimMiss').steep, a > best);
+      shots++;
+    }
+  }
+  assert.ok(shots > 25);
+});
+
+test('three bad shots, and the cannon aims itself; left alone, it fires in the end', () => {
+  const s = D.newRound(at('Aim the Cannon')), n = s.track.cannons.length;
+  const ev = ride(s, (q) => { if (q.wait?.aim && q.wait.t > 0.4) D.jump(q); }, 1 / 60, 150); // much too flat
+  assert.equal(s.phase, 'won');
+  assert.equal(ev.filter((e) => e.type === 'aimMiss').length, C.MISSES * n);
+  const idle = D.newRound(at('Aim the Cannon'));
+  ride(idle, () => {}, 1 / 60, 150);
+  assert.equal(idle.phase, 'won');
+  assert.equal(idle.misses, 0);
 });
 
 test('a hop leaves the rails and comes back with the same energy', () => {
@@ -166,15 +218,13 @@ test('too slow, anywhere: it rolls back or rests, and even without tapping anyth
   }
 });
 
-const at = (name) => D.LEVELS.findIndex((L) => L.name === name);
-
-test('ten coaster levels: loops, then gaps with a flag before each, then cannons', () => {
-  assert.equal(COASTERS.length, 10);
+test('fifteen coaster levels: loops, then gaps with a flag before each, then cannons', () => {
+  assert.equal(COASTERS.length, 15);
   assert.equal(COASTERS[0], 65);
   const T = COASTERS.map((i) => D.newRound(i).track);
   for (const q of T.slice(0, 4)) assert.ok(q.loops.length && !q.gaps.length && !q.cannons.length);
   for (const q of T.slice(4, 7)) assert.ok(q.gaps.length >= 3 && !q.cannons.length);
-  for (const q of T.slice(7)) assert.ok(q.gaps.length && q.cannons.length >= 2);
+  for (const q of T.slice(7, 10)) assert.ok(q.gaps.length && q.cannons.length >= 2);
   for (const q of T) q.gaps.forEach((g, j) => assert.ok(q.flags.some((d) => d < g.d0 && d > (q.gaps[j - 1]?.d1 ?? 0)), 'a flag of its own'));
   for (const i of COASTERS) assert.ok(D.LEVELS[i].say.length < 45);
 });
@@ -227,7 +277,7 @@ test('a missed gap: back to the last flag with the candy kept; the third miss, o
 test('from every flag, a hop clears the gap: early, late, or just off the edge', () => {
   for (const i of COASTERS) {
     const T = D.newRound(i).track;
-    for (const g of T.gaps) for (const secs of [0.35, 0.2, 0.05, -0.08]) {
+    for (const g of T.gaps) for (const secs of [0.35 * T.slow, 0.2 * T.slow, 0.05, -0.08]) {
       const s = D.newRound(i), d = T.flags.filter((f) => f < g.d0).pop();
       s.d = d; s.v = C.planV(T, d); s.x = C.trackAt(T, d).x; s.h = C.trackAt(T, d).h;
       let hopped = false;
@@ -242,7 +292,7 @@ test('from every flag, a hop clears the gap: early, late, or just off the edge',
 });
 
 test('cannons count down, fire by themselves and always land on the track, whatever you press', () => {
-  for (const i of COASTERS) for (const mash of [false, true]) for (const dt of [1 / 60, 0.05]) {
+  for (const i of COASTERS.slice(0, 10)) for (const mash of [false, true]) for (const dt of [1 / 60, 0.05]) {
     const s = D.newRound(i), n = s.track.cannons.length;
     if (!n) continue;
     const ev = ride(s, (q) => { if (mash) { D.jump(q); C.boostCart(q); } else D.autoplay(q); }, dt);

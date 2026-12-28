@@ -55,7 +55,7 @@ showSound();
 const SOUND_FOR = { jump: 'tick', jump2: 'whistle', candy: 'pop', golden: 'golden', finish: 'fanfare', tired: 'sneak', roll: 'rustle',
   flip: 'whistle', rewind: 'wind', through: 'yip', hole: 'giggle', spring: 'unlock', turn: 'rustle',
   ski: 'whistle', swim: 'splash', bubble: 'pop', balloon: 'unlock', magnet: 'golden', umbrella: 'rustle', bubblePop: 'pop', stomp: 'boom', pillow: 'giggle', grow: 'unlock', boing: 'step', mama: 'yip', loopIn: 'whistle', loopOut: 'giggle', rollback: 'sneak', push: 'unlock',
-  boost: 'splash', strip: 'splash', flag: 'golden', count: 'tick', fire: 'boom', shotDown: 'step', bounce: 'step', bubbleBack: 'pop', bubbleOver: 'pop', go: 'pop' };
+  boost: 'splash', strip: 'splash', flag: 'golden', count: 'tick', fire: 'boom', shotDown: 'step', bounce: 'step', aim: 'unlock', bubbleBack: 'pop', bubbleOver: 'pop', go: 'pop' };
 
 // ---- Size -------------------------------------------------------------------------------------------
 
@@ -139,7 +139,8 @@ const BLURBS = ['Jump the gumdrops.', 'Puddles too.', 'Duck the lollipops!', 'Ju
   'Whoosh!', 'Glide right over!', 'Follow the fireflies.', 'Splish splash!', 'Hill to hill.',
   'Loops and hills!', 'Towers and time.', 'Lights in the sea.', 'Everything\'s odd!', 'The biggest run!',
   'Ride a roller coaster!', 'Three big loops!', 'Boost up the hills!', 'So many loops!', 'Hop over the gaps!', 'Zoom, then hop!',
-  'Loop, then hop!', 'Fired from a cannon!', 'Up in the clouds!', 'The biggest one!'];
+  'Loop, then hop!', 'Fired from a cannon!', 'Up in the clouds!', 'The biggest one!',
+  'Float over the Moon!', 'Heavy, heavy hops!', 'You aim it!', 'Aim high, aim low!', 'Cannons on the Moon!'];
 function showLevels() {
   paused = true;
   if (embedded) {
@@ -206,7 +207,7 @@ function hud() {
   $('candyNum').textContent = s.got;
   // The big button does what a tap does here: jump, flip or pop.
   const mode = D.modeAt(s.level, s.x);
-  const [icon, word] = mode === 'flip' ? ['⇅', 'Flip'] : mode === 'swim' ? ['⬆', 'Swim'] : ['⬆', s.coaster ? 'Hop' : 'Jump'];
+  const [icon, word] = mode === 'flip' ? ['⇅', 'Flip'] : mode === 'swim' ? ['⬆', 'Swim'] : ['⬆', s.wait?.aim ? 'Fire!' : s.coaster ? 'Hop' : 'Jump'];
   if ($('jumpBtn').textContent !== icon + word) { $('jumpBtn').innerHTML = `<span>${icon}</span>${word}`; $('jumpBtn').setAttribute('aria-label', word); }
   $('lvlName').textContent = s.endless ? 'Endless Run' : `${s.index + 1}. ${s.level.name}`;
   $('bar').hidden = s.endless;
@@ -256,7 +257,9 @@ function handle(e) {
   if (e.type === 'pillow') status('Flump! It turned into a pillow.', 1400);
   if (e.type === 'rollback') status(e.fizz ? 'Not enough energy! Your fizz is full: tap Boost!' : 'Not enough energy! Rolling back...', 2200);
   if (e.type === 'flag') status('A flag! Your spot is saved.', 1400);
-  if (e.type === 'bubbleBack') status('Back to the flag! Hop at the edge of the gap.', 2200);
+  if (e.type === 'bubbleBack' && !round.bubble?.cannon) status('Back to the flag! Hop at the edge of the gap.', 2200);
+  if (e.type === 'aim') status('Tap to fire when the aim looks right!', 2600);
+  if (e.type === 'aimMiss') status(e.steep ? 'Too steep! It went up, not along. Aim lower.' : 'Too flat! It fell too soon. Aim higher.', 2800);
   if (e.type === 'bubbleOver') status('The bubble will take you over!', 1800);
   if (e.type === 'shotDown') status('Soft landing! Some energy turned into heat.', 1800);
   if (e.type === 'load') status('Hold tight!', 1200);
