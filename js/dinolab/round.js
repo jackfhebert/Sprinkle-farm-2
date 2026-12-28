@@ -53,8 +53,12 @@
 // umbrellas: jump, jump again, then tap once more to glide over a canyon),
 // then all of it mixed with the old rules.
 //
+// Level 66 on is a roller coaster, with rules of its own in coaster.js: the
+// functions here hand a coaster round over to it.
+//
 // Units: x along the track in px (the dino's front-ish middle), h is height
 // above the ground in px (up is +).
+import { COOKIE_CART, TRACKS, coasterLength, newCoaster, stepCoaster, hopCart, autoCoaster } from './coaster.js';
 
 export const GRAVITY = 2600;
 export const JUMP_V = 900;      // a jump: about 155 px high, 0.7 s in the air
@@ -291,6 +295,23 @@ export const LEVELS = Object.freeze([
       { theme: 'fair', balloons: true, magnets: true, to: Infinity, kinds: ['gumdrop', 'tall', 'lolly', 'pond', 'marsh'], land: { chance: 0.4, kinds: ['tramp', 'bridge'] } },
     ],
   },
+  // ---- The roller coaster (docs/dino-dash-coaster-plan.md). ----
+  { name: 'Cookie Cart', say: 'Zoom down, climb up! Tap to hop.', theme: 'fair', coaster: COOKIE_CART, length: coasterLength(COOKIE_CART), learn: 'High up, you store potential energy. Rolling down turns it into kinetic energy.' },
+  { name: 'Loop-de-Loop', say: 'Big hill, big loop!', theme: 'lolly', coaster: TRACKS.loops, length: coasterLength(TRACKS.loops), learn: 'A higher start gives you more speed at the bottom. That gets you round a bigger loop!' },
+  { name: 'Fizz Boost', say: 'Tap Boost to go faster!', theme: 'sunset', coaster: TRACKS.fizz, boost: true, length: coasterLength(TRACKS.fizz), learn: 'A boost adds energy. The more energy you have, the higher you can climb.' },
+  { name: 'Loopy Lollipops', say: 'Loop after loop! Save your fizz!', theme: 'lolly', coaster: TRACKS.lollipops, boost: true, length: coasterLength(TRACKS.lollipops), learn: 'Rubbing on the rails turns a little energy into heat, so you slowly lose speed.' },
+  { name: 'Mind the Gap', say: 'Hop the gaps! Flags save your spot.', theme: 'meadow', coaster: TRACKS.gaps, boost: true, length: coasterLength(TRACKS.gaps), learn: 'In the air, you keep moving forwards while gravity pulls you down.' },
+  { name: 'The Big Drop', say: 'Race down the ramp, then hop!', theme: 'snow', coaster: TRACKS.drop, boost: true, length: coasterLength(TRACKS.drop), learn: 'A long drop gives you more speed, and more speed carries you further through the air.' },
+  { name: 'Loop and Leap', say: 'Round the loop, then hop!', theme: 'sunset', coaster: TRACKS.leap, boost: true, length: coasterLength(TRACKS.leap), learn: 'Going up a loop slows you down. Coming down the other side speeds you up again.' },
+  { name: 'Candy Cannon', say: 'Hold tight! 3, 2, 1... whoosh!', theme: 'fair', coaster: TRACKS.cannon, boost: true, length: coasterLength(TRACKS.cannon), learn: 'Things you throw fly in a curve: up, over and down. Gravity bends their path.' },
+  { name: 'Sky Track', say: 'Fly from track to track!', theme: 'dream', coaster: TRACKS.sky, boost: true, length: coasterLength(TRACKS.sky), learn: 'Energy never disappears. It just changes into height, speed or heat.' },
+  { name: 'Thunder Fudge Mountain', say: 'The biggest coaster of all!', theme: 'night', coaster: TRACKS.thunder, boost: true, length: coasterLength(TRACKS.thunder), learn: 'Real roller coasters work like this too: one big climb gives the energy for the ride!' },
+  // ---- Try it and see: other worlds' gravity, and cannons you aim. ----
+  { name: 'Moon Coaster', say: 'The Moon! Hops go high and far.', theme: 'space', coaster: TRACKS.moon, boost: true, length: coasterLength(TRACKS.moon), learn: 'The Moon pulls you down gently, so you float longer and one boost lifts you higher.' },
+  { name: 'Jupiter Jumps', say: 'Jupiter pulls hard! Hops are short.', theme: 'sunset', coaster: TRACKS.jupiter, boost: true, length: coasterLength(TRACKS.jupiter), learn: 'Jupiter has strong gravity. You race downhill, but it is hard to climb or hop.' },
+  { name: 'Aim the Cannon', say: 'Tap to fire when the aim is right!', theme: 'fair', coaster: TRACKS.aim, length: coasterLength(TRACKS.aim), learn: 'Too flat or too steep falls short. About halfway up, 45 degrees, flies the furthest!' },
+  { name: 'Sharp Shooter', say: 'High ledge? Aim steeper!', theme: 'meadow', coaster: TRACKS.sharp, length: coasterLength(TRACKS.sharp), learn: 'To land somewhere higher, aim steeper. To land lower down, you can aim flatter.' },
+  { name: 'Moon Shot', say: 'Aim your cannon on the Moon!', theme: 'space', coaster: TRACKS.moonshot, length: coasterLength(TRACKS.moonshot), learn: 'With gentle gravity, a much slower cannon can still throw you just as far.' },
 ]);
 /** Endless: every kind, speeding up as you go, until the dino's too tired. */
 export const ENDLESS = Object.freeze({ name: 'Endless Run', say: 'How far can you go?', theme: 'castle', length: Infinity, speed: [380, 720], ramp: 40000, gap: [1.0, 1.7], kinds: ['gumdrop', 'puddle', 'tall', 'lolly'] });
@@ -391,6 +412,7 @@ export function beatOpen(s, f) {
 export function newRound(index, opts = {}) {
   const endless = index === 'endless';
   const level = endless ? ENDLESS : LEVELS[index];
+  if (level.coaster) return newCoaster(index, level);
   const s = {
     index, level, endless,
     x: 0, h: 0, vy: 0, jumps: 0, duck: false,
@@ -686,6 +708,7 @@ export const takeEvents = (s) => s.events.splice(0);
 
 /** Tap: jump, or a double jump in the air. */
 export function jump(s) {
+  if (s.coaster) return hopCart(s);
   if (s.phase !== 'run' || s.rewinding) return false;
   const mode = modeAt(s.level, s.x);
   if (mode === 'flip') return flip(s);
@@ -761,7 +784,7 @@ function hurt(s, kind, extra = {}) {
 
 /** Hold down to duck (in the air: drop faster). */
 export function setDuck(s, on) {
-  if (s.duck === on) return;
+  if (s.duck === on || s.coaster) return;
   s.duck = on;
   if (on) s.umb = false;
   if (on && s.phase === 'run') ev(s, 'duck');
@@ -785,6 +808,7 @@ function landOn(s, h, bridge = null) {
 }
 
 export function step(s, dt) {
+  if (s.coaster) { stepCoaster(s, dt); return; }
   if (s.phase !== 'run') return;
   if (s.rewinding) {
     // Going back in time: the frames play backwards, quickly.
@@ -1053,6 +1077,7 @@ export function summary(s) {
  * in time, duck the lollipops, and double-jump for golden eggs when `greedy`.
  */
 export function autoplay(s, greedy = true) {
+  if (s.coaster) { autoCoaster(s); return; }
   if (s.phase !== 'run' || s.rewinding) return;
   const b = box(s);
   const mode = modeAt(s.level, s.x);

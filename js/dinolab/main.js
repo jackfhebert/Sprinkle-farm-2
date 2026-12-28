@@ -1,5 +1,6 @@
 // Dino Dash prototype page: loop, input, sound and HUD.
 import * as D from './round.js';
+import { gauges, boostCart, TANK } from './coaster.js';
 import { createScene } from './scene.js';
 import { createSound } from '../game/sound.js';
 import { APP_VERSION } from '../version.js';
@@ -53,7 +54,8 @@ $('soundBtn').onclick = () => {
 showSound();
 const SOUND_FOR = { jump: 'tick', jump2: 'whistle', candy: 'pop', golden: 'golden', finish: 'fanfare', tired: 'sneak', roll: 'rustle',
   flip: 'whistle', rewind: 'wind', through: 'yip', hole: 'giggle', spring: 'unlock', turn: 'rustle',
-  ski: 'whistle', swim: 'splash', bubble: 'pop', balloon: 'unlock', magnet: 'golden', umbrella: 'rustle', bubblePop: 'pop', stomp: 'boom', pillow: 'giggle', grow: 'unlock', boing: 'step', mama: 'yip' };
+  ski: 'whistle', swim: 'splash', bubble: 'pop', balloon: 'unlock', magnet: 'golden', umbrella: 'rustle', bubblePop: 'pop', stomp: 'boom', pillow: 'giggle', grow: 'unlock', boing: 'step', mama: 'yip', loopIn: 'whistle', loopOut: 'giggle', rollback: 'sneak', push: 'unlock',
+  boost: 'splash', strip: 'splash', flag: 'golden', count: 'tick', fire: 'boom', shotDown: 'step', bounce: 'step', aim: 'unlock', bubbleBack: 'pop', bubbleOver: 'pop', go: 'pop' };
 
 // ---- Size -------------------------------------------------------------------------------------------
 
@@ -87,11 +89,35 @@ function start(i = level) {
   paused = false;
   endAt = 0;
   result = null;
+  document.body.classList.toggle('coaster', !!round.coaster);
+  document.body.classList.toggle('boosts', !!round.boost);
+  $('duckBtn').innerHTML = round.boost ? '<span>⚡</span>Boost' : '<span>⬇</span>Duck';
+  $('duckBtn').setAttribute('aria-label', round.boost ? 'Boost' : 'Duck (hold)');
+  $('gauges').hidden = !round.coaster;
+  showGauges();
   $('intro').hidden = true;
   $('end').hidden = true;
   $('tapGo').hidden = false;
+  $('tapGo').textContent = round.coaster ? 'Tap to ride!' : 'Tap to run!';
   status(H > W * 1.2 ? 'Tip: turn your phone sideways to see further' : round.level.say, 3500);
   hud();
+}
+
+/** The coaster's two tubes, and the line across them for the total. */
+function showGauges() {
+  if (!round.coaster) return;
+  const g = gauges(round);
+  $('kinFill').style.height = `${g.kinetic * 100}%`;
+  $('potFill').style.height = `${g.potential * 100}%`;
+  $('heatFill').style.height = `${g.heat * 100}%`;
+  $('totLine').style.bottom = `${g.total * 100}%`;
+  $('hillLine').hidden = g.hill == null;
+  if (g.hill != null) $('hillLine').style.bottom = `${g.hill * 100}%`;
+  $('hillLine').classList.toggle('ok', g.enough);
+  if (!round.boost) return;
+  [...$('tank').children].forEach((b, i) => b.style.setProperty('--full', `${Math.max(0, Math.min(1, round.fizz - i)) * 100}%`));
+  $('tank').setAttribute('aria-label', `${Math.floor(round.fizz)} of ${TANK} boosts`);
+  $('duckBtn').classList.toggle('empty', round.fizz < 1);
 }
 
 function go() {
@@ -111,7 +137,10 @@ const BLURBS = ['Jump the gumdrops.', 'Puddles too.', 'Duck the lollipops!', 'Ju
   'Race Mama Dino!', 'Be the egg!', 'Snow, sea, space!', 'All the odd rules!', 'Home to the nest!',
   'Boing, boing, boing!', 'Whizz along!', 'Up and away!', 'Jump, jump!', 'All the candy!',
   'Whoosh!', 'Glide right over!', 'Follow the fireflies.', 'Splish splash!', 'Hill to hill.',
-  'Loops and hills!', 'Towers and time.', 'Lights in the sea.', 'Everything\'s odd!', 'The biggest run!'];
+  'Loops and hills!', 'Towers and time.', 'Lights in the sea.', 'Everything\'s odd!', 'The biggest run!',
+  'Ride a roller coaster!', 'Three big loops!', 'Boost up the hills!', 'So many loops!', 'Hop over the gaps!', 'Zoom, then hop!',
+  'Loop, then hop!', 'Fired from a cannon!', 'Up in the clouds!', 'The biggest one!',
+  'Float over the Moon!', 'Heavy, heavy hops!', 'You aim it!', 'Aim high, aim low!', 'Cannons on the Moon!'];
 function showLevels() {
   paused = true;
   if (embedded) {
@@ -178,7 +207,7 @@ function hud() {
   $('candyNum').textContent = s.got;
   // The big button does what a tap does here: jump, flip or pop.
   const mode = D.modeAt(s.level, s.x);
-  const [icon, word] = mode === 'flip' ? ['⇅', 'Flip'] : mode === 'swim' ? ['⬆', 'Swim'] : ['⬆', 'Jump'];
+  const [icon, word] = mode === 'flip' ? ['⇅', 'Flip'] : mode === 'swim' ? ['⬆', 'Swim'] : ['⬆', s.wait?.aim ? 'Fire!' : s.coaster ? 'Hop' : 'Jump'];
   if ($('jumpBtn').textContent !== icon + word) { $('jumpBtn').innerHTML = `<span>${icon}</span>${word}`; $('jumpBtn').setAttribute('aria-label', word); }
   $('lvlName').textContent = s.endless ? 'Endless Run' : `${s.index + 1}. ${s.level.name}`;
   $('bar').hidden = s.endless;
@@ -226,6 +255,16 @@ function handle(e) {
   if (e.type === 'bubble') status('A bubble ride! Wheee!', 1400);
   if (e.type === 'stomp' && round.stomps === 1) status('Stomp! Big dinos squash candy. Hop the crops!', 2400);
   if (e.type === 'pillow') status('Flump! It turned into a pillow.', 1400);
+  if (e.type === 'rollback') status(e.fizz ? 'Not enough energy! Your fizz is full: tap Boost!' : 'Not enough energy! Rolling back...', 2200);
+  if (e.type === 'flag') status('A flag! Your spot is saved.', 1400);
+  if (e.type === 'bubbleBack' && !round.bubble?.cannon) status('Back to the flag! Hop at the edge of the gap.', 2200);
+  if (e.type === 'aim') status('Tap to fire when the aim looks right!', 2600);
+  if (e.type === 'aimMiss') status(e.steep ? 'Too steep! It went up, not along. Aim lower.' : 'Too flat! It fell too soon. Aim higher.', 2800);
+  if (e.type === 'bubbleOver') status('The bubble will take you over!', 1800);
+  if (e.type === 'shotDown') status('Soft landing! Some energy turned into heat.', 1800);
+  if (e.type === 'load') status('Hold tight!', 1200);
+  if (e.type === 'push') status('Here comes a push!', 1400);
+  if (e.type === 'loopOut') status('Loop-de-loop!', 1200);
   if (e.type === 'grow') status(e.big ? 'Big dino!' : 'Tiny dino! Lollipops fly over you.', 1400);
   if (e.type === 'mama') status(e.ahead ? 'Mama is ahead! Go go go!' : 'You\'re ahead of Mama!', 1400);
   if (e.type === 'finish' || e.type === 'tired') finish(e);
@@ -259,6 +298,8 @@ function finish(e) {
     $('againBtn').hidden = embedded && sum.won;
     $('nextBtn').hidden = embedded || !sum.won || level >= D.LEVELS.length - 1;
   }
+  $('learn').hidden = !(sum.won && round.level.learn);
+  $('learnText').textContent = round.level.learn ?? '';
   endAt = performance.now() + 1500;
 }
 
@@ -271,6 +312,14 @@ function tapJump() {
 }
 function setDuck(on) {
   $('duckBtn').classList.toggle('on', on);
+  if (round.coaster) {
+    // Boost, where there is one, sits where Duck was.
+    if (!on || paused || !$('end').hidden || !round.boost) return;
+    if (ready) { go(); return; }
+    if (boostCart(round)) flush();
+    else if (round.phase === 'run' && round.fizz < 1) status('Grab candy to fill your fizz!', 1200);
+    return;
+  }
   if (ready && on) go();
   D.setDuck(round, on);
   flush();
@@ -284,7 +333,7 @@ $('duckBtn').addEventListener('pointerdown', (e) => { e.preventDefault(); $('duc
 for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) $('duckBtn').addEventListener(ev, () => setDuck(false));
 
 const JUMP_KEYS = new Set([' ', 'ArrowUp', 'w', 'W']);
-const DUCK_KEYS = new Set(['ArrowDown', 's', 'S']);
+const DUCK_KEYS = new Set(['ArrowDown', 's', 'S', 'b', 'B']);
 window.addEventListener('keydown', (e) => {
   if (!$('intro').hidden || !$('end').hidden) {
     if (e.key === 'Enter' && !$('end').hidden && !$('againBtn').hidden) $('againBtn').click();
@@ -313,6 +362,7 @@ function frame(now) {
     const n = Math.ceil(dt / (1 / 60) - 1e-6);
     for (let i = 0; i < n && round.phase === 'run'; i++) D.step(round, dt / n);
     flush();
+    showGauges();
     if (now - hudAt > 100) { hudAt = now; hud(); }
   }
   scene.update(paused ? 0 : dt);

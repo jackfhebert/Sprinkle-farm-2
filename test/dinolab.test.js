@@ -39,7 +39,7 @@ test('levels bring in each thing in turn', () => {
 
 test('later levels bring rolling gumballs, pairs, bouncing marshmallows and big ponds', () => {
   const kinds = (i) => { const s = D.newRound(i); D.fill(s, D.LEVELS[i].length); return s.obstacles; };
-  assert.equal(D.LEVELS.length, 65);
+  assert.equal(D.LEVELS.length, 80);
   assert.ok(kinds(5).some((o) => o.kind === 'gumball'));
   assert.ok(kinds(6).some((o) => o.pair), 'pairs');
   assert.ok(kinds(7).some((o) => o.kind === 'marsh'));
@@ -167,6 +167,7 @@ test('the same level is the same course every time', () => {
 
 test('things are spaced so there is time to land and react', () => {
   for (const [i, L] of D.LEVELS.entries()) {
+    if (L.coaster) continue; // (nothing in the way on the roller coaster)
     const s = D.newRound(i);
     D.fill(s, L.length);
     const o = s.obstacles;
