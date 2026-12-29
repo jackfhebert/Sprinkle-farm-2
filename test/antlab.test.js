@@ -48,7 +48,7 @@ test('every level: a path from the anthill to the basket, on the board, in strai
         const end = rt.points[rt.points.length - 1];
         assert.ok(L.barge || s.baskets.some((b) => b.x === end.x && b.y === end.y), L.name); // (a barge sails about)
       }
-      assert.equal(s.candies + (s.held ?? 0), R.CANDIES);
+      assert.equal(s.candies + (s.held ?? 0), L.extra && L.raid ? Math.max(R.CANDIES, L.goal) : R.CANDIES); // (playing the other side, there's enough for everybody to carry)
       assert.equal(s.phase, L.raid ? 'plan' : 'build');
       // Plenty of grass to build on.
       if (!L.noBuild && !L.raid && !L.rings && !L.cake) assert.ok(bestSpots(s).filter((p) => p.n > 0).length >= (L.fall ? 8 : L.zone || L.chairs ? 10 : 20), L.name);

@@ -149,6 +149,6 @@ export function callOut(s, kind, first) {
   if (first && kind === 'fire' && s.open) return { text: 'Fire ants! 🔥 They chew towers next to them. Pop them fast!', ms: 3600 };
   if (first && kind === 'flyer' && s.open) return { text: 'Flying ants! 🪽 They fly over everything. Caramel can\'t catch them!', ms: 3600 };
   if (s.level.cold && s.wave >= s.level.cold.from && (s.level.cold.kinds ?? [kind]).includes(kind) && ANTS[kind].sea) return { text: first ? `Shivery ${ANTS[kind].name}s! 🥶 They're only cold. Warm them up with cocoa!` : `Shivery ${ANTS[kind].name}s!`, ms: first ? 3600 : 2000 };
-  if (first && TIPS[kind]) return { text: TIPS[kind], ms: 3600 };
+  if (first && TIPS[kind] && !s.level.plain) return { text: TIPS[kind], ms: 3600 };
   return { text: ONE[kind] ?? PLURAL[kind] ?? `${ANTS[kind].name}s!`, ms: 2000 };
 }

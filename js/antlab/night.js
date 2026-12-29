@@ -308,7 +308,7 @@ export function stitches(s) {
 }
 function runners(s, h) {
   if (!s.run) return;
-  if (s.wave >= s.waves && !s.run.out.length && !allHome(s)) setOut(s); // (the last wave goes on till the last panel is in)
+  if (s.wave >= s.waves && !s.run.out.length && (!allHome(s) || (s.level.endless && s.candies > 0))) setOut(s); // (the last wave goes on till the last panel is in)
   const sewn = stitches(s);
   for (const c of [...s.run.out]) {
     if (c.wait > 0) { c.wait -= h; continue; }

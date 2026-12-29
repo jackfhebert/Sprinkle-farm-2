@@ -797,7 +797,7 @@ Where things go: levels in `js/antlab/arc10.js`, rules in `js/antlab/picnic.js`,
 
 ---
 
-## Extra Levels: Hordes, Switching Sides & The Everything Horde *(planned, not built)*
+## Extra Levels: Hordes, Switching Sides & The Everything Horde *(built)*
 
 Arcs 1–10 have no horde levels, and only Arc 2 has one where you play the other side (*Burglar's Confession*). This adds **20 levels**: 9 side-switching levels, 10 hordes and one last horde with every tower. That takes Sugar Ants from 274 pages to 294.
 
@@ -842,18 +842,14 @@ Hordes follow each arc's own rules: if an arc wakes, sorts or steers instead of 
 - **Ending:** it never stops, and you always win. Stars are for how long you held out, like *The Horde*.
 - **Speed:** a cap on how many are out at once, so phones keep up.
 
-### Build batches
+### Build status
 
-One batch per PR, each with a full `npm test` and a version bump.
+Built in one go in 0.166.0: the numbering, all 20 levels, and the simple rules they share.
 
-| Batch | What | Status |
-|---|---|---|
-| 1 | Save slots, places and labels; first in-between level: *The Big Buzz* | Planned |
-| 2 | *Bailiffs on the Job*, and Arcs 2–3 | Planned |
-| 3 | Arcs 4–6 | Planned |
-| 4 | Arcs 7–8 | Planned |
-| 5 | Arcs 9–10 | Planned |
-| 6 | *The Everything Horde*: all 75 towers working together | Planned |
-| 7 | *The Everything Horde*: board, waves, art and balancing | Planned |
+- **Levels and words:** `js/antlab/extras.js`.
+- **"Works on anybody" towers and the trays:** `js/antlab/plain.js` (used by the A levels and The Everything Horde; the B hordes keep their arc's own rules).
+- **Switching sides** (the trick button, keys, paint, shopping list, wind...): `js/antlab/swap.js`, drawn in `js/antlab/swapart.js`.
+- **Tests:** `test/antextra.test.js`, and `test/antextra-hordes.test.js` for the robots.
+- **Hordes B** end after 2 minutes 30, with 2 stars for lasting 1 minute and 3 for 2 minutes. *The Everything Horde* never ends: 1 minute for 2 stars, 2 minutes 30 for 3.
 
 *Relay Race* (Arc 10) was planned as a real change of sides every two waves, and was built as tower defense with a new set of towers each time. It stays as built; *Goggles On* covers switching sides in Arc 10.

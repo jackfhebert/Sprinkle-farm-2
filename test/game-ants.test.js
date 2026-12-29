@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as G from '../js/game/rules.js';
 import { serialize, deserialize } from '../js/game/save.js';
-import { LEVELS, NESTS, PAGES } from '../js/antlab/round.js';
+import { LEVELS, NESTS, PAGES, STORY_PAGES } from '../js/antlab/round.js';
 
 const T0 = new Date(2026, 0, 5, 9).getTime();
 
@@ -23,7 +23,7 @@ function antsBusy() {
 }
 
 test('Sugar Ants has as many levels as the farm thinks it has', () => {
-  assert.equal(G.ANTS_LEVELS, PAGES); assert.equal(G.ANTS_LEVELS, LEVELS.length + NESTS.length); assert.deepEqual(G.ANTS_NESTS, NESTS); // (Into the Anthill and the ones under it)
+  assert.equal(G.ANTS_LEVELS, STORY_PAGES); assert.equal(PAGES, LEVELS.length + NESTS.length); assert.deepEqual(G.ANTS_NESTS, NESTS); // (Into the Anthill and the ones under it)
 });
 
 test('the Sugar Ants come with an offer to build towers; other disasters don\'t', () => {

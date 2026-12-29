@@ -39,6 +39,10 @@ button,a{font:inherit;color:inherit}
 
 .dock{position:absolute;left:50%;bottom:max(10px,env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;align-items:center;gap:8px;padding:8px;border-radius:24px;max-width:calc(100vw - 16px)}
 .towers{display:flex;gap:6px}
+.tabs{display:flex;gap:4px;flex:1 0 100%;justify-content:center;flex-wrap:wrap}.tabs[hidden]{display:none}
+.tab{border:0;border-radius:12px;min-width:44px;height:36px;font-size:19px;background:#fff;box-shadow:0 3px 0 #e3c9a8;cursor:pointer}
+.tab.on{background:#fff1d6;box-shadow:0 0 0 3px #e0954a,0 3px 0 #b8701f}
+.dock.many{flex-wrap:wrap;justify-content:center;width:calc(100vw - 16px)}.dock.many .towers{flex-wrap:wrap;justify-content:center}
 .tw{position:relative;width:76px;border:0;border-radius:16px;background:#fff;padding:3px 2px 5px;cursor:pointer;display:grid;justify-items:center;gap:0;box-shadow:0 3px 0 #e3c9a8}
 .tw canvas{width:44px;height:44px}
 .tw span{font-weight:800;font-size:11px;line-height:1.1;color:#5a2e40}
@@ -176,9 +180,11 @@ canvas{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
   </div>
 </div>
 <div class="dock glass" id="dock">
+  <div class="tabs" id="trayTabs" hidden></div>
   <div class="towers" id="towers"></div>
   <div class="towers" id="insects" hidden></div>
   <button class="go dig" id="digBtn" type="button" hidden>⛏️ Dig</button>
+  <button class="go dig" id="trickBtn" type="button" hidden>Trick</button>
   <button class="go dig" id="trayBtn" type="button" hidden>🧺 More</button>
   <button class="fast" id="fastBtn" type="button" aria-pressed="false" title="Speed up (F)">×2</button>
   <button class="go" id="waveBtn" type="button">Send the ants!</button>
