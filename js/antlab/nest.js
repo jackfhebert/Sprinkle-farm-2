@@ -347,6 +347,7 @@ function swimming(s, keys, side, fresh, h) {
   const p = s.me, deep = s.map.syrup ? depth(s, p.x, p.y) : 0;
   if (deep < (p.swim ? FLOAT - 0.3 : FLOAT)) { p.swim = false; return false; }
   if (!p.swim) { p.swim = true; s.events.push({ type: 'plop' }); undress(s); }
+  if (fresh.pogo) s.events.push({ type: 'noPogo' });
   Object.assign(p, { pogo: false, low: false, on: null, push: 0, ground: false });
   const top = deep < FLOAT + 0.3;
   if (fresh.up && top) { p.vy = -9.6; p.swim = false; p.cut = true; p.y -= 0.35; s.events.push({ type: 'splash' }); return true; }

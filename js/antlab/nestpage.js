@@ -404,13 +404,15 @@ const SONG = [0, 2, 4, 5, 7, 5, 4, 2, 4, 5, 7, 8, 7, 4];
 export function createNestPage({ $, status, sound, onWin, save, extra = { babies: [], letters: false, hexes: false }, keep = () => {} }) {
   const scene = createNestScene();
   const held = new Map(); // who's holding what: a key, or a finger
+  const tapped = new Set(); // pressed since the last frame: a quick tap counts, even if it's over before the next one
+  const press = (who, k) => { held.set(who, k); if (k !== 'left' && k !== 'right') tapped.add(k); };
   let s = null, map = null, pick = null, told = {}, touch = matchMedia('(pointer: coarse)').matches, hudAt = 0, noted = -1, drummed = -1, barred = -1;
   const keys = () => Object.fromEntries([...held.values()].map((k) => [k, true]));
   const once = (id, text, ms = 3600) => { if (told[id]) return; told[id] = true; status(text, ms); };
 
   function showTouch() { $('nestPad').hidden = !s || !touch; if (!$('gumBtn')) return; $('gumBtn').hidden = !s?.map.blasters && !s?.map.cloak; if (s) { $('gumBtn').innerHTML = s.map.cloak ? STAR : GUM; $('gumBtn').ariaLabel = s.map.cloak ? 'Play dead (while you duck)' : 'Bubblegum blaster'; } }
   for (const b of document.querySelectorAll('#nestPad button')) {
-    b.addEventListener('pointerdown', (e) => { e.preventDefault(); b.setPointerCapture?.(e.pointerId); held.set(`f${e.pointerId}`, b.dataset.key); b.classList.add('on'); });
+    b.addEventListener('pointerdown', (e) => { e.preventDefault(); b.setPointerCapture?.(e.pointerId); press(`f${e.pointerId}`, b.dataset.key); b.classList.add('on'); });
     for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(ev, (e) => { held.delete(`f${e.pointerId}`); b.classList.remove('on'); });
     // Slide from one arrow to the other without lifting your thumb.
     b.addEventListener('pointermove', (e) => {
@@ -436,6 +438,7 @@ export function createNestPage({ $, status, sound, onWin, save, extra = { babies
     if (e.type === 'notYet' && s.map.shards && e.pieces) status(`${s.map.feast ? 'The hatch' : 'The metronome'} needs ${[e.left && `${e.left} more ${e.left === 1 ? 'candy' : 'candies'}`, `${e.pieces} more ${s.map.feast ? 'script-stone' : 'song-shard'}${e.pieces === 1 ? '' : 's'}`].filter(Boolean).join(' and ')}`, 3400);
     else if (e.type === 'notYet' && s.map.pieces) status(`The music box! It needs ${[e.left && `${e.left} more ${e.left === 1 ? 'candy' : 'candies'}`, e.pieces && `${e.pieces} more ${e.pieces === 1 ? 'bit' : 'bits'}`].filter(Boolean).join(' and ')}`, 3400);
     else if (e.type === 'notYet') status(`This is the way out! ${e.left} more ${e.left === 1 ? 'candy' : 'candies'} to find first`, 3000);
+    if (e.type === 'noPogo') status('Pogos don\'t work in the syrup! Swim out first', 2200);
     if (e.type === 'lantern') status('Lantern lit! You\'re safe in its glow', 2200);
     if (e.type === 'caught') status(e.by === 'rubber' ? 'Squeak! You got a bit rubbed out. Back you float. You keep everything' : e.by === 'lamp' ? 'The lamplight found you! Back you float. You keep everything' : e.by === 'king' ? 'The King saw you! Back you float. You keep everything' : e.by === 'monster' ? 'Gulp! …Ptooey! He doesn\'t like farmers. Back you float' : e.by === 'queen' && s.map.queen.kitten ? 'Pat, pat! She only wants to play. Back you float. You keep everything' : e.by === 'queen' ? 'The Queen saw you! Back you float. You keep all your candy' : e.by === 'beam' ? 'Bonk! Duck under the stripy beams (hold down)' : e.by === 'crash' ? 'Crash! Jump into the other cart before the rails run out' : s.map.look === 'brig' ? 'Shhh! They popped you back outside, very politely. You keep all your candy' : 'Caught! Back you float. You keep all your candy', 2600);
     if (e.type === 'made') status(e.how === 'dryer' ? 'VRRRR! The paint\'s dry. It\'s a staircase! 💨' : (e.how === 'bell' && BELL_MADE[Math.round(music(s) * 4) - 1]) || (e.how === 'duet' && 'A real duet! And up pops a staircase of music 🎹') || (s.map.lenses && LENS_MADE[e.kind]) || (s.map.nap && NAP_MADE[e.kind]) || (MADE[e.kind] ?? 'You did it!'), 3600);
@@ -516,7 +519,7 @@ export function createNestPage({ $, status, sound, onWin, save, extra = { babies
     /** which: the map. number: its level, for the top of the page. */
     start(saved, number, which = 0) {
       map = null; scene.babies = extra.babies.length; scene.letters = extra.letters; scene.hexes = extra.hexes;
-      s = N.newNest(saved, which); told = {}; held.clear();
+      s = N.newNest(saved, which); told = {}; held.clear(); tapped.clear();
       scene.reset(); showTouch();
       document.body.classList.add('nest'); $('dock').hidden = true;
       $('lvlName').textContent = `${number}. ${s.map.name}`;
@@ -547,7 +550,7 @@ export function createNestPage({ $, status, sound, onWin, save, extra = { babies
         return Boolean(way);
       }
       if (!k) return false;
-      if (!e.repeat) held.set(e.code, k);
+      if (!e.repeat) press(e.code, k);
       return true;
     },
     frame(ctx, W, H, now, dt, paused) {
@@ -557,9 +560,12 @@ export function createNestPage({ $, status, sound, onWin, save, extra = { babies
         if (i != null) { sound.play('plow'); pick(i); }
         return;
       }
+      if (paused) tapped.clear();
       if (!paused && s.phase !== 'won') {
-        const n = Math.max(1, Math.round(dt / (1 / 120)));
-        for (let i = 0; i < n; i++) N.step(s, keys(), dt / n);
+        const n = Math.max(tapped.size ? 3 : 1, Math.round(dt / (1 / 120))), holding = keys(), taps = [...tapped]; tapped.clear();
+        // (a tap is let go first, then pressed: so it's a new press, even if it was down a moment ago)
+        const up = { ...holding, ...Object.fromEntries(taps.map((k) => [k, false])) }, down = { ...holding, ...Object.fromEntries(taps.map((k) => [k, true])) };
+        for (let i = 0; i < n; i++) N.step(s, taps.length && i < 2 ? (i ? down : up) : holding, dt / n);
         for (const e of N.takeEvents(s)) handle(e);
         tips();
         // The King's lullaby, and the band's big drums.
