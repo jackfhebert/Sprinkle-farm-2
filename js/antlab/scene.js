@@ -35,7 +35,8 @@ import { chests, skipHeight } from './court.js';
 import { canDecoy, DECOY_COST } from './tribunal.js';
 import { courierAt, DUST_WIDE, sneezing } from './pollen.js';
 import { drawHive } from '../hivelab/scene.js';
-import { PITCH_MAX } from './globe.js';
+import { PITCH_MAX, PITCH_MIN } from './globe.js';
+import { XMAS_COLORS, drawGift } from './xmasart.js';
 import { drawUnder, pickCell, FOLD_SECS, TIP_SECS } from './under.js';
 
 const TAU = Math.PI * 2;
@@ -54,6 +55,7 @@ export const ANT_COLOR = {
   ...POD_COLORS,
   ...SONG_COLORS,
   ...FEAST_COLORS,
+  ...XMAS_COLORS,
   barnacle: EARTH.stone, kelpbee: CANDY.lime, gull: '#ffffff', bubblesub: CANDY.sky, jellyfish: CANDY.sky, kelpdigger: EARTH.leaf, crab: CANDY.cherry, admiral: CANDY.blueberry,
   fox: CHARACTER.fox, raccoon: EARTH.stone, skunk: CANDY.licorice, possum: EARTH.stone, owl: EARTH.bark, crow: CHARACTER.shadowBand, bat: CANDY.grape,
   snail: CANDY.peanut, worker: CANDY.chocolate, runner: CANDY.cherry, soldier: CANDY.grape, queen: CANDY.strawberry, fire: CANDY.tangerine, flyer: CANDY.sky, jelly: CANDY.lime, bean: CANDY.bubblegum,
@@ -84,6 +86,7 @@ export function drawAnt(ctx, x, y, a, r, kind, t, opts = {}) {
   const c = ANT_COLOR[kind] ?? CANDY.chocolate;
   const k = r / 11;
   if (R.ANTS[kind]?.crew) { const at = drawCritter(ctx, x, y, a, r, kind, t, opts); if (opts.carry) for (let i = 0; i < opts.carry; i++) drawGoods(ctx, at.x + i * 7, at.y - i * 5, 0.9, opts); return; }
+  if (R.ANTS[kind]?.xmas) { ctx.save(); ctx.translate(x, y + r); drawGift(ctx, r * 0.72, kind, t, { ...opts, hx: Math.cos(a) }); ctx.restore(); return; }
   if (R.ANTS[kind]?.pod) { drawFlyer(ctx, x, y, a, r, kind, t, opts); return; }
   if (R.ANTS[kind]?.song || R.ANTS[kind]?.feast) { const at = (R.ANTS[kind].song ? drawPlayer : drawCousin)(ctx, x, y, a, r, kind, t, opts); for (let i = 0; i < (opts.carry ?? 0); i++) gumdrop(ctx, at.x - 6 + i * 9, at.y - i * 4, 6.5, CANDY_COLORS[((opts.id ?? 0) + i) % CANDY_COLORS.length]); return; }
   if (R.ANTS[kind]?.dream) {
@@ -931,7 +934,7 @@ export function createScene() {
       if (this.world === s) return;
       this.world = s;
       this.home = s.basket.x / (s.W / TAU);
-      this.pitch = s.globe === 'donut' ? 0.85 : 0.35;
+      this.pitch = s.globe === 'donut' ? 0.85 : s.globe === 'tree' ? 0.16 : 0.35;
       this.yaw = this.home - TAU; this.intro = 1; this.spin = 0;
     },
     /** Turn it by hand: a drag of dx, dy screen px. */
@@ -940,8 +943,8 @@ export function createScene() {
       if (!v?.big) return;
       this.intro = 0;
       this.yaw -= dx / (v.all * v.k);
-      const most = PITCH_MAX[this.world.globe];
-      this.pitch = Math.max(-most, Math.min(most, this.pitch + dy / (v.all * v.k)));
+      const most = PITCH_MAX[this.world.globe], least = PITCH_MIN[this.world.globe];
+      this.pitch = Math.max(least, Math.min(most, this.pitch + dy / (v.all * v.k)));
     },
     /** A big board on a phone: closer in, and you drag it about (null: all of it fits). */
     pan: { x: 0, y: 0 },
@@ -1032,7 +1035,7 @@ export function createScene() {
         if (s.level.rook) drawRook(ctx, this.selected.x, this.selected.y, R.reach(s, this.selected), CANDY.cream); else ring(ctx, this.selected.x, this.selected.y, R.reach(s, this.selected), CANDY.cream);
       }
       // Anthill and basket.
-      (s.hills ?? [s.hill]).forEach((h, i) => { if (s.level.pod || (s.level.plain && !s.level.zones && drawWayIn(ctx, s, h, t, () => hive(ctx, h.x, h.y, t, s, false)))) return; if (s.level.feast) drawTent(ctx, h.x, h.y, t); else if (s.level.song) drawStageDoor(ctx, h.x, h.y, t, s); else if (s.level.dream) drawGate(ctx, h.x, h.y, t); else if (s.level.paper) drawHole(ctx, h.x, h.y, t); else if (s.level.drop) drawStraw(ctx, h.x, h.y, t); else if (s.level.toy) drawToybox(ctx, h.x, h.y, t); else if (s.level.sea) { if (!s.path.routes.every((rt) => rt.air || rt.points[0] !== h)) drawReefGate(ctx, h.x, h.y, t); } else if (s.level.moon) drawBurrow(ctx, h.x, h.y, t); else if (s.level.hive && !(s.level.comb && i === 0)) hive(ctx, h.x, h.y, t, s, i === 0 || Boolean(s.level.comb)); else if (!s.level.rocket) anthill(ctx, h.x, h.y, t, s, i === 0 && !s.level.comb); });
+      (s.hills ?? [s.hill]).forEach((h, i) => { if (s.level.pod || (s.level.plain && drawWayIn(ctx, s, h, t, () => hive(ctx, h.x, h.y, t, s, false)))) return; if (s.level.feast) drawTent(ctx, h.x, h.y, t); else if (s.level.song) drawStageDoor(ctx, h.x, h.y, t, s); else if (s.level.dream) drawGate(ctx, h.x, h.y, t); else if (s.level.paper) drawHole(ctx, h.x, h.y, t); else if (s.level.drop) drawStraw(ctx, h.x, h.y, t); else if (s.level.toy) drawToybox(ctx, h.x, h.y, t); else if (s.level.sea) { if (!s.path.routes.every((rt) => rt.air || rt.points[0] !== h)) drawReefGate(ctx, h.x, h.y, t); } else if (s.level.moon) drawBurrow(ctx, h.x, h.y, t); else if (s.level.hive && !(s.level.comb && i === 0)) hive(ctx, h.x, h.y, t, s, i === 0 || Boolean(s.level.comb)); else if (!s.level.rocket) anthill(ctx, h.x, h.y, t, s, i === 0 && !s.level.comb); });
       const bs = s.baskets ?? [s.basket];
       if (s.level.cord) drawCord(ctx, s, t);
       if (s.swap && drawWayOut(ctx, s, t)) { /* (swapart.js) */ } else if (s.level.drop || s.level.pod) { /* (stalls, not a basket: dropart.js) */ } else if (s.level.barn || s.level.letters) drawBarn(ctx, s.basket.x, s.basket.y, t, { dark: s.dark > 0, n: s.level.letters ? s.stolen : Math.min(s.run?.home ?? 0, s.level.panels ?? 0), of: s.level.panels, letters: s.level.letters });

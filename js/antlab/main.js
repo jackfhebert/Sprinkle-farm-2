@@ -18,6 +18,7 @@ import { FLOATS, isFlat, isLand, lowTide, placeFlag, postTo, pullBag, sneeze } f
 import * as N from './nest.js';
 import { createNestPage } from './nestpage.js';
 import { TRAYS, sayOf, traysOpen } from './plain.js';
+import { GIFTS, canRing, dayLine, dropRing } from './xmas.js';
 import { canTrick, trickOn, tryTrick } from './swap.js';
 import { plainOpts } from './swapart.js';
 import { createSound } from '../game/sound.js';
@@ -57,7 +58,7 @@ function saveProgress() {
 }
 // (Endless Horde opens with The Horde: no need to go down the anthill first. And
 // the levels under the anthill open once you've been in it, hordes or no hordes)
-const unlocked = (i) => i === 0 || (progress.best[R.opensAfter(i)] ?? 0) > 0 || (i === NEST + 1 && (progress.best[NEST - 1] ?? 0) > 0) || (i === R.NESTS[1] && (progress.best[NEST] ?? 0) > 0) || params.has('all');
+const unlocked = (i) => R.alwaysOpen(i) || (progress.best[R.opensAfter(i)] ?? 0) > 0 || (i === NEST + 1 && (progress.best[NEST - 1] ?? 0) > 0) || (i === R.NESTS[1] && (progress.best[NEST] ?? 0) > 0) || params.has('all');
 
 // ---- Sound -----------------------------------------------------------------------------------------
 
@@ -81,6 +82,7 @@ let seen = {};       // first-time tips this game
 let calling = null;  // the kind of ant coming out now
 let hordeAt = -1e9;  // when the last horde set off (its first few seconds are its own)
 const SOUND_FOR = {
+  ringWon: 'crystal', ringDrop: 'fanfare', ringBump: 'whistle',
   pause: 'tick', crowAll: 'yip', breeze: 'whistle', topUp: 'ready', ranDown: 'tick', splosh: 'splash', shushed: 'harvest', rubbed: 'rustle', snagged: 'rustle', soldOut: 'tick',
   raise: 'plow', splash: 'splash', ford: 'splash', plank: 'crunch', planks: 'fanfare', scouted: 'whistle', scoutPopped: 'ready', gate: 'tick', gateStuck: 'crunch', signRead: 'yip', lob: 'whistle', lobbed: 'crunch', smash: 'crunch',
   ready10: 'whistle', whistle10: 'fanfare', hop10: 'whistle', barrel10: 'splash', cupcake: 'harvest', restock: 'ready', splash10: 'splash', crow10: 'yip', photo: 'tick', strike: 'crystal', admire: 'giggle', crease: 'rustle', honk: 'pew', nibble: 'crunch', dinner: 'fanfare', runner: 'step', grab10: 'pop', home10: 'harvest', shared: 'harvest', captain: 'fanfare', team: 'fanfare', doodle: 'rustle', lift10: 'plow', tide10: 'splash', oneMore: 'whistle',
@@ -217,6 +219,7 @@ function setMode() {
   $('sugarWord').textContent = raid ? 'CRUMBS' : 'SUGAR';
   if (raid) buildInsects();
   $('trickBtn').hidden = !round.level.trick;
+  $('ringBtn').hidden = !round.xmas;
   trayTab = 0; trayCount = 1;
   $('dock').classList.toggle('many', round.level.trays === 'all');
   $('trayTabs').hidden = round.level.trays !== 'all';
@@ -602,7 +605,9 @@ function showLevels() {
   }
   $('startBtn').hidden = !paused;
   $('startBtn').textContent = 'Keep going';
-  $('levels').replaceChildren(...R.ORDER.flatMap((i) => {
+  // (The Christmas level's at the very end of the list, but it's open to everybody: so there's a way in at the top as well.)
+  const treat = R.ORDER.filter((i) => i && R.alwaysOpen(i)).map((i) => { const b = document.createElement('button'), L = R.LEVELS[R.levelOf(i)]; b.className = 'lv'; b.type = 'button'; b.innerHTML = `<b>🎄 ${L.name}</b><span>${L.blurb}</span>`; b.onclick = () => start(i); return b; });
+  $('levels').replaceChildren(...treat, ...R.ORDER.flatMap((i) => {
     const L = R.LEVELS[R.levelOf(i)] ?? { name: nameOf(i), sneak: true }, out = [];
     if (L.extra) return [levelCard(L, i)]; // (in between: it's still the same adventure, so no heading)
     if (i === R.NESTS[1]) {
@@ -872,17 +877,19 @@ function hud() {
   if (s.level.most) $('towersLeft').textContent = R.towersLeft(s);
   $('lvlName').textContent = `${R.labelOf(R.pageOf(s.levelIndex))}. ${s.level.name}`;
   const best = s.level.endless && records()[level];
-  $('waveLine').textContent = s.encore ? `Encore ${s.wave - s.encore.after + (s.phase === 'wave' ? 0 : 1)}: ${s.encore.name}` : s.level.rocket ? `Countdown: ${s.waves - Math.max(0, s.wave - (s.phase === 'wave' ? 1 : 0))}` : s.phase === 'wave' ? `${s.waves > 1 ? `Wave ${s.wave} of ${s.waves}` : 'Go!'}${R.holdLeft(s) != null ? ` · hold out ${clock(Math.ceil(R.holdLeft(s)))} more!` : R.isEndless(s) ? ` · ${clock(s.endT)} · ${R.tallied(s)} ${s.level.tally ?? 'squashed'}${best ? ` · 🏆 ${clock(best.secs)}` : ''}` : R.isHorde(s) ? ` · ${s.ants.length + s.queue.length} ants left` : ''}` : s.wave < s.waves ? s.waves > 1 ? `Wave ${s.wave + 1} of ${s.waves} next` : 'One wave. It never ends!' : `Wave ${s.wave} of ${s.waves}`;
+  $('waveLine').textContent = s.xmas && s.wave + (s.phase === 'wave' ? 0 : 1) <= s.waves ? `Day ${s.wave + (s.phase === 'wave' ? 0 : 1)} of ${s.waves}${s.phase === 'wave' ? '' : ' next'}` : s.encore ? `Encore ${s.wave - s.encore.after + (s.phase === 'wave' ? 0 : 1)}: ${s.encore.name}` : s.level.rocket ? `Countdown: ${s.waves - Math.max(0, s.wave - (s.phase === 'wave' ? 1 : 0))}` : s.phase === 'wave' ? `${s.waves > 1 ? `Wave ${s.wave} of ${s.waves}` : 'Go!'}${R.holdLeft(s) != null ? ` · hold out ${clock(Math.ceil(R.holdLeft(s)))} more!` : R.isEndless(s) ? ` · ${clock(s.endT)} · ${R.tallied(s)} ${s.level.tally ?? 'squashed'}${best ? ` · 🏆 ${clock(best.secs)}` : ''}` : R.isHorde(s) ? ` · ${s.ants.length + s.queue.length} ants left` : ''}` : s.wave < s.waves ? s.waves > 1 ? `Wave ${s.wave + 1} of ${s.waves} next` : 'One wave. It never ends!' : `Wave ${s.wave} of ${s.waves}`;
   if (s.level.feast) feastHud(s);
   $('trayBtn').hidden = !s.level.trays || s.level.trays === 'all';
   if (s.level.trays === 'all') trayHud(s);
-  const next = s.phase === 'build' ? R.nextWave(s) : [], line = next.map((g) => `${g.count} ${antWord(g.kind)}`).join(' · ') + (next.length ? windWord(s) : '') + (s.phase === 'build' && s.wave === s.waves - 1 && s.level.endless ? s.level.tally ? 'The BIG one! How long can you hold out?' : 'EVERY ant there is. How long can you hold out?' : s.phase === 'build' && s.wave === s.waves - 1 && s.level.hold ? `The BIG one! Hold out for ${clock(s.level.hold)}` : '');
+  const coming = s.phase === 'build' ? R.nextWave(s) : [], next = s.xmas ? coming.slice(0, 3) : coming; // (the song gets very long)
+  if (s.xmas) { $('ringBtn').disabled = !canRing(s); $('ringBtn').textContent = `💍 Ring! ×${s.xmas.rings}`; }
+  const line = next.map((g) => `${g.count} ${antWord(g.kind)}`).join(' · ') + (next.length ? windWord(s) : '') + (s.phase === 'build' && s.wave === s.waves - 1 && s.level.endless ? s.level.tally ? 'The BIG one! How long can you hold out?' : 'EVERY ant there is. How long can you hold out?' : s.phase === 'build' && s.wave === s.waves - 1 && s.level.hold ? `The BIG one! Hold out for ${clock(s.level.hold)}` : '');
   if ($('nextLine').dataset.line !== `${s.open}${line}`) {
     $('nextLine').dataset.line = `${s.open}${line}`;
     $('nextLine').replaceChildren(...next.flatMap((g, i) => [i ? ' · ' : '', antPic(g.kind), `${g.count} ${antWord(g.kind)}`]), next.length ? windWord(s) : line);
   }
   $('waveBtn').disabled = !R.canSendWave(s) || scene.tipping;
-  $('waveBtn').textContent = scene.tipping ? (scene.folding ? 'Home!' : 'Whoaaa!') : s.phase === 'wave' ? 'Here they come!' : s.wave === 0 ? (s.level.escort ? 'Set off!' : s.level.foes ? 'Ready!' : s.level.hive ? 'Send the bees!' : 'Send the ants!') : 'Next wave!';
+  $('waveBtn').textContent = scene.tipping ? (scene.folding ? 'Home!' : 'Whoaaa!') : s.phase === 'wave' ? 'Here they come!' : s.xmas ? `Day ${s.wave + 1}!` : s.wave === 0 ? (s.level.escort ? 'Set off!' : s.level.foes ? 'Ready!' : s.level.hive ? 'Send the bees!' : 'Send the ants!') : 'Next wave!';
   const docked = inDock(s);
   for (const b of $('towers').children) {
     b.classList.toggle('on', scene.picked === b.dataset.kind);
@@ -920,6 +927,19 @@ function raidHud(s) {
 const listLine = (s) => (s.level.list ?? []).map((q, i) => `${q.icon} ${Math.min(q.need, s.swap.got[i])}/${q.need}`).join(' · ');
 /** The one big button, when you're playing the other side. */
 function doTrick() { if (!playing || !round.swap || !tryTrick(round)) return; status(round.level.trick.say, 1600); flush(); hud(); }
+/** The Twelve Days of Christmas: over the top with a gold ring. */
+function throwRing() { if (!playing || paused || !dropRing(round)) return false; closePop(); flush(); hud(); return true; }
+$('ringBtn').onclick = () => { throwRing(); $('ringBtn').blur(); };
+/** Did they tap the star? */
+function onStar(e) { const v = scene.tiltView; if (!round.xmas || !v?.tree) return false; const p = v.middle(v.tip); return Math.hypot(e.clientX - p.x, e.clientY - p.y) < 34 * Math.max(0.8, v.k); }
+// The song itself (an old folk tune): [note, beats]. "On the first day of Christmas...", "FIVE GOLD RINGS!", "...in a pear tree".
+const SONG = { day: [[262, 1], [262, 1], [262, 2], [349, 1], [349, 1], [349, 2], [330, 1], [349, 1], [392, 1], [440, 1], [466, 1], [392, 1], [440, 3]], gold: [[523, 3], [587, 2], [494, 2], [523, 4]], pear: [[440, 1], [466, 1], [523, 2], [587, 1], [466, 1], [440, 2], [349, 1], [392, 1], [349, 4]] };
+let singing = 0;
+function sing(...parts) {
+  const me = ++singing, notes = parts.flatMap((p) => SONG[p]), was = round;
+  const next = (i) => { if (i >= notes.length || me !== singing || round !== was || !playing || paused) return; const [f, beats] = notes[i]; sound.note(f, { dur: beats * 0.2 + 0.1, type: 'triangle', vol: 0.12 }); sound.note(f * 2, { dur: beats * 0.16, type: 'sine', vol: 0.04 }); setTimeout(() => next(i + 1), beats * 190); };
+  next(0);
+}
 $('trickBtn').onclick = () => { doTrick(); $('trickBtn').blur(); };
 
 function drawIcons(t) {
@@ -1031,9 +1051,13 @@ function handle(e) {
   if (e.type === 'spawn' && e.kind !== calling && performance.now() - hordeAt > 2000) { // every group gets called out as it comes out
     const say = callOut(round, e.kind, !seen[`ant-${e.kind}`]);
     calling = e.kind; seen[`ant-${e.kind}`] = true;
+    if (e.kind === 'ring12') sing('gold'); else if (e.kind === 'partridge12') sing('pear');
     status(say.text, say.ms, e.kind);
   }
   if (e.type === 'wave') calling = null;
+  if (e.type === 'wave' && round.xmas) { const [kind, words] = GIFTS[e.wave - 1]; status(`${dayLine(e.wave)} ${words}`, 5000, kind); calling = kind; sing('day', ...(e.wave === 1 ? ['pear'] : e.wave === 5 ? ['gold'] : [])); }
+  if (e.type === 'ringWon') first('ringWon', 'You won a gold ring! 💍 Throw it when they get near the top', 3600);
+  if (e.type === 'ringDrop') status('Wheee! Everybody slides back down! 💍', 2200);
   if (e.type === 'wave' && R.isEndless(round)) { status(round.level.tally ? `Here they ALL come! ${round.level.hold ? `Hold out for ${clock(round.level.hold)}!` : 'How long can you hold out?'}` : round.level.hold ? (R.isNight(round) ? 'They\'re ALL coming! Hold out till the sun comes up! 🌅' : `They're ALL coming! Hold out for ${clock(round.level.hold)}! 🐜`) : 'They\'re ALL coming! It never stops! How long can you hold out? 🐜', 4600); calling = null; hordeAt = performance.now() + 2400; return; }
   if (e.type === 'wave' && e.horde) { status('A HORDE! 🐜🐜🐜 Here they all come!', 2600); calling = 'horde'; hordeAt = performance.now(); return; }
   if (e.type === 'raise') status(e.n > 0 ? 'Splash! They climb out further down, all sticky' : 'The bridge is up! They have to wait', 2200);
@@ -1048,7 +1072,7 @@ function handle(e) {
   if (e.type === 'lobbed' && !seen.lobbed) { seen.lobbed = true; status(e.dazed ? 'Bonk! That tower\'s seeing stars. It\'ll be fine in a bit' : 'Bonk! That tower lost a level. Pop the catapult!', 3200); }
   if (e.type === 'smash') status('CRASH! The ram went straight through!', 2200);
   if (e.type === 'waveDone' && R.scoutNext(round)) { status('They\'ve been thinking... 🐾 The red footprints show where a scout wants to go!', 5000); return; }
-  if (e.type === 'wave') status(e.wave === e.of ? 'Last wave!' : `Wave ${e.wave}! Here they come`, 1800);
+  if (e.type === 'wave' && !round.xmas) status(e.wave === e.of ? 'Last wave!' : `Wave ${e.wave}! Here they come`, 1800);
   if (e.type === 'wave' && round.level.dew && e.wave === round.level.dew + 1) { status('The sun dried their wings! ☀️ Now they fly in. But bees with candy still have to walk', 5000); calling = 'bee'; return; }
   if (e.type === 'net' && !seen.net) { seen.net = true; status('Gotcha! Now it has to walk for a bit. Quick, pop it!', 3000); }
   if (e.type === 'snip' && e.string) status('Snip! ✂️ The strings are cut, so the big chest is gone', 2200);
@@ -1276,7 +1300,7 @@ function finish(e) {
     status('You did it!', 1800);
     return;
   }
-  $('endTitle').textContent = sum.won && round.level.look === 'river' ? 'River saved!' : sum.won && round.level.look === 'clever' ? 'You outsmarted them!' : sum.won && round.level.look === 'siege' ? 'The fort held!' : sum.best && !sum.best.first && (sum.best.longer || sum.best.more) ? 'NEW RECORD! 🏆' : round.level.tally && e.why === 'held' ? 'You held out!' : round.level.tally ? 'What a horde!' : sum.held != null ? 'They took ALL the candy!' : sum.won && R.isNight(round) && round.level.hold ? 'Good morning!' : sum.won && round.level.hold ? 'You held out!' : sum.won && round.level.finale ? 'Home again!' : sum.won && round.level.rocket ? '3, 2, 1...' : sum.won && round.level.lift ? 'You\'re in space!' : sum.won && round.globe === 'ball' ? 'Moon saved!' : sum.won && round.globe ? 'Donut saved!' : sum.won && round.rings ? 'Rings saved!' : sum.won && round.holes ? 'Swirls saved!' : sum.won && round.craters ? 'One giant leap!' : sum.won && round.level.waltz ? 'What a waltz!' : sum.won && round.gulps ? 'Burp! You did it!' : sum.won ? (sum.stolen ? 'Saved!' : 'Every candy saved!') : 'They got the lot!';
+  $('endTitle').textContent = sum.won && round.xmas ? 'Merry Christmas! 🎄' : sum.won && round.level.look === 'river' ? 'River saved!' : sum.won && round.level.look === 'clever' ? 'You outsmarted them!' : sum.won && round.level.look === 'siege' ? 'The fort held!' : sum.best && !sum.best.first && (sum.best.longer || sum.best.more) ? 'NEW RECORD! 🏆' : round.level.tally && e.why === 'held' ? 'You held out!' : round.level.tally ? 'What a horde!' : sum.held != null ? 'They took ALL the candy!' : sum.won && R.isNight(round) && round.level.hold ? 'Good morning!' : sum.won && round.level.hold ? 'You held out!' : sum.won && round.level.finale ? 'Home again!' : sum.won && round.level.rocket ? '3, 2, 1...' : sum.won && round.level.lift ? 'You\'re in space!' : sum.won && round.globe === 'ball' ? 'Moon saved!' : sum.won && round.globe ? 'Donut saved!' : sum.won && round.rings ? 'Rings saved!' : sum.won && round.holes ? 'Swirls saved!' : sum.won && round.craters ? 'One giant leap!' : sum.won && round.level.waltz ? 'What a waltz!' : sum.won && round.gulps ? 'Burp! You did it!' : sum.won ? (sum.stolen ? 'Saved!' : 'Every candy saved!') : 'They got the lot!';
   $('endLine').textContent = sum.won
     ? round.level.tally ? `${round.level.outro} ${e.why === 'held' ? 'You held out the whole time' : `You held out for ${clock(sum.held)}`}, and ${sum.popped} got ${round.level.tally}!${sum.stars < 3 ? ` For 3 stars, hold out for ${clock(sum.par)}.` : ''}${e.why === 'held' || !sum.best ? '' : ` Your record is ${clock(sum.best.secs)}.`}`
     : sum.held != null && round.level.pour ? `You held out for ${clock(sum.held)} and squashed ${sum.popped} ants, of ${sum.met} different kinds! ${sum.best.longer || sum.best.more ? '' : 'So close! '}The record is ${clock(sum.best.secs)} and ${sum.best.popped} ants. Who can beat it?`
@@ -1358,6 +1382,7 @@ let pinning = null; // (a rubber band that's waiting for its other pin)
 function tap(e) {
   if (nest.on) return;
   if (!playing || scene.tipping || round.phase === 'won' || round.phase === 'lost') return;
+  if (onStar(e) && throwRing()) return;
   const [c, r] = scene.toCell(e.clientX, e.clientY);
   scene.hover = { c, r };
   if (R.isRaid(round)) { raidTap(c, r); return; }
@@ -1433,7 +1458,7 @@ function tap(e) {
   } else if (kind === 'jawbreaker' && !round.path.keys.has(`${c},${r}`)) {
     status('Jawbreakers go on the path!', 1800);
   } else if (kind === 'jawbreaker' && !R.onPathSpot(round, c, r)) {
-    status('Not right by the anthill or the basket', 1800);
+    status('Not right at the start of the path, or by the basket', 1800);
   } else if (round.nobuild?.has(`${c},${r}`)) {
     status(round.whirl ? 'That\'s Charybdis! Build on a raft' : round.galleon ? 'That\'s where the ship sails!' : 'Somebody\'s using that bit!', 1800);
   } else if (round.land && kind !== 'jawbreaker' && !round.path.keys.has(`${c},${r}`) && !R.isRock(round, c, r) && !R.towerOn(round, c, r) && R.inZone(round, c, r) && isFlat(round, c, r) && !FLOATS.has(kind) && !lowTide(round)) {

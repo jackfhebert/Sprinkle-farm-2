@@ -7,16 +7,20 @@
 // 'ball': a globe. Rows are bands around it, with a frosty cap at each end.
 // 'donut': rows go around the tube. The middle row is the outside edge, and
 // the first and last rows meet inside the hole.
+// 'tree': a giant Christmas tree. The bottom row is the widest, and it gets
+// narrower all the way up.
 
 const TAU = Math.PI * 2;
 const mod = (v, n) => ((v % n) + n) % n;
 
 /** Its size in board px. big: from the middle to the ground (to the middle of the tube, on a donut); tube: how fat the tube is. */
+const TOP = 0.42; // how wide the tree's top row is, next to the bottom
 export const sizeOf = (s) => ({ big: s.W / TAU, tube: s.globe === 'donut' ? s.H / TAU : 0 });
 
 /** How wide a tile really is at this height on the grid (1: full size). */
 export function widthAt(s, y) {
   if (!s.globe) return 1;
+  if (s.globe === 'tree') return TOP + (1 - TOP) * y / s.H;
   const { big, tube } = sizeOf(s);
   return tube ? 1 + (tube / big) * Math.cos((s.H / 2 - y) / tube) : Math.cos((s.H / 2 - y) / big);
 }
@@ -43,10 +47,12 @@ export function tileAt(s, c, r) {
   return c < 0 || r < 0 || c >= s.cols || r >= s.rows ? null : [c, r];
 }
 
-export const PITCH_MAX = { ball: 0.95, donut: 1.35 }; // how far you can tip it either way
+export const PITCH_MAX = { ball: 0.95, donut: 1.35, tree: 0.6 }; // how far you can tip it either way
+export const PITCH_MIN = { ball: -0.95, donut: -1.35, tree: 0 }; // (nobody looks up under the tree)
 
 /** The view. yaw: which way round it's turned; pitch: how much you look down on it. */
 export function makeGlobe(s, W, H, pad, yaw = 0, pitch = 0.4) {
+  if (s.globe === 'tree') return makeTree(s, W, H, pad, yaw, pitch);
   const { big, tube } = sizeOf(s), all = big + tube;
   const room = 34; // (for things standing up at the edge)
   const k = Math.min((W - 12) / 2 / (all + room * 0.5), (H - pad.top - pad.bottom) / 2 / (all + room));
@@ -104,4 +110,35 @@ export function makeGlobe(s, W, H, pad, yaw = 0, pitch = 0.4) {
     },
   };
   return view;
+}
+
+/** The same view, for the Christmas tree. (tip: how much more tree there is above the top row, px.) */
+function makeTree(s, W, H, pad, yaw, pitch) {
+  const { big } = sizeOf(s), sa = (big * (1 - TOP)) / s.H, ca = Math.sqrt(1 - sa * sa), half = s.H / 2, tip = big * 0.62;
+  const cp = Math.cos(pitch), sp = Math.sin(pitch), up = half * ca + tip + 34, down = half * ca + 46;
+  const k = Math.min((W - 12) / 2 / (big + 14), (H - pad.top - pad.bottom) / (up + down));
+  const cx = W / 2, cy = pad.top + (H - pad.top - pad.bottom - (up + down) * k) / 2 + up * k;
+  const wide = (y) => widthAt(s, y), turn = (X, Y, Z) => ({ x: X, y: Y * cp - Z * sp, z: Z * cp + Y * sp });
+  const place = (x, y, h = 0) => {
+    const u = x / big - yaw, su = Math.sin(u), cu = Math.cos(u), r = big * wide(y) + h * ca;
+    return { ...turn(r * su, (half - y) * ca + h * sa, r * cu), n: turn(ca * su, sa, ca * cu) };
+  };
+  return {
+    k, cx, cy, yaw, pitch, amount: 1, cos: 1, big, tube: 0, all: big, tip, tall: s.H * ca + 26, tree: true,
+    project(x, y, h = 0) { const p = place(x, y, h); return { x: cx + p.x * k, y: cy - p.y * k, z: p.z, n: p.n, f: k * (0.52 + 0.48 * wide(y)) }; },
+    skin(x, y, h = 0) { const p = place(x, y, h); return { x: cx + p.x * k, y: cy - p.y * k, z: p.z, n: p.n }; },
+    /** Straight up the middle of the tree, Y px above the top row. */
+    middle(Y) { const p = turn(0, half * ca + Y, 0); return { x: cx, y: cy - p.y * k }; },
+    seen: (x, y) => place(x, y).n.z > 0.02,
+    lean(x, y) { const { n } = place(x, y); return Math.atan2(n.x, n.y + 2.2); },
+    unproject(sx, sy) {
+      const x = (sx - cx) / k, y = (cy - sy) / k; let z = big * 2;
+      for (let i = 0; i < 160 && z > -big * 2; i++) {
+        const Y = y * cp + z * sp, Z = z * cp - y * sp, at = half - Y / ca, d = (Math.hypot(x, Z) - big * wide(at)) * ca;
+        if (d < 0.3) return at < 0 || at >= s.H ? null : { x: wrapX(s, (Math.atan2(x, Z) + yaw) * big), y: at };
+        z -= Math.max(0.3, d);
+      }
+      return null;
+    },
+  };
 }

@@ -5,7 +5,7 @@ import * as R from '../js/antlab/round.js';
 import { EXTRAS } from '../js/antlab/extras.js';
 import { mind } from '../js/antlab/bazaar.js';
 
-const HORDES = EXTRAS.filter((L) => L.tag !== 'A');
+const HORDES = EXTRAS.filter((L) => L.endless);
 const start = (name) => R.newRound(R.LEVELS.findIndex((L) => L.name === name), { seed: 3 });
 /** Jump straight to the last wave. */
 function lastWave(s) { s.wave = s.waves - 1; assert.ok(R.sendWave(s)); return s; }

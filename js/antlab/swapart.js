@@ -48,8 +48,65 @@ export function placeBit(ctx, place, c, r, t) {
   }
 }
 
+/** Somebody looking out of a bus window: all sorts, so you can see it's not only ants on board. */
+function passenger(ctx, who, x, y) {
+  const dot = (dx, dy, r, color, line = 0) => ball(ctx, x + dx, y + dy, r, color, { glossy: false, line });
+  if (who === 'badger') { // white, with a black stripe over each eye
+    for (const d of [-1, 1]) dot(d * 5, -5, 2.4, EARTH.stone, 0.8);
+    dot(0, 0, 7, WHITE, 1);
+    ctx.fillStyle = CANDY.licorice; for (const d of [-1, 1]) { ctx.beginPath(); ctx.ellipse(x + d * 3.4, y - 1, 1.9, 5, d * 0.15, 0, TAU); ctx.fill(); }
+    for (const d of [-1, 1]) dot(d * 3.4, -0.5, 1, WHITE);
+    dot(0, 4, 1.7, CANDY.licorice); return;
+  }
+  const bear = who === 'bear', color = bear ? CANDY.caramel : CANDY.chocolate;
+  if (bear) { for (const d of [-1, 1]) { dot(d * 5.4, -5, 3, color, 0.9); dot(d * 5.4, -5, 1.3, CANDY.cream); } } else {
+    ctx.strokeStyle = CANDY.licorice; ctx.lineWidth = 1.3; ctx.lineCap = 'round'; for (const d of [-1, 1]) { ctx.beginPath(); ctx.moveTo(x + d * 2, y - 5); ctx.lineTo(x + d * 5, y - 10); ctx.stroke(); }
+  }
+  dot(0, 0, 6.8, color, 1); if (bear) dot(0, 3, 3.2, CANDY.cream);
+  for (const d of [-1, 1]) { dot(d * 2.8, -1.4, 1.8, WHITE); dot(d * 2.8, -1.2, 0.9, CANDY.licorice); }
+  if (bear) dot(0, 2, 1.2, CANDY.licorice);
+}
+/** The Everything Horde: they aren't all ants, so they don't come out of an anthill. They all come on the party bus. */
+function partyBus(ctx, x, y, t) {
+  const W = 52, top = y - 44, foot = y + 16;
+  shadow(ctx, x + 4, y + 22, W + 6, 11, 0.3);
+  for (const d of [-33, 33]) { ball(ctx, x + d, foot + 2, 9, CANDY.licorice, { line: 1.2 }); ball(ctx, x + d, foot + 2, 4, CANDY.cream, { glossy: false, line: 0.8 }); }
+  // Balloons, tied on at the back.
+  [[-10, -20, CANDY.cherry], [4, -26, CANDY.sky], [15, -17, CANDY.lime]].forEach(([dx, dy, color], i) => {
+    const bx = x - 34 + dx + Math.sin(t * 1.6 + i) * 2, by = top + dy;
+    ctx.strokeStyle = CANDY.cream; ctx.lineWidth = 1.3; ctx.beginPath(); ctx.moveTo(x - 34, top + 3); ctx.lineTo(bx, by + 8); ctx.stroke(); ball(ctx, bx, by, 8, color, { line: 1.1 });
+  });
+  rrect(ctx, x - W, top, W * 2, foot - top, 11); ctx.fillStyle = CANDY.lemon; ctx.fill(); outline(ctx, CANDY.lemon, 2);
+  rrect(ctx, x - W + 1.5, y - 7, W * 2 - 3, 6, 1); ctx.fillStyle = CANDY.cherry; ctx.fill();
+  // Two windows, with friends in.
+  [[-32, 'badger'], [32, 'bear']].forEach(([dx, who], i) => {
+    rrect(ctx, x + dx - 13, top + 9, 26, 24, 5); ctx.fillStyle = mix(CANDY.sky, WHITE, 0.45); ctx.fill();
+    ctx.save(); ctx.clip(); passenger(ctx, who, x + dx, top + 24 + Math.sin(t * 3 + i * 2) * 1.5); ctx.restore();
+    rrect(ctx, x + dx - 13, top + 9, 26, 24, 5); outline(ctx, CANDY.lemon, 1.6);
+  });
+  // The door's wide open: that's where they get off.
+  rrect(ctx, x - 15, top + 9, 30, foot - top - 6, 6); ctx.fillStyle = shade(CANDY.grape, 0.5); ctx.fill(); outline(ctx, CANDY.cherry, 2.2);
+  passenger(ctx, 'ant', x, top + 24);
+  rrect(ctx, x - 19, foot, 38, 7, 3); ctx.fillStyle = CANDY.bubblegum; ctx.fill(); outline(ctx, CANDY.bubblegum, 1.3);
+  for (const d of [-1, 1]) ball(ctx, x + d * (W - 5), y + 7, 3.4, CANDY.cream, { line: 1 }); // (lights)
+  rrect(ctx, x - 25, top - 9, 50, 16, 5); ctx.fillStyle = CANDY.licorice; ctx.fill();
+  ctx.font = '800 12px "Baloo 2",system-ui,sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = CANDY.lemon; ctx.fillText('LUNCH!', x, top + 3.5);
+}
+/** The toys' way in: an arch made of building blocks. */
+function blockArch(ctx, x, y) {
+  shadow(ctx, x + 4, y + 20, 38, 11, 0.3);
+  ctx.fillStyle = shade(CANDY.grape, 0.5); ctx.fillRect(x - 17, y - 22, 34, 42);
+  const block = (bx, by, w, h, color) => { rrect(ctx, bx, by, w, h, 3); ctx.fillStyle = color; ctx.fill(); outline(ctx, color, 1.6); ctx.fillStyle = rgba(WHITE, 0.35); ctx.fillRect(bx + 3, by + 3, w - 8, 2.5); };
+  [[CANDY.sky, CANDY.lemon, CANDY.lime], [CANDY.lime, CANDY.bubblegum, CANDY.sky]].forEach((side, i) => side.forEach((color, j) => block(x + (i ? 15 : -33), y + 6 - j * 15, 18, 15, color)));
+  block(x - 36, y - 38, 72, 14, CANDY.cherry);
+  ctx.beginPath(); ctx.moveTo(x - 16, y - 38); ctx.lineTo(x, y - 56); ctx.lineTo(x + 16, y - 38); ctx.closePath(); ctx.fillStyle = CANDY.tangerine; ctx.fill(); outline(ctx, CANDY.tangerine, 1.6);
+}
+
 /** Where they come from: true if it's drawn. hive: the beehive (scene.js). */
 export function drawWayIn(ctx, s, h, t, hive) {
+  if (s.level.everything) { // (a bit smaller, and over a bit, so it isn't cut off where the board fills the screen)
+    ctx.save(); ctx.translate(Math.max(38, Math.min(s.W - 38, h.x)), h.y); ctx.scale(0.84, 0.84); partyBus(ctx, 0, 0, t); ctx.restore(); return true;
+  }
   switch (s.level.theme) {
     case 'hive': hive(h); return true;
     case 'harbor': drawReefGate(ctx, h.x, h.y, t); return true;
@@ -59,6 +116,7 @@ export function drawWayIn(ctx, s, h, t, hive) {
     case 'stage': drawStageDoor(ctx, h.x, h.y, t, s); return true;
     case 'blanket': drawTent(ctx, h.x, h.y, t); return true;
     case 'sky': cloud(ctx, h.x, h.y, 1.1); return true;
+    case 'tabletop': blockArch(ctx, h.x, h.y); return true;
     default: return false;
   }
 }

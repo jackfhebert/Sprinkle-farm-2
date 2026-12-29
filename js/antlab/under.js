@@ -3,6 +3,7 @@
 // up like a pop-up book: ants on their back legs, towers on cake stands, and
 // big odd things in the way. Beyond the edge, bits of the farm float past,
 // not quite the right size.
+import { drawGift } from './xmasart.js';
 import * as R from './round.js';
 import { CANDY, EARTH, SPRINKLES } from '../art/palette.js';
 import { ball, oval, outline, shade, mix, sparkle, hash, shadow, gloss, tube, rrect, poly } from '../art/kit.js';
@@ -862,6 +863,7 @@ export function stand(ctx, h, level) {
  * It looks out at you, unless it's walking away.
  */
 export function standingAnt(ctx, r, kind, t, o = {}) {
+  if (R.ANTS[kind]?.xmas) { drawGift(ctx, r, kind, t, o); return; }
   const c = ANT_COLOR[kind] ?? CANDY.chocolate;
   const k = r / 11, dark = shade(c, 0.35);
   const hx = o.hx ?? 0, away = (o.hy ?? 0) < -0.55;

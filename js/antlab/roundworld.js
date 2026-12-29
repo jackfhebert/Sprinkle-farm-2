@@ -8,11 +8,13 @@ import { looseCandy, ANT_COLOR, anthill, basket, drawFx, drawTower, hpBar, rgba 
 import { homeFarm, shots, snail, stand, standOf, standingAnt, thing, thingKind } from './under.js';
 import { balloonLift } from './crowd.js';
 import { delta, makeGlobe, widthAt } from './globe.js';
+import { drawBauble, drawPresent, goldRing, snowfall, treetop, trimmings, winter } from './xmasart.js';
 
 const TAU = Math.PI * 2;
 /** Tile colours (a pair for the top half, a pair for the bottom). */
 const SKIN = {
   ball: [[mix(CANDY.bubblegum, '#ffffff', 0.22), mix(CANDY.bubblegum, '#ffffff', 0.5)]],
+  tree: [[EARTH.leaf, mix(EARTH.leaf, EARTH.leafDark, 0.42)]],
   donut: [[CANDY.bubblegum, mix(CANDY.bubblegum, '#ffffff', 0.28)], [mix(CANDY.cookie, CANDY.peanut, 0.3), mix(CANDY.cookie, CANDY.cream, 0.35)]],
 };
 const LIGHT = [-0.46, 0.68, 0.57]; // from the top-left, and a bit towards you
@@ -20,7 +22,7 @@ const LIGHT = [-0.46, 0.68, 0.57]; // from the top-left, and a bit towards you
 export function drawRound(ctx, s, W, H, t, pad, scene, recoil, fx, jolt) {
   const v = makeGlobe(s, W, H, pad, scene.yaw, scene.pitch), S = R.TILE;
   scene.tiltView = v;
-  space(ctx, W, H, t, v);
+  if (v.tree) winter(ctx, W, H, t, v); else space(ctx, W, H, t, v);
   ctx.save();
   ctx.translate((Math.random() - 0.5) * jolt, (Math.random() - 0.5) * jolt);
 
@@ -36,9 +38,9 @@ export function drawRound(ctx, s, W, H, t, pad, scene, recoil, fx, jolt) {
     const a = v.project(x, y), b = v.project(x + dx * 4, y + dy * 4), n = Math.atan2(b.y - a.y, b.x - a.x) - v.lean(x, y);
     return { x: Math.cos(n), y: Math.sin(n), a: n };
   };
-  for (const h of s.hills) stick(h.x, h.y, () => anthill(ctx, 0, -8, t, s, h === s.hills[0]));
+  for (const [i, h] of s.hills.entries()) stick(h.x, h.y, () => (v.tree ? drawPresent(ctx, t, i) : anthill(ctx, 0, -8, t, s, h === s.hills[0])));
   s.baskets.forEach((b, i) => stick(b.x, b.y, () => basket(ctx, 0, -8, Math.floor(s.candies / s.baskets.length) + (i < s.candies % s.baskets.length ? 1 : 0), t)));
-  s.rockList.forEach(([c, r], i) => stick((c + 0.5) * S, (r + 0.6) * S, () => thing(ctx, thingKind(s, i), c * 31 + r * 17, t)));
+  s.rockList.forEach(([c, r], i) => stick((c + 0.5) * S, (r + 0.6) * S, () => (v.tree ? drawBauble(ctx, i) : thing(ctx, thingKind(s, i), c * 31 + r * 17, t))));
   for (const tw of s.towers) stick(tw.x, tw.y, () => {
     const lift = standOf(tw);
     if (tw.kind !== 'wafer') stand(ctx, lift, tw.level);
@@ -66,16 +68,18 @@ export function drawRound(ctx, s, W, H, t, pad, scene, recoil, fx, jolt) {
   }
 
   // Round the back and the ground, far to near; then everything you can see.
-  const under = [...tiles(s, v), ...things.filter((o) => !o.seen && !o.low).map((o) => ({ z: o.z + 6, draw: o.draw }))].sort((a, b) => a.z - b.z);
-  let base = Boolean(v.tube);
+  const under = [...tiles(s, v), ...things.filter((o) => !o.seen && !o.low).map((o) => ({ z: v.tree ? o.z - 1e4 : o.z + 6, draw: o.draw }))].sort((a, b) => a.z - b.z);
+  let base = Boolean(v.tube) || Boolean(v.tree);
+  if (v.tree) goldRing(ctx, s, v, t, false);
   for (const o of under) {
     if (!base && o.z >= 0) { base = true; cap(ctx, v); }
     if (o.draw) o.draw();
     else { path(ctx, o.pts); ctx.fillStyle = ctx.strokeStyle = o.col; ctx.lineWidth = 0.8; ctx.fill(); ctx.stroke(); }
   }
   if (!base) cap(ctx, v);
-  marks(ctx, s, v);
-  if (!v.tube) glow(ctx, v);
+  if (v.tree) trimmings(ctx, s, v, t); else marks(ctx, s, v);
+  if (!v.tube && !v.tree) glow(ctx, v);
+  if (v.tree) treetop(ctx, s, v, t);
 
   /** A ring on the ground (if you can see its middle). */
   const ring = (x, y, r, col, dash) => {
@@ -110,6 +114,7 @@ export function drawRound(ctx, s, W, H, t, pad, scene, recoil, fx, jolt) {
     if (a.carry) { ctx.fillStyle = rgba(CANDY.cherry, 0.75); ctx.beginPath(); ctx.arc(q.x, q.y - r * 0.6 * q.f, 4 * q.f, 0, TAU); ctx.fill(); }
   }
   for (const o of things.filter((q) => q.seen).sort((a, b) => a.y - b.y)) o.draw();
+  if (v.tree) goldRing(ctx, s, v, t, true);
   shots(ctx, { shots: s.shots.filter((q) => v.seen(q.kind === 'fizzer' ? q.fx + (q.tx - q.fx) * Math.min(1, q.t / q.flight) : q.x, q.kind === 'fizzer' ? q.fy + 10 + (q.ty - q.fy - 10) * Math.min(1, q.t / q.flight) : q.y)) }, v);
   for (const p of fx) {
     p.gx ??= p.x; p.gy ??= p.y;
@@ -126,6 +131,7 @@ export function drawRound(ctx, s, W, H, t, pad, scene, recoil, fx, jolt) {
     const m = x + way * (25 + Math.sin(t * 5) * 2);
     ctx.fillStyle = CANDY.lemon; ctx.beginPath(); ctx.moveTo(m, y - 7); ctx.lineTo(m + way * 9, y); ctx.lineTo(m, y + 7); ctx.closePath(); ctx.fill();
   }
+  if (v.tree) snowfall(ctx, W, H, t);
   ctx.restore();
 }
 
@@ -154,7 +160,7 @@ function tiles(s, v) {
       const w = S / n, x = c * S + i * w, y = r * S + j * w, mid = v.skin(x + w / 2, y + w / 2);
       if (mid.n.z < (v.tube ? -0.2 : -0.3)) continue;
       const pts = v.tube ? [v.skin(x, y), v.skin(x + w, y), v.skin(x + w, y + w), v.skin(x, y + w)] : tilePts(v, x, y, S, S);
-      if (!v.tube && pts.every((p) => p.z < 0)) continue;
+      if (!v.tube && !v.tree && pts.every((p) => p.z < 0)) continue;
       out.push({ z: v.tube ? mid.z : Math.max(0, mid.z), pts, col: lit(col, mid.n) });
     }
   }

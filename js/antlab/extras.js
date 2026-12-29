@@ -6,6 +6,7 @@
 //   B levels keep their own arc's rules: if an arc sorts, wakes or steers, so does its horde.
 //     endless: [secs for 2 stars, for 3]. hold: it's over (and you've won) after this long. pour: who comes from when.
 //     tally: what happens to them, for "120 bees popped".
+import { carol } from './xmas.js';
 const w = (...groups) => groups;
 const SWAP = { extra: true, raid: true, plain: true, waves: [], sugar: 0, tunnels: 0, speed: 1, tag: 'A' };
 const HORDE = { extra: true, big: true, tag: 'B', endless: [60, 120], hold: 150 };
@@ -256,7 +257,7 @@ export const EXTRAS = Object.freeze([
   {
     name: 'The Everything Horde', extra: true, big: true, after: 273, tag: '', plain: true, everything: true, trays: 'all', theme: 'grass', size: [24, 14], foe: 'guest', foes: 'guests', sugar: 140, tough: 1, speed: 1.2, endless: [60, 150], crowdOut: 110, tally: 'full up',
     blurb: 'EVERY tower there is. EVERYBODY you ever met. All at once!',
-    start: 'EVERYBODY you ever met is coming to lunch, and they\'re STARVING! 🎉 Every wave opens another tray, till you\'ve got ALL 75 towers',
+    start: 'Here come the PARTY BUSES! 🚌 EVERYBODY you ever met is on board, and they\'re STARVING! Every wave opens another tray, till you\'ve got ALL 75 towers',
     outro: 'That\'s everybody, from every adventure there ever was. Thank you for having us! 💛',
     paths: [
       [[0, 2], [8, 2], [8, 6], [3, 6], [3, 11], [12, 11], [12, 3], [18, 3], [18, 8], [15, 8], [15, 11], [22, 11]],
@@ -282,5 +283,16 @@ export const EXTRAS = Object.freeze([
       ['emperor', 34, 1], ['runner', 38, 4], ['raccoon', 42, 2], ['barnacle', 46, 3], ['judge', 50, 1], ['tank', 54, 2], ['bub', 58, 3], ['hedge', 62, 2], ['jamfox', 66, 3], ['skywhale', 70, 2], ['crabfiddle', 74, 3], ['admiral', 78, 1],
       ['kraken10', 82, 2], ['jelly', 86, 3], ['owl', 90, 2], ['marcher', 94, 3], ['moflin', 98, 2], ['platypus', 102, 1], ['tardi10', 106, 3], ['mamawhale', 110, 1], ['bigbot', 116, 1], ['badger', 122, 1], ['cumulus', 128, 1], ['echo9', 134, 1], ['queen', 140, 1],
     ],
+  },
+  // ---- The Twelve Days of Christmas (xmas.js) ------------------------------------------------------------------------
+  {
+    name: 'The Twelve Days of Christmas', extra: true, always: true, number: 276, after: 273, tag: '', theme: 'night', open: true, look: 'xmas', globe: 'tree', xmas: true, size: [20, 9], foe: 'guest', foes: 'guests', sugar: 150, tough: 2.2, rich: 0.45,
+    only: ['wafer', 'lollipop', 'fizzer', 'caramel', 'cannon', 'spinner', 'fan'],
+    blurb: 'A GIANT Christmas tree to spin! The whole song is climbing up it 🎄',
+    start: 'No paths, just a GIANT Christmas tree! 🎄 Drag to spin it. They climb up any side they like, so build all around it',
+    outro: 'Twelve days, seventy-eight guests, and one very full Christmas tree. Merry Christmas! 🎄⭐',
+    paths: [[[0, 8], [0, 0], [10, 0]], [[6, 8], [6, 0], [10, 0]], [[14, 8], [14, 0], [10, 0]]],
+    things: [[2, 5], [5, 7], [8, 4], [10, 6], [12, 3], [15, 6], [17, 3], [18, 7], [4, 2]],
+    waves: carol(),
   },
 ]);

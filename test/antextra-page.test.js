@@ -13,11 +13,12 @@ test('the list shows every level in order, with its own number', () => {
   assert.deepEqual(names, R.ORDER.map(R.labelOf)); const i = names.indexOf('133'); assert.deepEqual(names.slice(i, i + 4), ['133', '133A', '133B', '134']);
   assert.match($('levels').children.find((b) => b.innerHTML.includes('133A.')).innerHTML, /Beat level 133/);
 });
-test('Next goes from a story level to its extras, and on; the very last one has no Next', () => {
+test('Next goes from a story level to its extras, and on, right to the end', () => {
   ants.start(132); $('nextBtn').onclick(); assert.equal(ants.round.level.name, 'Bailiffs on the Job'); assert.match(text('lvlName'), /^133A\. /);
   $('nextBtn').onclick(); assert.match(text('lvlName'), /^133B\. The Big Buzz/); $('nextBtn').onclick(); assert.match(text('lvlName'), /^134\. /);
   ants.start(pageOf('The Everything Horde')); assert.match(text('lvlName'), /^275\. /); const s = ants.round; s.wave = s.waves - 1; R.sendWave(s); s.phase = 'won'; s.why = 'allGone'; s.endT = 70; s.events.push({ type: 'win', why: 'allGone' }); ants.flush();
-  assert.equal($('nextBtn').hidden, true); assert.match(text('endLine'), /1:10/); assert.match(text('endLine'), /full up/);
+  assert.match(text('endLine'), /1:10/); assert.match(text('endLine'), /full up/); assert.equal($('nextBtn').hidden, false); $('nextBtn').onclick(); assert.match(text('lvlName'), /^276\. /);
+  const x = ants.round; x.wave = 11; R.sendWave(x); x.phase = 'won'; x.events.push({ type: 'win', why: 'done' }); ants.flush(); assert.equal($('nextBtn').hidden, true); assert.match(text('endTitle'), /Merry Christmas/);
 });
 for (const L of R.LEVELS.filter((l) => l.extra && l.raid)) test(`${L.name}: playable from the page, trick button and all`, () => {
   ants.start(pageOf(L.name)); const s = ants.round; assert.equal($('trickBtn').hidden, false); assert.equal($('digBtn').hidden, true); assert.equal($('insects').children.length, L.insects.length); assert.equal($('trickBtn').disabled, true);

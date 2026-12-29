@@ -2,9 +2,11 @@
 // Every group is called out by name as it comes out, so the words always
 // match the ants: a line about it the first time, just its name after that.
 import { ANTS } from './round.js';
+import { giftLine } from './xmas.js';
 
 /** The next-wave line: "12 speedy". */
 const WORD = {
+  partridge12: 'partridge', dove12: 'turtle doves', hen12: 'French hens', caller12: 'calling birds', ring12: 'GOLD RINGS', goose12: 'geese', egg12: 'eggs', swan12: 'swans', maid12: 'maids', lady12: 'ladies', lord12: 'lords', piper12: 'pipers', drummer12: 'drummers',
   kraken10: 'origami kraken', tardi10: 'pirate tardigrade', bee10: 'sleepy tuba bee', snail10: 'clockwork snail', bear10: 'backwards bear', sheep10: 'beach sheep', platypus: 'ROYAL PLATYPUS',
   note: 'runaway note', crabfiddle: 'crab fiddler', staticcrab: 'static-crab', mutemoth: 'mute moth', gobbler: 'sponge', spider9: 'string spider', echo9: 'SILENT MAESTRO',
   skywhale: 'sky whale', mamawhale: 'mama whale', babywhale: 'baby whale', cumulus: 'GRANDPA', stormsheep: 'storm-sheep', sparkflea: 'spark-flea', cometmoth: 'comet moth', tanglecloud: 'tangle-cloud', skyship: 'airship',
@@ -145,6 +147,7 @@ const ONE = { bigbot: 'Captain Gingersnap! 🍪', queen: 'The Queen Ant! 👑', 
 
 /** What to say when a new kind starts coming out: { text, ms }. first: the first time on this level. */
 export function callOut(s, kind, first) {
+  if (s.level.xmas && giftLine(kind)) return { text: giftLine(kind).replace(/^\w/, (c) => c.toUpperCase()), ms: 2400 };
   if (first && kind === 'hopper' && s.open) return { text: s.heights ? 'Hopper ants! They jump straight up the cake!' : 'Hopper ants! They jump right over your walls!', ms: 3600 };
   if (first && kind === 'fire' && s.open) return { text: 'Fire ants! 🔥 They chew towers next to them. Pop them fast!', ms: 3600 };
   if (first && kind === 'flyer' && s.open) return { text: 'Flying ants! 🪽 They fly over everything. Caramel can\'t catch them!', ms: 3600 };

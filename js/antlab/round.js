@@ -98,6 +98,7 @@ import { ARC9 } from './arc9.js';
 import { ARC10 } from './arc10.js';
 import { FEAST_HELPERS, PAD, clearCourse, feastBuild, feastHit, feastKinds, feastPace, feastRest, feastSpot, feastStop, feastThere, feastTime, newCourse, oneMore, openFeast, resting, seatAt, sitDown, verve, moreParty } from './picnic.js';
 import { EXTRAS } from './extras.js';
+import { newDay, openTree, winRing, xmasTime } from './xmas.js';
 import { boosted, dressDown, drag, guest, lit as warmed, plainAt, plainBuild, plainKinds, plainStats, plainTime, stopped as pausing, work, WORKS } from './plain.js';
 import { goodTime, hushedAll, kitOut, oneWay, openSwap, picksUp, quiet, safe, swapPace, swapTime, ticks, tryTrick, wantedPath } from './swap.js';
 import { MAPS } from './nestmaps.js';
@@ -163,6 +164,20 @@ export const ANTS = Object.freeze({
   beetle: { name: 'Candy beetle', hp: 34, speed: 26, sugar: 7, carry: 1, r: 16, armour: true },
   king: { name: 'Giant Ant', hp: 900, speed: 19, sugar: 120, carry: 5, r: 32, boss: true },
   unfinished: { name: 'Unfinished ant', hp: 8, speed: 52, sugar: 3, carry: 1, r: 12, doodle: true },
+  // The Twelve Days of Christmas (xmas.js): everybody in the song, and what the geese lay.
+  partridge12: { name: 'Partridge in a pear tree', hp: 14, speed: 36, sugar: 4, carry: 1, r: 13, xmas: true },
+  dove12: { name: 'Turtle dove', hp: 18, speed: 30, sugar: 3, carry: 1, r: 12, xmas: true },
+  hen12: { name: 'French hen', hp: 8, speed: 46, sugar: 2, carry: 1, r: 11, xmas: true },
+  caller12: { name: 'Calling bird', hp: 7, speed: 54, sugar: 2, carry: 1, r: 11, xmas: true },
+  ring12: { name: 'Gold ring', hp: 10, speed: 62, sugar: 4, carry: 1, r: 12, xmas: true },
+  goose12: { name: 'Goose a-laying', hp: 14, speed: 34, sugar: 2, carry: 1, r: 13, xmas: true, split: 1, into: 'egg12' },
+  egg12: { name: 'Runaway egg', hp: 3, speed: 66, sugar: 2, carry: 1, r: 8, xmas: true },
+  swan12: { name: 'Swan a-swimming', hp: 11, speed: 42, sugar: 2, carry: 1, r: 12, xmas: true },
+  maid12: { name: 'Maid a-milking', hp: 20, speed: 30, sugar: 3, carry: 1, r: 14, xmas: true },
+  lady12: { name: 'Lady dancing', hp: 8, speed: 50, sugar: 2, carry: 1, r: 11, xmas: true },
+  lord12: { name: 'Lord a-leaping', hp: 9, speed: 46, sugar: 2, carry: 1, r: 11, xmas: true, hop: true },
+  piper12: { name: 'Piper piping', hp: 12, speed: 40, sugar: 2, carry: 1, r: 12, xmas: true },
+  drummer12: { name: 'Drummer drumming', hp: 14, speed: 42, sugar: 2, carry: 1, r: 12, xmas: true },
   // Snails: huge life, very slow. A hit sends one into its shell for a bit.
   snail: { name: 'Snail', hp: 75, speed: 27, sugar: 14, carry: 2, r: 19, snail: true },
   // The bigger boards: a scout looks for a better way, builders lay a bridge
@@ -2252,14 +2267,16 @@ const extraOf = (page) => (page >= STORY_PAGES ? EXTRAS[page - STORY_PAGES] ?? n
 export const isExtra = (page) => Boolean(extraOf(page));
 /** Every page, in the order you play them: each in-between level goes right after the level it borrows its number from. */
 export const ORDER = Object.freeze(Array.from({ length: STORY_PAGES }, (_, i) => [i, ...EXTRAS.flatMap((L, k) => (L.after === i ? [STORY_PAGES + k] : []))]).flat());
-/** What number to show for a page: "134", or "133B" for one that's in between. (The very last one gets the next plain number.) */
-export function labelOf(page) { const L = extraOf(page); return L ? (L.tag ? `${L.after + 1}${L.tag}` : `${L.after + 2}`) : `${page + 1}`; }
+/** What number to show for a page: "134", or "133B" for one that's in between. (The ones at the very end get the next plain numbers.) */
+export function labelOf(page) { const L = extraOf(page); return L?.number ? `${L.number}` : L ? (L.tag ? `${L.after + 1}${L.tag}` : `${L.after + 2}`) : `${page + 1}`; }
 /** What every page's number looks like, by page. */
 export const PAGE_LABELS = Object.freeze(Array.from({ length: PAGES }, (_, i) => labelOf(i)));
 /** The page to play after this one, or -1 at the end. */
 export const nextPage = (page) => ORDER[ORDER.indexOf(page) + 1] ?? -1;
 /** The page you have to beat to open this one (-1: it's always open). In-between levels never hold up the story. */
 export const opensAfter = (page) => extraOf(page)?.after ?? page - 1;
+/** Is it open from the start? (The Christmas level is: nobody should have to wait for Christmas.) */
+export const alwaysOpen = (page) => page === 0 || Boolean(extraOf(page)?.always);
 
 // ---- A new round -------------------------------------------------------------------------------
 
@@ -2392,7 +2409,7 @@ export function newRound(levelIndex = 0, opts = {}) {
   }
   const s = {
     levelIndex, level: base, tall, cols, rows,
-    globe: base.globe ?? null, // 'ball' or 'donut': the edges join up (globe.js)
+    globe: base.globe ?? null, // 'ball', 'donut' or 'tree': the edges join up (globe.js)
     W: cols * TILE, H: rows * TILE, comb: xf.comb,
     seed: seeded ? opts.seed : null, flipX, flipY, xf,
     rocks: new Set(rockList.map(([c, r]) => `${c},${r}`)),
@@ -2496,6 +2513,7 @@ export function newRound(levelIndex = 0, opts = {}) {
   if (base.river) riverRun(s, turned);
   if (base.wits) { s.heat = null; s.heatNext = null; s.bumps = new Float32Array(cols * rows); }
   if (base.open) openUp(s, true);
+  if (base.xmas) openTree(s);
   // Upgrade Only (and every Ant Raid): the towers are there already.
   for (const [kind, c0, r0, lv = 1] of base.prebuilt ?? base.towers ?? []) {
     const [c, r] = turned([c0, r0]);
@@ -3271,7 +3289,7 @@ function roam(s, a, len) {
 /** Big or hard-shelled: hard to push about. */
 const heavy = (a) => grand(a) || Boolean(ANTS[a.kind].snail || ANTS[a.kind].armour);
 /** Push an ant back the way it came (rain, or a fan), never through a tower or a rock. */
-function shove(s, a, len) {
+export function shove(s, a, len) {
   if (!roams(s, a)) { a.d = Math.max(0, Math.min(routeLength(s, a), a.d - a.dir * len)); return; }
   if (s.craters) { // (only in mid-leap: it's blown right back to where it jumped from, but not every time)
     if (!aloft(a) || a.gusted || heavy(a)) return;
@@ -3704,6 +3722,7 @@ export function sendWave(s) {
   newLeaf(s);
   newDusk(s);
   if (s.level.song) newSong(s);
+  if (s.xmas) newDay(s);
   if (s.level.feast) newCourse(s);
   if (s.level.drop) newStream(s);
   if (isEndless(s)) { s.endT = 0; s.pack = 0; s.met = new Set(); }
@@ -3795,6 +3814,7 @@ function tick(s, h) {
   paperTime(s, h);
   dreamTime(s, h);
   if (s.level.song) songTime(s, h);
+  if (s.xmas) xmasTime(s, h);
   if (s.level.feast) feastTime(s, h);
   if (s.level.pod) { podTime(s, h); if (skyLost(s)) { end(s, 'lost', 'stolen'); return; } }
   if (s.level.drop) { dropTime(s, h); if (s.stolen >= CANDIES) { end(s, 'lost', 'stolen'); return; } }
@@ -4300,6 +4320,7 @@ function hurt(s, a, dmg, how) {
   const p = antAt(s, a);
   s.ants = s.ants.filter((o) => o !== a);
   if (s.level.song) encore(s, a, p);
+  if (s.xmas) winRing(s, a, p);
   if (s.level.feast) sitDown(s, a, p);
   stopChew(s, a);
   if (s.level.raid) return dizzy(s, a, p);
