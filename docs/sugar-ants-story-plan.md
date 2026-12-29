@@ -794,3 +794,66 @@ Where things go: levels in `js/antlab/arc9.js`, rules in `js/antlab/song.js`, bo
 | 2 | The four adventure levels | A sunny run over six hills with a toy from every old arc, nine rooms joined by nine big doors (each drawn the way its own arc looks), a trail of pickle crumbs behind the very first barn down to moss that lights up under your boots, four stones in four old scripts and a brass hatch marked "101", spinning teacups you can ride, a cake to climb, moflins to bounce on, and a sunrise that comes up as you find the candies, with the whole cast dancing to the King's lullaby | Built (0.157.0) |
 
 Where things go: levels in `js/antlab/arc10.js`, rules in `js/antlab/picnic.js`, art in `js/antlab/picnicart.js`, tests in `test/antpicnic.test.js` and `test/antpicnicplay.test.js` (a robot plays them all). The adventure levels: maps in `js/antlab/feastmaps.js` (long ones are made of parts, each drawn by the arc it's from), art in `js/antlab/nestparty.js`, tests in the `test/antfeast*.test.js` files. `test/antpage.test.js` opens every level on the page itself.
+
+---
+
+## Extra Levels: Hordes, Switching Sides & The Everything Horde *(planned, not built)*
+
+Arcs 1–10 have no horde levels, and only Arc 2 has one where you play the other side (*Burglar's Confession*). This adds **20 levels**: 9 side-switching levels, 10 hordes and one last horde with every tower. That takes Sugar Ants from 274 pages to 294.
+
+### Numbering: in-between levels
+
+Each level has one page number today, and it does three jobs: where the level sits in the list, the number on screen, and where its stars are saved. Putting a level in the middle would move everyone's stars, records and farm progress. So the three jobs get split up:
+
+| | What it is | Example: Arc 1's horde |
+|---|---|---|
+| **Save slot** | The page number used by stars, records, encores, `?level=` links and the farm. Never changes; new levels take the next free one | a slot from 274 up |
+| **Place** | Where it comes in the list, and what "Next" goes to | just after *The Royal Comb Tribunal* |
+| **Label** | What's shown on screen | **133B** |
+
+- **Labels:** both extras come straight after their arc's mega level and borrow its number: **A** switches sides, **B** is the horde. No existing level changes its number.
+- **Unlocking:** an extra opens when the story level before it is beaten. Extras never lock the story: the next story level only needs the *story* level before it.
+- **The farm** keeps to the 274 story pages, so farms already part-way through carry on where they were. Extras are played from the Sugar Ants page.
+- **Where it changes:** order and labels go in `js/antlab/round.js` (pure, unit-tested). The level list, "Next", the HUD and end cards in `js/antlab/main.js`, and the level picker in `games.html`, read them from there. `ANTS_LEVELS` in `js/game/rules.js` stays at 274, so its test has to compare it with the story pages only.
+
+### The levels
+
+| Arc | A: play the other side | B: horde |
+|---|---|---|
+| **1** | **133A Bailiffs on the Job** — You're the bees! Fly over nets and knights to collect the wax | **133B The Big Buzz** — The whole hive at once |
+| **2** | *(already has 145, Burglar's Confession)* | **148B The Midnight Rush** — Every owl, crow and bat, while your friends keep running home |
+| **3** | **163A Keep the Eggs Warm** — You're the Barnacle Ants and Kelp Bees, getting your eggs to a warm dock | **163B High Tide Horde** — The tide comes in, and so does everybody else |
+| **4** | **179A Toys, March!** — You're the wind-up toys. Get home before your keys run down | **179B Toybox Tip-Out** — Somebody tipped out the whole toybox |
+| **5** | **194A The Shopping List** — You're the shoppers. Pick the way to the right stall | **194B Everybody Shops!** — A giant rush to sort, not pop |
+| **6** | **208A Colour Us In!** — You're the sketches. Find some paint before the Badger rubs you out | **208B Scribble Stampede** — Every doodle in the book, all needing colour |
+| **7** | **224A Five More Minutes** — You're the sleepwalkers. Tiptoe past the roosters without waking up | **224B The Longest Conga** — One enormous line to wake up |
+| **8** | **239A Follow That Whale** — You're the whale pod. Choose the winds and dodge the Tangle-Clouds | **239B Whale Rush Hour** — The biggest migration ever, to steer and not pop |
+| **9** | **254A Shhh!** — You're the Mute Moths. Hush the band so a baby moth can nap | **254B The Loudest Night** — Everybody comes to dance, right on the beat |
+| **10** | **270A Goggles On** — You're the Royal Platypus. Stroll politely to the pickle-candy | **270B Second Helpings** — All the cousins are still hungry |
+
+Hordes follow each arc's own rules: if an arc wakes, sorts or steers instead of popping, so does its horde. Side-switching levels build on *Ant Raid* (`raid: true`).
+
+### 275. The Everything Horde
+
+- **Place:** the last level, after *Sunrise Tea Party* (274), so that stays the story's ending. It's at the end, so it gets a plain number.
+- **Towers:** all **75** different towers (85 kinds in the code, less Arc 10's ten party-hat copies), in **one tray per arc**.
+- **Board:** one huge map with grass, a harbor, a tabletop, a sketchbook page and a patch of sky, so every tower has somewhere it works. Any tower that would do nothing here gets a simple "works on anybody" version, as Arc 10's did.
+- **Waves:** each arc's characters come in story order, and each arc's wave opens its tray. Then everybody comes at once, led by the Ant King, Judge Hornet, Admiral Barnacle-Beard and the Royal Platypus. They're hungry party guests, not baddies.
+- **Ending:** it never stops, and you always win. Stars are for how long you held out, like *The Horde*.
+- **Speed:** a cap on how many are out at once, so phones keep up.
+
+### Build batches
+
+One batch per PR, each with a full `npm test` and a version bump.
+
+| Batch | What | Status |
+|---|---|---|
+| 1 | Save slots, places and labels; first in-between level: *The Big Buzz* | Planned |
+| 2 | *Bailiffs on the Job*, and Arcs 2–3 | Planned |
+| 3 | Arcs 4–6 | Planned |
+| 4 | Arcs 7–8 | Planned |
+| 5 | Arcs 9–10 | Planned |
+| 6 | *The Everything Horde*: all 75 towers working together | Planned |
+| 7 | *The Everything Horde*: board, waves, art and balancing | Planned |
+
+*Relay Race* (Arc 10) was planned as a real change of sides every two waves, and was built as tower defense with a new set of towers each time. It stays as built; *Goggles On* covers switching sides in Arc 10.
