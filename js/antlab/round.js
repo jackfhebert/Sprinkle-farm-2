@@ -424,8 +424,15 @@ export const GATE_SWINGS = 4;        // a gate can shut this often in a wave (2 
 export const LOB_REACH = 4.6 * TILE, LOB_EVERY = 4.2, LOB_AMMO = 5, DAZE = 6; // the catapult: it stops this far from a tower and throws this many; a level 1 tower is dazed this long
 export const SHELL_CRACK = 1.5;      // a gumball does this much more to an armoured beetle
 
-/** A tower's numbers at its level (1..3). */
-export function towerStats(kind, level = 1) {
+/** A tower's numbers at its level (1..3). They're yours to change. */
+export const towerStats = (kind, level = 1) => ({ ...statsFor(kind, level) });
+/** The same, only to look at: they're worked out once, and asked for all the time. */
+const STATS = new Map();
+function statsFor(kind, level = 1) {
+  let list = STATS.get(kind); if (!list) STATS.set(kind, list = []);
+  return list[level] ??= workOut(kind, level); // (not frozen: a frozen one's slow to copy)
+}
+function workOut(kind, level) {
   const b = TOWERS[kind];
   const up = level - 1;
   return {
@@ -2980,7 +2987,7 @@ function resize(s, a, size) {
   s.events.push({ type: 'size', size, id: a.id, x: a.x, y: a.y });
 }
 /** A caramel pot's sticky reach, where it stands. */
-export const spread = (s, t) => towerStats(t.kind, t.level).range * footing(s, t);
+export const spread = (s, t) => statsFor(t.kind, t.level).range * footing(s, t);
 /** How much further (or less far) a tower reaches because of what it stands on. */
 function footing(s, t) {
   if (!s.grow && !s.heights) return 1;
@@ -2989,7 +2996,7 @@ function footing(s, t) {
 }
 
 /** Is this spot under an umbrella? */
-export const dry = (s, t) => t.kind === 'umbrella' || s.towers.some((u) => u.kind === 'umbrella' && gap(s, u, t) <= towerStats('umbrella', u.level).range);
+export const dry = (s, t) => t.kind === 'umbrella' || s.towers.some((u) => u.kind === 'umbrella' && gap(s, u, t) <= statsFor('umbrella', u.level).range);
 /** Is it raining (Melting Rain)? */
 export const raining = (s) => Boolean(s.level.melt) && s.phase === 'wave' && s.waveT % s.level.melt.every > s.level.melt.every - s.level.melt.lasts;
 
@@ -3880,7 +3887,7 @@ function moveAnts(s, h) {
     let slow = 1;
     for (const t of under || ANTS[a.kind].fly || over(a) || floating(s) || aloft(a) ? [] : s.towers) {
       if (t.kind !== 'caramel') continue;
-      const st = towerStats('caramel', t.level);
+      const st = statsFor('caramel', t.level);
       if (gap(s, t, p) <= spread(s, t)) slow = Math.min(slow, st.slow);
     }
     // The Queen is too grand to get very stuck.
@@ -4066,7 +4073,7 @@ export function lit(s, x, y) {
   let g = 0;
   for (const t of s.towers) {
     if (t.kind !== 'lantern') continue;
-    const st = towerStats('lantern', t.level);
+    const st = statsFor('lantern', t.level);
     if (gap(s, t, { x, y }) <= st.range) g = Math.max(g, st.glow);
   }
   return g;
@@ -4091,7 +4098,9 @@ function placeOf(s, a) {
 }
 function inRange(s, t, range, deep = false) {
   range = reach(s, t, range);
+  const flat = !s.globe && !s.fold && !s.open && !s.level.plain, most = Math.max(range, TILE * 1.5) + 0.01;
   return s.ants.filter((a) => {
+    if (flat && !a.trip && known(a.kind).walks) { const q = placeOf(s, a); if (Math.abs(q.x - t.x) > most || Math.abs(q.y - t.y) > most) return false; } // (nowhere near: that's most of them)
     if (!deep && isUnder(s, a)) return false;
     if (s.swap && safe(s, a)) return false;
     if (s.level.moon && !seesIt(s, t, a)) return false;

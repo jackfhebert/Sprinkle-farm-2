@@ -6,8 +6,9 @@ import * as M from '../js/antlab/nestmusic.js';
 import * as W from '../js/antlab/nestwind.js';
 
 const H = 1 / 60;
-const MOVES = [{}, { left: 1 }, { right: 1 }, { up: 1 }, { up: 1, left: 1 }, { up: 1, right: 1 }, { down: 1 }, { down: 1, left: 1 }, { down: 1, right: 1 }, { pogo: 1 }];
-const RIDING = [{}, { down: 1 }, { up: 1 }, { up: 1, left: 1 }, { up: 1, right: 1 }];
+const hold = (...names) => ({ left: names.includes('left'), right: names.includes('right'), up: names.includes('up'), down: names.includes('down'), pogo: names.includes('pogo') }); // (all with the same parts: it's a good deal quicker)
+const MOVES = [hold(), hold('left'), hold('right'), hold('up'), hold('up', 'left'), hold('up', 'right'), hold('down'), hold('down', 'left'), hold('down', 'right'), hold('pogo')];
+const RIDING = [hold(), hold('down'), hold('up'), hold('up', 'left'), hold('up', 'right')];
 const WANT = ['candy', 'key', 'piece', 'shard', 'baby', 'cube', 'lantern', 'locked', 'notYet', 'out'];
 
 /** Things that go by the clock (sliding biscuits, the tide) only matter close by: which moment is it there? */
@@ -62,6 +63,23 @@ function idle(s) {
   if (p.pogo) return m.glider || (p.since < 0.2 && p.vy < 0) ? 0 : 2; // (a tap is only saved for the next bounce, and there was no bounce)
   return m.glider || !(p.cut || p.vy >= -4) ? 1 : 3; // (letting go of up early makes a little hop)
 }
+// (Everything you only get now and then, there from the start: when everyone's got the same parts it's a lot quicker.)
+const EVERY = Object.fromEntries(['tickle', 'sink', 'odd', 'size', 'note', 'hoop', 'cling', 'slide', 'lift', 'zap', 'fuzz', 'pushing', 'crunch', 'oof'].map((k) => [k, undefined]));
+// (The busiest bits of the search are little functions of their own: they get quick much sooner like that.)
+const copy = (carts) => (carts.length ? carts.map((c) => ({ ...c })) : []);
+function backTo(s, q) { s.me = { ...q.me }; s.carts = copy(q.carts); s.clock = q.clock; }
+/** Hold those buttons for a moment. still: what idle has said so far; gives what's left of that. */
+function hop(s, keys, still) {
+  for (let k = 0; k < 9 && !s.me.bubble; k++) {
+    if (still) still &= still === 4 ? (idle(s) ? 4 : 0) : idle(s);
+    const vy = s.me.vy; s.clock += H;
+    if (s.me.cart != null || s.me.push) N.moveCarts(s, H);
+    if (!s.me.bubble) N.moveMe(s, keys, H);
+    if (s.me.vy < vy) still = 0; // (bounced)
+  }
+  return still;
+}
+function waitHere(s, keys, now) { for (let k = 0; k < 400 && (s.me.ground || s.me.swim) && moment(s, s.me) === now; k++) { s.clock += H; N.moveMe(s, keys, H); } }
 /** within: [top, bottom], for a tall map: only try things between those rows (going out of the top or bottom isn't being stuck).
  * across: [left, right], for a very wide one: stay between those (`over` says which ends you could get out of; there still
  * has to be a way back from everywhere).
@@ -73,7 +91,7 @@ export function explore(from, open, { which = 0, carts: rolling = true, levers =
   for (const d of s.doors) d.open = open.includes(d.kind);
   for (const k of open) s.made[k] = true; const made = { ...s.made }, balls = [...s.balls], flips = new Set();
   if (s.queen) s.queen.x = -99;
-  Object.assign(s.me, from, { was: {}, cart: null, off: null });
+  s.me = { ...EVERY, ...s.me, ...from, was: { up: false, pogo: false, down: false }, cart: null, off: null };
   // What makes two moments the same: where you are and how you're moving. Carts only
   // count when you're in one, or in the air next to one that rolls alongside.
   const half = (n) => Math.round(n * 2);
@@ -100,7 +118,6 @@ export function explore(from, open, { which = 0, carts: rolling = true, levers =
     const far = ([x, y]) => Math.hypot(s.me.x - x, s.me.y - y), ends = tr.ways.map((w) => far(w[w.length - 1])), near = Math.min(...ends), way = ends.indexOf(near);
     return { way, d: near < far(tr.ways[0][0]) ? N.trackLong(tr.ways[way]) : 0, v: 0, dir: 0, st: 'idle', t: 0 };
   }) ?? [];
-  const copy = (carts) => carts.map((c) => ({ ...c }));
   s.carts = rolling ? parked() : [];
   let down = false; // (did it ever drop out of the bottom?)
   const over = new Set(), fell = new Set(), seen = new Map([[key(s.me, s.carts), 0]]), back = ways(), q = [{ me: { ...s.me }, carts: s.carts, clock: 0 }], spots = new Set(), got = new Map(), bumps = new Set();
@@ -119,15 +136,15 @@ export function explore(from, open, { which = 0, carts: rolling = true, levers =
       const way = keys.left ? 1 : keys.right ? 2 : 4, plain = !c && !keys.up && !keys.down && !keys.pogo; let still = plain ? 3 : keys === MOVES[6] && q[i].me.pogo && !q[i].me.was.pogo ? 4 : 0;
       if (keys.pogo && away) continue; // (off the pogo in mid-air: down did that already)
       if ((keys.down && noDown & way) || (keys.up && noUp & way)) continue; // (it'd be just the same as without)
-      s.me = { ...q[i].me }; s.carts = copy(q[i].carts); s.clock = q[i].clock; s.crumbs = {}; // (a crumbly biscuit always lasts long enough to jump off)
+      backTo(s, q[i]); s.crumbs = {}; // (a crumbly biscuit always lasts long enough to jump off)
       if (s.me.cart != null) for (const l of s.map.levers ?? []) if (s.map.tracks[s.me.cart].lever === l.kind) s.levers[l.kind] = s.carts[s.me.cart].way;
-      for (let k = 0; k < 9 && !s.me.bubble; k++) { if (still) still &= still === 4 ? (idle(s) ? 4 : 0) : idle(s); const vy = s.me.vy; s.clock += H; if (s.me.cart != null || s.me.push) N.moveCarts(s, H); if (!s.me.bubble) N.moveMe(s, keys, H); if (s.me.vy < vy) still = 0; }
+      still = hop(s, keys, still);
       if (still && !s.me.ground && !s.me.swim) { if (still & 1) noDown |= way; if (still & 2) noUp |= way; if (still & 4) away = true; }
       for (const e of s.events) if (e.type === 'caught') bumps.add(e.by); else if (e.type === 'made' && (['card', 'plate', 'jar', 'crease', 'dryer', 'bell'].includes(e.how))) flips.add(e.kind);
       if (s.map.balls || made !== s.made) { s.made = { ...made }; s.balls = [...balls]; }
       // Standing (or floating) about by something that moves: wait and see.
       const now = keys === MOVES[0] && (s.me.ground || s.me.swim) ? moment(s, s.me) : -1;
-      if (now >= 0) for (let k = 0; k < 400 && (s.me.ground || s.me.swim) && moment(s, s.me) === now; k++) { s.clock += H; N.moveMe(s, keys, H); }
+      if (now >= 0) waitHere(s, keys, now);
       s.events.length = 0;
       if (s.me.bubble) continue;
       if (within && (s.me.y > within[1] || s.me.y < within[0])) { fell.add(i); if (s.me.y > within[1]) down = true; continue; }

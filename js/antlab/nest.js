@@ -159,8 +159,10 @@ export function moverAt(s, i, clock = s.clock) {
 }
 /** The box the middle of a mover's top never leaves ([left, right, top, bottom]), if that's easy to say: nobody outside it can land there. */
 function spanOf(m) {
-  if (m.drift || m.note || m.sink) return null;
+  if (m.sink && !m.drift) return null;
   const box = (x, wide, y, high) => [x - Math.abs(wide), x + Math.abs(wide), y - Math.abs(high), y + Math.abs(high)];
+  if (m.drift) { const [x, y] = m.from, x1 = x + m.drift[0] * m.sink, y1 = y + m.drift[1] * m.sink; return [Math.min(x, x1), Math.max(x, x1), Math.min(y, y1), Math.max(y, y1)]; }
+  if (m.note) return [m.x, m.x, Math.min(...m.note), Math.max(...m.note)];
   if (m.rise) return [m.rise[0] - 0.3, m.rise[0] + 0.3, Math.min(m.rise[1], m.rise[2]), Math.max(m.rise[1], m.rise[2])];
   if (m.tick) return box(m.tick[0], m.tick[2], m.tick[1], m.tick[2]);
   if (m.lift) return [m.x, m.x, -Infinity, Infinity];
@@ -182,11 +184,15 @@ export const loud = (s) => Boolean(s.map.drums && s.t % s.map.drums.period < s.m
 
 // ---- You ---------------------------------------------------------------------------------------
 
+// (moveMe runs more often than anything else, so what it needs little functions for is out here: that keeps it quick.)
+const ventBy = (s, p) => s.map.vents.find((v) => Math.abs(p.x - v[0] - 0.5) < 0.6 && p.y <= v[1] + 0.01 && p.y > v[1] - v[2] && blows(s, v) && (!s.map.clocks || p.odd));
+const pegBy = (s, p) => s.map.pegs.some(([x, y]) => Math.abs(p.x - x - 0.5) < 0.4 && p.y === y);
+const roomIn = (s) => (x, y) => roomFor(s, x, y - 0.01, TALL);
 /** One step of walking, jumping, climbing and bouncing. Nobody else in it, so a robot can try things out. */
 export function moveMe(s, keys, h) {
-  const p = s.me, was = p.was, press = (k) => keys[k] && !was[k];
+  const p = s.me, was = p.was;
   const side = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
-  const fresh = { up: press('up'), pogo: press('pogo'), down: press('down') };
+  const fresh = { up: keys.up && !was.up, pogo: keys.pogo && !was.pogo, down: keys.down && !was.down };
   p.was = { up: Boolean(keys.up), pogo: Boolean(keys.pogo), down: Boolean(keys.down) };
   p.glide = false;
   if (p.faint) { if (side || fresh.up || !p.ground) { p.faint = false; s.events.push({ type: 'getUp' }); } else { p.vx = 0; p.low = true; return; } } // (dead to the world)
@@ -233,7 +239,7 @@ export function moveMe(s, keys, h) {
     return;
   }
   if (swimming(s, keys, side, fresh, h)) return;
-  if (s.map.membranes && clinging(s, side, fresh, keys, h, (x, y) => roomFor(s, x, y - 0.01, TALL))) return;
+  if (s.map.membranes && clinging(s, side, fresh, keys, h, roomIn(s))) return;
 
   if (keys.down && p.pogo) p.pogo = false; // (down puts it away: time to duck, or climb)
   else if (fresh.pogo) { p.pogo = !p.pogo; p.leap = false; p.since = 9; p.low = false; undress(s); s.events.push({ type: 'pogo', on: p.pogo }); }
@@ -256,7 +262,7 @@ export function moveMe(s, keys, h) {
   if (fresh.up && p.ground && !p.low && !p.pogo) { p.vy = -JUMP * spring(p) * (s.map.rulers ? springy(s) : 1); p.ground = false; p.cut = false; if (s.map.swaps && !s.map.clocks) p.odd = !p.odd; undress(s); s.events.push({ type: 'jump' }); if (s.map.rods) frizzy(s); if (s.map.prongs) twang(s); }
   if (!keys.up && !p.cut && p.vy < -4 && !p.pogo) { p.vy *= 0.5; p.cut = true; } // (a little tap: a little hop)
   p.vy = Math.min(FALL, p.vy + GRAV * pull(s) * h);
-  const vent = s.map.vents.length ? s.map.vents.find((v) => Math.abs(p.x - v[0] - 0.5) < 0.6 && p.y <= v[1] + 0.01 && p.y > v[1] - v[2] && blows(s, v) && (!s.map.clocks || p.odd)) : null;
+  const vent = s.map.vents.length ? ventBy(s, p) : null;
   if (s.map.glider && keys.up && !p.ground && !p.pogo && p.vy > GLIDE) { p.vy = GLIDE; p.glide = true; p.push = 0; } // (a canopy soon stops you whooshing along)
   if (vent && !keys.down && (!s.map.choir || loud(s))) { p.vy += (-7.5 - p.vy) * Math.min(1, h * 9); p.cut = true; p.pogo = false; undress(s); }
 
@@ -301,7 +307,7 @@ export function moveMe(s, keys, h) {
   if (s.map.dryers) bonkDryer(s);
   if (s.map.creases && p.low && p.ground) foldHere(s);
   if (p.ground && s.map.crumbly) for (const dx of [-HALF, HALF]) if (tileAt(s, p.x + dx, p.y + 0.05) === '%') { const n = at(s.map, Math.floor(p.x + dx), Math.floor(p.y + 0.05)); if (s.crumbs[n] == null) { s.crumbs[n] = CRUMBLE; s.events.push({ type: 'crumbly', x: Math.floor(p.x + dx) + 0.5, y: p.y }); } }
-  if (p.ground && !p.dressed && !p.pogo && !p.low && (s.map.pegs ?? []).some(([x, y]) => Math.abs(p.x - x - 0.5) < 0.4 && p.y === y)) { p.dressed = true; s.events.push({ type: 'dressed' }); }
+  if (p.ground && !p.dressed && !p.pogo && !p.low && s.map.pegs && pegBy(s, p)) { p.dressed = true; s.events.push({ type: 'dressed' }); }
   const soft = p.ground && s.map.wool ? woolly(s, fell, keys.up) : 0;
   if (soft) { p.vy = -soft; p.ground = false; p.cut = true; s.events.push({ type: 'soft', big: soft > 9 }); return; }
   if (p.ground && p.pogo) {

@@ -286,14 +286,19 @@ export function newWorld(seed = 1, clear = 0, startR = 10, realm = 'ground', emp
 
 const cellSize = (i, realm) => tierSize(i, realm) * CELL;
 
+// The cells looked at lately, for whichever world's being played: the same few are asked for again and again.
+const lately = { cells: null, at: new Float64Array(4096), lists: new Array(4096).fill(null) };
 /** One cell of one tier, all in one number (it's looked up very often): where w.cells keeps it. */
 export const cellAt = (i, cx, cy) => ((cx + 0x400000) * 0x800000 + cy + 0x400000) * 64 + i;
 /** The things in one cell of one tier (picked ones included; check w.picked). */
 export function cellItems(w, i, cx, cy) {
   const at = cellAt(i, cx, cy);
+  const spot = (cx * 73 + cy * 151 + i * 977) & 4095;
+  if (lately.cells !== w.cells) { lately.cells = w.cells; lately.lists.fill(null); }
+  else if (lately.at[spot] === at && lately.lists[spot]) return lately.lists[spot];
   let list = w.cells.get(at);
-  if (list) return list;
-  if (w.cells.size > 80000) w.cells.clear(); // it's all made again the same way
+  if (list) { lately.at[spot] = at; lately.lists[spot] = list; return list; }
+  if (w.cells.size > 80000) { w.cells.clear(); lately.lists.fill(null); } // it's all made again the same way
   list = [];
   if (w.empty) { w.cells.set(at, list); return list; }
   const kinds = REALMS[w.realm].kinds;
@@ -337,7 +342,8 @@ function underBigger(w, i, x, y, s) {
     for (let dy = -1; dy <= 1; dy++) {
       for (let dx = -1; dx <= 1; dx++) {
         for (const o of cellItems(w, j, cx + dx, cy + dy)) {
-          if (Math.hypot(o.x - x, o.y - y) < o.s + s * 0.5) return true;
+          const far = o.s + s * 0.5;
+          if (Math.abs(o.x - x) < far && Math.abs(o.y - y) < far && Math.hypot(o.x - x, o.y - y) < far) return true;
         }
       }
     }
