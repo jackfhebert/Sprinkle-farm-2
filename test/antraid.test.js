@@ -4,7 +4,7 @@ import * as R from '../js/antlab/round.js';
 import { createScene } from '../js/antlab/scene.js';
 import { fakeCtx } from './fake-ctx.js';
 
-const RAIDS = R.LEVELS.map((L, i) => [L, i]).filter(([L]) => L.raid && !L.letters); // (Burglar's Confession: anttailors.test.js)
+const RAIDS = R.LEVELS.map((L, i) => [L, i]).filter(([L]) => L.raid && !L.letters && !L.extra); // (Burglar's Confession: anttailors.test.js. Playing the other side: antextra.test.js)
 const byName = (name) => R.LEVELS.findIndex((L) => L.name === name);
 const cheapest = (s) => R.insectKinds(s).reduce((a, b) => (R.RAID[b].cost < R.RAID[a].cost ? b : a));
 

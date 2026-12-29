@@ -174,7 +174,7 @@ function levelPicker(g) {
     st.setAttribute('aria-label', `${n} of 3 stars`);
     const nm = document.createElement('span');
     nm.className = 'nm';
-    names.push([nm, a]);
+    names.push([nm, a, num]);
     a.append(num, st, nm);
     a.setAttribute('aria-label', `Level ${i + 1}, ${n} of 3 stars`);
     grid.append(a);
@@ -193,13 +193,17 @@ function levelPicker(g) {
       const page = await (await fetch(g.file)).text();
       const dir = page.match(/src="js\/([a-z]+)\/main\.js"/)?.[1];
       if (!dir) return;
-      const { LEVELS, PAGE_NAMES } = await import(`./js/${dir}/round.js`);
-      names.forEach(([nm, a], i) => {
+      const { LEVELS, PAGE_NAMES, PAGE_LABELS, ORDER } = await import(`./js/${dir}/round.js`);
+      // (Sugar Ants has levels in between: 133A, 133B... Each goes in its place, but keeps its own link and stars.)
+      if (ORDER) grid.replaceChildren(...ORDER.map((i) => names[i][1]));
+      names.forEach(([nm, a, num], i) => {
+        const label = PAGE_LABELS ? PAGE_LABELS[i] : i + 1;
+        num.textContent = label;
         const name = PAGE_NAMES ? PAGE_NAMES[i] : LEVELS[i]?.name;
         if (!name) return;
         nm.textContent = name;
         a.title = name;
-        a.setAttribute('aria-label', `Level ${i + 1}, ${name}, ${a.getAttribute('aria-label').split(', ').pop()}`);
+        a.setAttribute('aria-label', `Level ${label}, ${name}, ${a.getAttribute('aria-label').split(', ').pop()}`);
       });
     } catch { /* numbers are enough */ }
   });

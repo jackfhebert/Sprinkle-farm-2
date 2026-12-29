@@ -97,6 +97,9 @@ import { ARC8 } from './arc8.js';
 import { ARC9 } from './arc9.js';
 import { ARC10 } from './arc10.js';
 import { FEAST_HELPERS, PAD, clearCourse, feastBuild, feastHit, feastKinds, feastPace, feastRest, feastSpot, feastStop, feastThere, feastTime, newCourse, oneMore, openFeast, resting, seatAt, sitDown, verve, moreParty } from './picnic.js';
+import { EXTRAS } from './extras.js';
+import { boosted, dressDown, drag, guest, lit as warmed, plainAt, plainBuild, plainKinds, plainStats, plainTime, stopped as pausing, work, WORKS } from './plain.js';
+import { goodTime, hushedAll, kitOut, oneWay, openSwap, picksUp, quiet, safe, swapPace, swapTime, ticks, tryTrick, wantedPath } from './swap.js';
 import { MAPS } from './nestmaps.js';
 import { combSize, combWalk, middle, mid as spotOf, rounded, shiftOf, swoop, under as runsOver } from './layout.js';
 import { SONG_HELPERS, beatHold, clearSong, encore, loudness, newSong, openSong, songBuild, songHit, songKinds, songPace, songRest, songStop, songTime, tuneUp } from './song.js';
@@ -466,6 +469,16 @@ export const RAID = Object.freeze({
   jelly: { cost: 5, say: 'Splits in two' },
   possum: { cost: 4, say: 'Plays dead, then runs' },
   skunk: { cost: 6, say: 'Stink stops the owls' },
+  // Playing the other side (extras.js).
+  bee: { cost: 3, say: 'Quick, and carries one' }, drone: { cost: 5, say: 'In wax armor: tough', carry: 1 }, tow: { cost: 7, say: 'A big chest: carries 3', carry: 3 },
+  kelpbee: { cost: 3, say: 'Quick! One egg' }, barnacle: { cost: 6, say: 'Tough shell, two eggs', carry: 2 }, crab: { cost: 2, say: 'Cheap, and quick on its feet' },
+  mouse: { cost: 3, say: 'So fast! Goes a long way on one wind' }, marcher: { cost: 3, say: 'Step, step, step' }, tank: { cost: 4, say: 'Tough cardboard' }, gift: { cost: 6, say: 'Two toys in one', carry: 2 },
+  dot: { cost: 2, say: 'Tiny and quick' }, tourant: { cost: 3, say: 'Knows the way. Sort of' }, bub: { cost: 6, say: 'Big, and carries 2', carry: 2 },
+  sketch: { cost: 3, say: 'Only an outline' }, crane: { cost: 4, say: 'Folded, and quick', carry: 1 }, hedge: { cost: 6, say: 'Tough, carries 2', carry: 2 },
+  jamfox: { cost: 3, say: 'A quick fox in pajamas' }, pal: { cost: 3, say: 'A sleepy friend' }, moflin: { cost: 6, say: 'Very fluffy, carries 2', carry: 2 }, sloth: { cost: 5, say: 'Sleeps through anything', carry: 2 },
+  babywhale: { cost: 2, say: 'Little and quick' }, skywhale: { cost: 4, say: 'A good strong swimmer' }, mamawhale: { cost: 7, say: 'Big, and brings a baby', carry: 2 },
+  mutemoth: { cost: 3, say: 'Hushes what it flies past' }, gobbler: { cost: 7, say: 'Soaks up noise, very slowly' },
+  platypus: { cost: 12, say: 'It\'s HIM! Carries 3 pickles', carry: 3 }, bear10: { cost: 3, say: 'Moonwalks along' }, tardi10: { cost: 3, say: 'Small, but tough' },
 });
 export const RAID_GAP = 0.45;        // seconds between ants leaving the anthill
 export const RAID_HOME_CRUMBS = 1;   // the colony grows: crumbs for each candy brought home
@@ -474,6 +487,8 @@ export const RAID_BRAVE = 0.1;       // each bonk makes the colony braver: every
 export const RAID_BRAVE_MAX = 40;    // (up to this many times as tough)
 export const TUNNEL_HALF = 2.5;      // a dug tunnel reaches this many tiles either side of the tap
 /** Is this level played as the ants? */
+/** A tower's numbers, by this level's rules. */
+export const statsOf = (s, kind, level = 1) => (s?.level?.plain ? plainStats(kind, level) : towerStats(kind, level));
 export const isRaid = (s) => Boolean(s?.level?.raid);
 
 // ---- Levels -------------------------------------------------------------------------------------
@@ -2204,6 +2219,7 @@ export const LEVELS = Object.freeze([
   ...ARC8,
   ...ARC9,
   ...ARC10,
+  ...EXTRAS,
 ]);
 
 /**
@@ -2216,11 +2232,27 @@ export const LEVELS = Object.freeze([
 export const NESTS = [111, 117, 118, 119, 120, 121, 133, 134, 135, 136, 148, 149, 150, 151, 163, 164, 165, 166, 167, 179, 180, 181, 182, 194, 195, 196, 208, 209, 210, 211, 212, 224, 225, 226, 227, 239, 240, 241, 242, 254, 255, 256, 257, 258, 270, 271, 272, 273]; // (133 on: The Wax Tax's. 148 on: The Midnight Tailors'. 163 on: The Saltwater Postal Service's. 179 on: The Toybox Coup's. 194 on: The Sugar-Microbe Bazaar's. 208 on: The Unfinished Margins'. 224 on: The Backwards Harvest's. 239 on: The Cloud-Whale Observatory's. 254 on: The Grand Orchestra's)
 export const NEST_AT = NESTS[0];
 export const PAGES = LEVELS.length + NESTS.length;
+/** The story's own pages. (The in-between levels, extras.js, come after them: their pages are only where stars are kept.) */
+export const STORY_PAGES = PAGES - EXTRAS.length;
 export const nestOf = (page) => NESTS.indexOf(page);
 export const levelOf = (page) => (nestOf(page) >= 0 ? -1 : page - NESTS.filter((n) => n < page).length);
 export const pageOf = (index) => NESTS.reduce((page, n) => (page >= n ? page + 1 : page), index);
 /** What every page is called, sneaking levels too, in order. (The games page's "Pick a level" uses this.) */
 export const PAGE_NAMES = Array.from({ length: PAGES }, (_, i) => (nestOf(i) >= 0 ? MAPS[nestOf(i)] : LEVELS[levelOf(i)]).name);
+
+const extraOf = (page) => (page >= STORY_PAGES ? EXTRAS[page - STORY_PAGES] ?? null : null);
+/** Is this page an in-between level? */
+export const isExtra = (page) => Boolean(extraOf(page));
+/** Every page, in the order you play them: each in-between level goes right after the level it borrows its number from. */
+export const ORDER = Object.freeze(Array.from({ length: STORY_PAGES }, (_, i) => [i, ...EXTRAS.flatMap((L, k) => (L.after === i ? [STORY_PAGES + k] : []))]).flat());
+/** What number to show for a page: "134", or "133B" for one that's in between. (The very last one gets the next plain number.) */
+export function labelOf(page) { const L = extraOf(page); return L ? (L.tag ? `${L.after + 1}${L.tag}` : `${L.after + 2}`) : `${page + 1}`; }
+/** What every page's number looks like, by page. */
+export const PAGE_LABELS = Object.freeze(Array.from({ length: PAGES }, (_, i) => labelOf(i)));
+/** The page to play after this one, or -1 at the end. */
+export const nextPage = (page) => ORDER[ORDER.indexOf(page) + 1] ?? -1;
+/** The page you have to beat to open this one (-1: it's always open). In-between levels never hold up the story. */
+export const opensAfter = (page) => extraOf(page)?.after ?? page - 1;
 
 // ---- A new round -------------------------------------------------------------------------------
 
@@ -2346,7 +2378,7 @@ export function newRound(levelIndex = 0, opts = {}) {
   // (a barge: to where it sails, half way along)
   const mid = base.barge && first.cells[Math.floor(first.cells.length * (base.barge[0] + base.barge[1]) / 2)];
   const basketAt = mid ? { x: (mid[0] + 0.5) * TILE, y: (mid[1] + 0.5) * TILE } : first.points[first.points.length - 1];
-  if (base.endless || base.hold || base.wall || base.waves.some((g) => g.some(([kind]) => ANTS[kind]?.fly)) || (base.insects ?? []).some((k) => ANTS[k]?.fly)) for (const h of hills) routes.push(lineRoute([h, base.hold ? nearest(h, routes.filter((rt) => !rt.air && !rt.under).map((rt) => rt.points[rt.points.length - 1])) : basketAt], { air: true }));
+  if (((base.endless || base.hold) && (!base.extra || (base.pour ?? []).some(([k]) => ANTS[k].fly))) || base.wall || base.waves.some((g) => g.some(([kind]) => ANTS[kind]?.fly)) || (base.insects ?? []).some((k) => ANTS[k]?.fly)) for (const h of hills) routes.push(lineRoute([h, base.hold ? nearest(h, routes.filter((rt) => !rt.air && !rt.under).map((rt) => rt.points[rt.points.length - 1])) : basketAt], { air: true }));
   if (base.comb) { // (the wax bridges start at a hive of their own)
     const rt = { ...makeRoute(base.comb, xf), air: true, comb: true };
     routes.push(rt); hills.push(rt.points[0]);
@@ -2472,6 +2504,7 @@ export function newRound(levelIndex = 0, opts = {}) {
     if (base.song) tuneUp(s, t);
   }
   if (base.raid) {
+    if (base.plain) openSwap(s, turned);
     s.phase = 'plan';          // plan | raid | won (nothing fires until the first ant goes)
     s.crumbs = base.crumbs;
     s.goal = base.goal ?? CANDIES;
@@ -2722,15 +2755,15 @@ export const isEndless = (s) => Boolean(s.level.endless || s.level.hold) && s.ph
 const swell = (s) => { const t = (s.endT ?? 0) / (s.level.slowly ?? 1); return 1 + t / 60 + (t / 75) ** 3; };
 function pourOut(s, h) {
   s.endT += h; s.pack -= h;
-  if (s.pack > 0 || s.queue.length > 30 || s.ants.length > CROWD) return;
-  const t = s.endT / (s.level.slowly ?? 1), can = (s.level.pour ?? ENDLESS).map(([kind, from, n]) => [kind, from / (s.level.slowly ?? 1), n]).filter(([kind, from]) => from <= t && !(ANTS[kind].boss && s.ants.some((a) => a.kind === kind)));
+  if (s.pack > 0 || s.queue.length > 30 || s.ants.length > Math.min(CROWD, s.level.crowdOut ?? CROWD)) return;
+  const t = s.endT / (s.level.slowly ?? 1), can = (s.level.pour ?? ENDLESS).map(([kind, from, n, route]) => [kind, from / (s.level.slowly ?? 1), n, route]).filter(([kind, from]) => from <= t && !(ANTS[kind].boss && s.ants.some((a) => a.kind === kind)));
   // (something brand new gets sent as soon as it can)
   const fresh = can.find(([kind]) => !s.met.has(kind));
-  const [kind, , n0] = fresh ?? can[Math.floor(s.pickRoute() * can.length)];
+  const [kind, , n0, route] = fresh ?? can[Math.floor(s.pickRoute() * can.length)];
   s.met.add(kind);
   const big = grand({ kind }) || ANTS[kind].rams || ANTS[kind].lobs, n = big ? 1 + Math.floor(t / 150) * (ANTS[kind].boss ? 0 : 1) : Math.round(n0 * (1 + t / 45)), gap0 = Math.max(0.05, 0.3 - t / 500);
   const last = s.queue.length ? s.queue[s.queue.length - 1].at : s.waveT - (s.heldT ?? 0);
-  for (let i = 0; i < n; i++) s.queue.push({ kind, at: last + (i + 1) * gap0 });
+  for (let i = 0; i < n; i++) s.queue.push({ kind, at: last + (i + 1) * gap0, route });
   s.pack = Math.max(0.7, 3.6 * Math.exp(-t / 60));
 }
 /** Hold out: how long is left (seconds), or null if this level has no end to wait for. */
@@ -2766,7 +2799,7 @@ function rollUp(s, h) {
   }
 }
 /** What an ant can carry: a big snowball takes a candy for every two ants in it, too. */
-const carryOf = (a) => ANTS[a.kind].carry + Math.floor((a.rolled?.length ?? 0) / 2);
+const carryOf = (a, s = null) => (s ? guest(s, a.kind, 'carry') : ANTS[a.kind].carry) + Math.floor((a.rolled?.length ?? 0) / 2);
 /** Is this one still up on its balloon? */
 export const upHigh = (a) => a.balloon > 0;
 /** Jumping or floating: over your towers, not round them. */
@@ -3273,7 +3306,7 @@ export function inZone(s, c, r) {
   return s.level.zone === 'left' ? oc < COLS / 2 : oc >= COLS / 2;
 }
 /** Which towers this level lets you build. */
-export const towerKinds = (s) => (s.level.noBuild ? [] : (s.open && s.level.tipOnly) || seaKinds(s) || toyKinds(s) || songKinds(s) || feastKinds(s) || (s.level.only ?? CLASSIC));
+export const towerKinds = (s) => (s.level.noBuild ? [] : (s.open && s.level.tipOnly) || seaKinds(s) || toyKinds(s) || songKinds(s) || feastKinds(s) || plainKinds(s) || (s.level.only ?? CLASSIC));
 /** How many more towers may be built (Infinity when the level has no cap). */
 export const towersLeft = (s) => (s.level.most ? Math.max(0, s.level.most - s.towers.length) : Infinity);
 
@@ -3295,7 +3328,7 @@ export function pointAt(s, d, route = 0) {
   const far = rt.smooth && (Math.hypot(b.x - a.x, b.y - a.y) || 1); // (a curve goes every which way)
   return { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k, dx: far ? (b.x - a.x) / far : Math.sign(b.x - a.x), dy: far ? (b.y - a.y) / far : Math.sign(b.y - a.y) };
 }
-export const antAt = (s, a) => (ANTS[a.kind]?.pod ? skyAt(a) : a.trip ? tripAt(a) : roams(s, a) ? { x: a.x, y: a.y, dx: (a.hx ?? 0) * a.dir, dy: (a.hy ?? 0) * a.dir } : ANTS[a.kind]?.sea || ANTS[a.kind]?.toy || ANTS[a.kind]?.drop || ANTS[a.kind]?.paper || ANTS[a.kind]?.dream ? seaAt(s, a) : ANTS[a.kind]?.wings ? beeAt(s, a) : ANTS[a.kind]?.crew ? critterAt(s, a) : pointAt(s, a.d, a.route ?? 0));
+export const antAt = (s, a) => (s.level.plain && !a.trip ? plainAt(s, a, pointAt(s, a.d, a.route ?? 0)) : ANTS[a.kind]?.pod ? skyAt(a) : a.trip ? tripAt(a) : roams(s, a) ? { x: a.x, y: a.y, dx: (a.hx ?? 0) * a.dir, dy: (a.hy ?? 0) * a.dir } : ANTS[a.kind]?.sea || ANTS[a.kind]?.toy || ANTS[a.kind]?.drop || ANTS[a.kind]?.paper || ANTS[a.kind]?.dream ? seaAt(s, a) : ANTS[a.kind]?.wings ? beeAt(s, a) : ANTS[a.kind]?.crew ? critterAt(s, a) : pointAt(s, a.d, a.route ?? 0));
 /** Where the King Ant is on his coffee trip (k: 0 on the path, 1 at the coffee). */
 function tripAt(a) {
   const { from, to, k, phase } = a.trip;
@@ -3693,7 +3726,7 @@ function newAnt(s, kind, route, d = 0) {
 }
 
 /** An ant's hp on this level and wave: later waves and levels are tougher. */
-export const antHp = (s, kind) => Math.round(ANTS[kind].hp * s.level.tough * (1 + WAVE_TOUGHER * Math.max(0, s.wave - 1)) * braveOf(s) * swell(s));
+export const antHp = (s, kind) => Math.round(guest(s, kind, 'hp') * s.level.tough * (1 + WAVE_TOUGHER * Math.max(0, s.wave - 1)) * braveOf(s) * swell(s));
 /** Ant Raid: how much braver (tougher) the colony has got from its bonks. */
 export const braveOf = (s) => (s.level.raid ? Math.min(RAID_BRAVE_MAX, 1 + RAID_BRAVE * (s.stats?.dizzy ?? 0)) : 1);
 
@@ -3707,18 +3740,18 @@ function tick(s, h) {
     const { kind, route: given, cost } = s.queue.shift();
     // Take turns down the routes (unless the wave says which); clever ants
     // pick a quieter route; flying ants take the air.
-    const route = ANTS[kind].fly || (ANTS[kind].wings && overhead(s)) ? airRoute(s) : given ?? chooseRoute(s);
+    const route = !s.level.plain && (ANTS[kind].fly || (ANTS[kind].wings && overhead(s))) ? airRoute(s) : given ?? chooseRoute(s);
     s.spawned += 1;
     const ant = newAnt(s, kind, route);
     if (s.open) Object.assign(ant, { x: s.path.routes[route].points[0].x, y: s.path.routes[route].points[0].y, hx: 0, hy: 0 });
-    if (ANTS[kind].wings) setOff(s, ant);
+    if (s.level.plain) { dressDown(ant); if (s.swap) kitOut(s, ant); } else if (ANTS[kind].wings) setOff(s, ant);
     if (s.level.sea) wetFeet(s, ant);
     if (s.level.toy) windUp(s, ant);
     if (s.level.dream) bedtime(s, ant);
     if (s.level.pod) { ant.route = route; ant.asked = given != null; takeOff(s, ant); }
     if (cost) ant.cost = cost;
     s.ants.push(ant);
-    if (kind === 'tow') { const b = newAnt(s, kind, route); setOff(s, b); yoke(ant, b); s.ants.push(b); }
+    if (kind === 'tow' && !s.level.plain) { const b = newAnt(s, kind, route); setOff(s, b); yoke(ant, b); s.ants.push(b); }
     s.events.push({ type: 'spawn', kind, route });
   }
   if (s.level.rain) {
@@ -3735,9 +3768,10 @@ function tick(s, h) {
   if (s.rings) turnRings(s, h);
   if (s.gulps) blackHoles(s, h);
   if (s.bridge) riverTime(s, h);
-  knights(s, h);
-  judges(s, h);
-  dusty(s, h);
+  if (s.level.plain) { plainTime(s, h); if (s.swap) { swapTime(s, h, (a) => hurt(s, a, 1e9)); if (hushedAll(s)) { s.stolen = s.goal; end(s, 'won', 'home'); return; } if (s.level.quieten) s.stolen = s.towers.filter((t) => t.quiet).length; } }
+  if (!s.level.plain) knights(s, h);
+  if (!s.level.plain) judges(s, h);
+  if (!s.level.plain) dusty(s, h);
   nightTime(s, h);
   seaTime(s, h);
   toyTime(s, h);
@@ -3750,7 +3784,7 @@ function tick(s, h) {
   couriers(s, h);
   decoys(s, h);
   royalty(s, h);
-  lullabies(s, h);
+  if (!s.level.plain) lullabies(s, h);
   if (!s.level.pod) moveAnts(s, h);
   rollUp(s, h);
   evenUp(s);
@@ -3827,7 +3861,7 @@ function rollBack(s) {
 function moveAnts(s, h) {
   const bands = s.ants.filter((a) => ANTS[a.kind].band).map((a) => ({ id: a.id, ...antAt(s, a) }));
   for (const a of [...s.ants]) {
-    if (ANTS[a.kind].wings) beeTime(s, a, h);
+    if (ANTS[a.kind].wings && !s.level.plain) beeTime(s, a, h);
     const L = routeLength(s, a);
     // Sticky caramel nearby slows it (the stickiest pot wins).
     const p = antAt(s, a);
@@ -3845,6 +3879,7 @@ function moveAnts(s, h) {
     if (a.fling && !s.gulps) { tossed(a, h); continue; }
     if (a.skip) { skipping(a, h); continue; }
     if (s.level.noFly) track(s, a, h);
+    if (s.level.plain && pausing(a)) continue;
     if (stopped(a) || a.held || a.nap || a.stamping || (a.tow && waitsForMate(s, a))) continue; // (a knight's got it, or it's asleep, or it's busy)
     if (a.bath) { bathing(s, a, h); continue; }
     if (s.open) {
@@ -3880,7 +3915,8 @@ function moveAnts(s, h) {
     if (a.size) pace *= a.size > 0 ? BIG_SPEED : SMALL_SPEED;
     if (s.stairs && !over(a) && s.stairs.has(cellOf(s, a).join())) pace *= STAIR_SLOW;
     if (a.walks) pace *= WALK_PACE;
-    if (ANTS[a.kind].wings) pace *= hurry(s);
+    if (ANTS[a.kind].wings && !s.level.plain) pace *= hurry(s);
+    if (s.level.plain) { pace *= drag(a); if (s.swap) pace *= swapPace(s, a); }
     pace *= a.lull ?? 1;
     if (s.level.sea) { if (waits(s, a)) continue; pace *= swim(a); }
     if (s.level.toy) { if (halts(s, a)) continue; pace *= toyPace(s, a); }
@@ -3889,14 +3925,14 @@ function moveAnts(s, h) {
     if (s.level.song) { if (songStop(s, a)) continue; pace *= songPace(s, a); }
     if (s.level.feast) { if (feastStop(s, a)) continue; pace *= feastPace(s, a); }
     if (s.level.drop) { if (waiting(s, a, h)) continue; pace *= stream(s, a); }
-    if (ANTS[a.kind].crew) pace *= hustle(s, a);
+    if (ANTS[a.kind].crew && !s.level.plain) pace *= hustle(s, a);
     if (a.tow && alone(s, a)) pace *= WOBBLE;
     if (floating(s)) pace *= FLOAT_SPEED;
     if (bands.length && !ANTS[a.kind].band && bands.some((b) => gap(s, b, p) <= TUNE)) pace *= TUNE_FAST; // (left, right, left, right!)
     const rush = (s.endT ?? 0) / (s.level.slowly ?? 1) - 110;
     if (rush > 0) pace *= Math.min(2.2, 1 + rush / 70); // (the never-ending wave: in a rush by now)
     const L0 = s.level;
-    const v = ANTS[a.kind].speed * a.slow * (a.carry ? L0.carry ?? CARRY_SLOW : 1) * (L0.speed ?? 1) * ((a.dir > 0 ? L0.out : L0.home) ?? 1) * pace;
+    const v = guest(s, a.kind, 'speed') * a.slow * (a.carry ? L0.carry ?? CARRY_SLOW : 1) * (L0.speed ?? 1) * ((a.dir > 0 ? L0.out : L0.home) ?? 1) * pace;
     let there;
     if (s.open && roams(s, a)) { if (snack(s, a, v, h)) continue; readSign(s, a, h); }
     if (roams(s, a)) there = s.level.fall ? floatOn(s, a, v * h, windNow(s) * h) : roam(s, a, v * h);
@@ -3909,10 +3945,11 @@ function moveAnts(s, h) {
     if (!there) continue;
     if (s.level.feast && feastThere(s, a)) { if (s.stolen >= CANDIES) { end(s, 'lost', 'stolen'); return; } continue; }
     if (s.level.drop) { arrive(s, a); if (s.stolen >= CANDIES) { end(s, 'lost', 'stolen'); return; } continue; }
-    if (a.kind === 'moth' && a.dir > 0) { lateFee(s, a); continue; }
+    if (a.kind === 'moth' && a.dir > 0 && !s.level.plain) { lateFee(s, a); continue; }
     if (a.kind === 'crow' && s.level.cord && a.dir > 0) { unplug(s, a); continue; }
     if (s.level.escort && a.dir > 0) { a.dir = -1; continue; } // (the barn door's shut)
-    if (s.level.letters && a.dir > 0) { s.ants = s.ants.filter((o) => o !== a); a.carry = 1; raidHome(s, a); if (s.phase === 'won') return; continue; }
+    if (s.level.quieten && a.dir > 0) { s.ants = s.ants.filter((o) => o !== a); s.crumbs += a.cost ?? 0; continue; } // (out the other side, and back for another go)
+    if (oneWay(s) && a.dir > 0) { s.ants = s.ants.filter((o) => o !== a); a.carry = s.level.deliver ? RAID[a.kind]?.carry ?? 1 : 1; raidHome(s, a); if (s.phase === 'won') return; continue; }
     if (a.fooled) { a.fooled = 0; continue; } // (it's only been sent to the wrong end)
     if (ANTS[a.kind].builds && a.dir > 0 && s.planks && !s.planks.done) { a.building = true; continue; }
     if (ANTS[a.kind].scout) { // it's seen enough
@@ -3926,7 +3963,7 @@ function moveAnts(s, h) {
       const pile = s.piles ? s.baskets.indexOf(nearest(antAt(s, a), s.baskets)) : -1;
       if (pile >= 0 && !s.piles[pile] && s.candies && roams(s, a)) { a.to = null; continue; }
       a.dir = -1;
-      const n = Math.min((s.level.raid ? RAID[a.kind]?.carry : null) ?? (a.kind === 'tow' ? chestOf(s, a, carryOf(a)) : carryOf(a)), pile >= 0 ? s.piles[pile] : s.candies);
+      const n = Math.min(s.swap ? picksUp(s, a) ?? Infinity : Infinity, (s.level.raid ? RAID[a.kind]?.carry : null) ?? (a.kind === 'tow' && !s.level.plain ? chestOf(s, a, carryOf(a)) : carryOf(a, s)), pile >= 0 ? s.piles[pile] : s.candies);
       if (n > 0) {
         s.candies -= n;
         if (pile >= 0) {
@@ -3936,7 +3973,7 @@ function moveAnts(s, h) {
         a.carry = n;
         s.events.push({ type: 'grab', id: a.id, n, left: s.candies });
         if (s.level.sea) boarded(s, a);
-        if (ANTS[a.kind].wings) loaded(s, a);
+        if (ANTS[a.kind].wings && !s.level.plain) loaded(s, a);
       }
     } else if (unstoppable(a)) {
       // The King Ant pops home and straight back out for another stroll.
@@ -4026,7 +4063,7 @@ export function lit(s, x, y) {
 }
 
 /** A tower's reach right now: less at night, more by a lantern. */
-export function reach(s, t, range = towerStats(t.kind, t.level).range) {
+export function reach(s, t, range = statsOf(s, t.kind, t.level).range) {
   range *= footing(s, t) * (s.level.sea ? bob(s, t) : 1) * (s.tiny > 0 ? TINY_REACH : 1) * (s.level.rook ? ROOK : 1);
   const g = t.kind === 'lantern' ? 0 : lit(s, t.x, t.y);
   if (g) return range * (1 + g); // a lantern beats the dark
@@ -4037,9 +4074,10 @@ function inRange(s, t, range, deep = false) {
   range = reach(s, t, range);
   return s.ants.filter((a) => {
     if (!deep && isUnder(s, a)) return false;
+    if (s.swap && safe(s, a)) return false;
     if (s.level.moon && !seesIt(s, t, a)) return false;
     if (s.level.sea && spared(a)) return false;
-    if (a.kind === 'tinbee' && !clearShot(s, t, a)) return false;
+    if (a.kind === 'tinbee' && !s.level.plain && !clearShot(s, t, a)) return false;
     if (s.level.drop && !aimAt(s, t, a)) return false;
     if (s.level.paper && !paperAim(s, t, a)) return false;
     const p = antAt(s, a);
@@ -4072,7 +4110,15 @@ function jawbreak(s, t) {
 }
 
 function fireTower(s, t, h) {
+  if (s.swap && quiet(s, t)) return;
   if (t.kind === 'jawbreaker') return jawbreak(s, t);
+  if (s.level.plain && s.level.crow && t.kind === 'rooster') { if (!s.swap.crowing) return; t.cool = 0; }
+  if (s.level.plain && WORKS[t.kind]) {
+    return work(s, t, h, {
+      near: (range) => inRange(s, t, range), progress: (a) => progress(s, a), hurt: (a, dmg) => hurt(s, a, dmg), shove: (a, px) => shove(s, a, px / swell(s) ** 0.5),
+      shoot: (a, dmg, tint) => { s.shots.push({ id: nextId++, kind: 'lollipop', tint, x: t.x, y: t.y - 10, target: a.id, dmg, speed: 430 }); s.events.push({ type: 'shoot', kind: t.kind, x: t.x, y: t.y, id: t.id }); },
+    });
+  }
   if (t.kind === 'lamp') return shine(s, t, h);
   if (t.kind === 'guard' || t.kind === 'boombox' || HELPERS.has(t.kind) || SEA_HELPERS.has(t.kind) || TOY_HELPERS.has(t.kind) || DROP_HELPERS.has(t.kind) || PAPER_HELPERS.has(t.kind) || DREAM_HELPERS.has(t.kind) || SONG_HELPERS.has(t.kind) || FEAST_HELPERS.has(t.kind) || s.level.pod) return; // (its knights do the work: truce.js)
   if (!TOWERS[t.kind].every) return; // caramel, lanterns and honey just sit there
@@ -4084,6 +4130,7 @@ function fireTower(s, t, h) {
   if (t.cool > 0) return;
   if (s.level.song && beatHold(s, t)) return; // (wait for it...)
   const st = towerStats(t.kind, t.level);
+  if (s.level.plain) { const plus = boosted(s, t); st.dmg *= plus.hard; st.every /= plus.quick; }
   if (s.level.song && t.golden) st.dmg *= t.golden;
   if (s.feast) st.dmg *= verve(s, t).hard;
   if (t.kind === 'shield') { if (bounce(s, t, st, hurt)) t.cool = st.every; return; }
@@ -4136,7 +4183,7 @@ function fireTower(s, t, h) {
     for (const a of near) {
       if (!a.blown) {
         stopChew(s, a, true);
-        if (ANTS[a.kind].toy) { a.blown = BLOWN_SECS; if (gust(s, a, st.push / swell(s) ** 1.5 * a.slow)) continue; } else shove(s, a, (st.push / swell(s) ** 1.5) * a.slow * (grand(a) || ANTS[a.kind].snail || ((s.level.floaty || s.level.grip) && heavy(a)) ? 0.3 : 1)); // (snails hold on tight)
+        if (ANTS[a.kind].toy && !s.level.plain) { a.blown = BLOWN_SECS; if (gust(s, a, st.push / swell(s) ** 1.5 * a.slow)) continue; } else shove(s, a, (st.push / swell(s) ** 1.5) * a.slow * (grand(a) || ANTS[a.kind].snail || ((s.level.floaty || s.level.grip) && heavy(a)) ? 0.3 : 1)); // (snails hold on tight)
         a.blown = BLOWN_SECS;
       }
       hurt(s, a, st.dmg);
@@ -4149,7 +4196,7 @@ function moveShots(s, h) {
   for (const sh of [...s.shots]) {
     if (sh.kind === 'lollipop' || sh.kind === 'cannon') {
       const a = s.ants.find((o) => o.id === sh.target);
-      if (!a || isUnder(s, a)) { s.shots = s.shots.filter((o) => o !== sh); continue; }
+      if (!a || isUnder(s, a) || (s.swap && safe(s, a))) { s.shots = s.shots.filter((o) => o !== sh); continue; }
       const p = antAt(s, a);
       const { dx, dy } = delta(s, sh, p), dist = Math.hypot(dx * widthAt(s, sh.y), dy);
       const stepLen = sh.speed * h;
@@ -4170,7 +4217,7 @@ function moveShots(s, h) {
       sh.y = sh.fy + (sh.ty - sh.fy) * k - Math.sin(k * Math.PI) * 40;
       if (k >= 1) {
         s.shots = s.shots.filter((o) => o !== sh);
-        const hit = s.ants.filter((a) => { if (isUnder(s, a) || aloft(a)) return false; const p = antAt(s, a); return gap(s, p, { x: sh.tx, y: sh.ty }) <= sh.splash; });
+        const hit = s.ants.filter((a) => { if (isUnder(s, a) || aloft(a) || (s.swap && safe(s, a))) return false; const p = antAt(s, a); return gap(s, p, { x: sh.tx, y: sh.ty }) <= sh.splash; });
         for (const a of hit) hurt(s, a, sh.dmg, 'fizz');
         s.events.push({ type: 'fizz', x: sh.tx, y: sh.ty, r: sh.splash, n: hit.length });
       }
@@ -4183,13 +4230,14 @@ export function hurtAnt(s, a, dmg, how) { hurt(s, a, dmg, how); }
 
 function hurt(s, a, dmg, how) {
   if (!s.ants.includes(a) || dmg <= 0 || a.friend || a.cold) return;
-  if (ANTS[a.kind].sea) { if (how === 'fizz') startle(s, a); dmg = soak(a, dmg, how); }
-  if (ANTS[a.kind].toy) { dmg = toyHit(s, a, dmg, how); if (!dmg) return; }
-  if (ANTS[a.kind].paper) { dmg = paperHit(s, a, dmg); if (!dmg) return; }
+  if (s.level.plain) dmg = warmed(a, dmg);
+  else if (ANTS[a.kind].sea) { if (how === 'fizz') startle(s, a); dmg = soak(a, dmg, how); }
+  if (ANTS[a.kind].toy && !s.level.plain) { dmg = toyHit(s, a, dmg, how); if (!dmg) return; }
+  if (ANTS[a.kind].paper && !s.level.plain) { dmg = paperHit(s, a, dmg); if (!dmg) return; }
   if (s.level.dream) { dmg = dreamHit(s, a, dmg, how); if (!dmg) return; }
   if (s.level.song) { dmg = songHit(s, a, dmg); if (!dmg) return; }
   if (s.level.feast) { dmg = feastHit(s, a, dmg); if (!dmg) return; }
-  if (ANTS[a.kind].drop) { dmg = dropHit(s, a, dmg, how); if (!dmg) return; }
+  if (ANTS[a.kind].drop && !s.level.plain) { dmg = dropHit(s, a, dmg, how); if (!dmg) return; }
   if (a.wax > 0) { a.hit = 0.15; chip(s, a, dmg * (how === 'fizz' ? WAX_FIZZ : WAX_SOFT)); return; }
   if (a.shield > 0) {
     // A leaf ant's leaf takes the hit (and gets smaller).
@@ -4214,7 +4262,7 @@ function hurt(s, a, dmg, how) {
   if (a.knot > 0) tug(s, a, dmg); // (tied to its friends)
   a.hp -= dmg;
   a.hit = 0.15;
-  if (ANTS[a.kind].faints && flop(s, a)) return;
+  if (ANTS[a.kind].faints && !s.level.plain && flop(s, a)) return;
   // The King Ant takes the hits, but never goes down (a coffee perks him up).
   if (unstoppable(a)) { a.hp = Math.max(1, a.hp); return; }
   if (a.hp > 0) {
@@ -4235,7 +4283,7 @@ function hurt(s, a, dmg, how) {
   const sugar = Math.round(ANTS[a.kind].sugar * (s.level.rich ?? 1) * sweet);
   if (sweet > 1) s.events.push({ type: 'honey', x: p.x, y: p.y });
   s.sugar += sugar;
-  emptyPockets(s, a);
+  if (!s.level.plain) emptyPockets(s, a);
   s.stats.popped += 1;
   s.events.push({ type: 'pop', kind: a.kind, x: p.x, y: p.y, sugar });
   if (a.inside) letOut(s, a);
@@ -4350,7 +4398,7 @@ const clever = (s) => Boolean(s.level.smart || s.level.dig);
 /** Is this ant in a tunnel (can't be hit)? */
 export function isUnder(s, a) {
   if (a.tummy) return true;
-  if (ANTS[a.kind]?.sea && sunk(a)) return true;
+  if (ANTS[a.kind]?.sea && !s.level.plain && sunk(a)) return true;
   if (ANTS[a.kind]?.burrow && burrowed(s, a)) return true;
   if (s.digs?.length && s.digs.some((t) => t.route === (a.route ?? 0) && a.d > t.a && a.d < t.b)) return true;
   const u = s.path.routes[a.route ?? 0]?.under;
@@ -4493,6 +4541,7 @@ export function dig(s, r, d) {
 function end(s, phase, why) {
   if (s.phase === 'won' || s.phase === 'lost') return;
   if (s.encore && phase === 'lost') { phase = 'won'; why = 'partyOver'; } // (you'd already won: it's just bedtime)
+  if (phase === 'lost' && s.level.endless && s.endT != null) { phase = 'won'; why = 'allGone'; } // (nobody can hold out for ever: what counts is how long)
   s.phase = phase;
   s.why = why;
   s.shots = [];
@@ -4510,6 +4559,8 @@ export function keepPartying(s) {
 
 // ---- Summary ------------------------------------------------------------------------------------
 
+/** How many have been seen to. (At the Bazaar nobody gets popped: it's how many got to the right stall.) */
+export const tallied = (s) => (s.level.big && s.level.drop ? s.sold : s.stats.popped);
 export function summary(s) {
   const won = s.phase === 'won';
   if (s.level.raid) {
@@ -4527,7 +4578,7 @@ export function summary(s) {
     why: s.why,
     stolen: s.stolen,
     kept: CANDIES - s.stolen,
-    popped: s.stats.popped,
+    popped: tallied(s),
     waves: s.wave,
     level: s.levelIndex,
     ...(s.encore && { encores: s.wave - s.encore.after - (s.why === 'partyOver' ? 1 : 0) }),
@@ -4566,6 +4617,7 @@ export function autoBuild(s) {
   if (s.level.pod) return podBuild(s, build);
   if (s.level.song) return songBuild(s, build, upgrade);
   if (s.level.feast) return feastBuild(s, build, upgrade);
+  if (s.level.trays === 'all') return plainBuild(s, build, upgrade, bestSpots(s));
   // (it knows lollipops melt, and it likes a ride)
   const kinds = towerKinds(s).filter((k) => !(s.level.melt && k === 'lollipop'));
   if (s.ride) for (const i of [0, 1]) build(s, i ? 'fizzer' : 'lollipop', RIDE + i, 0);
@@ -4737,7 +4789,8 @@ function raidHome(s, a) {
   if (!a.carry) return;
   s.stolen += a.carry;
   s.crumbs += RAID_HOME_CRUMBS * a.carry;
-  const h = s.level.letters ? s.basket : (s.path.routes[a.route ?? 0] ?? s.path.routes[0]).points[0];
+  if (s.swap) ticks(s, a);
+  const h = oneWay(s) ? s.basket : (s.path.routes[a.route ?? 0] ?? s.path.routes[0]).points[0];
   s.events.push({ type: 'home', n: a.carry, home: s.stolen, goal: s.goal, x: h.x, y: h.y - 20 });
   if (s.stolen >= s.goal) end(s, 'won', 'home');
 }
@@ -4776,8 +4829,8 @@ export function routeDanger(s, ri) {
 function spotDanger(s, p) {
   let k = 0;
   for (const t of s.towers) {
-    const st = towerStats(t.kind, t.level);
-    if (gap(s, t, p) > reach(s, t, st.range)) continue;
+    const st = statsOf(s, t.kind, t.level);
+    if (t.quiet || gap(s, t, p) > reach(s, t, st.range)) continue;
     k += st.every ? st.dmg / st.every : t.kind === 'caramel' ? 1 : t.kind === 'jawbreaker' ? 2 : 0.3;
   }
   return k;
@@ -4792,7 +4845,8 @@ export function autoRaid(s) {
   if (!isRaid(s) || s.phase === 'won') return;
   const routes = raidRoutes(s);
   const best = routes.reduce((a, b) => (routeDanger(s, b) < routeDanger(s, a) ? b : a));
-  pickPath(s, best);
+  pickPath(s, (s.swap && wantedPath(s)) ?? best);
+  if (s.swap && goodTime(s, (a) => spotDanger(s, antAt(s, a)) > 0)) tryTrick(s);
   while (s.tunnelsLeft > 0) {
     const rt = s.path.routes[s.pick];
     let top = null;
@@ -4807,6 +4861,8 @@ export function autoRaid(s) {
   const chewable = s.towers.some((t) => t.kind !== 'jawbreaker' && s.path.routes[s.pick].cells.some(([c, r]) => Math.abs(c - t.c) + Math.abs(r - t.r) === 1));
   const firesOut = s.ants.filter((a) => a.kind === 'fire').length + s.queue.filter((q) => q.kind === 'fire').length;
   const order = ['skunk', 'possum', 'beetle', 'leaf', 'soldier', 'jelly', 'sneaky', 'digger', 'flyer', 'worker', 'runner', 'tiny'].filter((k) => kinds.includes(k));
+  if (s.swap?.got.length && s.queue.length + s.ants.length) { if (s.level.list.reduce((n, q, i) => n + q.need - s.swap.got[i], 0) <= s.queue.length + s.ants.length) return; }
+  for (const k of kinds) if (!order.includes(k) && k !== 'fire') order.push(k);
   if (kinds.includes('tiny') && s.towers.some((t) => t.kind === 'jawbreaker')) order.unshift('tiny');
   for (let n = 0; n < 40; n++) {
     let kind = null;

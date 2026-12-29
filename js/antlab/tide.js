@@ -79,7 +79,9 @@ export function setSail(s, turned) {
 
 // ---- Water and land -----------------------------------------------------------------------------------------
 /** Is the tide out (for this wave, or the next one while you're building)? */
-export const lowTide = (s) => (s.phase === 'wave' ? s.wave : s.wave + 1) % 2 === 1;
+export const lowTide = (s) => ((s.phase === 'wave' ? s.wave : s.wave + 1) + turnsOf(s)) % 2 === 1;
+/** A horde that never ends: the tide keeps on turning (every level.tides seconds). */
+const turnsOf = (s) => (s.level.tides && s.endT != null ? Math.floor(s.endT / s.level.tides) : 0);
 export const isLand = (s, c, r) => Boolean(s.land?.has(`${c},${r}`));
 export const isFlat = (s, c, r) => Boolean(s.flats?.has(`${c},${r}`));
 /** Can this kind of tower stand here? (No kind: could any?) */
@@ -400,6 +402,7 @@ export function pullBag(s) {
 // ---- The clock ----------------------------------------------------------------------------------------------------
 export function seaTime(s, h) {
   if (!s.level.sea) return;
+  if (s.level.tides) { const n = turnsOf(s); if (n !== (s.tideN ?? 0)) { s.tideN = n; if (n) s.events.push({ type: 'tide', low: lowTide(s), x: s.W / 2, y: s.H / 2 }); } }
   sail(s, h);
   swimmers(s, h);
   bobbing(s, h);
