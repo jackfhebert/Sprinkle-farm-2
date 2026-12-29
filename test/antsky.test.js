@@ -5,7 +5,7 @@ import { hexGlyph } from '../js/antlab/nestsky.js';
 import { LETTERS } from '../js/antlab/nestdeep.js';
 import { createNestScene } from '../js/antlab/nestscene.js';
 import { fakeCtx } from './fake-ctx.js';
-import { explore } from './nestrobot.js';
+import { canGet, explore } from './nestrobot.js';
 
 const H = 1 / 60, SKY = 6, POST = 7, CHOIR = 8;
 const go = (s, keys, secs) => { const ev = []; for (let i = 0; i < secs * 60; i++) { N.step(s, keys, H); ev.push(...N.takeEvents(s)); } return ev; };
@@ -29,9 +29,8 @@ test('the beanstalk: everything can be reached, and nowhere is a dead end', () =
 test('the choir loft: the same, starting without a mask', () => allOf(CHOIR, ['pink', 'blue']));
 
 test('the choir loft: each key can be reached before its door is open', () => {
-  const none = explore({ ...N.newNest(null, CHOIR).me }, [], { which: CHOIR });
-  assert.ok(none.got.has('pink'));
-  assert.ok(none.got.has('blue') || explore({ ...N.newNest(null, CHOIR).me }, ['pink'], { which: CHOIR }).got.has('blue'));
+  assert.ok(canGet(['pink'], { ...N.newNest(null, CHOIR).me }, [], { which: CHOIR }));
+  assert.ok(canGet(['blue'], { ...N.newNest(null, CHOIR).me }, ['pink'], { which: CHOIR }));
 });
 
 test('gliding: hold jump and you float down; let go and you drop', () => {

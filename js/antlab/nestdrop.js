@@ -29,8 +29,8 @@ export const risen = (m, clock) => { const k = riseK(m, clock); return k > 0.03 
 /** Dewdrops, lanterns and plates: how big are you now? */
 export function sizeUp(s) {
   const p = s.me; let size = p.size ?? 0;
-  for (const [kind, x, y] of s.map.dew ?? []) if (Math.abs(p.x - x - 0.5) < 0.6 && Math.abs(p.y - y) < 1.2) size = kind === 'blue' ? -1 : 1;
-  if (size && s.map.lanterns.some(([x, y]) => Math.abs(p.x - x - 0.5) < 0.5 && p.y < y + 0.2 && p.y > y - 1.5)) size = 0;
+  for (const q of s.map.dew ?? []) if (Math.abs(p.x - q[1] - 0.5) < 0.6 && Math.abs(p.y - q[2]) < 1.2) size = q[0] === 'blue' ? -1 : 1;
+  if (size && s.map.lanterns.some((q) => Math.abs(p.x - q[0] - 0.5) < 0.5 && p.y < q[1] + 0.2 && p.y > q[1] - 1.5)) size = 0;
   if (size < 1 && p.size !== size && inBars(s)) size = p.size; // (not half-way through some bars!)
   if (size !== (p.size ?? 0)) { p.size = size; if (size) p.pogo = false; s.events.push({ type: 'size', size, x: p.x, y: p.y }); }
   if (p.ground && size > 0) for (const q of s.map.plates ?? []) if (!s.made[q.kind] && p.y === q.y && p.x > q.x && p.x < q.x + q.w) make(s, q.kind);
@@ -39,7 +39,7 @@ export function sizeUp(s) {
 export const inBars = (s) => (s.map.bars ?? []).some(([x, y, h]) => s.me.x > x - 0.35 && s.me.x < x + 1.35 && s.me.y > y && s.me.y <= y + h + 0.01);
 /** Through a hoop? Off you fly. */
 export function hoop(s) {
-  const p = s.me, i = s.map.hoops.findIndex(([x, y]) => Math.hypot(p.x - x, p.y - 0.7 - y) < RING);
+  const p = s.me, i = s.map.hoops.findIndex((q) => Math.abs(p.x - q[0]) < RING && Math.hypot(p.x - q[0], p.y - 0.7 - q[1]) < RING);
   if (i < 0) { p.hoop = null; return; }
   if (p.hoop === i || p.rope) return;
   const [, , vx, vy] = s.map.hoops[i];

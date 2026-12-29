@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as N from '../js/antlab/nest.js';
-import { explore } from './nestrobot.js';
+import { canGet, explore } from './nestrobot.js';
 
 const POST = 7, VAULT = 9;
 const start = (which) => ({ ...N.newNest(null, which).me });
@@ -17,10 +17,9 @@ test('the post office: everything can be reached, and nowhere is a dead end', ()
 test('the vault: the same', () => allOf(VAULT, ['amber', 'blue']));
 
 test('each key can be reached before its own door is open', () => {
-  assert.ok(explore(start(VAULT), [], { which: VAULT }).got.has('amber'));
-  assert.ok(explore(start(VAULT), ['amber'], { which: VAULT }).got.has('blue'));
-  const post = explore(start(POST), [], { which: POST });
-  assert.ok(post.got.has('pink') && post.got.has('blue'));
+  assert.ok(canGet(['amber'], start(VAULT), [], { which: VAULT }));
+  assert.ok(canGet(['blue'], start(VAULT), ['amber'], { which: VAULT }));
+  assert.ok(canGet(['pink', 'blue'], start(POST), [], { which: POST }));
 });
 
 test('the Wax-Melt Lantern melts every amber door, and they stay melted', () => {

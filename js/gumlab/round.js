@@ -286,14 +286,16 @@ export function newWorld(seed = 1, clear = 0, startR = 10, realm = 'ground', emp
 
 const cellSize = (i, realm) => tierSize(i, realm) * CELL;
 
+/** One cell of one tier, all in one number (it's looked up very often): where w.cells keeps it. */
+export const cellAt = (i, cx, cy) => ((cx + 0x400000) * 0x800000 + cy + 0x400000) * 64 + i;
 /** The things in one cell of one tier (picked ones included; check w.picked). */
 export function cellItems(w, i, cx, cy) {
-  const k = `${i},${cx},${cy}`;
-  let list = w.cells.get(k);
+  const at = cellAt(i, cx, cy);
+  let list = w.cells.get(at);
   if (list) return list;
   if (w.cells.size > 80000) w.cells.clear(); // it's all made again the same way
   list = [];
-  if (w.empty) { w.cells.set(k, list); return list; }
+  if (w.empty) { w.cells.set(at, list); return list; }
   const kinds = REALMS[w.realm].kinds;
   const C = cellSize(i, w.realm), base = tierSize(i, w.realm), sd = w.seed * 31 + i;
   if (hash(sd, cx, cy, 1) < FILL) {
@@ -309,10 +311,10 @@ export function cellItems(w, i, cx, cy) {
       if (underBigger(w, i, x, y, s)) continue;
       // (Treasure Hunt: nothing too big on the trail from chest to chest.)
       if (w.trail && s > w.startR * ABSORB && nearTrail(w.trail, x, y, w.startR * 5 + s)) continue;
-      list.push({ id: `${k},${j}`, tier: i, kind: kinds[i].kind, x, y, s, v: hash(sd, cx, cy, 40 + j) });
+      list.push({ id: `${i},${cx},${cy},${j}`, tier: i, kind: kinds[i].kind, x, y, s, v: hash(sd, cx, cy, 40 + j) });
     }
   }
-  w.cells.set(k, list);
+  w.cells.set(at, list);
   return list;
 }
 
@@ -351,7 +353,7 @@ export function itemsIn(w, i, x0, y0, x1, y1, out = []) {
   for (let cy = ay; cy <= by; cy++) {
     for (let cx = ax; cx <= bx; cx++) {
       for (const o of cellItems(w, i, cx, cy)) {
-        if (!w.picked.has(o.id) && o.x >= x0 && o.x <= x1 && o.y >= y0 && o.y <= y1) out.push(o);
+        if (o.x >= x0 && o.x <= x1 && o.y >= y0 && o.y <= y1 && !w.picked.has(o.id)) out.push(o);
       }
     }
   }

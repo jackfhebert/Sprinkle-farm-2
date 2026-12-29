@@ -5,7 +5,7 @@ import * as N from '../js/antlab/nest.js';
 import { NESTS, PAGES } from '../js/antlab/round.js';
 import { createNestScene } from '../js/antlab/nestscene.js';
 import { fakeCtx } from './fake-ctx.js';
-import { explore } from './nestrobot.js';
+import { canGet, explore } from './nestrobot.js';
 
 const H = 1 / 60, HEDGES = 10, LINES = 11, STAGE = 12, ATTIC = 13;
 const go = (s, keys, secs) => { const ev = []; for (let i = 0; i < secs * 60; i++) { N.step(s, keys, H); ev.push(...N.takeEvents(s)); } return ev; };
@@ -27,8 +27,8 @@ test('the theater: the same', () => allOf(STAGE));
 test('the attic: the same', () => allOf(ATTIC));
 test('every key can be reached before its own door is open', () => {
   for (const which of [HEDGES, STAGE, ATTIC]) {
-    const none = explore(from(which), [], { which }).got; assert.ok(none.has('pink'), N.MAPS[which].name);
-    if (!none.has('blue')) assert.ok(explore(from(which), ['pink'], { which }).got.has('blue'), N.MAPS[which].name);
+    assert.ok(canGet(['pink'], from(which), [], { which }), N.MAPS[which].name);
+    assert.ok(canGet(['blue'], from(which), ['pink'], { which }), N.MAPS[which].name);
   }
 });
 

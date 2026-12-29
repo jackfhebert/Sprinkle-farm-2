@@ -26,7 +26,7 @@ const WOUND = 5.6, RUNS = 8.4; // a toy goes for this long, out of this long
 /** The tiles that aren't there yet: tile -> { kind, as }. */
 export function overlay(map) {
   if (!map.spans) return null;
-  const over = new Map(), put = (c, r, kind, as) => over.set(r * map.cols + c, { kind, as });
+  const over = [], put = (c, r, kind, as) => { over[r * map.cols + c] = { kind, as }; };
   for (const { kind, shelf, rope, block } of map.spans) {
     if (block) for (let i = 0; i < block[2] * block[3]; i++) put(block[0] + i % block[2], block[1] + Math.floor(i / block[2]), kind, '.');
     if (shelf) for (let i = 0; i < shelf[2]; i++) put(shelf[0] + i, shelf[1], kind, '=');

@@ -428,13 +428,15 @@ export function step(s) {
   if (allOut && ((s.quiet > 0.6 && !ds.some((d) => d.fuse > 0)) || s.t > (L.secs ?? 16) + (L.wobble?.secs ?? 0))) finish(s);
 }
 
+const firstIn = new Int32Array(4096), bucket = (k) => (k + (k / 4096 | 0) * 63) & 4095;
+let cellOf = new Float64Array(512), nextIn = new Int32Array(512);
 function pushApart(ds, mix) {
-  const grid = new Map();
-  for (let i = 0; i < ds.length; i++) {
-    const d = ds[i];
-    const k = Math.floor(d.x / CELL) * 4096 + Math.floor(d.y / CELL);
-    const c = grid.get(k);
-    c ? c.push(i) : grid.set(k, [i]);
+  // Who's in which cell: from a bucket's first drop on to the next one in it (several cells can share a bucket).
+  if (cellOf.length < ds.length) { cellOf = new Float64Array(ds.length * 2); nextIn = new Int32Array(ds.length * 2); }
+  firstIn.fill(-1);
+  for (let i = ds.length - 1; i >= 0; i--) {
+    const k = cellOf[i] = Math.floor(ds[i].x / CELL) * 4096 + Math.floor(ds[i].y / CELL), b = bucket(k);
+    nextIn[i] = firstIn[b]; firstIn[b] = i;
   }
   const R2 = DROP_R * 2;
   for (let i = 0; i < ds.length; i++) {
@@ -442,10 +444,9 @@ function pushApart(ds, mix) {
     const cx = Math.floor(a.x / CELL), cy = Math.floor(a.y / CELL);
     for (let ox = -1; ox <= 1; ox++) {
       for (let oy = -1; oy <= 1; oy++) {
-        const c = grid.get((cx + ox) * 4096 + cy + oy);
-        if (!c) continue;
-        for (const j of c) {
-          if (j <= i) continue;
+        const k = (cx + ox) * 4096 + cy + oy;
+        for (let j = firstIn[bucket(k)]; j >= 0; j = nextIn[j]) {
+          if (j <= i || cellOf[j] !== k) continue;
           const b = ds[j];
           if (a.air > 0 || b.air > 0 || a.in !== b.in) continue;
           let dx = b.x - a.x, dy = b.y - a.y;
@@ -478,6 +479,8 @@ function pushApart(ds, mix) {
 
 function hitWalls(d, W, bouncy, touching) {
   for (const w of W) {
+    const far = DROP_R + w.w / 2 + 0.01; // (most walls are nowhere near)
+    if ((d.x < w.x0 - far && d.x < w.x1 - far) || (d.x > w.x0 + far && d.x > w.x1 + far) || (d.y < w.y0 - far && d.y < w.y1 - far) || (d.y > w.y0 + far && d.y > w.y1 + far)) continue;
     const ex = w.x1 - w.x0, ey = w.y1 - w.y0;
     const len2 = ex * ex + ey * ey || 1;
     const k = Math.max(0, Math.min(1, ((d.x - w.x0) * ex + (d.y - w.y0) * ey) / len2));

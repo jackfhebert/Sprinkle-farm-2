@@ -7,7 +7,7 @@ import * as W from '../js/antlab/nestwet.js';
 import { NESTS, PAGES } from '../js/antlab/round.js';
 import { createNestScene } from '../js/antlab/nestscene.js';
 import { fakeCtx } from './fake-ctx.js';
-import { explore } from './nestrobot.js';
+import { canGet, explore } from './nestrobot.js';
 
 const H = 1 / 60, WRECK = 14, WHALE = 15, PEARL = 16, BRIG = 17, WHIRL = 18;
 const go = (s, keys, secs) => { const ev = []; for (let i = 0; i < secs * 60; i++) { N.step(s, typeof keys === 'function' ? keys(s) : keys, H); ev.push(...N.takeEvents(s)); } return ev; };
@@ -30,7 +30,7 @@ test('the wreck: everything can be reached, and nowhere is a dead end', () => al
 test('the whale: the same', () => allOf(WHALE, ['pink']));
 test('the brig: the same', () => allOf(BRIG, ['pink', 'blue']));
 test('every key can be reached before its own door is open', () => {
-  for (const which of [WRECK, WHALE, BRIG]) { const none = explore(from(which), [], { which }).got; assert.ok(none.has('pink'), N.MAPS[which].name); if (which !== WHALE && !none.has('blue')) assert.ok(explore(from(which), ['pink'], { which }).got.has('blue'), N.MAPS[which].name); }
+  for (const which of [WRECK, WHALE, BRIG]) { assert.ok(canGet(['pink'], from(which), [], { which }), N.MAPS[which].name); if (which !== WHALE) assert.ok(canGet(['blue'], from(which), ['pink'], { which }), N.MAPS[which].name); }
 });
 
 test('the deck slides you about, unless you duck', () => {

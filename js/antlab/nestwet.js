@@ -80,10 +80,10 @@ function on(s, i, d, v) { Object.assign(s.me, { slide: { i, d, v }, pogo: false,
 /** Fell on to one, on the way down to ny? */
 export function landOnSlide(s, ny) {
   const p = s.me;
-  for (const [i, pts] of (s.map.slides ?? []).entries()) for (let j = 1, d = 0; j < pts.length; j++) {
-    const [x0, y0] = pts[j - 1], [x1, y1] = pts[j], n = Math.hypot(x1 - x0, y1 - y0), k = (p.x - x0) / (x1 - x0), y = y0 + (y1 - y0) * k;
-    if (k >= 0 && k <= 1 && p.y <= y + 0.12 && ny >= y - 0.001 && cleared(s, p.x, y - 0.1)) { on(s, i, d + n * k, 4); return true; }
-    d += n;
+  for (const [i, pts] of (s.map.slides ?? []).entries()) for (let j = 1; j < pts.length; j++) {
+    const a = pts[j - 1], b = pts[j], k = (p.x - a[0]) / (b[0] - a[0]); if (!(k >= 0 && k <= 1)) continue;
+    const y = a[1] + (b[1] - a[1]) * k;
+    if (p.y <= y + 0.12 && ny >= y - 0.001 && cleared(s, p.x, y - 0.1)) { let d = 0; for (let n = 1; n < j; n++) d += Math.hypot(pts[n][0] - pts[n - 1][0], pts[n][1] - pts[n - 1][1]); on(s, i, d + Math.hypot(b[0] - a[0], b[1] - a[1]) * k, 4); return true; }
   }
   return false;
 }

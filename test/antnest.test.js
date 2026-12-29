@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as N from '../js/antlab/nest.js';
-import { explore } from './nestrobot.js';
+import { canGet, explore } from './nestrobot.js';
 
 const H = 1 / 60;
 const go = (s, keys, secs, until = () => false) => { const ev = []; for (let i = 0; i < secs / H && !until(); i++) { N.step(s, keys, H); ev.push(...N.takeEvents(s)); } return ev; };
@@ -18,7 +18,7 @@ test('every candy, key and sugar cube can be reached, and there is no getting st
   assert.deepEqual(all.cubes, [], 'every sugar cube');
   assert.ok(all.got.has('notYet') || all.got.has('out'), 'and the way out');
   // From the far corners (the Queen's Hall, the tiny tunnel, the pantry), you can get back to the front door.
-  for (const from of ['candy8', 'candy5', 'candy3']) assert.ok(explore(all.got.get(from), ['pink', 'blue']).got.has('candy0'), `back from ${from}`);
+  for (const from of ['candy8', 'candy5', 'candy3']) assert.ok(canGet(['candy0'], all.got.get(from), ['pink', 'blue']), `back from ${from}`);
 });
 
 test('jump, duck, climb and pogo', () => {

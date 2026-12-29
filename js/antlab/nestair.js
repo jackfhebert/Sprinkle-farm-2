@@ -56,7 +56,7 @@ export function ting(s) {
 }
 /** The wind, where you are: how much it pushes. */
 const calm = (s, p) => s.map.lanterns.some(([c, r]) => Math.abs(p.x - c - 0.5) < 2.2 && p.y <= r + 0.5 && p.y > r - 4.5);
-export const breeze = (s) => { const p = s.me; return calm(s, p) ? 0 : (s.map.breezes ?? []).find(([x, y, w, h]) => p.x >= x && p.x < x + w && p.y > y && p.y <= y + h)?.[4] ?? 0; };
+export const breeze = (s) => { const p = s.me; const b = s.map.breezes?.find((q) => p.x >= q[0] && p.x < q[0] + q[2] && p.y > q[1] && p.y <= q[1] + q[3]); return b && !calm(s, p) ? b[4] ?? 0 : 0; };
 /** Which lens are you by? */
 export const lensBy = (s) => (s.map.lenses ?? []).find((q) => Math.abs(s.me.x - q.x - 0.5) < 0.9 && s.me.y === q.y) ?? null;
 export function airStep(s, h) {

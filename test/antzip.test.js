@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as N from '../js/antlab/nest.js';
-import { explore } from './nestrobot.js';
+import { canGet, explore } from './nestrobot.js';
 
 const H = 1 / 60, W = 11, m = N.MAPS[W];
 const go = (s, keys, secs) => { const ev = []; for (let i = 0; i < secs * 60; i++) { N.step(s, keys(s), H); ev.push(...N.takeEvents(s)); } return ev; };
@@ -15,7 +15,7 @@ test('the clothesline: everything can be reached, and nowhere is a dead end', ()
   assert.ok(all.bumps.has('beam'), 'it found an apron');
 });
 test('the key isn\'t behind its own door', () => {
-  const [x, y] = m.lanterns[6]; assert.ok(explore({ ...N.newNest(null, W).me, x: x + 0.5, y }, [], { which: W }).got.has('pink')); // (the tall pole is up the zip-ropes)
+  const [x, y] = m.lanterns[6]; assert.ok(canGet(['pink'], { ...N.newNest(null, W).me, x: x + 0.5, y }, [], { which: W })); // (the tall pole is up the zip-ropes)
 });
 test('zip-ropes: hold on and whoosh, tucked up under the aprons, to the far end', () => {
   m.tracks.forEach((tr, i) => {

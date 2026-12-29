@@ -71,7 +71,7 @@ export function newNest(saved = null, which = 0) {
   const map = MAPS[which];
   const has = (list, i) => Array.isArray(list) && list.includes(i);
   const s = {
-    map, which, tiles: carve(map), t: 0, clock: 0, phase: 'play', events: [],
+    map, which, spans: (map.movers ?? []).map(spanOf), tiles: carve(map), t: 0, clock: 0, phase: 'play', events: [],
     candies: map.candies.map(([x, y], id) => ({ id, x, y, got: has(saved?.candies, id) })),
     keys: map.keys.map(([kind, x, y]) => ({ kind, x, y, got: has(saved?.keys, kind) })),
     cubes: map.cubes.flatMap(([x, y, n]) => Array.from({ length: n }, (_, i) => ({ x: x + i, y }))).map((q, id) => ({ ...q, id, got: has(saved?.cubes, id) })),
@@ -117,7 +117,7 @@ export const roomAt = (s, x, y) => s.map.rooms.find(([rx, ry, w, h]) => x >= rx 
 
 export const tileAt = (s, x, y) => { const c = Math.floor(x), r = Math.floor(y); return c < 0 || r < 0 || c >= s.map.cols || r >= s.map.rows ? '#' : tileNow(s, at(s.map, c, r)); };
 /** (a bridge that's been made, or whatever was there before) */
-const tileNow = (s, n) => { const o = s.over?.get(n); return o && s.made[o.kind] ? o.as : s.tiles[n]; };
+const tileNow = (s, n) => { const o = s.over && s.over[n]; return o && s.made[o.kind] ? o.as : s.tiles[n]; };
 export function solidAt(s, x, y) {
   const k = tileAt(s, x, y);
   if (k === '#' || k === '~' || k === 'X') return true;
@@ -129,10 +129,14 @@ export function solidAt(s, x, y) {
 const isRope = (k) => k === '|' || k === 'T';
 const isShelf = (k) => k === '=' || k === 'T';
 const holds = (s, x, y) => { const k = tileAt(s, x, y); return isShelf(k) || swapped(k, s.me) || (k === '%' && !((s.crumbs[at(s.map, Math.floor(x), Math.floor(y))] ?? 0) < 0)); };
-/** Is there room for you with your feet here? */
-function roomFor(s, x, y, high) {
-  for (const dx of [-HALF, HALF]) for (let up = 0.02; ; up += 0.7) { const u = Math.min(up, high); if (solidAt(s, x + dx, y - u)) return false; if (u === high) break; }
-  return true;
+/** Is there room for you with your feet here? (Asked many times a step, so it looks at each tile only once.) */
+function roomFor(s, x, y, high) { return clearUp(s, x - HALF, y, high) && clearUp(s, x + HALF, y, high); }
+function clearUp(s, x, y, high) {
+  for (let up = 0.02, last = NaN; ; up += 0.7) {
+    const u = up < high ? up : high, r = Math.floor(y - u);
+    if (r !== last && solidAt(s, x, y - u)) return false;
+    if (u === high) return true; last = r;
+  }
 }
 
 /** Room to stand here? */
@@ -152,6 +156,18 @@ export function moverAt(s, i, clock = s.clock) {
   if (m.ring) { const [x, y, wide, high] = m.ring, a = (clock / m.period + (m.phase ?? 0)) * Math.PI * 2; return { x: x + Math.cos(a) * wide, y: y + Math.sin(a) * high }; }
   const { from: [x0, y0], to: [x1, y1], period } = m, k = (1 - Math.cos(clock / period * Math.PI * 2)) / 2;
   return { x: x0 + (x1 - x0) * k, y: y0 + (y1 - y0) * k };
+}
+/** The box the middle of a mover's top never leaves ([left, right, top, bottom]), if that's easy to say: nobody outside it can land there. */
+function spanOf(m) {
+  if (m.drift || m.note || m.sink) return null;
+  const box = (x, wide, y, high) => [x - Math.abs(wide), x + Math.abs(wide), y - Math.abs(high), y + Math.abs(high)];
+  if (m.rise) return [m.rise[0] - 0.3, m.rise[0] + 0.3, Math.min(m.rise[1], m.rise[2]), Math.max(m.rise[1], m.rise[2])];
+  if (m.tick) return box(m.tick[0], m.tick[2], m.tick[1], m.tick[2]);
+  if (m.lift) return [m.x, m.x, -Infinity, Infinity];
+  if (m.swing) { const [x, y, long, far] = m.swing; return Math.abs(far) < Math.PI / 2 ? [x - Math.sin(Math.abs(far)) * long, x + Math.sin(Math.abs(far)) * long, y + Math.cos(far) * long, y + long] : box(x, long, y, long); }
+  if (m.chime != null) return box(m.from[0], 0, m.from[1], 0);
+  if (m.ring) return box(m.ring[0], m.ring[2], m.ring[1], m.ring[3]);
+  return [Math.min(m.from[0], m.to[0]), Math.max(m.from[0], m.to[0]), Math.min(m.from[1], m.to[1]), Math.max(m.from[1], m.to[1])];
 }
 /** The top of the syrup: it waits at high tide and at low tide, and slides between. */
 export function tide(s, clock = s.clock) {
@@ -240,7 +256,7 @@ export function moveMe(s, keys, h) {
   if (fresh.up && p.ground && !p.low && !p.pogo) { p.vy = -JUMP * spring(p) * (s.map.rulers ? springy(s) : 1); p.ground = false; p.cut = false; if (s.map.swaps && !s.map.clocks) p.odd = !p.odd; undress(s); s.events.push({ type: 'jump' }); if (s.map.rods) frizzy(s); if (s.map.prongs) twang(s); }
   if (!keys.up && !p.cut && p.vy < -4 && !p.pogo) { p.vy *= 0.5; p.cut = true; } // (a little tap: a little hop)
   p.vy = Math.min(FALL, p.vy + GRAV * pull(s) * h);
-  const vent = s.map.vents.find(([x, y, n, period]) => Math.abs(p.x - x - 0.5) < 0.6 && p.y <= y + 0.01 && p.y > y - n && blows(s, [x, y, n, period]) && (!s.map.clocks || p.odd));
+  const vent = s.map.vents.length ? s.map.vents.find((v) => Math.abs(p.x - v[0] - 0.5) < 0.6 && p.y <= v[1] + 0.01 && p.y > v[1] - v[2] && blows(s, v) && (!s.map.clocks || p.odd)) : null;
   if (s.map.glider && keys.up && !p.ground && !p.pogo && p.vy > GLIDE) { p.vy = GLIDE; p.glide = true; p.push = 0; } // (a canopy soon stops you whooshing along)
   if (vent && !keys.down && (!s.map.choir || loud(s))) { p.vy += (-7.5 - p.vy) * Math.min(1, h * 9); p.cut = true; p.pogo = false; undress(s); }
 
@@ -261,10 +277,12 @@ export function moveMe(s, keys, h) {
     }
     p.on = null;
     for (let i = 0; i < (s.map.movers?.length ?? 0); i++) {
+      const span = s.spans[i], near = s.map.movers[i].wide / 2 + 0.2; if (span && (p.x < span[0] - near || p.x > span[1] + near || p.y > span[3] + 0.2 || ny < span[2] - 0.01)) continue;
       const m = moverAt(s, i);
       if (isOut(s.map.movers[i], s.clock) && (!s.map.movers[i].rise || risen(s.map.movers[i], s.clock)) && Math.abs(p.x - m.x) < s.map.movers[i].wide / 2 + 0.15 && p.y <= m.y + 0.16 && ny >= m.y - 0.001 && (floor == null || m.y < floor || (s.map.movers[i].lift && m.y === floor))) { floor = m.y; p.on = i; }
     }
-    for (const [i, [x, y]] of bouncers(s).entries()) if (p.vy > 1 && Math.abs(p.x - x) < 0.9 && p.y <= y - 0.85 && ny >= y - 0.95) { // a jelly beetle: boing!
+    const boings = p.vy > 1 ? bouncers(s) : []; for (let i = 0; i < boings.length; i++) if (Math.abs(p.x - boings[i][0]) < 0.9 && p.y <= boings[i][1] - 0.85 && ny >= boings[i][1] - 0.95) { // a jelly beetle: boing!
+      const [x, y] = boings[i];
       p.y = y - 0.95; p.vy = keys.up ? -20 : -15.5; p.cut = true; p.pogo = false;
       if (s.map.jars) splosh(s, x, y); if (s.map.rods && !s.map.plain?.some((q) => q[0] === x && q[1] === y)) p.fuzz = true;
       s.events.push({ type: 'bounce', x, y, i });

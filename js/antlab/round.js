@@ -3328,7 +3328,17 @@ export function pointAt(s, d, route = 0) {
   const far = rt.smooth && (Math.hypot(b.x - a.x, b.y - a.y) || 1); // (a curve goes every which way)
   return { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k, dx: far ? (b.x - a.x) / far : Math.sign(b.x - a.x), dy: far ? (b.y - a.y) / far : Math.sign(b.y - a.y) };
 }
-export const antAt = (s, a) => (s.level.plain && !a.trip ? plainAt(s, a, pointAt(s, a.d, a.route ?? 0)) : ANTS[a.kind]?.pod ? skyAt(a) : a.trip ? tripAt(a) : roams(s, a) ? { x: a.x, y: a.y, dx: (a.hx ?? 0) * a.dir, dy: (a.hy ?? 0) * a.dir } : ANTS[a.kind]?.sea || ANTS[a.kind]?.toy || ANTS[a.kind]?.drop || ANTS[a.kind]?.paper || ANTS[a.kind]?.dream ? seaAt(s, a) : ANTS[a.kind]?.wings ? beeAt(s, a) : ANTS[a.kind]?.crew ? critterAt(s, a) : pointAt(s, a.d, a.route ?? 0));
+/** What's asked about each kind of ant most often, all in one place (it's asked millions of times). walks: it just goes along the path; bee: it just flies. */
+const KNOWN = new Map();
+function known(kind) {
+  let k = KNOWN.get(kind);
+  if (!k) { const A = ANTS[kind] ?? {}; KNOWN.set(kind, k = { walks: !(A.pod || A.sea || A.toy || A.drop || A.paper || A.dream || A.wings || A.crew), bee: Boolean(A.wings) && !(A.pod || A.sea || A.toy || A.drop || A.paper || A.dream), sea: Boolean(A.sea), burrow: Boolean(A.burrow), sneaky: Boolean(A.sneaky) }); }
+  return k;
+}
+export function antAt(s, a) {
+  if (!a.trip && !s.open && !s.level.plain) { const k = known(a.kind); if (k.walks) return pointAt(s, a.d, a.route ?? 0); if (k.bee) return beeAt(s, a); }
+  return s.level.plain && !a.trip ? plainAt(s, a, pointAt(s, a.d, a.route ?? 0)) : ANTS[a.kind]?.pod ? skyAt(a) : a.trip ? tripAt(a) : roams(s, a) ? { x: a.x, y: a.y, dx: (a.hx ?? 0) * a.dir, dy: (a.hy ?? 0) * a.dir } : ANTS[a.kind]?.sea || ANTS[a.kind]?.toy || ANTS[a.kind]?.drop || ANTS[a.kind]?.paper || ANTS[a.kind]?.dream ? seaAt(s, a) : ANTS[a.kind]?.wings ? beeAt(s, a) : ANTS[a.kind]?.crew ? critterAt(s, a) : pointAt(s, a.d, a.route ?? 0);
+}
 /** Where the King Ant is on his coffee trip (k: 0 on the path, 1 at the coffee). */
 function tripAt(a) {
   const { from, to, k, phase } = a.trip;
@@ -4070,6 +4080,15 @@ export function reach(s, t, range = statsOf(s, t.kind, t.level).range) {
   return isNight(s) ? range * NIGHT_RANGE : range;
 }
 
+/** Where an ant is, remembered till it moves (every tower with nothing to do asks, every time). Only to look at! */
+const PLACE = new WeakMap();
+function placeOf(s, a) {
+  if (a.trip || s.open || s.level.plain || !known(a.kind).walks) return antAt(s, a);
+  let q = PLACE.get(a);
+  if (!q) PLACE.set(a, q = { path: null, d: 0, route: 0, at: null });
+  if (q.path !== s.path || q.d !== a.d || q.route !== a.route) { q.path = s.path; q.d = a.d; q.route = a.route; q.at = antAt(s, a); }
+  return q.at;
+}
 function inRange(s, t, range, deep = false) {
   range = reach(s, t, range);
   return s.ants.filter((a) => {
@@ -4080,10 +4099,10 @@ function inRange(s, t, range, deep = false) {
     if (a.kind === 'tinbee' && !s.level.plain && !clearShot(s, t, a)) return false;
     if (s.level.drop && !aimAt(s, t, a)) return false;
     if (s.level.paper && !paperAim(s, t, a)) return false;
-    const p = antAt(s, a);
+    const p = placeOf(s, a);
     // (sneaky ants: only up close, unless a lantern lights them up; a tower
     // always spots one right beside it)
-    const hidden = ANTS[a.kind].sneaky && !lit(s, p.x, p.y);
+    const hidden = known(a.kind).sneaky && !lit(s, p.x, p.y);
     return (s.fold ? paperGap(s, p, t) : gap(s, p, t)) <= (hidden ? (a.kind === 'moth' ? TILE : Math.max(range * SNEAKY_SEEN, TILE * 1.5)) : range);
   });
 }
@@ -4398,8 +4417,9 @@ const clever = (s) => Boolean(s.level.smart || s.level.dig);
 /** Is this ant in a tunnel (can't be hit)? */
 export function isUnder(s, a) {
   if (a.tummy) return true;
-  if (ANTS[a.kind]?.sea && !s.level.plain && sunk(a)) return true;
-  if (ANTS[a.kind]?.burrow && burrowed(s, a)) return true;
+  const k = known(a.kind);
+  if (k.sea && !s.level.plain && sunk(a)) return true;
+  if (k.burrow && burrowed(s, a)) return true;
   if (s.digs?.length && s.digs.some((t) => t.route === (a.route ?? 0) && a.d > t.a && a.d < t.b)) return true;
   const u = s.path.routes[a.route ?? 0]?.under;
   return Boolean(u) && a.d > u[0] + 2 && a.d < u[1] - 2;

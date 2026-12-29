@@ -135,7 +135,7 @@ test('boxed in by big things, the gum squishes and squeezes out', () => {
   const gap = Math.hypot(ring[0].x - ring[1].x, ring[0].y - ring[1].y) / 2;
   assert.ok(gap < s.r + 18 * G.SOLID, 'too narrow to roll through');
   // The ring is the whole world (every cell of its tier holds it; nothing else anywhere).
-  s.world.cells = { get: (k) => (k.startsWith('9,') ? ring : []), set() {}, size: 0, clear() {} };
+  s.world.cells = { get: (k) => (k % 64 === 9 ? ring : []), set() {}, size: 0, clear() {} };
   // Push towards a gap, like a kid would.
   G.setAim(s, Math.cos(Math.PI / 8), Math.sin(Math.PI / 8));
   for (let i = 0; i < 60 * 12 && Math.hypot(s.x, s.y) < 70; i++) G.step(s, 1 / 60);
@@ -375,8 +375,7 @@ test('Cell City: bumping a cell too big to roll up splits it in two smaller ones
   const big = { id: 'big', tier: i, kind: G.TINY_KINDS[i].kind, x: s.r * 2, y: 0, s: G.tierSize(i, 'tiny'), v: 0.5 };
   const C = G.tierSize(i, 'tiny') * 7;
   G.itemsIn(s.world, i, -C, -C, C, C);
-  for (const [k, list] of s.world.cells) if (k.startsWith(`${i},0,0`)) list.push(big);
-  if (![...s.world.cells.keys()].some((k) => k === `${i},0,0`)) G.cellItems(s.world, i, 0, 0).push(big);
+  G.cellItems(s.world, i, 0, 0).push(big);
   G.setAim(s, 1, 0);
   const ev = [];
   for (let n = 0; n < 120 && !ev.some((e) => e.type === 'split'); n++) { G.step(s, 1 / 60); ev.push(...G.takeEvents(s)); }
