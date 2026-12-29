@@ -1,18 +1,34 @@
 name: Test
 
+# Every test, once per commit, split over four machines so it's quick.
+# main isn't in the list: the deploy (pages.yml) calls this workflow itself
+# before it publishes, unless that exact commit has passed here already.
 on:
   push:
+    branches-ignore: [main]
   pull_request:
+  workflow_call:
 
 permissions:
   contents: read
 
+# A newer push to a branch stops the run for the older one.
+concurrency:
+  group: test-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   test:
+    # (A pull request from this repo has been tested by its push already, so only ones from forks run here.)
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.fork
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        part: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npm test
+      - name: Tests, part ${{ matrix.part }} of 4
+        run: node --test --test-shard=${{ matrix.part }}/4 "test/*.test.js"

@@ -9,6 +9,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
   pages: write
   id-token: write
 
@@ -17,18 +18,35 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Has this exact commit passed every test already (on its branch)? Then
+  # there's no need to run them again. Any doubt at all, and they run.
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      passed: ${{ steps.look.outputs.passed }}
+    steps:
+      - id: look
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          n=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/test.yml/runs?head_sha=$GITHUB_SHA&event=push&status=success" --jq .total_count) || n=0
+          if [ "$n" -gt 0 ] 2>/dev/null; then echo "passed=true"; else echo "passed=false"; fi | tee -a "$GITHUB_OUTPUT"
+
+  test:
+    needs: check
+    if: needs.check.outputs.passed != 'true'
+    uses: ./.github/workflows/test.yml
+
   # Build and deploy are separate jobs (GitHub's own pattern): the deploy
   # then finds the uploaded site reliably, even when GitHub is slow to list
   # a new upload.
   build:
+    needs: [check, test]
+    # Never publish unless the tests passed, just now or on the branch.
+    if: ${{ !cancelled() && (needs.test.result == 'success' || (needs.test.result == 'skipped' && needs.check.outputs.passed == 'true')) }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-      - name: Test before publishing
-        run: npm test
       - name: Collect site files
         run: |
           mkdir _site
@@ -43,6 +61,8 @@ jobs:
 
   deploy:
     needs: build
+    # (Without this, a skipped test job would skip the deploy too.)
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
     runs-on: ubuntu-latest
     environment:
       name: github-pages
