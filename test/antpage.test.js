@@ -19,10 +19,11 @@ function visit(i) {
     if (t && !s.under) tap(t.x, t.y); if (!s.under && s.ants[0]) { const p = R.antAt(s, s.ants[0]); tap(p.x, p.y); } ants.flush();
   }
 }
-for (let from = 0; from < R.LEVELS.length; from += 40) test(`levels from ${from + 1}: they start, build, march and take taps without a slip`, () => {
-  for (let i = from; i < Math.min(from + 40, R.LEVELS.length); i++) try { visit(i); } catch (e) { e.message = `${R.LEVELS[i].name}: ${e.message}`; throw e; }
+const OURS = R.LEVELS.length - 500; // (the Emperor's 500 have their own: antempire-page.test.js)
+for (let from = 0; from < OURS; from += 40) test(`levels from ${from + 1}: they start, build, march and take taps without a slip`, () => {
+  for (let i = from; i < Math.min(from + 40, OURS); i++) try { visit(i); } catch (e) { e.message = `${R.LEVELS[i].name}: ${e.message}`; throw e; }
   assert.deepEqual(field.getContext('2d').__bad, []);
 });
 test('winning and losing both say something, on every arc\'s own terms', () => {
-  for (const [i, L] of R.LEVELS.entries()) if (!R.isRaid(R.newRound(i))) for (const type of ['win', 'lose']) { ants.start(R.pageOf(i)); const s = ants.round; s.phase = type === 'win' ? 'won' : 'lost'; if (type === 'lose') { s.stolen = s.candies; s.candies = 0; } s.events.push({ type }); try { ants.flush(); page.frame(); } catch (e) { e.message = `${L.name}, ${type}: ${e.message}`; throw e; } }
+  for (const [i, L] of R.LEVELS.entries()) if (i < OURS && !R.isRaid(R.newRound(i))) for (const type of ['win', 'lose']) { ants.start(R.pageOf(i)); const s = ants.round; s.phase = type === 'win' ? 'won' : 'lost'; if (type === 'lose') { s.stolen = s.candies; s.candies = 0; } s.events.push({ type }); try { ants.flush(); page.frame(); } catch (e) { e.message = `${L.name}, ${type}: ${e.message}`; throw e; } }
 });

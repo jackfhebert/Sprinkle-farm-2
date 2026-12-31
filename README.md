@@ -312,6 +312,11 @@ Live at **https://jackfhebert.github.io/Sprinkle-farm-2/**, published from
   box and play him to sleep). Every anthill level has ledges to grab, a hidden
   room, a lost baby ant, and signs in ant writing; the key is in the school
   library. The Anthill map has a door to each of them.
+  The Emperor's 500 (levels 277 to 776, `js/antlab/empire.js`) are twenty
+  lands of 25 levels each, made from their numbers; the first level of every
+  land is always open. New in them (`royals.js`): wasps, the Wasp Queen, the
+  King Ant's Dad (can't be popped, but his jokes stop everybody) and the
+  Emperor Ant.
   On the farm, the Sugar Ants disaster asks "Build towers?". Yes sends
   the ants off the farm (dropping the crops they carry) and opens Sugar
   Ants over the farm, which waits, at that farm's level; "Not now" leaves
@@ -517,7 +522,10 @@ Live at **https://jackfhebert.github.io/Sprinkle-farm-2/**, published from
   hit), Snowball (the jawbreaker grows with every smash, up to a giant),
   Round Room (a round room with the paddle going round its edge; point
   where you want it, and treats float outwards) and Candy Planet (shy
-  sweets round a moon in a round room). On the farm, the
+  sweets round a moon in a round room). Levels 16 to 97 are made in
+  `js/bouncelab/levels.js`; from 27 on the box has holes in its walls (and,
+  from 82, its top): fly out of one and that's a try gone, unless a guard
+  paddle, which follows your pointer (or the up and down arrows), stops it. On the farm, the
   Jawbreaker Hail disaster asks "Smash?". Yes sweeps the hail and its
   crumbs off the farm and opens it over the farm at that farm's next level;
   a win pays 15 harvests of your current crop per star.

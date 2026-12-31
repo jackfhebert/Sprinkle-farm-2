@@ -12,8 +12,8 @@ const run = (s, secs, robot = true) => {
   return ev;
 };
 
-test('fifteen levels, every row 12 bricks wide, all on the board', () => {
-  assert.equal(B.LEVELS.length, 15);
+test('97 levels, every row 12 bricks wide, all on the board', () => {
+  assert.equal(B.LEVELS.length, 97); assert.equal(new Set(B.LEVELS.map((L) => L.name)).size, 97);
   for (const L of B.LEVELS) {
     for (const r of L.rows) assert.equal(r.length, 12, `${L.name}: ${r}`);
     const ks = B.bricksFor(L);
@@ -244,4 +244,40 @@ test('a round room: the paddle goes round the edge, bounces it back in, and a mi
   const d0 = Math.hypot(p.x - O.x, p.y - O.y);
   B.step(q, 0.2);
   assert.ok(Math.hypot(p.x - O.x, p.y - O.y) > d0 + 20, 'floating outwards');
+});
+
+// ---- Holes in the box (levels 27 to 97) ----------------------------------------------------------
+
+/** Send the jawbreaker straight at a wall, at height (or, for the top, across) `at`, with the guards kept out of the way or not. */
+function fling(i, wall, at, guard) {
+  const s = B.newRound(i, 1); B.launch(s); s.bricks = [{ ...s.bricks[0], x: 444, y: 420 }]; s.level = { ...s.level, moon: null };
+  const [x, y, vx, vy] = wall === 'l' ? [200, at, -400, 0] : wall === 'r' ? [B.BOARD.w - 200, at, 400, 0] : [at, 40, 0, -400];
+  s.balls = [{ x, y, vx, vy }];
+  if (wall === 't') { s.paddle.x = s.paddle.target = guard ? at : 0; } else s.paddle.y = s.paddle.ty = guard ? at : at > 300 ? 0 : 600;
+  const ev = []; for (let n = 0; n < 60 && s.balls.length && s.phase === 'play'; n++) { B.step(s, 1 / 60); ev.push(...B.takeEvents(s)); if (ev.some((e) => e.guard || e.type === 'miss')) break; }
+  return { s, ev };
+}
+test('the box is shut up to level 26, and has holes in it from 27 to 97, bigger than the guards', () => {
+  B.LEVELS.forEach((L, i) => {
+    assert.equal(Boolean(L.gaps), i + 1 >= 27, `level ${i + 1}`);
+    if (i >= 15) assert.ok(L.blurb && L.say && L.say.length < 75, L.name);
+    for (const [wall, [a, b]] of Object.entries(L.gaps ?? {})) { assert.ok(b - a > L.guard + 30, `${L.name} ${wall}`); assert.ok(a > 20 && b < (wall === 't' ? B.BOARD.w : B.PADDLE.y) - 20, `${L.name} ${wall}`); }
+  });
+  assert.equal(Object.keys(B.LEVELS[96].gaps).length, 3);
+});
+test('flying out of a hole costs a try, and a guard in the way sends it back', () => {
+  for (const wall of ['l', 'r', 't']) {
+    const [a, b] = B.LEVELS[96].gaps[wall], at = wall === 't' ? b - 25 : a + 25;
+    const out = fling(96, wall, at, false); assert.equal(out.s.lives, B.LIVES - 1, wall); assert.ok(out.ev.some((e) => e.type === 'out')); assert.ok(out.ev.some((e) => e.type === 'miss' && e.out)); assert.equal(out.s.phase, 'serve');
+    const back = fling(96, wall, (a + b) / 2, true); assert.ok(back.ev.some((e) => e.guard === wall), wall); assert.equal(back.s.lives, B.LIVES);
+  }
+});
+test('the rest of the wall still bounces, and a shut box never lets one out', () => {
+  const { s, ev } = fling(26, 'r', 300, false); assert.ok(ev.some((e) => e.type === 'bonk')); assert.equal(s.lives, B.LIVES);
+  for (const i of [0, 25]) { const q = fling(i, 'l', 300, false); assert.ok(!q.ev.some((e) => e.type === 'out')); assert.equal(q.s.lives, B.LIVES); }
+});
+test('up and down (keys or pointing) moves the guards, and they stay by their holes', () => {
+  const s = B.newRound(60, 1), g = s.level.gaps; B.launch(s);
+  for (const [y, end] of [[0, 'top'], [600, 'bottom']]) { B.aim(s, 480, y); for (let n = 0; n < 60; n++) B.step(s, 1 / 60); const at = B.guards(s); for (const w of ['l', 'r']) assert.ok(end === 'top' ? at[w] < g[w][0] + s.level.guard : at[w] > g[w][1] - s.level.guard, `${w} ${end}`); }
+  s.keysY = -1; const was = B.guards(s).l; for (let n = 0; n < 20; n++) B.step(s, 1 / 60); assert.ok(B.guards(s).l < was);
 });

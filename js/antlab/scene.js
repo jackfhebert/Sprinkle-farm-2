@@ -14,6 +14,8 @@ import { PLACES, drawSwapOver, drawSwapUnder, drawWayIn, drawWayOut, placeBit, p
 import { drawRings } from './ringworld.js';
 import { seat } from './orbit.js';
 import { drawBeam, drawBee, drawBench, drawBlob, drawBridges, drawChest, drawCourier, drawDecoy, drawHeadlamp, drawStampCount, drawThrone, drawDust, drawMailway, drawKnight, drawNetFx, drawStamp, drawWall, drawZs, truceTower } from './truceart.js';
+import { drawCane, drawCape, drawDadFinery, drawEmperorFinery, drawHaHa, drawWasp } from './royalart.js';
+import { zipping } from './royals.js';
 import { drawBarn, drawBurrow, drawCord, drawCritter, drawFog, drawGoods, drawMoonlight, drawMud, drawPaws, drawPeeyew, drawPerch, drawRunner, drawSpotBeam, drawStink, drawStitches, drawTricks, nightTower } from './nightart.js';
 import { runnerAt, stunk } from './night.js';
 import { drawBoat, drawReefGate, drawRubberRing, drawSeaBoard, drawSeaOver, drawSunk, drawSwimmer, isBag, seaThings, seaTower } from './tideart.js';
@@ -60,7 +62,7 @@ export const ANT_COLOR = {
   fox: CHARACTER.fox, raccoon: EARTH.stone, skunk: CANDY.licorice, possum: EARTH.stone, owl: EARTH.bark, crow: CHARACTER.shadowBand, bat: CANDY.grape,
   snail: CANDY.peanut, worker: CANDY.chocolate, runner: CANDY.cherry, soldier: CANDY.grape, queen: CANDY.strawberry, fire: CANDY.tangerine, flyer: CANDY.sky, jelly: CANDY.lime, bean: CANDY.bubblegum,
   tiny: CANDY.caramel, leaf: CANDY.chocolate, digger: EARTH.soil, sneaky: CANDY.blueberry, hopper: CANDY.lime, beetle: CANDY.blueberry, king: CANDY.berryRed,
-  unfinished: CANDY.grape, emperor: CANDY.chocolate,
+  unfinished: CANDY.grape, emperor: CANDY.chocolate, wasp: CANDY.tangerine, waspqueen: CANDY.gold, kingdad: CANDY.peanut, bigemp: CANDY.grape,
   scout: CANDY.mint, builder: CANDY.lemon, ladder: CANDY.peanut, ram: CANDY.chocolate, catapult: CANDY.chocolate,
   balloon: CANDY.tangerine, coat: CANDY.peanut, band: CANDY.cherry, snowball: CANDY.sky, bee: CANDY.lemon, judge: CANDY.tangerine, bomber: CANDY.bubblegum, drone: CANDY.gold, tow: CANDY.lemon, moth: CANDY.grape, syrup: CANDY.bubblegum,
 };
@@ -97,6 +99,7 @@ export function drawAnt(ctx, x, y, a, r, kind, t, opts = {}) {
   if (R.ANTS[kind]?.drop) { drawMicrobe(ctx, x, y, r, kind, t, opts); return; }
   if (R.ANTS[kind]?.toy) { const at = drawToy(ctx, x, y, a, r, kind, t, opts); for (let i = 0; i < (opts.carry ?? 0); i++) gumdrop(ctx, at.x + i * 8, at.y - i * 5, 6.5, CANDY_COLORS[((opts.id ?? 0) + i) % CANDY_COLORS.length]); return; }
   if (R.ANTS[kind]?.sea) { const at = drawSwimmer(ctx, x, y, a, r, kind, t, opts); for (let i = 0; i < (opts.carry ?? 0); i++) gumdrop(ctx, at.x + i * 8, at.y - i * 5, 6.5, CANDY_COLORS[((opts.id ?? 0) + i) % CANDY_COLORS.length]); return; }
+  if (kind === 'wasp' || kind === 'waspqueen') { carried(ctx, x, y - drawWasp(ctx, x, y, a, r, t, { ...opts, kind }), a, k, opts); return; }
   if (R.ANTS[kind]?.wings) { carried(ctx, x, y - drawBee(ctx, x, y, a, r, t, { wax: 1, ...opts, kind, judge: kind === 'judge' }), a, k, opts); return; }
   if (kind === 'syrup') { drawBlob(ctx, x, y, r, t, opts.hit); carried(ctx, x, y, a, k, opts); return; }
   const fly = R.ANTS[kind]?.fly;
@@ -114,6 +117,8 @@ export function drawAnt(ctx, x, y, a, r, kind, t, opts = {}) {
     carried(ctx, x, y, a, k, opts);
     return;
   }
+  if (kind === 'bigemp') drawCape(ctx, t);
+  if (kind === 'kingdad') drawCane(ctx, t);
   // Six legs, stepping.
   ctx.strokeStyle = shade(c, 0.35);
   ctx.lineWidth = 1.8;
@@ -219,6 +224,7 @@ export function drawAnt(ctx, x, y, a, r, kind, t, opts = {}) {
     ctx.strokeStyle = CANDY.strawberry; ctx.lineWidth = 1.4;
     for (const side of [-1, 1]) for (const x of [-7, 5]) { ctx.beginPath(); for (let i = 0; i <= 6; i++) ctx.lineTo(x + (i % 2 ? 2 : -2), side * (9 + i)); ctx.stroke(); }
   }
+  if (kind === 'bigemp' || kind === 'kingdad') { ctx.save(); ctx.translate(8.5, 0); ctx.rotate(-a); if (kind === 'bigemp') drawEmperorFinery(ctx, t, opts.blowing); else drawDadFinery(ctx, t, opts.joking); ctx.restore(); }
   if (kind === 'queen' || kind === 'emperor') {
     // A little gold crown on her head.
     ctx.save();
@@ -1074,11 +1080,12 @@ export function createScene() {
             const r = R.ANTS[a.kind].r;
             const wob = Math.sin(t * 9 + a.wob * 6) * 1.2;
             if (s.level.sea && !R.ANTS[a.kind].sea) drawRubberRing(ctx, p.x, p.y + 3, r);
-            drawAnt(ctx, p.x + (a.dir > 0 ? -1 : 1) * p.dy * wob, p.y + (a.dir > 0 ? 1 : -1) * p.dx * wob, ang, r, a.kind, a.chew ? t : t + a.wob * 3, { lift, ...(s.level.plain ? plainOpts(s, a) : R.ANTS[a.kind].toy ? toyOpts(s, a) : R.ANTS[a.kind].drop ? microbeOpts(s, a) : R.ANTS[a.kind].paper ? paperOpts(s, a) : R.ANTS[a.kind].song ? songOpts(s, a) : R.ANTS[a.kind].feast ? cousinOpts(s, a) : R.ANTS[a.kind].dream ? { awake: !asleep(a), still: a.hug > 0 || a.five > 0 || !asleep(a) } : null), cold: a.cold, heat: a.cold ? a.heat / a.max / COSY : 0, bare: a.bare, stamps: a.stamps, scared: a.scared, dim: a.dive > 0 && !(a.shown > 0), bubbled: a.inBubble > s.time, busy: a.busy, faint: a.faint, dash: a.dash > 0, clapping: a.busy > 0 && a.clapped === a.dir && !(a.lit > 0 && a.shy > 3), spray: a.kind === 'skunk' && ((a.trick ?? 0) + 0.8) % 4.4 < 1.4, letters: s.level.letters, nap: a.nap, wax: a.wax > 0 && !s.level.plain ? a.wax / (R.ANTS[a.kind].wax * s.level.tough) : 0, stamping: a.stamping, carry: a.carry, hit: a.hit / 0.15, id: a.id, chew: !!a.chew, shield: a.shield, doodling: a.doodling, coffee: a.coffee || a.trip?.phase === 'sip', sipping: a.trip?.phase === 'sip' });
+            drawAnt(ctx, p.x + (a.dir > 0 ? -1 : 1) * p.dy * wob, p.y + (a.dir > 0 ? 1 : -1) * p.dx * wob, ang, r, a.kind, a.chew ? t : t + a.wob * 3, { lift, zip: s.level.empire && zipping(a), blowing: a.blowing > 0, joking: a.joking > 0, ...(s.level.plain ? plainOpts(s, a) : R.ANTS[a.kind].toy ? toyOpts(s, a) : R.ANTS[a.kind].drop ? microbeOpts(s, a) : R.ANTS[a.kind].paper ? paperOpts(s, a) : R.ANTS[a.kind].song ? songOpts(s, a) : R.ANTS[a.kind].feast ? cousinOpts(s, a) : R.ANTS[a.kind].dream ? { awake: !asleep(a), still: a.hug > 0 || a.five > 0 || !asleep(a) } : null), cold: a.cold, heat: a.cold ? a.heat / a.max / COSY : 0, bare: a.bare, stamps: a.stamps, scared: a.scared, dim: a.dive > 0 && !(a.shown > 0), bubbled: a.inBubble > s.time, busy: a.busy, faint: a.faint, dash: a.dash > 0, clapping: a.busy > 0 && a.clapped === a.dir && !(a.lit > 0 && a.shy > 3), spray: a.kind === 'skunk' && ((a.trick ?? 0) + 0.8) % 4.4 < 1.4, letters: s.level.letters, nap: a.nap, wax: a.wax > 0 && !s.level.plain ? a.wax / (R.ANTS[a.kind].wax * s.level.tough) : 0, stamping: a.stamping, carry: a.carry, hit: a.hit / 0.15, id: a.id, chew: !!a.chew, shield: a.shield, doodling: a.doodling, coffee: a.coffee || a.trip?.phase === 'sip', sipping: a.trip?.phase === 'sip' });
             if (s.level.dream) sleepOver(ctx, s, a, p, r, t);
             if (s.level.song) songOn(ctx, s, a, p, t);
             if (s.level.feast) cousinOn(ctx, s, a, p, t);
             if (a.nap) drawZs(ctx, p.x, p.y - r - 8, t);
+            if (a.laugh > 0) drawHaHa(ctx, p.x, p.y - r - 10 - lift * 18, t + a.wob);
             if (a.slow < 1) { ctx.fillStyle = rgba(CANDY.caramel, 0.6); ctx.beginPath(); ctx.ellipse(p.x, p.y + r * 0.6, r * 1.1, r * 0.4, 0, 0, TAU); ctx.fill(); }
             if (a.hp < a.max && !s.level.dream && a.kind !== 'echo9' && a.kind !== 'platypus') hpBar(ctx, p.x, p.y - r - 12 - (R.ANTS[a.kind].fly ? 16 * r / 11 : lift * 18), r * 2.2, a.hp / a.max);
           } };

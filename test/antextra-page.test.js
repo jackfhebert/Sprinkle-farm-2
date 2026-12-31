@@ -18,9 +18,9 @@ test('Next goes from a story level to its extras, and on, right to the end', () 
   $('nextBtn').onclick(); assert.match(text('lvlName'), /^133B\. The Big Buzz/); $('nextBtn').onclick(); assert.match(text('lvlName'), /^134\. /);
   ants.start(pageOf('The Everything Horde')); assert.match(text('lvlName'), /^275\. /); const s = ants.round; s.wave = s.waves - 1; R.sendWave(s); s.phase = 'won'; s.why = 'allGone'; s.endT = 70; s.events.push({ type: 'win', why: 'allGone' }); ants.flush();
   assert.match(text('endLine'), /1:10/); assert.match(text('endLine'), /full up/); assert.equal($('nextBtn').hidden, false); $('nextBtn').onclick(); assert.match(text('lvlName'), /^276\. /);
-  const x = ants.round; x.wave = 11; R.sendWave(x); x.phase = 'won'; x.events.push({ type: 'win', why: 'done' }); ants.flush(); assert.equal($('nextBtn').hidden, true); assert.match(text('endTitle'), /Merry Christmas/);
+  const x = ants.round; x.wave = 11; R.sendWave(x); x.phase = 'won'; x.events.push({ type: 'win', why: 'done' }); ants.flush(); assert.equal($('nextBtn').hidden, false); assert.match(text('endTitle'), /Merry Christmas/);
 });
-for (const L of R.LEVELS.filter((l) => l.extra && l.raid)) test(`${L.name}: playable from the page, trick button and all`, () => {
+for (const L of R.LEVELS.filter((l) => l.extra && l.raid && !l.empire)) test(`${L.name}: playable from the page, trick button and all`, () => {
   ants.start(pageOf(L.name)); const s = ants.round; assert.equal($('trickBtn').hidden, false); assert.equal($('digBtn').hidden, true); assert.equal($('insects').children.length, L.insects.length); assert.equal($('trickBtn').disabled, true);
   for (let n = 0; n < 1500 && s.phase !== 'won'; n++) { if (n % 15 === 0) { s.crumbs = 99; R.pickPath(s, (n / 15) % R.raidRoutes(s).length); $('insects').children[(n / 15) % L.insects.length].onclick(); } if (n === 90) { $('trickBtn').onclick(); assert.ok(s.swap.on > 0 && $('trickBtn').disabled); } R.step(s, 1 / 30); ants.flush(); if (n % 50 === 0) { ants.hud(); page.frame(); } }
   if (s.phase !== 'won') { s.stolen = s.goal; s.phase = 'won'; s.events.push({ type: 'win', why: 'home' }); ants.flush(); }

@@ -98,6 +98,8 @@ import { ARC9 } from './arc9.js';
 import { ARC10 } from './arc10.js';
 import { FEAST_HELPERS, PAD, clearCourse, feastBuild, feastHit, feastKinds, feastPace, feastRest, feastSpot, feastStop, feastThere, feastTime, newCourse, oneMore, openFeast, resting, seatAt, sitDown, verve, moreParty } from './picnic.js';
 import { EXTRAS } from './extras.js';
+import { makeEmpire } from './empire.js';
+import { royalPace, royalStop, royalTime } from './royals.js';
 import { newDay, openTree, winRing, xmasTime } from './xmas.js';
 import { boosted, dressDown, drag, guest, lit as warmed, plainAt, plainBuild, plainKinds, plainStats, plainTime, stopped as pausing, work, WORKS } from './plain.js';
 import { goodTime, hushedAll, kitOut, oneWay, openSwap, picksUp, quiet, safe, swapPace, swapTime, ticks, tryTrick, wantedPath } from './swap.js';
@@ -301,6 +303,11 @@ export const ANTS = Object.freeze({
   crab: { name: 'Crab Escort', hp: 9, speed: 58, sugar: 2, carry: 1, r: 11, sea: true },
   admiral: { name: 'Admiral Barnacle-Beard', hp: 120, speed: 28, sugar: 25, carry: 2, r: 22, sea: true, boss: true, armour: true, split: 4, into: 'crab' },
   emperor: { name: 'King Ant', hp: 300, speed: 24, sugar: 0, carry: 0, r: 48, boss: true, unstoppable: true },
+  // The Emperor's 500 (empire.js, royals.js): wasps, and the rest of the King's family.
+  wasp: { name: 'Zippy Wasp', hp: 9, speed: 60, sugar: 4, carry: 1, r: 11, wings: true },
+  waspqueen: { name: 'Wasp Queen', hp: 85, speed: 34, sugar: 22, carry: 2, r: 22, wings: true, boss: true },
+  kingdad: { name: 'King Ant\'s Dad', hp: 300, speed: 20, sugar: 0, carry: 0, r: 44, boss: true, unstoppable: true, jokes: true },
+  bigemp: { name: 'Emperor Ant', hp: 170, speed: 21, sugar: 40, carry: 3, r: 54, boss: true, split: 4, into: 'soldier' },
 });
 
 /**
@@ -509,6 +516,9 @@ export const RAID_BRAVE = 0.1;       // each bonk makes the colony braver: every
 export const RAID_BRAVE_MAX = 40;    // (up to this many times as tough)
 export const TUNNEL_HALF = 2.5;      // a dug tunnel reaches this many tiles either side of the tap
 /** Is this level played as the ants? */
+/** The Emperor's 500 (empire.js). Their pages (the first is 295) come after the story's and the in-between ones'. */
+const EMPIRE = makeEmpire(295);
+
 /** A tower's numbers, by this level's rules. */
 export const statsOf = (s, kind, level = 1) => (s?.level?.plain ? plainStats(kind, level) : towerStats(kind, level));
 export const isRaid = (s) => Boolean(s?.level?.raid);
@@ -2242,6 +2252,7 @@ export const LEVELS = Object.freeze([
   ...ARC9,
   ...ARC10,
   ...EXTRAS,
+  ...EMPIRE,
 ]);
 
 /**
@@ -2255,18 +2266,21 @@ export const NESTS = [111, 117, 118, 119, 120, 121, 133, 134, 135, 136, 148, 149
 export const NEST_AT = NESTS[0];
 export const PAGES = LEVELS.length + NESTS.length;
 /** The story's own pages. (The in-between levels, extras.js, come after them: their pages are only where stars are kept.) */
-export const STORY_PAGES = PAGES - EXTRAS.length;
+export const STORY_PAGES = PAGES - EXTRAS.length - EMPIRE.length;
 export const nestOf = (page) => NESTS.indexOf(page);
 export const levelOf = (page) => (nestOf(page) >= 0 ? -1 : page - NESTS.filter((n) => n < page).length);
 export const pageOf = (index) => NESTS.reduce((page, n) => (page >= n ? page + 1 : page), index);
 /** What every page is called, sneaking levels too, in order. (The games page's "Pick a level" uses this.) */
 export const PAGE_NAMES = Array.from({ length: PAGES }, (_, i) => (nestOf(i) >= 0 ? MAPS[nestOf(i)] : LEVELS[levelOf(i)]).name);
 
-const extraOf = (page) => (page >= STORY_PAGES ? EXTRAS[page - STORY_PAGES] ?? null : null);
+const extraOf = (page) => (page >= STORY_PAGES ? EXTRAS[page - STORY_PAGES] ?? EMPIRE[page - STORY_PAGES - EXTRAS.length] ?? null : null);
+/** Is this page one of the Emperor's 500, and where do they start? */
+export const EMPIRE_AT = STORY_PAGES + EXTRAS.length;
+export const isEmpire = (page) => page >= EMPIRE_AT && page < PAGES;
 /** Is this page an in-between level? */
 export const isExtra = (page) => Boolean(extraOf(page));
 /** Every page, in the order you play them: each in-between level goes right after the level it borrows its number from. */
-export const ORDER = Object.freeze(Array.from({ length: STORY_PAGES }, (_, i) => [i, ...EXTRAS.flatMap((L, k) => (L.after === i ? [STORY_PAGES + k] : []))]).flat());
+export const ORDER = Object.freeze(Array.from({ length: STORY_PAGES }, (_, i) => [i, ...EXTRAS.flatMap((L, k) => (L.after === i ? [STORY_PAGES + k] : []))]).flat().concat(EMPIRE.map((_, k) => STORY_PAGES + EXTRAS.length + k)));
 /** What number to show for a page: "134", or "133B" for one that's in between. (The ones at the very end get the next plain numbers.) */
 export function labelOf(page) { const L = extraOf(page); return L?.number ? `${L.number}` : L ? (L.tag ? `${L.after + 1}${L.tag}` : `${L.after + 2}`) : `${page + 1}`; }
 /** What every page's number looks like, by page. */
@@ -3821,6 +3835,7 @@ function tick(s, h) {
   couriers(s, h);
   decoys(s, h);
   royalty(s, h);
+  if (s.level.empire) royalTime(s, h);
   if (!s.level.plain) lullabies(s, h);
   if (!s.level.pod) moveAnts(s, h);
   rollUp(s, h);
@@ -3928,7 +3943,8 @@ function moveAnts(s, h) {
     }
     if ((a.bites || a.chew) && chew(s, a, p, under, h)) continue;
     // An unfinished ant stops now and then to draw in a bit more of itself.
-    if (unstoppable(a) && kingTrip(s, a, h, L)) continue;
+    if (s.level.empire && royalStop(a)) continue;
+    if (unstoppable(a) && !ANTS[a.kind].jokes && kingTrip(s, a, h, L)) continue;
     if (ANTS[a.kind].doodle) {
       a.sketch = (a.sketch ?? (a.id % 7) * 0.4) + h;
       a.doodling = a.sketch % DOODLE_EVERY > DOODLE_EVERY - DOODLE_STOP;
@@ -3955,6 +3971,7 @@ function moveAnts(s, h) {
     if (ANTS[a.kind].wings && !s.level.plain) pace *= hurry(s);
     if (s.level.plain) { pace *= drag(a); if (s.swap) pace *= swapPace(s, a); }
     pace *= a.lull ?? 1;
+    if (s.level.empire) pace *= royalPace(s, a);
     if (s.level.sea) { if (waits(s, a)) continue; pace *= swim(a); }
     if (s.level.toy) { if (halts(s, a)) continue; pace *= toyPace(s, a); }
     if (s.level.paper) { if (halted(s, a, h)) continue; pace *= paperPace(s, a); }
@@ -4656,6 +4673,14 @@ export function bestSpots(s, range = 100) {
   return spots.sort((a, b) => b.n - a.n);
 }
 
+/** (The robot, with more than one road to guard: the best spots by whichever has the fewest towers so far, first in line.) */
+function evenOut(s, spots, free) {
+  const by = (p, rt) => rt.cells.filter(([c, r]) => cellGap(s, c, r, p.c, p.r) <= 1.8 * TILE).length;
+  const roads = s.path.routes.filter((rt) => !rt.air && !rt.under).map((rt) => ({ rt, n: s.towers.reduce((n, o) => n + by(o, rt), 0) })).sort((p, q) => p.n - q.n);
+  if (roads.length < 2 || roads[0].n >= roads.at(-1).n * 0.8) return;
+  const best = spots.filter((p) => canBuildHere(s, p.c, p.r)).map((p) => ({ p, n: by(p, roads[0].rt) })).sort((p, q) => q.n - p.n).slice(0, 3).filter((q) => q.n >= 3);
+  if (best.length) free.splice(0, free.length, ...best.map((q) => q.p));
+}
 /**
  * Between waves: build a mix of towers on the best spots, then upgrade the
  * lowest ones while there's sugar to spare. (A fair, not clever, player.)
@@ -4697,6 +4722,7 @@ export function autoBuild(s) {
       const free = spots.filter((p) => (s.level.sea ? steady(s, p, kind) : canBuildHere(s, p.c, p.r))).slice(0, 12)
         .filter((p) => !s.open || s.level.fall || Number.isFinite(trailWith(s, p.c, p.r)));
       if (!free.length) break;
+      if (s.level.empire && s.path.routes.length > 1) evenOut(s, spots, free);
       const range = TOWERS[kind].range;
       const spot = range < 90 ? free.reduce((a, b) => (near(b, range) > near(a, range) ? b : a)) : free[0];
       if (!build(s, kind, ...(kind === 'net' ? netSpot(s) : kind === 'shield' ? shieldSpot(s, spot) : kind === 'button' ? (({ c, r }) => [c, r])(sewSpot(s, spots.filter((p) => canBuildHere(s, p.c, p.r))) ?? spot) : [spot.c, spot.r]))) break; // (the round's over)

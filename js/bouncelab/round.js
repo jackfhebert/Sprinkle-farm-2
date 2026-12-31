@@ -13,13 +13,20 @@
 // hit, a jawbreaker that grows with every smash (a snowball), and a round
 // room with the paddle going round the edge (treats float outwards).
 //
+// From level 27 on the box has holes in its walls (gaps, levels.js): fly out of
+// one, and that's a try gone. A guard paddle slides along in front of each hole.
+//
 // Units: px on a board BOARD.w x BOARD.h, y down. Time in seconds.
+
+import { MORE } from './levels.js';
 
 export const BOARD = Object.freeze({ w: 960, h: 640 });
 export const LIVES = 3;
 export const MAX_LIVES = 5;
 export const BALL_R = 10;
 export const PADDLE = Object.freeze({ y: 600, h: 18, w: 140, wide: 210 });
+export const GUARD_IN = 16;   // how far in from the edge a guard paddle sits (its middle)
+export const GUARD_W = 14;    // and how thick it is
 export const BRICK = Object.freeze({ w: 72, h: 28, gap: 4, cols: 12, top: 70 });
 const LEFT = (BOARD.w - BRICK.cols * (BRICK.w + BRICK.gap) + BRICK.gap) / 2;
 const MAX_ANGLE = (62 * Math.PI) / 180;   // off the paddle, from straight up
@@ -109,6 +116,7 @@ export const LEVELS = Object.freeze([
     round: { x: 480, y: 322, R: 300 }, moon: { x: 480, y: 322, r: 40, pull: 6.0e6 },
     rows: ['............', '............', '............', '....1ss1....', '...2*11*2...', '...1s11s1...', '...211112...', '...s1111s...', '...211112...', '...1s11s1...', '...2*11*2...', '....1ss1....'],
   },
+  ...MORE,
 ]);
 
 const HP = { 1: 1, 2: 2, 3: 3, '*': 1, '#': Infinity, s: 1 };
@@ -157,9 +165,10 @@ export function newRound(index, seed = 1) {
   const s = {
     index, level,
     bricks: bricksFor(level),
-    paddle: { x: BOARD.w / 2, target: BOARD.w / 2, w: PADDLE.w, a: Math.PI / 2, ta: Math.PI / 2 },
+    paddle: { x: BOARD.w / 2, target: BOARD.w / 2, w: PADDLE.w, a: Math.PI / 2, ta: Math.PI / 2, y: 380, ty: 380 },
     size: BALL_R,      // the jawbreaker's size (a snowball grows)
     keys: 0,           // -1 left, 1 right (arrow keys)
+    keysY: 0,          // -1 up, 1 down (for the guards)
     balls: [], powers: [], timers: { wide: 0, slow: 0 },
     lives: LIVES, hits: 0, phase: 'serve', t: 0, sinceHit: 0,
     rand: rng(4099 * (index + 1) + seed),
@@ -220,11 +229,51 @@ export function aim(s, x, y) {
   const O = s.level.round;
   if (O) { if (y != null && Math.hypot(x - O.x, y - O.y) > 4) s.paddle.ta = Math.atan2(y - O.y, x - O.x); return; }
   s.paddle.target = Math.max(0, Math.min(BOARD.w, x));
+  if (y != null) s.paddle.ty = y;
 }
 
 /** In a round room: put the paddle at this angle round the edge. */
 export function aimAngle(s, a) {
   s.paddle.ta = a;
+}
+
+/** The hole in this wall ('l', 'r' or 't'), if there's one just here. */
+export const holeAt = (s, wall, at) => { const g = s.level.gaps?.[wall]; return Boolean(g && at > g[0] && at < g[1]); };
+/** Where each guard paddle's middle is: { l, r, t } (the ones there are). */
+export function guards(s) {
+  const out = {}, half = (s.level.guard ?? 0) / 2, p = s.paddle;
+  for (const [wall, g] of Object.entries(s.level.gaps ?? {})) { const v = wall === 't' ? p.x : p.y, a = g[0] + half * 0.7, b = g[1] - half * 0.7; out[wall] = a > b ? (g[0] + g[1]) / 2 : Math.max(a, Math.min(b, v)); }
+  return out;
+}
+/** The guards go up and down to where you point (or with the up and down arrows). */
+function slideGuards(s, dt) {
+  const p = s.paddle;
+  if (s.keysY) { p.y += s.keysY * 700 * dt; p.ty = p.y; } else { const d = p.ty - p.y, mv = 2200 * dt; p.y += Math.abs(d) <= mv ? d : Math.sign(d) * mv; }
+  p.y = Math.max(0, Math.min(PADDLE.y, p.y));
+}
+/** Off a guard, and back into the box. True if one stopped it. */
+function guarded(s, b, R) {
+  const at = guards(s), reach = GUARD_IN + GUARD_W / 2 + R, half = s.level.guard / 2 + R;
+  const sp = Math.hypot(b.vx, b.vy), edge = 0.85; // (how far to the side the ends of it send you)
+  for (const wall of Object.keys(at)) {
+    const off = ((wall === 't' ? b.x : b.y) - at[wall]) / half;
+    const near = wall === 'l' ? b.x < reach && b.x > 0 && b.vx < 0 : wall === 'r' ? b.x > BOARD.w - reach && b.x < BOARD.w && b.vx > 0 : b.y < reach && b.y > 0 && b.vy < 0;
+    if (!near || Math.abs(off) > 1) continue;
+    const a = off * edge, into = Math.cos(a) * sp, along = Math.sin(a) * sp;
+    if (wall === 't') { b.vy = into; b.vx = along; b.y = reach; } else { b.vx = wall === 'l' ? into : -into; b.vy = along; b.x = wall === 'l' ? reach : BOARD.w - reach; if (Math.abs(b.vy) < sp * MIN_VY) { b.vy = (Math.sign(b.vy) || 1) * sp * MIN_VY; b.vx = Math.sign(b.vx) * Math.sqrt(sp * sp - b.vy * b.vy); } }
+    // Between a guard and a wall it could go round and round for ever, so after a while with no hits the guard sends it
+    // roughly the way of a brick (never quite the same way twice, in case there's licorice in the way).
+    if (s.sinceHit > HELP_AFTER) {
+      const k = nearestBrick(s, b.x, b.y), out = wall === 'l' ? 0 : wall === 'r' ? Math.PI : Math.PI / 2;
+      const turn = k ? wrapA(Math.atan2(k.y + k.h / 2 - b.y, k.x + k.w / 2 - b.x) - out) + (s.rand() - 0.5) * 0.7 : (s.rand() - 0.5) * 2.4;
+      const to = out + Math.max(-1.25, Math.min(1.25, turn));
+      b.vx = Math.cos(to) * sp; b.vy = Math.sin(to) * sp;
+      s.events.push({ type: 'nudge' });
+    }
+    s.events.push({ type: 'paddle', x: b.x, guard: wall });
+    return true;
+  }
+  return false;
 }
 
 const clampPaddle = (s) => { s.paddle.x = Math.max(s.paddle.w / 2, Math.min(BOARD.w - s.paddle.w / 2, s.paddle.x)); };
@@ -248,6 +297,7 @@ export function step(s, dt) {
       p.x += Math.abs(d) <= mv ? d : Math.sign(d) * mv;
     }
     clampPaddle(s);
+    if (s.level.gaps) slideGuards(s, dt);
   }
   for (const k of Object.keys(s.timers)) s.timers[k] = Math.max(0, s.timers[k] - dt);
   if (s.phase === 'serve') {
@@ -279,7 +329,8 @@ export function step(s, dt) {
   if (!left(s)) return finish(s, true);
   if (!s.balls.length) {
     s.lives--;
-    s.events.push({ type: 'miss', lives: s.lives });
+    s.events.push({ type: 'miss', lives: s.lives, out: Boolean(s.flewOut) });
+    s.flewOut = false;
     if (s.lives <= 0) return finish(s, false);
     s.powers = [];
     s.timers = { wide: 0, slow: 0 };
@@ -341,9 +392,14 @@ function move(s, b, dt) {
     if (d > O.R + R * 3) { b.gone = true; return; }
   } else {
   // Walls and the top.
-  if (b.x < R) { b.x = R; b.vx = Math.abs(b.vx); bonk(s, 'wall'); }
-  if (b.x > BOARD.w - R) { b.x = BOARD.w - R; b.vx = -Math.abs(b.vx); bonk(s, 'wall'); }
-  if (b.y < R) { b.y = R; b.vy = Math.abs(b.vy); bonk(s, 'wall'); }
+  if (s.level.gaps) {
+    if (b.out) { if (b.x < -R * 3 || b.x > BOARD.w + R * 3 || b.y < -R * 3 || b.y > BOARD.h + R * 3) { b.gone = true; s.flewOut = true; } return; }
+    if (b.x < 0 || b.x > BOARD.w || b.y < 0) { b.out = true; s.events.push({ type: 'out', x: b.x, y: b.y }); return; }
+    if (guarded(s, b, R)) return;
+  }
+  if (b.x < R && !holeAt(s, 'l', b.y)) { b.x = R; b.vx = Math.abs(b.vx); bonk(s, 'wall'); }
+  if (b.x > BOARD.w - R && !holeAt(s, 'r', b.y)) { b.x = BOARD.w - R; b.vx = -Math.abs(b.vx); bonk(s, 'wall'); }
+  if (b.y < R && !holeAt(s, 't', b.x)) { b.y = R; b.vy = Math.abs(b.vy); bonk(s, 'wall'); }
   // The paddle: where it lands sets the angle (the middle sends it straight up).
   const top = PADDLE.y - PADDLE.h / 2;
   if (b.vy > 0 && b.y + R >= top && b.y - R < PADDLE.y + PADDLE.h / 2 && Math.abs(b.x - p.x) <= p.w / 2 + R) {
@@ -386,6 +442,10 @@ function move(s, b, dt) {
       b.y = dy > 0 ? k.y + k.h + R : k.y - R;
     }
     hit(s, k);
+    if (s.level.gaps && s.sinceHit > HELP_AFTER) { // (licorice again: off at a slightly different angle, so it doesn't loop)
+      const turn = (s.rand() - 0.5) * 0.5, c = Math.cos(turn), z = Math.sin(turn);
+      [b.vx, b.vy] = [b.vx * c - b.vy * z, b.vx * z + b.vy * c];
+    }
     break;
   }
   // Never too flat: it always comes back down to the paddle (in a round room, any way is fine).
@@ -397,12 +457,13 @@ function move(s, b, dt) {
   }
 }
 
+const CLOSE = Array.from({ length: 24 }, (_, i) => (i + 1) / 25); // (how closely the way to a brick's looked at, in the levels with holes)
 /** The breakable brick that's easiest to aim at from (x, y0) (a clear straight line, nearest first). */
 function nearestBrick(s, x, y0) {
   const ks = s.bricks.filter((k) => k.hp !== Infinity);
   const clear = (k) => {
     const tx = k.x + k.w / 2, ty = k.y + k.h;
-    return !s.bricks.some((o) => o !== k && [0.25, 0.5, 0.75, 0.9].some((f) => {
+    return !s.bricks.some((o) => o !== k && (s.level.gaps ? CLOSE : [0.25, 0.5, 0.75, 0.9]).some((f) => {
       const px = x + (tx - x) * f, py = y0 + (ty - y0) * f;
       return px > o.x - BALL_R && px < o.x + o.w + BALL_R && py > o.y - BALL_R && py < o.y + o.h + BALL_R;
     }));
@@ -417,7 +478,7 @@ function bonk(s, what) {
 }
 
 function hit(s, k) {
-  s.sinceHit = 0;
+  if (k.hp !== Infinity || !s.level.gaps) s.sinceHit = 0; // (with holes about, licorice can keep it going round and round)
   if (k.hp === Infinity) return s.events.push({ type: 'bonk', what: 'licorice', x: k.x + k.w / 2, y: k.y + k.h / 2 });
   if (k.shy && hop(s, k)) return;
   k.hp--;
@@ -537,6 +598,15 @@ export function autoplay(s) {
     aimAngle(s, wrapA(best.a - off * halfArc(s) * 0.8));
     return;
   }
+  // Holes in the box: whichever's flying at one soonest, get a guard there.
+  let y = null;
+  if (s.level.gaps) {
+    let soon = Infinity;
+    for (const b of s.balls) for (const wall of ['l', 'r']) {
+      const t = s.level.gaps[wall] && !b.out ? ((wall === 'l' ? GUARD_IN + s.size : BOARD.w - GUARD_IN - s.size) - b.x) / b.vx : -1;
+      if (t > 0 && t < soon) { soon = t; y = b.y + b.vy * t; }
+    }
+  }
   // The jawbreaker that will get here first.
   let best = null;
   for (const b of s.balls) {
@@ -546,11 +616,13 @@ export function autoplay(s) {
   if (!best) {
     // Nothing coming: fetch a treat, or wait in the middle under the balls.
     const q = s.powers.find((p) => p.y > 300);
-    aim(s, q ? q.x : s.balls[0]?.x ?? BOARD.w / 2);
+    // (A hole in the top: be under where the first one will get to.)
+    const up = s.level.gaps?.t && s.balls.filter((b) => b.vy < 0 && !b.out).sort((m, n) => m.y / m.vy - n.y / n.vy).at(-1);
+    aim(s, up ? up.x - (up.vx / up.vy) * (up.y - GUARD_IN) : q ? q.x : s.balls[0]?.x ?? BOARD.w / 2, y);
     return;
   }
   // Hit it with the side that sends it towards the bricks that are left
   // (and a little differently each time, so it never loops for ever).
   const want = Math.max(-0.7, Math.min(0.7, (tx - best.x) / 400)) + Math.sin(s.t * 1.7) * 0.25;
-  aim(s, best.x - want * (s.paddle.w / 2) * 0.8);
+  aim(s, best.x - want * (s.paddle.w / 2) * 0.8, y);
 }

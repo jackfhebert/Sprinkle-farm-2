@@ -17,7 +17,7 @@ const WORD = {
   barnacle: 'barnacle', kelpbee: 'kelp bee', gull: 'gull', bubblesub: 'bubble-sub', jellyfish: 'jellyfish', kelpdigger: 'kelp-digger', crab: 'crab', admiral: 'ADMIRAL',
   fox: 'fox', raccoon: 'raccoon', skunk: 'skunk', possum: 'opossum', owl: 'owl', crow: 'crow', bat: 'bat',
   worker: 'worker', runner: 'speedy', soldier: 'big', queen: 'QUEEN', fire: 'fire', flyer: 'flying', jelly: 'jelly', bean: 'jelly bean',
-  tiny: 'tiny', leaf: 'leaf', digger: 'digger', sneaky: 'sneaky', hopper: 'hopper', beetle: 'beetle', king: 'GIANT', unfinished: 'unfinished', emperor: 'KING',
+  tiny: 'tiny', leaf: 'leaf', digger: 'digger', sneaky: 'sneaky', hopper: 'hopper', beetle: 'beetle', king: 'GIANT', unfinished: 'unfinished', emperor: 'KING', wasp: 'zippy wasp', waspqueen: 'WASP QUEEN', kingdad: 'KING\'S DAD', bigemp: 'EMPEROR',
   scout: 'SCOUT', builder: 'builder', ladder: 'ladder', ram: 'RAM', catapult: 'CATAPULT',
   balloon: 'balloon', coat: 'trench-coat', band: 'marching band', snowball: 'SNOWBALL', bee: 'worker bee', judge: 'JUDGE HORNET', bomber: 'pollen-bomber', drone: 'wax-armor', tow: 'tether-tow', moth: 'receipt moth', syrup: 'fizzy syrup',
 };
@@ -141,9 +141,13 @@ const TIPS = {
   snail: 'Snails! 🐌 A hit sends them into their shell. Ants zoom along their slime!',
   unfinished: 'Unfinished ants! ✏️ They stop to draw themselves in.',
   emperor: 'The King Ant! ☕ He can\'t be stopped, but he only wants coffee. Stop the others!',
+  wasp: 'Zippy Wasps! 🐝 They hover, then ZIP! Lollipops and cannons can reach them',
+  waspqueen: 'The Wasp Queen! 👑 When she buzzes, everybody with wings goes ZIP!',
+  kingdad: 'The King Ant\'s Dad! 🧔 You can\'t stop him, but his jokes stop everybody else',
+  bigemp: 'The Emperor Ant! 👑 Huge, slow, and VERY hard to pop. Don\'t give up!',
 };
 const PLURAL = { bag: 'Suitcases!',  mouse: 'Clockwork Mouse parade!', mechanic: 'Mechanic Mouse!', gift: 'Presents! 🎁', jellyfish: 'Chilly Jellyfish!', fox: 'Cheeky Foxes!' };
-const ONE = { bigbot: 'Captain Gingersnap! 🍪', queen: 'The Queen Ant! 👑', scout: 'Scout ant! 🔭 Pop it!', king: 'The Giant Ant! 💪', judge: 'Judge Hornet! 🔨', emperor: 'The King Ant! ☕' };
+const ONE = { bigbot: 'Captain Gingersnap! 🍪', queen: 'The Queen Ant! 👑', scout: 'Scout ant! 🔭 Pop it!', king: 'The Giant Ant! 💪', judge: 'Judge Hornet! 🔨', emperor: 'The King Ant! ☕', waspqueen: 'The Wasp Queen! 👑', kingdad: 'The King Ant\'s Dad! 🧔', bigemp: 'The Emperor Ant! 👑' };
 
 /** What to say when a new kind starts coming out: { text, ms }. first: the first time on this level. */
 export function callOut(s, kind, first) {

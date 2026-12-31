@@ -95,7 +95,7 @@ function start(i = level) {
   $('end').hidden = true;
   $('hint').textContent = 'Click to launch the jawbreaker!';
   $('hint').classList.remove('fade');
-  status(round.level.say, 3000);
+  status(round.level.say, round.level.gaps ? 4200 : 3000);
   hud();
 }
 
@@ -120,7 +120,7 @@ function showLevels() {
     b.type = 'button';
     b.disabled = !unlocked(i);
     const best = progress.best[i] ?? 0;
-    b.innerHTML = `<b>${i + 1}. ${L.name}</b><span>${b.disabled ? '🔒 Finish the one before' : BLURBS[i]}</span><div class="stars">${'★'.repeat(best)}${'☆'.repeat(3 - best)}</div>`;
+    b.innerHTML = `<b>${i + 1}. ${L.name}</b><span>${b.disabled ? '🔒 Finish the one before' : BLURBS[i] ?? L.blurb}</span><div class="stars">${'★'.repeat(best)}${'☆'.repeat(3 - best)}</div>`;
     b.onclick = () => start(i);
     return b;
   });
@@ -179,7 +179,7 @@ function handle(e) {
   if (e.type === 'crack') sound.play('crunch');
   if (e.type === 'hop') { sound.play('giggle'); if (!hopped) { hopped = true; status('Eek! A shy sweet hopped away!', 2000); } }
   if (e.type === 'grow' && e.size >= G.MAX_R && !grown) { grown = true; status('A giant jawbreaker!', 2000); }
-  if (e.type === 'paddle' || e.type === 'bonk') {
+  if (e.type === 'paddle' || e.type === 'bonk') { // (a guard's a paddle too)
     const now = performance.now();
     if (now - tickAt > 60) { tickAt = now; sound.play('tick'); }
   }
@@ -188,11 +188,12 @@ function handle(e) {
   if (e.type === 'miss') {
     sound.play('splash');
     if (e.lives > 0) {
-      status(`Missed! ${e.lives} ${e.lives === 1 ? 'try' : 'tries'} left`, 2200);
+      status(`${e.out ? 'Out of the box!' : 'Missed!'} ${e.lives} ${e.lives === 1 ? 'try' : 'tries'} left`, 2200);
       $('hint').textContent = 'Click to launch again!';
       $('hint').classList.remove('fade');
     }
   }
+  if (e.type === 'out') sound.play('whistle');
   if (e.type === 'done') finish(e);
   if (e.type !== 'bonk' && e.type !== 'paddle') hud();
 }
@@ -236,6 +237,7 @@ canvas.addEventListener('pointerdown', (e) => {
 
 const KEY = { ArrowLeft: -1, a: -1, A: -1, ArrowRight: 1, d: 1, D: 1 };
 const held = new Set();
+const KEY_Y = { ArrowUp: -1, w: -1, W: -1, ArrowDown: 1, s: 1, S: 1 }, heldY = new Set(); // (for the guards)
 window.addEventListener('keydown', (e) => {
   if (!$('intro').hidden) {
     if (e.key === 'Enter' && !$('startBtn').hidden) { $('startBtn').click(); e.preventDefault(); }
@@ -249,6 +251,7 @@ window.addEventListener('keydown', (e) => {
     return;
   }
   if (KEY[e.key]) { held.add(KEY[e.key]); round.keys = KEY[e.key]; }
+  else if (KEY_Y[e.key] && round.level.gaps && round.phase === 'play') { heldY.add(KEY_Y[e.key]); round.keysY = KEY_Y[e.key]; }
   else if (e.key === ' ' || e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') { if (playing()) { G.launch(round); flush(); } }
   else if (e.key === 'p' || e.key === 'P') {
     if (round.phase === 'done') return;
@@ -260,11 +263,12 @@ window.addEventListener('keydown', (e) => {
   e.preventDefault();
 });
 window.addEventListener('keyup', (e) => {
+  if (KEY_Y[e.key]) { heldY.delete(KEY_Y[e.key]); round.keysY = heldY.size ? [...heldY].pop() : 0; }
   if (!KEY[e.key]) return;
   held.delete(KEY[e.key]);
   round.keys = held.size ? [...held].pop() : 0;
 });
-window.addEventListener('blur', () => { held.clear(); round.keys = 0; });
+window.addEventListener('blur', () => { held.clear(); heldY.clear(); round.keys = round.keysY = 0; });
 
 // ---- Loop ------------------------------------------------------------------------------------------------------------
 

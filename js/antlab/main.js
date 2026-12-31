@@ -22,6 +22,7 @@ import { GIFTS, canRing, dayLine, dropRing } from './xmas.js';
 import { canTrick, trickOn, tryTrick } from './swap.js';
 import { plainOpts } from './swapart.js';
 import { createSound } from '../game/sound.js';
+import { LANDS, LAND_SIZE } from './empire.js';
 import { APP_VERSION } from '../version.js';
 import { installTouchText } from '../touchtext.js';
 
@@ -96,6 +97,7 @@ const SOUND_FOR = {
   dash: 'rustle', pinch: 'sneak', pocket: 'harvest', stink: 'splash', faint: 'yip', tadaaa: 'harvest', hoot: 'whistle', ventPuff: 'rustle', curtain: 'harvest', yarn: 'rustle', popcorn: 'pop', boo: 'whistle', tied: 'tick', decoyed: 'pop', fakeSack: 'pop', poke: 'pop', snatch: 'yip', hopped: 'tick', delivered: 'harvest', truth: 'fanfare', unplug: 'plow', plug: 'unlock',
   lateFee: 'yip', decoy: 'rustle', tada: 'harvest', push: 'rustle', queenJoins: 'harvest', royalBuzz: 'rustle',
   snip: 'crunch', boing: 'yip', waxOff: 'crunch', bumpedMail: 'yip', posted: 'harvest', swept: 'rustle', dust: 'rustle',
+  dadJoke: 'giggle', trumpet: 'whistle', waspBuzz: 'rustle',
   net: 'rustle', clash: 'tick', nap: 'tick', stamp: 'crunch', candyMoved: 'plow', pardon: 'ready',
   build: 'plant', upgrade: 'unlock', sell: 'buy', pop: 'pop', fizz: 'splash', gust: 'rustle',
   whee: 'whistle', merge: 'fanfare', gulp: 'pop', burp: 'plow', flip: 'rustle', holeMoved: 'whistle', holeHop: 'rustle', puff: 'plow', gravity: 'whistle', send: 'tick', go: 'whistle', home: 'harvest', dizzy: 'pop', tunnel: 'plow', path: 'tick',
@@ -589,8 +591,39 @@ function levelCard(L, i) {
   b.type = 'button';
   b.disabled = !unlocked(i);
   const best = progress.best[i] ?? 0;
-  b.innerHTML = `<b>${R.labelOf(i)}. ${L.name}</b><span>${b.disabled ? (L.extra ? `🔒 Beat level ${R.labelOf(L.after)}` : '🔒 Beat the one before') : `${L.blurb ?? BLURBS[i] ?? ''}${recordLine(i)}`}</span><div class="stars">${'★'.repeat(best)}${'☆'.repeat(3 - best)}</div>`;
+  b.innerHTML = `<b>${R.labelOf(i)}. ${L.name}</b><span>${b.disabled ? (L.extra || L.empire ? `🔒 Beat level ${R.labelOf(L.after)}` : '🔒 Beat the one before') : `${L.blurb ?? BLURBS[i] ?? ''}${recordLine(i)}`}</span><div class="stars">${'★'.repeat(best)}${'☆'.repeat(3 - best)}</div>`;
   b.onclick = () => start(i);
+  return b;
+}
+/** The Emperor's 500: twenty lands of twenty-five, each folded away under its own heading till you tap it. */
+let landOpen = -1, landHeads = [];
+function empireCards(L, i) {
+  const n = i - R.EMPIRE_AT, land = Math.floor(n / LAND_SIZE), out = [];
+  if (!n) {
+    const h = document.createElement('div'); h.className = 'lvhead';
+    h.innerHTML = 'The Emperor\'s 500 👑<small>Twenty lands, and 25 levels in every one. Start in any land you like!</small>';
+    out.push(h); landHeads = [];
+  }
+  if (n % LAND_SIZE === 0) {
+    const P = LANDS[land], got = Array.from({ length: LAND_SIZE }, (_, k) => progress.best[i + k] ?? 0).reduce((a, b) => a + b, 0), h = document.createElement('button');
+    h.className = 'lvhead land'; h.type = 'button'; h.ariaExpanded = String(landOpen === land);
+    h.innerHTML = `${P.icon} ${P.name}<small>${P.say} · Levels ${R.labelOf(i)} to ${R.labelOf(i + LAND_SIZE - 1)} · ${got} of ${LAND_SIZE * 3} ★</small>`;
+    h.onclick = () => openLand(landOpen === land ? -1 : land);
+    landHeads.push({ h, cards: [] }); out.push(h);
+  }
+  const b = levelCard(L, i); b.hidden = landOpen !== land; landHeads[land].cards.push(b); out.push(b);
+  return out;
+}
+function openLand(land) {
+  landOpen = land;
+  landHeads.forEach(({ h, cards }, k) => { h.ariaExpanded = String(k === land); for (const b of cards) b.hidden = k !== land; });
+  landHeads[land]?.h.scrollIntoView?.({ block: 'start', behavior: 'smooth' });
+}
+/** The way in, at the top of the list: to the land you were last in. */
+function empireDoor() {
+  const b = document.createElement('button'), at = R.isEmpire(level) ? Math.floor((level - R.EMPIRE_AT) / LAND_SIZE) : 0;
+  b.className = 'lv'; b.type = 'button'; b.innerHTML = '<b>👑 The Emperor\'s 500</b><span>500 more levels! Wasps, the Emperor, and the King Ant\'s Dad</span>';
+  b.onclick = () => openLand(at);
   return b;
 }
 function showLevels() {
@@ -606,9 +639,10 @@ function showLevels() {
   $('startBtn').hidden = !paused;
   $('startBtn').textContent = 'Keep going';
   // (The Christmas level's at the very end of the list, but it's open to everybody: so there's a way in at the top as well.)
-  const treat = R.ORDER.filter((i) => i && R.alwaysOpen(i)).map((i) => { const b = document.createElement('button'), L = R.LEVELS[R.levelOf(i)]; b.className = 'lv'; b.type = 'button'; b.innerHTML = `<b>🎄 ${L.name}</b><span>${L.blurb}</span>`; b.onclick = () => start(i); return b; });
-  $('levels').replaceChildren(...treat, ...R.ORDER.flatMap((i) => {
+  const treat = R.ORDER.filter((i) => i && R.alwaysOpen(i) && !R.isEmpire(i)).map((i) => { const b = document.createElement('button'), L = R.LEVELS[R.levelOf(i)]; b.className = 'lv'; b.type = 'button'; b.innerHTML = `<b>🎄 ${L.name}</b><span>${L.blurb}</span>`; b.onclick = () => start(i); return b; });
+  $('levels').replaceChildren(...treat, empireDoor(), ...R.ORDER.flatMap((i) => {
     const L = R.LEVELS[R.levelOf(i)] ?? { name: nameOf(i), sneak: true }, out = [];
+    if (L.empire) return empireCards(L, i);
     if (L.extra) return [levelCard(L, i)]; // (in between: it's still the same adventure, so no heading)
     if (i === R.NESTS[1]) {
       const h = document.createElement('div');
@@ -1172,6 +1206,9 @@ function handle(e) {
   if (e.type === 'delivered') status(panelsHome() ? `${panelsHome()} of ${round.level.panels} panels on the roof!` : `Safe in the barn! +${e.sugar} sugar`, 1500);
   if (e.type === 'unplug') status('A crow pulled the plug! 🔌 Towers can\'t see far until the lights come back', 3200);
   if (e.type === 'truth') { status('Wait! A raccoon dropped a sewing plan. Parachutes? MEDICINE bags? They\'re HELPING somebody! 💛', 9000); return; }
+  if (e.type === 'dadJoke') status(`🧔 ${e.joke}`, 4600);
+  if (e.type === 'trumpet') status('Toot-toot-TOOOT! 🎺 The Emperor says HURRY UP!', 2400);
+  if (e.type === 'waspBuzz') status('BZZZZ! The Wasp Queen says ZIP! 👑', 1800);
   if (e.type === 'lateFee') status('A Late Fee! 🧾 The bees are in a hurry now! Lanterns help you spot moths', 2800);
   if (e.type === 'queenJoins') status('Syrup is bubbling up! 🫧 The Queen Bee is on YOUR side now! 👑', 4000);
   if (e.type === 'royalBuzz' && !seen.royal) { seen.royal = true; status('The Queen Bee buzzes, and all her bees hurry! 👑', 2400); }

@@ -27,11 +27,12 @@ export const POWER_LOOK = {
 const SPRINKLE_DOTS = [CANDY.cherry, CANDY.lemon, CANDY.bubblegum, '#ffffff', CANDY.grape];
 const CROP_ROW = [0, 3, 1, 7, 2, 5, 0, 3, 1, 7, 5, 2, 0, 3, 1, 7];
 
-export function fit(W, H, pad = {}) {
+/** room: extra board px to leave at the sides and the top (for the box's walls). */
+export function fit(W, H, pad = {}, room = 0) {
   const top = pad.top ?? 0, bottom = pad.bottom ?? 0, side = pad.side ?? 0;
   const aw = Math.max(50, W - side * 2), ah = Math.max(50, H - top - bottom);
-  const k = Math.min(aw / B.BOARD.w, ah / B.BOARD.h);
-  return { k, ox: (W - B.BOARD.w * k) / 2, oy: top + (ah - B.BOARD.h * k) / 2 };
+  const k = Math.min(aw / (B.BOARD.w + room * 2), ah / (B.BOARD.h + room));
+  return { k, ox: (W - B.BOARD.w * k) / 2, oy: top + (ah - (B.BOARD.h - room) * k) / 2 };
 }
 
 // ---- Pieces (board px) ------------------------------------------------------------------------
@@ -179,6 +180,38 @@ export function drawArcPaddle(ctx, O, a, w) {
   ctx.lineCap = 'butt';
 }
 
+/** The candy box, from the level with holes on: thick candy-cane walls, with the holes glowing. */
+export function drawBox(ctx, s, t) {
+  const W = B.BOARD.w, bottom = B.PADDLE.y - 20, T = 12, G = s.level.gaps;
+  const wall = (x0, y0, x1, y1) => {
+    if (Math.hypot(x1 - x0, y1 - y0) < 4) return;
+    ctx.lineCap = 'round';
+    for (const [w, c] of [[T + 4, shade(CANDY.cherry, 0.45)], [T, CANDY.cherry]]) { ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke(); }
+    ctx.lineCap = 'butt'; ctx.strokeStyle = CANDY.cream; ctx.lineWidth = T; ctx.setLineDash([11, 15]); ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke(); ctx.setLineDash([]);
+    ctx.strokeStyle = rgba('#ffffff', 0.45); ctx.lineWidth = 2.5; const q = -T * 0.25; ctx.beginPath(); ctx.moveTo(x0 + q, y0 + q); ctx.lineTo(x1 + q, y1 + q); ctx.stroke();
+  };
+  const hole = (x0, y0, x1, y1) => { // (a soft pink glow: this way out!)
+    ctx.strokeStyle = rgba(CANDY.strawberry, 0.35 + 0.2 * Math.sin(t * 4)); ctx.lineWidth = 9; ctx.setLineDash([4, 13]); ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke(); ctx.setLineDash([]); ctx.lineCap = 'butt';
+  };
+  for (const [side, x] of [['l', -T / 2], ['r', W + T / 2]]) {
+    const g = G[side]; if (!g) { wall(x, 0, x, bottom); continue; }
+    hole(x, g[0] + 16, x, g[1] - 16); wall(x, 0, x, g[0] - T / 2); wall(x, g[1] + T / 2, x, bottom);
+  }
+  if (G.t) { hole(G.t[0] + 16, -T / 2, G.t[1] - 16, -T / 2); wall(0, -T / 2, G.t[0] - T / 2, -T / 2); wall(G.t[1] + T / 2, -T / 2, W, -T / 2); } else wall(0, -T / 2, W, -T / 2);
+}
+/** The guard paddles: short wafers standing in front of the holes. */
+export function drawGuards(ctx, s) {
+  const at = B.guards(s), len = s.level.guard, w = B.GUARD_W;
+  for (const [side, v] of Object.entries(at)) {
+    const flat = side === 't', x = side === 'l' ? B.GUARD_IN : side === 'r' ? B.BOARD.w - B.GUARD_IN : v, y = flat ? B.GUARD_IN : v;
+    const [bw, bh] = flat ? [len, w] : [w, len];
+    shadow(ctx, x + 5, y + bh / 2 + 5, bw / 2, 4, 0.18);
+    rrect(ctx, x - bw / 2, y - bh / 2, bw, bh, w / 2); ctx.fillStyle = mix(CANDY.mint, '#ffffff', 0.15); ctx.fill();
+    rrect(ctx, x - bw / 2 + 3, y - bh / 2 + 3, flat ? bw - 6 : 3.5, flat ? 3.5 : bh - 6, 1.7); ctx.fillStyle = rgba('#ffffff', 0.65); ctx.fill();
+    rrect(ctx, x - bw / 2, y - bh / 2, bw, bh, w / 2); outline(ctx, shade(CANDY.mint, 0.45), 2);
+  }
+}
+
 function cracks(ctx, k) {
   const n = k.max - k.hp;
   if (n <= 0) return;
@@ -285,6 +318,7 @@ export function createScene() {
       }
       if (e.type === 'crack') for (let i = 0; i < 4; i++) bits.push({ x: e.x, y: e.y, vx: (i - 1.5) * 60, vy: -80, life: 0.4, c: CANDY.cream, r: 2 });
       if (e.type === 'miss') shake = 0.4;
+      if (e.type === 'out') for (let i = 0; i < 8; i++) bits.push({ x: Math.max(6, Math.min(B.BOARD.w - 6, e.x)), y: Math.max(6, e.y), vx: (e.x < 0 ? 1 : e.x > B.BOARD.w ? -1 : 0) * 60 + (i - 3.5) * 30, vy: -120 - i * 12, life: 0.6, c: CANDY.bubblegum, r: 3, star: i % 2 > 0 });
       if (e.type === 'hop') {
         hops.set(e.id, { fx: e.fx, fy: e.fy, at: time });
         for (let i = 0; i < 5; i++) bits.push({ x: e.fx + 36, y: e.fy + 14, vx: (i - 2) * 50, vy: -120, life: 0.5, c: CANDY.mint, r: 3, star: true });
@@ -300,7 +334,7 @@ export function createScene() {
     toBoard(x, y) { return { x: (x - view.ox) / view.k, y: (y - view.oy) / view.k }; },
     draw(ctx, s, W, H, now, pad = {}) {
       const t = now / 1000;
-      view = fit(W, H, pad);
+      view = fit(W, H, pad, s.level.gaps ? 24 : 0);
       const { k, ox, oy } = view;
       const BW = B.BOARD.w, BH = B.BOARD.h;
       const sky = ctx.createLinearGradient(0, 0, 0, H);
@@ -337,6 +371,7 @@ export function createScene() {
         rrect(ctx, 0, 0, BW, BH - 14, 18);
         ctx.stroke();
       }
+      if (s.level.gaps) drawBox(ctx, s, t);
       // Crops along the bottom.
       const n = CROP_ROW.length;
       for (let i = 0; i < n; i++) drawCrop(ctx, CROPS[CROP_ROW[i]], 30 + i * (BW - 60) / (n - 1), BH - 4, 0.45, 1, t, { phase: i * 1.3 });
@@ -356,6 +391,7 @@ export function createScene() {
       for (const q of s.powers) drawPower(ctx, q, t);
       if (O) drawArcPaddle(ctx, O, s.paddle.a, s.paddle.w);
       else drawPaddle(ctx, s.paddle.x, s.paddle.w);
+      if (s.level.gaps) drawGuards(ctx, s);
       for (const b of s.balls) drawJawbreaker(ctx, b.x, b.y, (s.size ?? B.BALL_R) * 1.15, t * 3);
       if (s.phase === 'serve') {
         const b = s.balls[0];

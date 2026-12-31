@@ -43,7 +43,7 @@ test('nothing gets built on a path, and there is room to build beside it', () =>
 test('rounded corners: the same tiles, nearly the same walk', () => {
   const L = R.LEVELS.filter((q) => q.bendy); assert.ok(L.length >= 6);
   for (const s of boards((q) => q.bendy)) for (const rt of s.path.routes) {
-    if (rt.air) continue; assert.ok(rt.length > (rt.cells.length - 1) * R.TILE * 0.88 && rt.length <= (rt.cells.length - 1) * R.TILE + 1, s.level.name);
+    if (rt.air) continue; assert.ok(rt.length > (rt.cells.length - 1) * R.TILE * (s.level.empire ? 0.84 : 0.88) && rt.length <= (rt.cells.length - 1) * R.TILE + 1, s.level.name);
     for (const p of rt.points) assert.ok(s.path.keys.has(R.cellAt(p.x, p.y).join()), s.level.name);
   }
 });

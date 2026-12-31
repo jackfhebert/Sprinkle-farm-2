@@ -21,7 +21,7 @@ function lastWave(s) { s.wave = s.waves - 1; assert.ok(R.sendWave(s)); return s;
 // ---- Numbers -----------------------------------------------------------------------------------------------------------
 
 test('in-between levels borrow a number, and nobody else\'s number changes', () => {
-  assert.equal(R.STORY_PAGES, 274); assert.equal(R.PAGES, 295); assert.equal(EXTRAS.length, 21);
+  assert.equal(R.STORY_PAGES, 274); assert.equal(R.PAGES, 795); assert.equal(R.EMPIRE_AT, 295); assert.equal(EXTRAS.length, 21);
   for (let i = 0; i < R.STORY_PAGES; i++) assert.equal(R.labelOf(i), `${i + 1}`);
   assert.equal(R.PAGE_LABELS[R.pageOf(at('Bailiffs on the Job'))], '133A'); assert.equal(R.labelOf(R.pageOf(at('The Big Buzz'))), '133B');
   assert.equal(R.labelOf(R.pageOf(at('Second Helpings'))), '270B'); assert.equal(R.labelOf(R.pageOf(at('The Everything Horde'))), '275'); assert.equal(R.labelOf(R.pageOf(at('The Twelve Days of Christmas'))), '276');
@@ -31,7 +31,7 @@ test('they\'re played in order, right after the level they belong to, and Next g
   assert.equal(R.ORDER.length, R.PAGES); assert.equal(new Set(R.ORDER).size, R.PAGES);
   const seen = [0]; while (R.nextPage(seen.at(-1)) >= 0) seen.push(R.nextPage(seen.at(-1)));
   assert.deepEqual(seen, [...R.ORDER]); const labels = seen.map(R.labelOf), i = labels.indexOf('133');
-  assert.deepEqual(labels.slice(i, i + 4), ['133', '133A', '133B', '134']); assert.deepEqual(labels.slice(-3), ['274', '275', '276']);
+  assert.deepEqual(labels.slice(i, i + 4), ['133', '133A', '133B', '134']); assert.deepEqual(labels.slice(293, 297), ['275', '276', '277', '278']); assert.equal(labels.at(-1), '776');
 });
 test('beating the big level opens both, and they never hold up the story', () => {
   const a = R.pageOf(at('Bailiffs on the Job')), b = R.pageOf(at('The Big Buzz'));
