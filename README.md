@@ -316,7 +316,9 @@ Live at **https://jackfhebert.github.io/Sprinkle-farm-2/**, published from
   lands of 25 levels each, made from their numbers; the first level of every
   land is always open. New in them (`royals.js`): wasps, the Wasp Queen, the
   King Ant's Dad (can't be popped, but his jokes stop everybody) and the
-  Emperor Ant.
+  Emperor Ant. After them come eight more lands, The Deep Down (levels 777 to
+  1000). Six of those have six sneaking levels each in among the towers, made
+  from numbers too (`denmaps.js`, drawn by `nestden.js`).
   On the farm, the Sugar Ants disaster asks "Build towers?". Yes sends
   the ants off the farm (dropping the crops they carry) and opens Sugar
   Ants over the farm, which waits, at that farm's level; "Not now" leaves
@@ -522,7 +524,7 @@ Live at **https://jackfhebert.github.io/Sprinkle-farm-2/**, published from
   hit), Snowball (the jawbreaker grows with every smash, up to a giant),
   Round Room (a round room with the paddle going round its edge; point
   where you want it, and treats float outwards) and Candy Planet (shy
-  sweets round a moon in a round room). Levels 16 to 97 are made in
+  sweets round a moon in a round room). Levels 16 to 175 are made in
   `js/bouncelab/levels.js`; from 27 on the box has holes in its walls (and,
   from 82, its top): fly out of one and that's a try gone, unless a guard
   paddle, which follows your pointer (or the up and down arrows), stops it. On the farm, the

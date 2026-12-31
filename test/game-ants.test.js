@@ -23,7 +23,7 @@ function antsBusy() {
 }
 
 test('Sugar Ants has as many levels as the farm thinks it has', () => {
-  assert.equal(G.ANTS_LEVELS, STORY_PAGES); assert.equal(PAGES, LEVELS.length + NESTS.length); assert.deepEqual(G.ANTS_NESTS, NESTS); // (Into the Anthill and the ones under it)
+  assert.equal(G.ANTS_LEVELS, STORY_PAGES); assert.equal(PAGES, LEVELS.length + NESTS.length); assert.deepEqual(G.ANTS_NESTS, NESTS.filter((p) => p < STORY_PAGES)); // (Into the Anthill and the ones under it)
 });
 
 test('the Sugar Ants come with an offer to build towers; other disasters don\'t', () => {

@@ -22,7 +22,7 @@ import { GIFTS, canRing, dayLine, dropRing } from './xmas.js';
 import { canTrick, trickOn, tryTrick } from './swap.js';
 import { plainOpts } from './swapart.js';
 import { createSound } from '../game/sound.js';
-import { LANDS, LAND_SIZE } from './empire.js';
+import { LANDS, OLD_LANDS } from './empire.js';
 import { APP_VERSION } from '../version.js';
 import { installTouchText } from '../touchtext.js';
 
@@ -185,7 +185,7 @@ function startNest() {
   closePop();
   document.body.classList.remove('raid');
   $('candyStat').title = 'Candies you have found'; $('sugarStat').title = 'Sugar cubes you have picked up';
-  nest.start(savedNest(R.nestOf(level)), level + 1, R.nestOf(level));
+  nest.start(savedNest(R.nestOf(level)), R.labelOf(level), R.nestOf(level));
 }
 const NEST_WHOOSH = ['out of the top of the anthill', 'out of the school chimney', 'up out of the mine', 'up from the Syrup Caves', 'out of the factory chimney', '', 'off the top of the beanstalk', 'out of the letter box', 'out of the biggest organ pipe', 'up out of the vault', 'out over the hedge', 'off the drying yard', 'up through the stage trapdoor', '', 'out of the sunk ship', 'out of the blowhole', 'out of the biggest oyster', '', '', 'off the dollhouse roof', 'out of the cuckoo\'s door', 'out of the button tin', '', 'off the top of the drop', 'out past the biggest crystal', '', 'off the edge of the page', 'over the rooftops', 'out of the canyon', 'out of the frame', '', 'up over the orchard', 'out of the top of the pillow fort', 'out of the chimney', '', 'off the top of the lookout', 'out of the wool chute', 'out from under the hat', '', 'off the end of the bridge', 'out of the biggest pipe of all', 'off the top of the metronome', 'out of the belfry, singing', '', 'into the picnic basket, sandwiches and all', 'through the ninth door, and right back home', '', ''];
 function nestWon(sum) {
@@ -195,7 +195,7 @@ function nestWon(sum) {
   $('mapBtn').hidden = embedded || R.nestOf(level) >= N.HOMES;
   $('endTitle').textContent = N.MAPS[R.nestOf(level)].pieces ? 'Sweet dreams, Your Majesty!' : 'You got it ALL back!';
   const end = N.MAPS[R.nestOf(level)].ending;
-  const whoosh = end === 'hatch' ? `The hatch opened just a crack, and out came the sound of... a hundred and ONE of something? That's another story. You did it in ${clock(sum.secs)}!` : end === 'sunrise' ? `The sun came up on everybody you ever met, all dancing to the Ant King's lullaby. And Mumbles remembered your name. Thank you for playing! You did it in ${clock(sum.secs)}!` : end === 'duet' ? `One piano, two friends, and one very happy crab. Then: knock, knock! It's an invitation, and it's from EVERYBODY... You did it in ${clock(sum.secs)}!` : end === 'musicbox' ? `The hundred islands aren't floating in a sea at all. They're the PINS on one enormous golden music box... and somebody has just turned the handle! You did it in ${clock(sum.secs)}!` : end === 'grandpa' ? `There wasn't any baddie. It was Grandpa Beekeeper, with his radio tuned to the CLOUDS! And now something enormous is singing back... You did it in ${clock(sum.secs)}!` : end === 'clock' ? `Up the wet paint to the very last corner... and out of the smudge crawled a lot of little clock hands, ticking BACKWARDS. You did it in ${clock(sum.secs)}!` : end === 'tear' ? `Out of the spout, and straight through a rip in the SKY! Now everything's flat, and drawn on squared paper... You did it in ${clock(sum.secs)}!` : end === 'shrunk' ? `POP! Out came the plug... and the shrink-ray went the WRONG WAY! You're smaller than a sugar grain, inside a drop of syrup. And there are lights in here... You did it in ${clock(sum.secs)}!` : end === 'party' ? `They were never locking anybody up. It was Captain Taffybeard's surprise birthday! You did it in ${clock(sum.secs)}!` : end === 'dawn' ? `You're on the pier, and all the mail got through! But those soggy blueprints came from a tiny house... in OUR barn? You did it in ${clock(sum.secs)}!` : N.MAPS[R.nestOf(level)].window ? `The Burglar was never stealing. He was keeping watch! There are SIX glowing sea monsters out in the fog... You did it in ${clock(sum.secs)}!` : N.MAPS[R.nestOf(level)].pieces ? `The King is asleep at last, and the ants say sorry. They only took your candy because somebody has been taking THEIRS… You did it in ${clock(sum.secs)}!` : `Whoosh, ${NEST_WHOOSH[R.nestOf(level)]} with all ${N.CANDIES} candies in ${clock(sum.secs)}!`;
+  const whoosh = end === 'hatch' ? `The hatch opened just a crack, and out came the sound of... a hundred and ONE of something? That's another story. You did it in ${clock(sum.secs)}!` : end === 'sunrise' ? `The sun came up on everybody you ever met, all dancing to the Ant King's lullaby. And Mumbles remembered your name. Thank you for playing! You did it in ${clock(sum.secs)}!` : end === 'duet' ? `One piano, two friends, and one very happy crab. Then: knock, knock! It's an invitation, and it's from EVERYBODY... You did it in ${clock(sum.secs)}!` : end === 'musicbox' ? `The hundred islands aren't floating in a sea at all. They're the PINS on one enormous golden music box... and somebody has just turned the handle! You did it in ${clock(sum.secs)}!` : end === 'grandpa' ? `There wasn't any baddie. It was Grandpa Beekeeper, with his radio tuned to the CLOUDS! And now something enormous is singing back... You did it in ${clock(sum.secs)}!` : end === 'clock' ? `Up the wet paint to the very last corner... and out of the smudge crawled a lot of little clock hands, ticking BACKWARDS. You did it in ${clock(sum.secs)}!` : end === 'tear' ? `Out of the spout, and straight through a rip in the SKY! Now everything's flat, and drawn on squared paper... You did it in ${clock(sum.secs)}!` : end === 'shrunk' ? `POP! Out came the plug... and the shrink-ray went the WRONG WAY! You're smaller than a sugar grain, inside a drop of syrup. And there are lights in here... You did it in ${clock(sum.secs)}!` : end === 'party' ? `They were never locking anybody up. It was Captain Taffybeard's surprise birthday! You did it in ${clock(sum.secs)}!` : end === 'dawn' ? `You're on the pier, and all the mail got through! But those soggy blueprints came from a tiny house... in OUR barn? You did it in ${clock(sum.secs)}!` : N.MAPS[R.nestOf(level)].window ? `The Burglar was never stealing. He was keeping watch! There are SIX glowing sea monsters out in the fog... You did it in ${clock(sum.secs)}!` : N.MAPS[R.nestOf(level)].pieces ? `The King is asleep at last, and the ants say sorry. They only took your candy because somebody has been taking THEIRS… You did it in ${clock(sum.secs)}!` : `Whoosh, ${NEST_WHOOSH[R.nestOf(level)] ?? 'up, up and out'} with all ${N.CANDIES} candies in ${clock(sum.secs)}!`;
   $('endLine').textContent = `${whoosh}${N.MAPS[R.nestOf(level)].look === 'vault' ? ' But the bees\' gold is gone, and who was THAT in the tiny wig?' : ''} ${sum.caught ? `The ${N.MAPS[R.nestOf(level)].feast ? 'ants' : N.MAPS[R.nestOf(level)].night ? 'night watch' : N.MAPS[R.nestOf(level)].nap ? 'sleepwalkers' : N.MAPS[R.nestOf(level)].ink ? 'doodles' : N.MAPS[R.nestOf(level)].drop ? 'bubble clumps' : N.MAPS[R.nestOf(level)].toy ? 'toys' : N.MAPS[R.nestOf(level)].wet ? { wreck: 'crabs', whale: 'barnacles', whirl: 'gulls' }[N.MAPS[R.nestOf(level)].look] ?? 'pirates' : N.MAPS[R.nestOf(level)].bees ? 'bees' : 'ants'} caught you ${sum.caught === 1 ? 'once' : `${sum.caught} times`}.` : 'And nobody ever caught you!'}${sum.stars < 3 ? ` For 3 stars, get caught ${N.STAR_CAUGHT[0]} times at most.` : ''} You found ${sum.cubes} of ${sum.allCubes} sugar cubes.${embedded ? ' Your farm gets a reward!' : ''}`;
   $('endStars').innerHTML = `${'★'.repeat(sum.stars)}<i>${'★'.repeat(3 - sum.stars)}</i>`;
   $('nextBtn').hidden = embedded || R.nextPage(level) < 0;
@@ -595,19 +595,25 @@ function levelCard(L, i) {
   b.onclick = () => start(i);
   return b;
 }
-/** The Emperor's 500: twenty lands of twenty-five, each folded away under its own heading till you tap it. */
+/** The Emperor's 500 (twenty lands of twenty-five) and The Deep Down (eight more), each land folded away under its own heading till you tap it. */
 let landOpen = -1, landHeads = [];
 function empireCards(L, i) {
-  const n = i - R.EMPIRE_AT, land = Math.floor(n / LAND_SIZE), out = [];
-  if (!n) {
+  const land = R.landOf(i), first = R.landOf(i - 1) !== land, out = [];
+  if (first && !land) {
     const h = document.createElement('div'); h.className = 'lvhead';
     h.innerHTML = 'The Emperor\'s 500 👑<small>Twenty lands, and 25 levels in every one. Start in any land you like!</small>';
     out.push(h); landHeads = [];
   }
-  if (n % LAND_SIZE === 0) {
-    const P = LANDS[land], got = Array.from({ length: LAND_SIZE }, (_, k) => progress.best[i + k] ?? 0).reduce((a, b) => a + b, 0), h = document.createElement('button');
+  if (first && land === OLD_LANDS) {
+    const h = document.createElement('div'); h.className = 'lvhead';
+    h.innerHTML = 'The Deep Down 🔦<small>Eight more lands, all the way to level 1,000! Look for 🔦: down the hole you go</small>';
+    out.push(h);
+  }
+  if (first) {
+    let size = 1; while (R.landOf(i + size) === land) size += 1;
+    const P = LANDS[land], got = Array.from({ length: size }, (_, k) => progress.best[i + k] ?? 0).reduce((a, b) => a + b, 0), h = document.createElement('button');
     h.className = 'lvhead land'; h.type = 'button'; h.ariaExpanded = String(landOpen === land);
-    h.innerHTML = `${P.icon} ${P.name}<small>${P.say} · Levels ${R.labelOf(i)} to ${R.labelOf(i + LAND_SIZE - 1)} · ${got} of ${LAND_SIZE * 3} ★</small>`;
+    h.innerHTML = `${P.icon} ${P.name}<small>${P.say} · Levels ${R.labelOf(i)} to ${R.labelOf(i + size - 1)} · ${got} of ${size * 3} ★</small>`;
     h.onclick = () => openLand(landOpen === land ? -1 : land);
     landHeads.push({ h, cards: [] }); out.push(h);
   }
@@ -621,8 +627,8 @@ function openLand(land) {
 }
 /** The way in, at the top of the list: to the land you were last in. */
 function empireDoor() {
-  const b = document.createElement('button'), at = R.isEmpire(level) ? Math.floor((level - R.EMPIRE_AT) / LAND_SIZE) : 0;
-  b.className = 'lv'; b.type = 'button'; b.innerHTML = '<b>👑 The Emperor\'s 500</b><span>500 more levels! Wasps, the Emperor, and the King Ant\'s Dad</span>';
+  const b = document.createElement('button'), at = Math.max(0, R.landOf(level));
+  b.className = 'lv'; b.type = 'button'; b.innerHTML = '<b>👑 All the way to 1,000!</b><span>28 lands! Wasps, the Emperor, and lots more anthills to sneak into</span>';
   b.onclick = () => openLand(at);
   return b;
 }
@@ -641,8 +647,8 @@ function showLevels() {
   // (The Christmas level's at the very end of the list, but it's open to everybody: so there's a way in at the top as well.)
   const treat = R.ORDER.filter((i) => i && R.alwaysOpen(i) && !R.isEmpire(i)).map((i) => { const b = document.createElement('button'), L = R.LEVELS[R.levelOf(i)]; b.className = 'lv'; b.type = 'button'; b.innerHTML = `<b>🎄 ${L.name}</b><span>${L.blurb}</span>`; b.onclick = () => start(i); return b; });
   $('levels').replaceChildren(...treat, empireDoor(), ...R.ORDER.flatMap((i) => {
+    if (R.isEmpire(i)) return empireCards(R.cardOf(i), i);
     const L = R.LEVELS[R.levelOf(i)] ?? { name: nameOf(i), sneak: true }, out = [];
-    if (L.empire) return empireCards(L, i);
     if (L.extra) return [levelCard(L, i)]; // (in between: it's still the same adventure, so no heading)
     if (i === R.NESTS[1]) {
       const h = document.createElement('div');

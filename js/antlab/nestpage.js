@@ -292,6 +292,15 @@ Object.assign(TIPS, {
     if (p.y > 61) once('grandpa', 'It\'s only Grandpa Beekeeper! He\'s been playing with his radio', 5000);
   },
 });
+/** In The Deep Down everything has moved about, so tips go by what you're next to. */
+function denTips(p, once, say, s) {
+  const m = s.map, by = (x, y, near = 1.4) => Math.abs(p.x - x - 0.5) < near && Math.abs(p.y - y) < 0.5;
+  if (m.ropes.some(([x, top]) => by(x, top))) once('denRope', say('A liquorice rope! Hold the down button to climb down', 'A liquorice rope! Hold ↓ to climb down'), 4000);
+  if (m.vents.some(([x, y]) => by(x, y, 2.4))) once('denVent', 'Hop into the fizz! It blows you up, up, up', 3600);
+  if (m.pegs?.some(([x, y]) => by(x, y, 3)) && !p.dressed) once('denPeg', 'An ant costume! Walk up to the peg to put it on', 4500);
+  if (m.queen && N.roomAt(s, p.x, p.y)?.[4] === N.roomAt(s, m.queen.x, m.queen.y - 1)?.[4]) once('denQueen', 'The Queen is asleep! Crackers crunch, so tiptoe', 5000);
+  if (m.dark && s.t > 9 && s.ants.some((a) => Math.abs(a.x - p.x) < 9 && Math.abs(a.y - p.y) < 1)) once('denJar', say('Ants can see your light! Hold the down button to cover it up', 'Ants can see your light! Hold ↓ to cover it up'), 5000);
+}
 Object.assign(TIPS, {
   galleon(p, once, say) {
     if (p.x > 9 && p.x < 13 && p.y === 28) once('basket', 'Step into the basket! It waits for you, then off it floats', 4500);
@@ -497,7 +506,7 @@ export function createNestPage({ $, status, sound, onWin, save, extra = { babies
     const p = s.me, say = (t, m) => (touch ? t : m);
     if (s.t > 0.6) once('start', s.map.start ?? 'Ants steal, farmers sneak! Find all 10 candies 🍬', 3600);
     if (s.t > 4.6 && N.found(s) === 0) once('move', say('Tap the arrows to walk, and the pink button to jump', 'Arrow keys to walk, Space to jump'), 3400);
-    TIPS[s.map.look](p, once, say, s);
+    (s.map.den ? denTips : TIPS[s.map.look])(p, once, say, s);
     const [ax, ay] = s.map.alphabet ?? [-99, 0];
     if (Math.abs(p.x - ax) < 4.5 && Math.abs(p.y - 2 - ay) < 4 && s.map.hexes) { scene.hexes = true; if (!extra.hexes) { extra.hexes = true; keep(); status('Bee Hex-Script! Now you can work out what their signs say', 5000); } }
     else if (Math.abs(p.x - ax) < 4.5 && Math.abs(p.y - 2 - ay) < 4) { scene.letters = true; if (!extra.letters) { extra.letters = true; keep(); status('Ant writing! Now you can work out what their signs say', 5000); } }

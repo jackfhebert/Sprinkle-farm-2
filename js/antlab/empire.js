@@ -6,9 +6,12 @@
 //
 //   Every land's 10th level has the King Ant's Dad in it, its 20th the Emperor, and its 25th somebody grand on a big board.
 //   The first level of every land is always open, so you can start wherever you like.
+//
+// Then eight lands more, The Deep Down (levels 777 to 1000). In six of them you go down the holes too: 23 tower levels each,
+// with six sneaking ones in between (denmaps.js). SPOTS says what's at every place in the list, all 724 of them.
 import { PATHS, TOUGH, PAR } from './empiredata.js';
 
-export const LAND_SIZE = 25, FIRST_NUMBER = 277;
+export const LAND_SIZE = 25, FIRST_NUMBER = 277, OLD_LANDS = 20;
 
 /** A small seeded random number maker (0..1). (round.js has one too, but it isn't ready yet when this runs.) */
 function rng(seed) {
@@ -39,8 +42,25 @@ export const LANDS = Object.freeze([
   { name: 'The Midnight Hive', icon: '🏮', say: 'Bees with bedtime lanterns', theme: 'night', first: ['Shadowy', 'Glowy', 'Snoozy', 'Whispery', 'Velvety'], who: ['bee', 'wasp', 'sneaky', 'drone', 'digger', 'bomber'], boss: 'waspqueen', night: true },
   { name: 'The Winter Palace', icon: '❄️', say: 'The Emperor\'s holiday home', theme: 'snow', first: ['Frozen', 'Sledgy', 'Mitteny', 'Cocoa', 'Woolly'], who: ['soldier', 'beetle', 'hopper', 'leaf', 'wasp', 'fire'], boss: 'bigemp' },
   { name: 'The Grand Parade', icon: '🎺', say: 'Everybody\'s marching', theme: 'blanket', first: ['Marchy', 'Trumpety', 'Flaggy', 'Drummy', 'Stompy'], who: ['band', 'soldier', 'runner', 'tiny', 'wasp', 'jelly', 'beetle'], boss: 'kingdad' },
-  { name: 'The Emperor\'s Throne', icon: '🏰', say: 'This is it. The very last land', theme: 'stage', first: ['Royal', 'Mighty', 'Shiny', 'Fancy', 'Grand'], who: ['soldier', 'wasp', 'beetle', 'drone', 'fire', 'jelly', 'band'], boss: 'everybody' },
+  { name: 'The Emperor\'s Throne', icon: '🏰', say: 'Everybody grand, all in one room', theme: 'stage', first: ['Royal', 'Mighty', 'Shiny', 'Fancy', 'Grand'], who: ['soldier', 'wasp', 'beetle', 'drone', 'fire', 'jelly', 'band'], boss: 'everybody' },
+  // The Deep Down. den: these have sneaking levels as well (which look: denmaps.js).
+  { name: 'The Vegetable Patch', icon: '🥕', say: 'Carrots up top, and tunnels underneath', theme: 'grass', first: ['Carroty', 'Muddy', 'Rooty', 'Wormy', 'Pumpkin'], who: ['worker', 'digger', 'leaf', 'tiny', 'beetle', 'wasp'], boss: 'king', den: 0 },
+  { name: 'The Crystal Caves', icon: '💎', say: 'Everything twinkles down here', theme: 'night', first: ['Crystal', 'Ruby', 'Glinty', 'Gemmy', 'Emerald'], who: ['worker', 'sneaky', 'digger', 'beetle', 'jelly', 'bee'], boss: 'waspqueen', night: true, den: 1 },
+  { name: 'The Ice Cream Igloo', icon: '🍦', say: 'Mind you don\'t slip', theme: 'snow', first: ['Slippy', 'Vanilla', 'Penguin', 'Waffly', 'Melty'], who: ['worker', 'hopper', 'leaf', 'soldier', 'beetle', 'wasp'], boss: 'kingdad', den: 2 },
+  { name: 'The Clockwork Burrow', icon: '⚙️', say: 'Tick, tock, tick, tock', theme: 'belt', first: ['Ticky', 'Tocky', 'Coggy', 'Rusty', 'Rattly'], who: ['unfinished', 'runner', 'soldier', 'worker', 'drone', 'beetle'], boss: 'bigemp', den: 3 },
+  { name: 'The Dream Burrow', icon: '💤', say: 'Shhh. Even the ants are yawning', theme: 'night', first: ['Pillowy', 'Yawny', 'Cuddly', 'Snugly', 'Hushed'], who: ['leaf', 'worker', 'sneaky', 'bee', 'jelly', 'bomber'], boss: 'waspqueen', night: true, den: 4 },
+  { name: 'The Emperor\'s Cellar', icon: '🗝️', say: 'So THIS is where he keeps his crowns', theme: 'stage', first: ['Secret', 'Crowny', 'Candlelit', 'Dusty', 'Creaky'], who: ['soldier', 'coat', 'runner', 'band', 'wasp', 'beetle'], boss: 'bigemp', den: 5 },
+  { name: 'The Ant Circus', icon: '🎪', say: 'Roll up, roll up!', theme: 'bazaar', first: ['Tumbly', 'Juggly', 'Silly', 'Zany', 'Popcorn'], who: ['tiny', 'hopper', 'band', 'jelly', 'runner', 'bee', 'coat'], boss: 'kingdad' },
+  { name: 'The Road to 1,000', icon: '🏆', say: 'The very last land. You can do it!', theme: 'blanket', first: ['Super', 'Mega', 'Giant', 'Awesome', 'Epic'], who: ['soldier', 'runner', 'wasp', 'beetle', 'jelly', 'fire', 'drone'], boss: 'everybody' },
 ]);
+
+// How many tower levels a land has, which is its first (counting from 0), and what comes where: { land, i } is its i-th towers
+// level, { land, den } its den-th sneaking one.
+const DEN_AFTER = [2, 6, 10, 13, 16, 20];
+export const sizeOf = (land) => (LANDS[land].den == null ? LAND_SIZE : LAND_SIZE - 2);
+export const firstOf = (land) => { let n = 0; for (let k = 0; k < land; k++) n += sizeOf(k); return n; };
+export const SPOTS = Object.freeze(LANDS.flatMap((P, land) => Array.from({ length: sizeOf(land) }, (_, i) => [{ land, i, n: firstOf(land) + i }, ...(P.den != null && DEN_AFTER.includes(i) ? [{ land, den: DEN_AFTER.indexOf(i), n: P.den * 6 + DEN_AFTER.indexOf(i) }] : [])]).flat()));
+export const EMPIRE_COUNT = LANDS.reduce((n, _, land) => n + sizeOf(land), 0);
 
 // ---- What kind of level ----------------------------------------------------------------------------------------------
 
@@ -74,6 +94,7 @@ export const SLOTS = {
   boss: { roads: 'two', names: ['Finale', 'Showdown'], say: 'The last one here, and it\'s a GRAND one', boss: true, large: true },
 };
 const FIXED = { 0: 'start', 9: 'dad', 11: 'horde', 14: 'raid', 19: 'emperor', 23: 'stampede', 24: 'boss' };
+const DEEP_FIXED = { 0: 'start', 9: 'dad', 11: 'horde', 14: 'raid', 18: 'emperor', 21: 'stampede', 22: 'boss' }; // (they've two fewer)
 const REST = Object.keys(SLOTS).filter((k) => !Object.values(FIXED).includes(k));
 const BOSS_SAY = {
   waspqueen: ['The Wasp Queen herself!', 'The WASP QUEEN is coming! 👑 When she buzzes, everybody with wings goes ZIP!'],
@@ -88,11 +109,13 @@ const OUTROS = [
 ];
 const GRAND_OUTRO = {
   waspqueen: 'The Wasp Queen bows, and buzzes off home. "Most impressive," she hums.', kingdad: '"That reminds me of a joke," says the King Ant\'s Dad. Everybody runs.', king: 'The Giant Ant sits down with a bump. "Is there any cake?"',
-  bigemp: 'The Emperor takes off his crown to scratch his head. "Well played!"', everybody: 'All 500! 👑 The Emperor puts his very own crown on YOUR head. It\'s much too big, and it\'s perfect.',
+  bigemp: 'The Emperor takes off his crown to scratch his head. "Well played!"', everybody: 'What a day! 👑 The Emperor puts his very own crown on YOUR head. But what\'s that digging noise, down below?',
 };
+const LAST_OUTRO = 'ONE THOUSAND! 🏆👑 Every ant there ever was stands up and claps. The Emperor bows to YOU. You did it!';
 const TITLES = [
   'The Wasp Queen', 'Two Kings Go Walking', 'Lunch with the Emperor', 'The Queen of Honey', 'The Giant in the Kitchen', 'Snowballs with Grandad', 'The Emperor Wakes Up', 'The Giant Puddle', 'Two Kings at the Seaside', 'The Emperor\'s Toybox',
   'The Giant Machine', 'The Pirate Wasp Queen', 'Two Kings Go Shopping', 'The Emperor\'s Story', 'The Queen of the Clouds', 'The Giant on the Stage', 'The Midnight Queen', 'The Emperor\'s Snowman', 'Two Kings on Parade', 'The Emperor\'s Crown',
+  'The Giant and the Turnip', 'The Crystal Queen', 'Two Kings and One Ice Cream', 'The Clockwork Emperor', 'The Queen of Dreams', 'The Emperor\'s Best Hat', 'Two Kings on a Tightrope', 'Level One Thousand!',
 ];
 
 // ---- Paths -------------------------------------------------------------------------------------------------------------
@@ -160,18 +183,18 @@ function fort(rand, paths, cols, rows, n) {
 
 /** The kind of level each one in a land is. */
 export function plan(land) {
-  const rest = mixUp(rng(9000 + land), REST);
-  return Array.from({ length: LAND_SIZE }, (_, i) => FIXED[i] ?? rest.shift());
+  const rest = mixUp(rng(9000 + land), REST), fixed = LANDS[land].den == null ? FIXED : DEEP_FIXED;
+  return Array.from({ length: sizeOf(land) }, (_, i) => fixed[i] ?? rest.shift());
 }
 
 function make(land, i, kind) {
-  const P = LANDS[land], K = SLOTS[kind], n = land * LAND_SIZE + i, [cols, rows] = K.large ? [20, 12] : [16, 10], rand = rng(7e5 + n * 101);
+  const P = LANDS[land], K = SLOTS[kind], n = firstOf(land) + i, [cols, rows] = K.large ? [20, 12] : [16, 10], rand = rng(7e5 + n * 101);
   const base = { extra: true, empire: true, land, slot: kind, theme: P.theme, bendy: true };
   if (K.large) base.size = [20, 12];
   const lines = unpack(PATHS[n]);
   if (K.roads === 'surprise') base.path = lines[0]; else if (lines.length > 1) base.paths = lines; else base.path = lines[0];
   const name = K.boss ? TITLES[land] : `${P.first[i % 5]} ${K.names[(land + i) % 2]}`;
-  const tough = TOUGH[n] ?? 1, L = { name, ...base, tough, blurb: K.boss ? BOSS_SAY[P.boss][0] : K.say, outro: K.boss ? GRAND_OUTRO[P.boss] : OUTROS[(n * 5 + land) % OUTROS.length] };
+  const tough = TOUGH[n] ?? 1, L = { name, ...base, tough, blurb: K.boss ? BOSS_SAY[P.boss][0] : K.say, outro: K.boss ? (land === LANDS.length - 1 ? LAST_OUTRO : GRAND_OUTRO[P.boss]) : OUTROS[(n * 5 + land) % OUTROS.length] };
   if (K.raid) {
     const bugs = [['worker', 'runner', 'soldier'], ['worker', 'leaf', 'beetle'], ['tiny', 'worker', 'soldier', 'leaf'], ['runner', 'jelly', 'beetle'], ['worker', 'digger', 'soldier']][land % 5];
     return { ...L, raid: true, insects: bugs, crumbs: 16, goal: 6, tunnels: land % 3 ? 0 : 1, speed: 1.5, sugar: 0, waves: [], par: PAR[land] ?? 90, towers: fort(rand, lines.map(tiles), cols, rows, 5 + Math.floor(land / 4)) };
@@ -195,10 +218,11 @@ function make(land, i, kind) {
   return L;
 }
 
-/** The five hundred. after: the page you have to beat first. (firstPage: the first one's page.) */
+/** All of the tower ones. after: the page you have to beat first. (firstPage: the first one's page.) */
 export function makeEmpire(firstPage) {
-  return Object.freeze(LANDS.flatMap((_, land) => plan(land).map((kind, i) => {
-    const n = land * LAND_SIZE + i;
-    return { ...make(land, i, kind), number: FIRST_NUMBER + n, after: firstPage + n - 1, ...(!i && { always: true }) };
-  })));
+  const plans = LANDS.map((_, land) => plan(land));
+  return Object.freeze(SPOTS.flatMap(({ land, i }, at) => (i == null ? [] : [{ ...make(land, i, plans[land][i]), number: FIRST_NUMBER + at, after: firstPage + at - 1, ...(!i && { always: true }) }])));
 }
+/** What the list needs to know about a sneaking one, by its place in SPOTS. */
+export const denCard = (at, firstPage) => ({ empire: true, sneak: true, land: SPOTS[at].land, number: FIRST_NUMBER + at, after: firstPage + at - 1, blurb: DEN_SAY[SPOTS[at].den] });
+const DEN_SAY = ['Down the hole! Sneak the candy back 🔦', 'A deep one! Two keys to find 🔦', 'It\'s dark down here. Bring your glow-bugs 🔦', 'Dress up as an ant 🔦', 'The deepest one yet 🔦', 'Shhh! Don\'t wake the Queen 🔦'];

@@ -98,7 +98,7 @@ import { ARC9 } from './arc9.js';
 import { ARC10 } from './arc10.js';
 import { FEAST_HELPERS, PAD, clearCourse, feastBuild, feastHit, feastKinds, feastPace, feastRest, feastSpot, feastStop, feastThere, feastTime, newCourse, oneMore, openFeast, resting, seatAt, sitDown, verve, moreParty } from './picnic.js';
 import { EXTRAS } from './extras.js';
-import { makeEmpire } from './empire.js';
+import { SPOTS, denCard, makeEmpire } from './empire.js';
 import { royalPace, royalStop, royalTime } from './royals.js';
 import { newDay, openTree, winRing, xmasTime } from './xmas.js';
 import { boosted, dressDown, drag, guest, lit as warmed, plainAt, plainBuild, plainKinds, plainStats, plainTime, stopped as pausing, work, WORKS } from './plain.js';
@@ -517,7 +517,9 @@ export const RAID_BRAVE_MAX = 40;    // (up to this many times as tough)
 export const TUNNEL_HALF = 2.5;      // a dug tunnel reaches this many tiles either side of the tap
 /** Is this level played as the ants? */
 /** The Emperor's 500 (empire.js). Their pages (the first is 295) come after the story's and the in-between ones'. */
-const EMPIRE = makeEmpire(295);
+/** Where the Emperor's levels start. */
+export const EMPIRE_AT = 295;
+const EMPIRE = makeEmpire(EMPIRE_AT);
 
 /** A tower's numbers, by this level's rules. */
 export const statsOf = (s, kind, level = 1) => (s?.level?.plain ? plainStats(kind, level) : towerStats(kind, level));
@@ -2262,25 +2264,28 @@ export const LEVELS = Object.freeze([
  * levelOf turns one into the other (-1: it's a sneaking level, and nestOf says
  * which map).
  */
-export const NESTS = [111, 117, 118, 119, 120, 121, 133, 134, 135, 136, 148, 149, 150, 151, 163, 164, 165, 166, 167, 179, 180, 181, 182, 194, 195, 196, 208, 209, 210, 211, 212, 224, 225, 226, 227, 239, 240, 241, 242, 254, 255, 256, 257, 258, 270, 271, 272, 273]; // (133 on: The Wax Tax's. 148 on: The Midnight Tailors'. 163 on: The Saltwater Postal Service's. 179 on: The Toybox Coup's. 194 on: The Sugar-Microbe Bazaar's. 208 on: The Unfinished Margins'. 224 on: The Backwards Harvest's. 239 on: The Cloud-Whale Observatory's. 254 on: The Grand Orchestra's)
+const STORY_NESTS = [111, 117, 118, 119, 120, 121, 133, 134, 135, 136, 148, 149, 150, 151, 163, 164, 165, 166, 167, 179, 180, 181, 182, 194, 195, 196, 208, 209, 210, 211, 212, 224, 225, 226, 227, 239, 240, 241, 242, 254, 255, 256, 257, 258, 270, 271, 272, 273]; // (133 on: The Wax Tax's. 148 on: The Midnight Tailors'. 163 on: The Saltwater Postal Service's. 179 on: The Toybox Coup's. 194 on: The Sugar-Microbe Bazaar's. 208 on: The Unfinished Margins'. 224 on: The Backwards Harvest's. 239 on: The Cloud-Whale Observatory's. 254 on: The Grand Orchestra's)
+export const NESTS = [...STORY_NESTS, ...SPOTS.flatMap((q, k) => (q.den == null ? [] : [EMPIRE_AT + k]))]; // (and the ones in The Deep Down: empire.js)
 export const NEST_AT = NESTS[0];
 export const PAGES = LEVELS.length + NESTS.length;
 /** The story's own pages. (The in-between levels, extras.js, come after them: their pages are only where stars are kept.) */
-export const STORY_PAGES = PAGES - EXTRAS.length - EMPIRE.length;
+export const STORY_PAGES = PAGES - EXTRAS.length - SPOTS.length;
 export const nestOf = (page) => NESTS.indexOf(page);
 export const levelOf = (page) => (nestOf(page) >= 0 ? -1 : page - NESTS.filter((n) => n < page).length);
 export const pageOf = (index) => NESTS.reduce((page, n) => (page >= n ? page + 1 : page), index);
 /** What every page is called, sneaking levels too, in order. (The games page's "Pick a level" uses this.) */
 export const PAGE_NAMES = Array.from({ length: PAGES }, (_, i) => (nestOf(i) >= 0 ? MAPS[nestOf(i)] : LEVELS[levelOf(i)]).name);
 
-const extraOf = (page) => (page >= STORY_PAGES ? EXTRAS[page - STORY_PAGES] ?? EMPIRE[page - STORY_PAGES - EXTRAS.length] ?? null : null);
-/** Is this page one of the Emperor's 500, and where do they start? */
-export const EMPIRE_AT = STORY_PAGES + EXTRAS.length;
+const extraOf = (page) => (page >= STORY_PAGES ? EXTRAS[page - STORY_PAGES] ?? (nestOf(page) >= 0 ? denCard(page - EMPIRE_AT, EMPIRE_AT) : LEVELS[levelOf(page)]) ?? null : null);
+/** Is this page one of the Emperor's (or The Deep Down's)? And which land's it in? */
 export const isEmpire = (page) => page >= EMPIRE_AT && page < PAGES;
+export const landOf = (page) => SPOTS[page - EMPIRE_AT]?.land ?? -1;
+/** One of those on the list: its name, its number and so on. (Sneaking ones too, which aren't in LEVELS.) */
+export const cardOf = (page) => (nestOf(page) >= 0 && isEmpire(page) ? { name: PAGE_NAMES[page], ...extraOf(page) } : extraOf(page));
 /** Is this page an in-between level? */
 export const isExtra = (page) => Boolean(extraOf(page));
 /** Every page, in the order you play them: each in-between level goes right after the level it borrows its number from. */
-export const ORDER = Object.freeze(Array.from({ length: STORY_PAGES }, (_, i) => [i, ...EXTRAS.flatMap((L, k) => (L.after === i ? [STORY_PAGES + k] : []))]).flat().concat(EMPIRE.map((_, k) => STORY_PAGES + EXTRAS.length + k)));
+export const ORDER = Object.freeze(Array.from({ length: STORY_PAGES }, (_, i) => [i, ...EXTRAS.flatMap((L, k) => (L.after === i ? [STORY_PAGES + k] : []))]).flat().concat(SPOTS.map((_, k) => EMPIRE_AT + k)));
 /** What number to show for a page: "134", or "133B" for one that's in between. (The ones at the very end get the next plain numbers.) */
 export function labelOf(page) { const L = extraOf(page); return L?.number ? `${L.number}` : L ? (L.tag ? `${L.after + 1}${L.tag}` : `${L.after + 2}`) : `${page + 1}`; }
 /** What every page's number looks like, by page. */

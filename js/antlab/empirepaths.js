@@ -1,6 +1,6 @@
-// Sugar Ants, The Emperor's 500: draws the paths (pure, no DOM). The game never loads this: drawing 500 paths takes a while,
+// Sugar Ants, The Emperor's 500: draws the paths (pure, no DOM). The game never loads this: drawing that many paths takes a while,
 // so what it draws is kept in empiredata.js, and test/antempire.test.js checks the two still match.
-import { LAND_SIZE, SLOTS, plan } from './empire.js';
+import { LANDS, SLOTS, firstOf, plan, sizeOf } from './empire.js';
 
 /** A small seeded random number maker (0..1). */
 function rng(seed) {
@@ -78,9 +78,9 @@ function roads(rand, kind, cols, rows, want) {
   return null;
 }
 
-/** Level n's paths (0 to 499), packed up as letters: a pair for each corner. */
+/** Level n's paths (counting the tower ones only), packed up as letters: a pair for each corner. */
 export function drawPaths(n) {
-  const land = Math.floor(n / LAND_SIZE), K = SLOTS[plan(land)[n % LAND_SIZE]], [cols, rows] = K.large ? [20, 12] : [16, 10];
+  const land = LANDS.findIndex((_, k) => n < firstOf(k) + sizeOf(k)), K = SLOTS[plan(land)[n - firstOf(land)]], [cols, rows] = K.large ? [20, 12] : [16, 10];
   for (let go = 0; ; go++) {
     const rand = rng(5e5 + n * 101 + go * 7), lines = roads(rand, K.roads, cols, rows, (K.large ? 34 : 22) + Math.floor(rand() * 10));
     if (lines) return lines.map((cells) => corners(cells).flat().map((x) => String.fromCharCode(97 + x)).join('')).join(' ');

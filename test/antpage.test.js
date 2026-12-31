@@ -19,7 +19,7 @@ function visit(i) {
     if (t && !s.under) tap(t.x, t.y); if (!s.under && s.ants[0]) { const p = R.antAt(s, s.ants[0]); tap(p.x, p.y); } ants.flush();
   }
 }
-const OURS = R.LEVELS.length - 500; // (the Emperor's 500 have their own: antempire-page.test.js)
+const OURS = R.LEVELS.filter((L) => !L.empire).length; // (the Emperor's levels have their own: antempire-page.test.js)
 for (let from = 0; from < OURS; from += 40) test(`levels from ${from + 1}: they start, build, march and take taps without a slip`, () => {
   for (let i = from; i < Math.min(from + 40, OURS); i++) try { visit(i); } catch (e) { e.message = `${R.LEVELS[i].name}: ${e.message}`; throw e; }
   assert.deepEqual(field.getContext('2d').__bad, []);

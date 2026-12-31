@@ -12,8 +12,8 @@ const run = (s, secs, robot = true) => {
   return ev;
 };
 
-test('97 levels, every row 12 bricks wide, all on the board', () => {
-  assert.equal(B.LEVELS.length, 97); assert.equal(new Set(B.LEVELS.map((L) => L.name)).size, 97);
+test('175 levels, every row 12 bricks wide, all on the board', () => {
+  assert.equal(B.LEVELS.length, 175); assert.equal(new Set(B.LEVELS.map((L) => L.name)).size, 175);
   for (const L of B.LEVELS) {
     for (const r of L.rows) assert.equal(r.length, 12, `${L.name}: ${r}`);
     const ks = B.bricksFor(L);
@@ -246,7 +246,7 @@ test('a round room: the paddle goes round the edge, bounces it back in, and a mi
   assert.ok(Math.hypot(p.x - O.x, p.y - O.y) > d0 + 20, 'floating outwards');
 });
 
-// ---- Holes in the box (levels 27 to 97) ----------------------------------------------------------
+// ---- Holes in the box (levels 27 to 175) ----------------------------------------------------------
 
 /** Send the jawbreaker straight at a wall, at height (or, for the top, across) `at`, with the guards kept out of the way or not. */
 function fling(i, wall, at, guard) {
@@ -257,7 +257,7 @@ function fling(i, wall, at, guard) {
   const ev = []; for (let n = 0; n < 60 && s.balls.length && s.phase === 'play'; n++) { B.step(s, 1 / 60); ev.push(...B.takeEvents(s)); if (ev.some((e) => e.guard || e.type === 'miss')) break; }
   return { s, ev };
 }
-test('the box is shut up to level 26, and has holes in it from 27 to 97, bigger than the guards', () => {
+test('the box is shut up to level 26, and has holes in it from 27 to 175, bigger than the guards', () => {
   B.LEVELS.forEach((L, i) => {
     assert.equal(Boolean(L.gaps), i + 1 >= 27, `level ${i + 1}`);
     if (i >= 15) assert.ok(L.blurb && L.say && L.say.length < 75, L.name);
