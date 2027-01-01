@@ -93,6 +93,21 @@ test('games.html offers a level picker for every game with levels', () => {
   assert.ok(page.includes('levelPicker(g)') && page.includes('levelHref'));
 });
 
+test('the pickers mark the Sugar Ants hordes and the levels inside the anthill, and only those', async () => {
+  const { PAGES, NESTS, EMPIRE_AT, LEVELS, PAGE_NAMES, pageOf, tagOf } = await import('../js/antlab/round.js');
+  for (let i = 0; i < PAGES; i++) assert.equal(tagOf(i)?.kind === 'den', NESTS.includes(i), `page ${i}`);
+  for (const i of [111, 117, 121, ...NESTS.filter((p) => p >= EMPIRE_AT)]) assert.equal(tagOf(i).text, 'Under the anthill');
+  assert.equal(tagOf(133).text, 'Sneak inside'); // (up the beanstalk)
+  LEVELS.forEach((L, i) => {
+    const horde = tagOf(pageOf(i))?.kind === 'horde';
+    assert.equal(horde, Boolean(L.horde || L.endless), L.name);
+    if (/\b(Horde|Stampede|Hullabaloo|Uproar)$/.test(L.name)) assert.ok(horde, L.name);
+  });
+  assert.equal(tagOf(0), null);
+  assert.equal(tagOf(PAGE_NAMES.indexOf('Ants Everywhere!')).kind, 'horde');
+  assert.match(read('games.html'), /tagOf\?\.\(i\)/);
+});
+
 test('the picker names Sugar Ants\' sneaking levels as well, each in its own place', async () => {
   const { PAGE_NAMES, NESTS, LEVELS, pageOf } = await import('../js/antlab/round.js');
   const { MAPS } = await import('../js/antlab/nestmaps.js');

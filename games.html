@@ -36,6 +36,7 @@ header p{color:var(--soft);margin:0 auto;max-width:52ch}
 .levels[open] summary::after{content:"▴"}
 .lvgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:6px;padding:0 10px 10px}
 .lvgrid a{display:grid;justify-items:center;align-content:start;gap:1px;min-height:64px;padding:6px 4px;border-radius:12px;background:var(--bg);border:2px solid var(--edge);color:inherit;text-decoration:none;text-align:center}
+.lvgrid a.den{background:#5a2e40;border-color:#3b1a2a;color:#fff3d6}.lvgrid a.den .nm{color:#ffd6e4}.lvgrid a.horde{background:#ffe0cc;border-color:#e0a98a;color:#5a2e40}.lvgrid a.horde .nm{color:#7a3b2a}.lvgrid a.den b,.lvgrid a.horde b{font-size:16px;line-height:20px;white-space:nowrap}
 .lvgrid a:hover{border-color:var(--pink)}
 .lvgrid b{font:800 20px/1 "Baloo 2",system-ui,sans-serif}
 .lvgrid .st{font-size:12px;letter-spacing:1px;color:#f5a623}
@@ -193,17 +194,20 @@ function levelPicker(g) {
       const page = await (await fetch(g.file)).text();
       const dir = page.match(/src="js\/([a-z]+)\/main\.js"/)?.[1];
       if (!dir) return;
-      const { LEVELS, PAGE_NAMES, PAGE_LABELS, ORDER } = await import(`./js/${dir}/round.js`);
+      const { LEVELS, PAGE_NAMES, PAGE_LABELS, ORDER, tagOf } = await import(`./js/${dir}/round.js`);
       // (Sugar Ants has levels in between: 133A, 133B... Each goes in its place, but keeps its own link and stars.)
       if (ORDER) grid.replaceChildren(...ORDER.map((i) => names[i][1]));
       names.forEach(([nm, a, num], i) => {
         const label = PAGE_LABELS ? PAGE_LABELS[i] : i + 1;
         num.textContent = label;
+        // (Sugar Ants: a lantern on the ones inside the anthill, and an ant on the hordes.)
+        const tag = tagOf?.(i);
+        if (tag) { a.classList.add(tag.kind); num.textContent = `${tag.icon} ${label}`; }
         const name = PAGE_NAMES ? PAGE_NAMES[i] : LEVELS[i]?.name;
         if (!name) return;
         nm.textContent = name;
-        a.title = name;
-        a.setAttribute('aria-label', `Level ${label}, ${name}, ${a.getAttribute('aria-label').split(', ').pop()}`);
+        a.title = tag ? `${name} (${tag.text})` : name;
+        a.setAttribute('aria-label', `Level ${label}, ${name}, ${tag ? `${tag.text}, ` : ''}${a.getAttribute('aria-label').split(', ').pop()}`);
       });
     } catch { /* numbers are enough */ }
   });

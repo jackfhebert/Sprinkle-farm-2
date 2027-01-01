@@ -591,7 +591,8 @@ function levelCard(L, i) {
   b.type = 'button';
   b.disabled = !unlocked(i);
   const best = progress.best[i] ?? 0;
-  b.innerHTML = `<b>${R.labelOf(i)}. ${L.name}</b><span>${b.disabled ? (L.extra || L.empire ? `🔒 Beat level ${R.labelOf(L.after)}` : '🔒 Beat the one before') : `${L.blurb ?? BLURBS[i] ?? ''}${recordLine(i)}`}</span><div class="stars">${'★'.repeat(best)}${'☆'.repeat(3 - best)}</div>`;
+  const tag = R.tagOf(i); // (so you can spot the hordes, and the ones inside the anthill)
+  b.innerHTML = `<b>${R.labelOf(i)}. ${L.name}</b>${tag ? `<em class="${tag.kind}">${tag.icon} ${tag.text}</em>` : ''}<span>${b.disabled ? (L.extra || L.empire ? `🔒 Beat level ${R.labelOf(L.after)}` : '🔒 Beat the one before') : `${L.blurb ?? BLURBS[i] ?? ''}${recordLine(i)}`}</span><div class="stars">${'★'.repeat(best)}${'☆'.repeat(3 - best)}</div>`;
   b.onclick = () => start(i);
   return b;
 }
@@ -612,8 +613,9 @@ function empireCards(L, i) {
   if (first) {
     let size = 1; while (R.landOf(i + size) === land) size += 1;
     const P = LANDS[land], got = Array.from({ length: size }, (_, k) => progress.best[i + k] ?? 0).reduce((a, b) => a + b, 0), h = document.createElement('button');
+    const count = (kind) => Array.from({ length: size }, (_, k) => R.tagOf(i + k)?.kind).filter((q) => q === kind).length, dens = count('den'), hordes = count('horde');
     h.className = 'lvhead land'; h.type = 'button'; h.ariaExpanded = String(landOpen === land);
-    h.innerHTML = `${P.icon} ${P.name}<small>${P.say} · Levels ${R.labelOf(i)} to ${R.labelOf(i + size - 1)} · ${got} of ${size * 3} ★</small>`;
+    h.innerHTML = `${P.icon} ${P.name}<small>${P.say} · Levels ${R.labelOf(i)} to ${R.labelOf(i + size - 1)} · ${got} of ${size * 3} ★${hordes ? ` · 🐜 ${hordes} horde${hordes > 1 ? 's' : ''}` : ''}${dens ? ` · 🔦 ${dens} under the anthill` : ''}</small>`;
     h.onclick = () => openLand(landOpen === land ? -1 : land);
     landHeads.push({ h, cards: [] }); out.push(h);
   }
