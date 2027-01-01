@@ -23,19 +23,30 @@ export const PLACES = Object.freeze([
   { art: 'cogs', name: 'Clock Burrow', from: 66, deep: true, tint: CANDY.caramel, sky: [CANDY.caramel, EARTH.soilDark], dark: true },
   { art: 'pillow', name: 'Dream Burrow', from: 72, deep: true, tint: CANDY.blueberry, sky: [CANDY.blueberry, CANDY.blackberry], dark: true },
   { art: 'crown', name: 'Royal Cellar', from: 78, deep: true, tint: CANDY.berryRed, sky: [CANDY.berryRed, CANDY.blackberry], dark: true },
+  // The places after level 1,000 (showmaps.js). babies: how many baby ants wake it up, and till then it's a secret.
+  { art: 'dino', name: 'Dino Dig', from: 84, deep: true, tint: CANDY.mint, sky: [EARTH.soilLight, EARTH.grassDark] },
+  { art: 'tent', name: 'The Big Top', from: 90, tint: CANDY.cherry, sky: [CANDY.bubblegum, CANDY.cream] },
+  { art: 'rocket', name: 'Moon Base', from: 96, tint: CANDY.sky, sky: [CANDY.blackberry, CANDY.blueberry], dark: true },
+  { art: 'blocks', name: 'Secret Playroom', from: 102, tint: CANDY.bubblegum, sky: [CANDY.bubblegum, CANDY.lemon], babies: 10 },
+  { art: 'burrow', name: 'The Giant Burrow', from: 108, deep: true, tint: CANDY.tangerine, sky: [EARTH.soil, EARTH.soilDark], dark: true, babies: 25, hole: true }, // (hole: there's no path. You hop down a hole)
 ]);
-export const NEST_COUNT = 84;
+export const NEST_COUNT = 109;
 /** The sneaking levels in a place. */
 export const inPlace = (i) => Array.from({ length: (PLACES[i + 1]?.from ?? NEST_COUNT) - PLACES[i].from }, (_, k) => PLACES[i].from + k);
+/** The secret places, and how many baby ants wake each one up. */
+export const SECRETS = PLACES.flatMap((p, i) => (p.babies ? [i] : []));
+/** How many baby ants open this sneaking level's door (0: it isn't the way in to a secret place). */
+export const babiesFor = (nest) => PLACES.find((p) => p.from === nest)?.babies ?? 0;
 /** Which place a sneaking level is in. */
 export const placeOf = (nest) => PLACES.findLastIndex((p) => p.from <= nest);
 
 // Back and forth, so each place is next to the one after it.
 const row = (n, x0, x1, y, back = false) => Array.from({ length: n }, (_, i) => [x0 + ((x1 - x0) * (back ? n - 1 - i : i)) / (n - 1), y + (i % 2 ? 14 : -4)]);
-/** Where the 17 places go. ground: everything from here down is underground. */
+/** Where the places go. ground: everything from here down is underground. The path goes up the right-hand side after The
+ * Deep Down, and the secret place is in the gap at the top. */
 export const WORLD = {
-  wide: { w: 1160, h: 560, ground: 372, at: [...row(6, 100, 1060, 136), ...row(5, 150, 1010, 306, true), ...row(6, 100, 1060, 484)] },
-  tall: { w: 560, h: 1000, ground: 660, at: [...row(3, 95, 465, 120), ...row(3, 95, 465, 280, true), ...row(3, 95, 465, 440), ...row(2, 180, 440, 600, true), ...row(3, 95, 465, 776), ...row(3, 95, 465, 936, true)] },
+  wide: { w: 1330, h: 690, ground: 372, at: [...row(6, 95, 880, 136), ...row(5, 130, 1010, 306, true), ...row(7, 100, 1225, 484), [1225, 306], [1230, 136], [1055, 140], [665, 636]] },
+  tall: { w: 640, h: 1355, ground: 828, at: [...row(3, 85, 395, 120), ...row(2, 130, 350, 282, true), ...row(2, 130, 350, 444), ...row(2, 130, 350, 606, true), ...row(2, 130, 350, 768), ...row(3, 85, 395, 955, true), ...row(4, 85, 555, 1117), [555, 690], [555, 430], [555, 165], [200, 1290]] },
 };
 /** Where the doors go in a place with this many. */
 export const placeLayout = (n) => ({

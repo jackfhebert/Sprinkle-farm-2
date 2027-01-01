@@ -5,7 +5,8 @@
 // down from floor to floor, and a locked door is always somewhere between where you come in and where you go on, with its key
 // left somewhere you can get to first. DEN_SEEDS are ones a robot's been all the way round (every candy, key and sugar cube,
 // and never stuck: test/antdens.test.js looks at them again).
-import { DEN_SEEDS } from './denseeds.js';
+import { DEN_SEEDS, GIANT_SEED, SHOW_SEEDS } from './denseeds.js';
+import { SHOWS_OF } from './showmaps.js';
 
 function rng(seed) {
   let a = seed >>> 0;
@@ -42,15 +43,16 @@ function across(rand, x0, x1, big) {
 
 /** Make a den. kind: 0 to 5, what's special about it (STARTS). */
 export function makeDen(land, kind, seed) {
-  const rand = rng(seed), P = DENS_OF[land], pick = (list) => list[Math.floor(rand() * list.length)], num = (a, b) => a + Math.floor(rand() * (b - a + 1));
-  const floors = kind === 0 ? 2 : kind === 4 && land > 2 ? 4 : 3, cols = 50 + num(0, 8) + (kind === 5 ? 10 : 0) + land, queen = kind === 5, flip = rand() < 0.5;
+  const rand = rng(seed), P = DENS_OF[land] ?? SHOWS_OF[land - 6], hard = P.act ? 1 : land, // (act: one of the later places, with something to ride on in it: showmaps.js)
+    pick = (list) => list[Math.floor(rand() * list.length)], num = (a, b) => a + Math.floor(rand() * (b - a + 1));
+  const floors = P.floors ?? (kind === 0 ? 2 : kind === 4 && hard > 2 ? 4 : 3), cols = P.cols ?? 50 + num(0, 8) + (kind === 5 ? 10 : 0) + hard + (P.act ? 8 : 0), queen = kind === 5, flip = rand() < 0.5;
   const names = [...P.rooms]; for (let i = names.length - 1; i > 0; i--) { const j = num(0, i); [names[i], names[j]] = [names[j], names[i]]; }
-  const m = { name: P.names[kind], look: P.look, den: true, start: STARTS[kind], cols, rows: 9 + SPACE * (floors - 1) + 3, rooms: [], ropes: [], shelves: [], crumbly: [], crackers: [], mushrooms: [], lanterns: [], doors: [], vents: [], candies: [], keys: [], cubes: [], folk: [], secrets: [], signs: [] };
+  const m = { name: P.names[kind], look: P.look, den: true, start: P.starts?.[kind] ?? STARTS[kind], cols, rows: 9 + SPACE * (floors - 1) + 3, rooms: [], ropes: [], shelves: [], crumbly: [], crackers: [], mushrooms: [], lanterns: [], doors: [], vents: [], candies: [], keys: [], cubes: [], folk: [], secrets: [], signs: [], ...structuredClone(P.extra ?? {}) }; // (a copy: every level has its own rides)
   if (kind === 2) m.dark = true;
   if (kind === 3) { m.pegs = []; m.gates = []; }
   const secretOn = num(0, floors - 1), secretEnd = rand() < 0.5 ? 0 : 1, F = [];
   for (let f = 0; f < floors; f++) {
-    const x0 = MARGIN + (f === secretOn && secretEnd === 0 ? 8 : 0), x1 = cols - MARGIN - (f === secretOn && secretEnd === 1 ? 8 : 0), last = f === floors - 1, spans = across(rand, x0, x1, queen && last ? 1 : -1);
+    const x0 = MARGIN + (f === secretOn && secretEnd === 0 ? 8 : 0), x1 = cols - MARGIN - (f === secretOn && secretEnd === 1 ? 8 : 0), last = f === floors - 1, spans = across(rand, x0, x1, queen && last ? 1 : P.act && (f < 2 || P.floors) ? 0 : -1);
     F.push({ y: 9 + SPACE * f, halls: spans.filter((q) => q.hall), necks: spans.filter((q) => q.neck), x0, x1 });
   }
   // Where you come in on each floor, and where you go on.
@@ -88,11 +90,12 @@ export function makeDen(land, kind, seed) {
   for (const p of places) {
     const { q, h } = p, isQueen = queen && p.f === floors - 1 && p.i === 1; let x = h.x + 1 + num(0, 1);
     p.queen = isQueen;
+    if (P.act && (p.f < 2 || (P.floors && !isQueen && p.f < floors - 1)) && p.i === 0) { if (!P.act(m, p, rand)) return null; continue; }
     while (x + 3 <= h.x + h.w - 1) {
       const w = num(2, 3), clash = q.busy.some((b) => b >= x - 1 && b <= x + w);
       if (clash || (isQueen && x > h.x + h.w / 2 - 6 && x < h.x + h.w / 2 + 6)) { x += 1; continue; }
       const low = q.y - 2, tall = h.h >= 6 && x + w + 3 <= h.x + h.w - 1 && !q.busy.some((b) => b >= x + w - 1 && b <= x + w + 3);
-      if (land + kind > 2 && rand() < 0.2 && h.h > 4) m.crumbly.push([x, low, w]); else { m.shelves.push([x, low, w]); p.spots.push([x + w / 2, low, w]); }
+      if (hard + kind > 2 && rand() < 0.2 && h.h > 4) m.crumbly.push([x, low, w]); else { m.shelves.push([x, low, w]); p.spots.push([x + w / 2, low, w]); }
       if (tall && rand() < 0.75) { m.shelves.push([x + w, q.y - 4, 3]); p.spots.unshift([x + w + 1.5, q.y - 4, 3]); x += 3; }
       x += w + num(3, 6);
     }
@@ -142,6 +145,7 @@ export function makeDen(land, kind, seed) {
 function turned(m) {
   const C = m.cols, box = ([x, y, w, ...r]) => [C - x - w, y, w, ...r], dot = ([x, ...r]) => [C - x, ...r], tile = ([x, ...r]) => [C - 1 - x, ...r];
   Object.assign(m, { rooms: m.rooms.map(box), shelves: m.shelves.map(box), crumbly: m.crumbly.map(box), crackers: m.crackers.map(box), ropes: m.ropes.map(tile), mushrooms: m.mushrooms.map(tile), lanterns: m.lanterns.map(tile), vents: m.vents.map(tile), candies: m.candies.map(dot), signs: m.signs.map(dot), cubes: m.cubes.map(([x, y, n]) => [C - x - (n - 1), y, n]), keys: m.keys.map(([k, x, y]) => [k, C - x, y]), baby: dot(m.baby) });
+  if (m.movers) m.movers = m.movers.map((q) => ({ ...q, ...(q.swing && { swing: dot(q.swing) }), ...(q.ring && { ring: dot(q.ring) }), ...(q.from && { from: dot(q.from), to: dot(q.to) }) })); if (m.beetles) m.beetles = m.beetles.map(dot);
   for (const d of m.doors) d.x = C - 1 - d.x; m.chute.x = C - 1 - m.chute.x;
   m.folk = m.folk.map(([k, x, y, lo, hi, d]) => (lo == null ? [k, C - x, y] : [k, C - x, y, C - hi, C - lo, -d]));
   m.secrets = m.secrets.map(({ wall, room }) => ({ wall: box(wall), room: box(room) }));
@@ -150,3 +154,7 @@ function turned(m) {
   return m;
 }
 export const DENS = DEN_SEEDS.map((seed, n) => makeDen(Math.floor(n / 6), n % 6, seed));
+/** The later places' (showmaps.js), made the same way: null while there's no number for one. */
+export const SHOWS = SHOW_SEEDS.map((seed, n) => makeDen(6 + Math.floor(n / 6), n % 6, seed));
+/** And the biggest of all, right at the bottom: The Giant Burrow. */
+export const GIANT = makeDen(10, 5, GIANT_SEED);

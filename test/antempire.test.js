@@ -18,10 +18,10 @@ function only(kinds, d = 300) {
 const tick = (s, secs) => { const ev = []; for (let t = 0; t < secs; t += 1 / 30) { R.step(s, 1 / 30); ev.push(...R.takeEvents(s)); } return ev; };
 
 test('twenty lands of 25 and eight more, numbered 277 to 1000, played after everything else', () => {
-  assert.equal(E.length, 688); assert.ok(E.every((L) => L.empire)); assert.equal(firstOf(OLD_LANDS), 500); assert.equal(SPOTS.length, 724); assert.equal(R.labelOf(R.PAGES - 1), '1000');
+  assert.equal(E.length, 688); assert.ok(E.every((L) => L.empire)); assert.equal(firstOf(OLD_LANDS), 500); assert.equal(SPOTS.length, 724); assert.equal(R.labelOf(R.SHOW_AT - 1), '1000');
   SPOTS.forEach((q, k) => { const p = R.EMPIRE_AT + k; assert.equal(R.labelOf(p), `${FIRST_NUMBER + k}`); assert.ok(R.isEmpire(p)); assert.equal(R.landOf(p), q.land); assert.equal(R.cardOf(p).land, q.land); assert.equal(R.cardOf(p).name, R.PAGE_NAMES[p]); if (q.den == null) assert.equal(page(q.n), p); else assert.equal(R.nestOf(p), 48 + q.n); });
   for (let n = 0; n < 500; n++) assert.equal(page(n), R.EMPIRE_AT + n); // (nobody's stars move)
-  assert.deepEqual(R.ORDER.slice(-724), SPOTS.map((_, k) => R.EMPIRE_AT + k)); assert.equal(R.nextPage(page(ALL - 1)), -1); assert.equal(R.isEmpire(294), false);
+  assert.deepEqual(R.ORDER.slice(-724 - 25, -25), SPOTS.map((_, k) => R.EMPIRE_AT + k)); assert.equal(R.nextPage(page(ALL - 1)), R.SHOW_AT); assert.equal(R.isEmpire(294), false);
   assert.equal(new Set(R.PAGE_NAMES).size, R.PAGES);
 });
 test('the first level of every land is open, and each opens the next', () => {

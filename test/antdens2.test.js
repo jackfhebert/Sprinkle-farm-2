@@ -4,4 +4,4 @@ import assert from 'node:assert/strict';
 import { MAPS } from '../js/antlab/nest.js';
 import { wholeWay } from './nestrobot.js';
 
-for (const n of [1, 28, 35]) test(`${MAPS[MAPS.length - 36 + n].name}: everything can be reached, and there's no getting stuck`, () => { wholeWay(MAPS.length - 36 + n, assert); });
+for (const n of [1, 28, 35]) test(`${MAPS[48 + n].name}: everything can be reached, and there's no getting stuck`, () => { wholeWay(48 + n, assert); });

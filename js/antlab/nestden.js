@@ -1,6 +1,8 @@
 // Drawing for The Deep Down's sneaking levels (denmaps.js): roots and worms, crystals, ice, clockwork, dreams, and the
 // Emperor's cellar. Every map's made from a number, so nothing here has a place of its own: it all goes by the rooms.
 import { CANDY, EARTH } from '../art/palette.js';
+import { THINGS as SHOW } from './showart.js';
+import { GIANT_LOOKS } from './showmaps.js';
 import { ball, hash, litFill, mix, outline, oval, poly, rrect, shade, sparkle } from '../art/kit.js';
 
 const TAU = Math.PI * 2, T = 48, WHITE = '#ffffff', INK = CANDY.licorice, NIGHT = mix(CANDY.blueberry, CANDY.blackberry, 0.55), ICE = mix(CANDY.sky, WHITE, 0.6), BRASS = mix(CANDY.gold, CANDY.toffee, 0.25), WOOD = mix(EARTH.bark, CANDY.caramel, 0.35);
@@ -10,18 +12,24 @@ const line = (ctx, pts, c, w) => { ctx.strokeStyle = c; ctx.lineWidth = w; ctx.l
 const curve = (ctx, a, b, c, col, w) => { ctx.strokeStyle = col; ctx.lineWidth = w; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(...a); ctx.quadraticCurveTo(...b, ...c); ctx.stroke(); };
 const glow = (ctx, x, y, r, c, a) => { const g = ctx.createRadialGradient(x, y, 2, x, y, r); g.addColorStop(0, rgba(c, a)); g.addColorStop(1, rgba(c, 0)); ctx.fillStyle = g; ctx.fillRect(x - r, y - r, r * 2, r * 2); };
 
-export const WALLS = { garden: mix(EARTH.soilDark, CANDY.caramel, 0.22), crystal: mix(CANDY.grape, CANDY.blackberry, 0.62), frost: mix(CANDY.sky, CANDY.blueberry, 0.35), cogs: mix(mix(EARTH.bark, CANDY.tangerine, 0.18), CANDY.licorice, 0.35), moon: NIGHT, royal: mix(CANDY.berryRed, CANDY.blackberry, 0.45) };
+export const WALLS = { garden: mix(EARTH.soilDark, CANDY.caramel, 0.22), crystal: mix(CANDY.grape, CANDY.blackberry, 0.62), frost: mix(CANDY.sky, CANDY.blueberry, 0.35), cogs: mix(mix(EARTH.bark, CANDY.tangerine, 0.18), CANDY.licorice, 0.35), moon: NIGHT, royal: mix(CANDY.berryRed, CANDY.blackberry, 0.45), dino: mix(CANDY.caramel, EARTH.soilDark, 0.55), circus: mix(CANDY.berryRed, CANDY.grape, 0.45), base: mix(CANDY.blueberry, EARTH.stone, 0.3), nursery: mix(CANDY.grape, CANDY.sky, 0.45), giant: mix(EARTH.soilDark, CANDY.caramel, 0.3) };
+/** Its walls, top to bottom. */
+export function manyWalls(ctx, m) { const g = ctx.createLinearGradient(0, 0, 0, m.rows * T), n = GIANT_LOOKS.length; GIANT_LOOKS.forEach((look, i) => { const y = (q) => Math.max(0, Math.min(1, (9 + i * 11 + q) / m.rows)); g.addColorStop(i ? y(-8.4) : 0, WALLS[look]); g.addColorStop(i < n - 1 ? y(1) : 1, WALLS[look]); }); return g; }
 export const OUTSIDE = {
   garden: [mix(EARTH.soilLight, EARTH.grassDark, 0.2), mix(EARTH.soilDark, CANDY.chocolate, 0.3), EARTH.soilDark], crystal: [mix(EARTH.stone, CANDY.grape, 0.4), mix(CANDY.grape, CANDY.blackberry, 0.75), CANDY.bubblegum], frost: [WHITE, mix(CANDY.sky, WHITE, 0.35), CANDY.sky],
   cogs: [mix(EARTH.stone, CANDY.toffee, 0.4), mix(EARTH.bark, CANDY.licorice, 0.5), BRASS], moon: [mix(CANDY.grape, CANDY.sky, 0.35), mix(CANDY.blueberry, CANDY.blackberry, 0.7), CANDY.lemon], royal: [mix(CANDY.cherry, CANDY.toffee, 0.35), mix(CANDY.berryRed, CANDY.blackberry, 0.7), CANDY.gold],
+  dino: [mix(CANDY.peanut, CANDY.caramel, 0.4), mix(EARTH.soil, CANDY.chocolate, 0.3), CANDY.cream], circus: [mix(CANDY.cherry, CANDY.tangerine, 0.3), mix(CANDY.berryRed, CANDY.blackberry, 0.6), CANDY.lemon], base: [mix(EARTH.stone, WHITE, 0.45), mix(EARTH.stone, CANDY.blueberry, 0.55), WHITE], giant: [mix(EARTH.soilLight, CANDY.caramel, 0.4), mix(EARTH.soilDark, CANDY.chocolate, 0.4), CANDY.lemon], nursery: [mix(CANDY.bubblegum, WHITE, 0.3), mix(CANDY.grape, CANDY.bubblegum, 0.35), CANDY.lemon],
 };
 /** What the shelves are made of. */
-const SHELF = { garden: WOOD, crystal: mix(CANDY.grape, WHITE, 0.45), frost: ICE, cogs: BRASS, moon: mix(CANDY.lemon, CANDY.cream, 0.5), royal: CANDY.gold };
-const FLOOR = { garden: EARTH.grassDark, crystal: mix(CANDY.grape, WHITE, 0.3), frost: WHITE, cogs: BRASS, moon: mix(CANDY.blueberry, WHITE, 0.45), royal: CANDY.cherry };
+const SHELF = { garden: WOOD, crystal: mix(CANDY.grape, WHITE, 0.45), frost: ICE, cogs: BRASS, moon: mix(CANDY.lemon, CANDY.cream, 0.5), royal: CANDY.gold, dino: mix(CANDY.cream, CANDY.caramel, 0.25), circus: CANDY.lemon, base: mix(EARTH.stone, WHITE, 0.55), nursery: CANDY.mint };
+const FLOOR = { garden: EARTH.grassDark, crystal: mix(CANDY.grape, WHITE, 0.3), frost: WHITE, cogs: BRASS, moon: mix(CANDY.blueberry, WHITE, 0.45), royal: CANDY.cherry, dino: CANDY.caramel, circus: CANDY.peanut, base: mix(EARTH.stone, WHITE, 0.4), nursery: CANDY.bubblegum, giant: CANDY.caramel };
+/** The Giant Burrow has seven floors, each like a different place: which is this row in? */
+const lookAt = (y) => GIANT_LOOKS[Math.max(0, Math.min(6, Math.floor((y + 1) / 11)))];
 /** The edge of the floor. */
 export const floorOf = (look) => FLOOR[look];
 
 export function shelf(ctx, look, x, y, w, i) {
+  if (look === 'giant') look = lookAt(y);
   const c = SHELF[look], px = x * T, py = y * T, wide = w * T;
   if (look === 'frost') { box(ctx, px + 1, py - 1, wide - 2, 14, 6, c); for (let k = 0; k < w * 2; k++) poly(ctx, [[px + 6 + k * 24, py + 12], [px + 18 + k * 24, py + 12], [px + 12 + k * 24, py + 20 + hash(i, k) * 12]], c, 1.2); return; }
   if (look === 'moon') { for (let k = 0; k < w * 2; k++) ball(ctx, px + 13 + k * ((wide - 26) / (w * 2 - 1)), py + 10, 12, mix(CANDY.cream, WHITE, 0.5), { glossy: false, line: 1.4 }); box(ctx, px + 1, py - 1, wide - 2, 13, 6, mix(CANDY.cream, WHITE, 0.6), 0); return; }
@@ -29,6 +37,10 @@ export function shelf(ctx, look, x, y, w, i) {
   if (look === 'garden') { for (let k = 0; k < w; k++) curve(ctx, [px + 14 + k * T, py + 12], [px + 8 + k * T, py + 24], [px + 18 + k * T, py + 30 + hash(i, k) * 8], WOOD, 3); line(ctx, [[px + 10, py + 5], [px + wide - 12, py + 5]], shade(c, 0.25), 1.6); }
   if (look === 'crystal') for (let k = 0; k < w; k++) poly(ctx, [[px + 12 + k * T, py + 12], [px + 34 + k * T, py + 12], [px + 23 + k * T, py + 30]], [CANDY.bubblegum, CANDY.sky, CANDY.mint][(i + k) % 3], 1.4);
   if (look === 'cogs') for (let k = 0; k <= w; k++) ball(ctx, px + 8 + k * ((wide - 16) / w), py + 6, 3.4, mix(EARTH.stone, WHITE, 0.4), { line: 1 });
+  if (look === 'circus') for (let k = 0; k < w * 2; k++) poly(ctx, [[px + 2 + k * 24, py + 13], [px + 24 + k * 24, py + 13], [px + 13 + k * 24, py + 25]], k % 2 ? CANDY.cherry : WHITE, 1.2);
+  if (look === 'dino') for (const d of [0, 1]) for (const q of [-4, 5]) ball(ctx, px + (d ? wide - 5 : 5), py + 6 + q, 7, c, { glossy: false, line: 1.5 }); // (a great big bone)
+  if (look === 'base') for (let k = 0; k <= w; k++) ball(ctx, px + 8 + k * ((wide - 16) / w), py + 6, 3.4, k % 2 ? CANDY.cherry : CANDY.mint, { line: 1 });
+  if (look === 'nursery') for (let k = 0; k < w; k++) ball(ctx, px + 24 + k * T, py + 6, 4.5, PAL[(i + k) % 6], { line: 1 });
   if (look === 'royal') { for (let k = 0; k < w * 2; k++) { ctx.beginPath(); ctx.arc(px + 12 + k * 24, py + 13, 11, 0, Math.PI); ctx.fillStyle = CANDY.cherry; ctx.fill(); outline(ctx, CANDY.cherry, 1.2); } }
 }
 
@@ -39,7 +51,7 @@ function gem(ctx, x, y, h, c, lean = 0) { const w = h * 0.24; poly(ctx, [[x - w,
 const PAL = [CANDY.cherry, CANDY.tangerine, CANDY.lemon, CANDY.mint, CANDY.sky, CANDY.grape];
 
 /** things[look]: a few sorts each. (x, y): the middle of the wall and the floor; top: the ceiling. */
-const THINGS = {
+const THINGS = { ...SHOW,
   garden: [
     (ctx, x, y, top, t, i) => carrot(ctx, x, top, 0.8 + hash(i, 2) * 0.35, i % 3 ? CANDY.tangerine : mix(CANDY.strawberry, WHITE, 0.2)),
     (ctx, x, y, top) => { for (const d of [-1, 0, 1]) { curve(ctx, [x + d * 16, top], [x + d * 34, top + 26], [x + d * 12, top + 48 + d * 9], WOOD, 6 - Math.abs(d)); curve(ctx, [x + d * 24, top + 24], [x + d * 40, top + 30], [x + d * 44, top + 44], WOOD, 3); } },
@@ -86,7 +98,7 @@ function walls(look) {
     g.addColorStop(0, rgba(CANDY.lemon, 0.42)); g.addColorStop(1, rgba(CANDY.lemon, 0)); ctx.fillStyle = g; ctx.fillRect(Math.min(ex, ex + way * 5 * T), (dy - 9) * T, 5 * T, 9 * T);
     m.rooms.forEach(([x, y, w, h], r) => {
       if (h < 5) return; // (the necks are too low to hang things in)
-      const n = Math.max(1, Math.floor(w / 4)), kinds = THINGS[look], floor = y + h;
+      const n = Math.max(1, Math.floor(w / 4)), floor = y + h, kinds = THINGS[look === 'giant' ? lookAt(floor - 1) : look];
       for (let i = 0; i < n; i++) {
         const px = x + ((i + 0.5) * w) / n + (hash(r, i, 3) - 0.5) * 0.8, kind = (r * 3 + i + (hash(r, i) > 0.6 ? 1 : 0)) % kinds.length; if (!seesX(px)) continue;
         if (m.queen && Math.abs(px - m.queen.x) < 5 && floor === m.queen.y) continue;
@@ -95,4 +107,4 @@ function walls(look) {
     });
   };
 }
-export const DECO = Object.fromEntries(Object.keys(THINGS).map((look) => [look, walls(look)]));
+export const DECO = Object.fromEntries([...Object.keys(THINGS), 'giant'].map((look) => [look, walls(look)]));

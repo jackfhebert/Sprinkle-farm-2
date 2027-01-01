@@ -11,6 +11,28 @@ const shift = (pts, x, y) => pts.map(([a, b]) => [a + x, b + y]);
 const moon = (ctx, x, y, r, col) => { ctx.beginPath(); ctx.arc(x, y, r, 0.6, TAU - 0.9); ctx.quadraticCurveTo(x - r * 0.35, y, x + r * Math.cos(0.6), y + r * Math.sin(0.6)); ctx.closePath(); ctx.fillStyle = col; ctx.fill(); outline(ctx, shade(col, 0.4), 2); };
 
 export const ART = {
+  burrow(ctx, c) { // a big sleepy ant's face, looking out
+    const f = c(CANDY.chocolate); for (const d of [-1, 1]) { ctx.strokeStyle = shade(f, 0.3); ctx.lineWidth = 5; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(d * 12, -62); ctx.quadraticCurveTo(d * 20, -84, d * 36, -82); ctx.stroke(); ball(ctx, d * 37, -81, 6, c(CANDY.lemon)); }
+    oval(ctx, 0, -34, 42, 33, f, { line: 2.4 }); for (const d of [-1, 1]) { ball(ctx, d * 16, -40, 10, c('#ffffff'), { glossy: false }); ball(ctx, d * 15, -38, 4.5, c(CANDY.licorice), { glossy: false, line: 0 }); }
+    poly(ctx, [[-20, -62], [-24, -80], [-10, -70], [0, -84], [10, -70], [24, -80], [20, -62]], c(CANDY.gold), 2); ctx.strokeStyle = c(CANDY.cream); ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(0, -28, 11, 0.3, Math.PI - 0.3); ctx.stroke();
+  },
+  dino(ctx, c) {
+    const g = c(CANDY.mint); ctx.beginPath(); ctx.moveTo(-54, 0); ctx.quadraticCurveTo(-34, -30, -8, -38); ctx.quadraticCurveTo(14, -44, 18, -80); ctx.quadraticCurveTo(22, -94, 46, -88); ctx.quadraticCurveTo(56, -82, 46, -74); ctx.quadraticCurveTo(34, -72, 34, -58); ctx.quadraticCurveTo(40, -24, 26, 0); ctx.lineTo(14, 0); ctx.lineTo(10, -12); ctx.lineTo(-14, -12); ctx.lineTo(-18, 0); ctx.lineTo(-30, 0); ctx.quadraticCurveTo(-32, -10, -54, 0); ctx.closePath(); ctx.fillStyle = g; ctx.fill(); outline(ctx, shade(g, 0.4), 2.4);
+    for (const [x, y] of [[-20, -26], [-2, -30], [14, -32]]) ball(ctx, x, y, 4, c(CANDY.lemon), { glossy: false, line: 1 }); ball(ctx, 32, -84, 3, c(CANDY.licorice), { glossy: false, line: 0 });
+  },
+  tent(ctx, c) {
+    poly(ctx, [[-46, -44], [46, -44], [40, 0], [-40, 0]], c(CANDY.cherry), 2.4); for (const x of [-22, 12]) poly(ctx, [[x - 5, -44], [x + 14, -44], [x + 13, 0], [x - 4, 0]], c(CANDY.cream), 0);
+    poly(ctx, [[0, -86], [52, -42], [-52, -42]], c(CANDY.cherry), 2.4); poly(ctx, [[0, -84], [16, -43], [-16, -43]], c(CANDY.cream), 0); poly(ctx, [[-8, 0], [0, -30], [8, 0]], c(CANDY.blackberry), 1.4);
+    box(ctx, -1.5, -102, 3, 18, 1, c(EARTH.bark), 1); poly(ctx, [[2, -102], [20, -96], [2, -90]], c(CANDY.lemon), 1.6);
+  },
+  rocket(ctx, c) {
+    ball(ctx, -18, -24, 30, c(CANDY.vanilla), { glossy: false, line: 2.2 }); for (const [x, y, r] of [[-30, -32, 6], [-16, -12, 5], [-34, -14, 4]]) ball(ctx, x, y, r, c(CANDY.peanut), { glossy: false, line: 1 });
+    poly(ctx, [[8, -18], [-4, 0], [46, 0], [34, -18]], c(CANDY.cherry), 2); ctx.beginPath(); ctx.moveTo(8, -14); ctx.bezierCurveTo(2, -58, 12, -78, 21, -92); ctx.bezierCurveTo(30, -78, 40, -58, 34, -14); ctx.closePath(); ctx.fillStyle = c('#ffffff'); ctx.fill(); outline(ctx, shade(c('#ffffff'), 0.4), 2.4); ball(ctx, 21, -54, 8, c(CANDY.sky));
+  },
+  blocks(ctx, c) {
+    box(ctx, -42, -34, 34, 34, 5, c(CANDY.sky)); box(ctx, -5, -34, 34, 34, 5, c(CANDY.mint)); box(ctx, -24, -68, 34, 34, 5, c(CANDY.bubblegum)); poly(ctx, shift(star(10), -25, -17), c(CANDY.cream), 1.2); ball(ctx, 12, -17, 8, c(CANDY.cream)); poly(ctx, shift(star(10), -7, -51), c(CANDY.lemon), 1.2);
+    ball(ctx, 42, -13, 13, c(CANDY.cherry)); ball(ctx, -7, -78, 10, c(CANDY.chocolate)); for (const d of [-5, 5]) ball(ctx, -7 + d, -92, 3, c(CANDY.lemon), { line: 1 });
+  },
   hill(ctx, c) {
     const col = c(EARTH.soilLight);
     ctx.beginPath(); ctx.moveTo(-50, 0); ctx.quadraticCurveTo(-28, -18, -16, -62); ctx.quadraticCurveTo(0, -78, 16, -62); ctx.quadraticCurveTo(28, -18, 50, 0); ctx.closePath(); ctx.fillStyle = col; ctx.fill(); outline(ctx, shade(col, 0.4), 2.4);

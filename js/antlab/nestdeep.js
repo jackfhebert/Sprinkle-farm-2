@@ -14,6 +14,7 @@ import { standingAnt } from './under.js';
 import { bubble, hexGlyph } from './nestsky.js';
 import { bigPeg } from './nestnight.js';
 import * as P from './nestparty.js';
+import { ride } from './showart.js';
 import { CANDY, EARTH, SPRINKLES } from '../art/palette.js';
 import { ball, gloss, hash, litFill, mix, outline, oval, rrect, shade, shadow, sparkle, tube } from '../art/kit.js';
 
@@ -99,7 +100,8 @@ export function movers(ctx, s, t) {
   (s.map.movers ?? []).forEach((m, i) => {
     const q = N.moverAt(s, i), x = q.x * T, y = q.y * T, w = m.wide * T;
     if (m.from?.[0] < -900) return; // (in some other part of the map)
-    if (m.look === 'teacup') P.teacup(ctx, x, y, w, i, t);
+    if (s.map.den) ride(ctx, m, x, y, w, t, N.moverAt(s, i, s.clock + 0.05).x >= q.x ? 1 : -1);
+    else if (m.look === 'teacup') P.teacup(ctx, x, y, w, i, t);
     else if (s.map.music) M.mover(ctx, s, m, i, x, y, w, t);
     else if (s.map.air) O.mover(ctx, s, m, i, x, y, w, t);
     else if (s.map.nap) U.mover(ctx, s, m, i, x, y, w, t);

@@ -32,7 +32,7 @@ test('both shapes of map: everything is on it, apart from everything else, and c
   for (const q of [WORLD.wide, WORLD.tall]) PLACES.forEach((p, i) => assert.equal(q.at[i][1] > q.ground, Boolean(p.deep), p.name));
 });
 test('drawn in every size, asleep, awake, new and finished', () => {
-  for (const [place, n] of [['world', 17], ...PLACES.map((_, i) => [i, inPlace(i).length])]) for (const open of [true, false]) {
+  for (const [place, n] of [['world', PLACES.length], ...PLACES.map((_, i) => [i, inPlace(i).length])]) for (const open of [true, false]) {
     const m = M.newMap(Array.from({ length: n }, (_, i) => ({ name: 'A Rather Long Name For A Door', stars: open ? i % 4 : 0, of: 3, open, done: open, fresh: open && i === 1, baby: i === 0 })), 0, place);
     for (const [W, H] of [[1200, 750], [740, 340], [390, 800]]) {
       const ctx = Object.assign(fakeCtx(), { measureText: () => ({ width: 80 }) }); M.drawMap(ctx, m, W, H, 1, { hill: '#000000', school: '#000000', mine: '#000000', caves: '#000000', factory: '#000000', palace: '#000000' }); assert.deepEqual(ctx.__bad, []);

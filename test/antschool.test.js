@@ -66,7 +66,7 @@ test('every place has lanterns to be safe at, no first save breaks, and it can b
     N.goBack(s);
     for (let n = 0; n < 60 * 60; n++) N.step(s, { up: n % 200 < 60 }, H);
     assert.equal(s.caught, 0, `${s.map.name} lantern ${i}`);
-    assert.ok(Math.abs(s.me.x - s.map.lanterns[i][0] - 0.5) < 0.1 && s.me.y > s.map.lanterns[i][1] - 5, `${s.map.name} lantern ${i}: stays put`);
+    assert.ok(Math.abs(s.me.x - s.map.lanterns[i][0] - 0.5) < 0.1 && s.me.y > s.map.lanterns[i][1] - (s.map.den && s.map.movers ? 9 : 5), `${s.map.name} lantern ${i}: stays put`); // (a friendly dinosaur might lift him up a bit)
   });
   const s = alone();
   for (const c of s.candies) c.got = true;

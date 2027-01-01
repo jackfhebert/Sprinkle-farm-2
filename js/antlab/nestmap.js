@@ -44,7 +44,9 @@ export function walk(m, h, L = LAYOUT.wide) {
 }
 /** Between two doors the tunnel sags a bit. */
 const along = ([x0, y0], [x1, y1], k) => [x0 + (x1 - x0) * k, y0 + (y1 - y0) * k + Math.sin(k * Math.PI) * 16];
-export const spot = (m, L) => (m.to == null ? L.at[m.at] : along(L.at[m.at], L.at[m.to], m.k));
+/** Is he going down a hole (or up it), and not along a path? */
+const inHole = (m) => m.place === 'world' && m.to != null && Boolean(PLACES[Math.max(m.at, m.to)].hole);
+export const spot = (m, L) => (inHole(m) ? L.at[m.k < 0.5 ? m.at : m.to] : m.to == null ? L.at[m.at] : along(L.at[m.at], L.at[m.to], m.k));
 
 // (On a phone held upright, the button to go back is under the map.)
 const fit = (W, H, L, m) => { const h = H - 60 - (m && H > W ? 58 : 0), k = Math.min(W / L.w, h / L.h); return { k, x: (W - L.w * k) / 2, y: 60 + (h - L.h * k) / 2 }; };
@@ -61,8 +63,10 @@ export function drawMap(ctx, m, W, H, t, walls) {
   if (m.place === 'world') drawWorld(ctx, m, W, H, t, L, f); else if (m.place) drawPlace(ctx, m, W, H, t, L, f); else drawHill(ctx, m, W, H, t, walls, L, f);
   // The farmer, and a party when every door's done.
   const world = m.place === 'world', [fx, fy] = spot(m, L), by = m.to == null ? 46 : 0;
-  shadow(ctx, fx - by, fy, 18, 5, 0.3);
-  drawFarmer(ctx, fx - by, fy + 2, world ? 0.8 : 0.92, t, { dir: m.dir, step: m.to == null ? null : m.gait });
+  const small = inHole(m) ? Math.max(0.02, Math.abs(1 - 2 * m.k)) : 1; // (down the hole he goes, and out of the other end)
+  if (small < 1) { ctx.fillStyle = EARTH.soilDark; ctx.beginPath(); ctx.ellipse(fx, fy, 30, 9, 0, 0, 7); ctx.fill(); }
+  shadow(ctx, fx - by, fy, 18 * small, 5 * small, 0.3);
+  drawFarmer(ctx, fx - by, fy + 2, (world ? 0.8 : 0.92) * small, t, { dir: m.dir, step: m.to == null ? null : m.gait });
   if (grand(m)) for (let i = 0; i < 26; i++) sparkle(ctx, hash(i, 7) * L.w, 110 + hash(i, 8) * (L.h - 120), 6, (t * 0.4 + i * 0.13) % 1, SPRINKLES[i % SPRINKLES.length]);
   ctx.restore();
 }
@@ -133,8 +137,12 @@ function drawWorld(ctx, m, W, H, t, L, f) {
   for (let i = 0; i < 46; i++) { const x = x0 + hash(i, 21) * (x1 - x0), y = 110 + hash(i, 22) * (L.ground - 130); ball(ctx, x, y, 3.4, SPRINKLES[i % SPRINKLES.length], { line: 0.8 }); }
   land(L.ground, EARTH.grassDark, 5, 2); land(L.ground + 14, EARTH.soil, 5, 2); land(L.ground + 70, mix(EARTH.soil, EARTH.soilDark, 0.6), 9, 5);
   for (let i = 0; i < 40; i++) { ctx.fillStyle = i % 2 ? 'rgba(94,56,29,0.5)' : 'rgba(242,207,148,0.2)'; ctx.beginPath(); ctx.ellipse(x0 + hash(i, 31) * (x1 - x0), L.ground + 34 + hash(i, 32) * (bottom - L.ground), 4 + hash(i, 33) * 7, 3 + hash(i, 34) * 4, i, 0, 7); ctx.fill(); }
+  // The Giant Burrow, under all of it: one great big hole, with a light in every window once it's awake.
+  { const n = PLACES.findIndex((p) => p.hole), [door, by] = L.at[n], bx = L.w / 2, open = m.doors[n].open, top = by - 88, wide = L.w / 2 - 34;
+    ctx.beginPath(); ctx.moveTo(bx - wide, by - 24); ctx.bezierCurveTo(bx - wide, top - 10, bx - wide * 0.5, top, bx, top); ctx.bezierCurveTo(bx + wide * 0.5, top, bx + wide, top - 10, bx + wide, by - 24); ctx.bezierCurveTo(bx + wide, by + 54, bx + wide * 0.5, by + 54, bx, by + 54); ctx.bezierCurveTo(bx - wide * 0.5, by + 54, bx - wide, by + 54, bx - wide, by - 24); ctx.closePath(); ctx.fillStyle = open ? mix(CANDY.caramel, EARTH.soilDark, 0.35) : mix(EARTH.soilDark, CANDY.blackberry, 0.45); ctx.fill(); outline(ctx, EARTH.soilDark, 4);
+    for (let i = 0; i < 12; i++) { const k = (i + 0.5) / 12, lx = bx + (k - 0.5) * wide * 1.8, ly = by - 34 + (i % 3) * 20; if (Math.abs(lx - door) < 110) continue; if (open) { const q = ctx.createRadialGradient(lx, ly, 2, lx, ly, 30); q.addColorStop(0, 'rgba(255,216,74,0.5)'); q.addColorStop(1, 'rgba(255,216,74,0)'); ctx.fillStyle = q; ctx.fillRect(lx - 30, ly - 30, 60, 60); } ball(ctx, lx, ly, 8, open ? SPRINKLES[i % SPRINKLES.length] : mix(EARTH.soilDark, CANDY.grape, 0.35), { line: 1 }); } }
   // The path: biscuit as far as he's been, and just dots after that.
-  for (let i = 1; i < L.at.length; i++) { stretch(ctx, L, i); if (m.doors[i].open) { line(ctx, shade(CANDY.cookie, 0.4), 22); line(ctx, CANDY.vanilla, 16); } else { ctx.setLineDash([1, 17]); line(ctx, 'rgba(255,243,214,0.75)', 7); ctx.setLineDash([]); } }
+  for (let i = 1; i < L.at.length; i++) { if (PLACES[i].hole) continue; stretch(ctx, L, i); if (m.doors[i].open) { line(ctx, shade(CANDY.cookie, 0.4), 22); line(ctx, CANDY.vanilla, 16); } else { ctx.setLineDash([1, 17]); line(ctx, 'rgba(255,243,214,0.75)', 7); ctx.setLineDash([]); } }
   L.at.forEach(([x, y], i) => {
     const d = m.doors[i], P = PLACES[i], sleepy = P.deep ? mix(EARTH.soilDark, CANDY.grape, 0.35) : mix(CANDY.grape, EARTH.grassDark, 0.5), here = m.at === i && m.to == null;
     shadow(ctx, x, y, 50, 9, 0.25);
@@ -143,7 +151,8 @@ function drawWorld(ctx, m, W, H, t, L, f) {
     if (!d.open) for (let k = 0; k < 2; k++) label(ctx, 'z', x + 26 + k * 13, y - 64 - k * 15 + Math.sin(t * 2 + k + i) * 3, 20 + k * 5, CANDY.cream, CANDY.blackberry);
     if (d.done) flag(ctx, x + 50, y, t + i, d.stars === d.of);
     if (d.fresh) { for (let k = 0; k < 6; k++) sparkle(ctx, x - 50 + hash(i, k) * 100, y - 90 + hash(k, i) * 90, 7, (t * 0.6 + k * 0.17) % 1, SPRINKLES[k]); label(ctx, 'NEW!', x + 36, y - 8, 24, CANDY.lemon, CANDY.berryRed); } else if (here && d.open) arrow(ctx, x, y - 112, t);
-    label(ctx, P.name, x, y + 25, 22, d.open ? '#ffffff' : CANDY.vanilla, CANDY.chocolate);
+    label(ctx, d.babies ? '???' : P.name, x, y + 25, 22, d.open ? '#ffffff' : CANDY.vanilla, CANDY.chocolate);
+    if (d.babies) label(ctx, `${d.babies} more ${d.babies === 1 ? 'baby' : 'babies'}`, x, y + 47, 18, CANDY.bubblegum, CANDY.chocolate);
     if (d.open) label(ctx, `${d.stars} of ${d.of} ★`, x, y + 47, 18, CANDY.lemon, CANDY.chocolate);
   });
 }

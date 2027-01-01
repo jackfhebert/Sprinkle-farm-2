@@ -194,9 +194,9 @@ function levelPicker(g) {
       const page = await (await fetch(g.file)).text();
       const dir = page.match(/src="js\/([a-z]+)\/main\.js"/)?.[1];
       if (!dir) return;
-      const { LEVELS, PAGE_NAMES, PAGE_LABELS, ORDER, tagOf } = await import(`./js/${dir}/round.js`);
+      const { LEVELS, PAGE_NAMES, PAGE_LABELS, ORDER, tagOf, isSecret } = await import(`./js/${dir}/round.js`);
       // (Sugar Ants has levels in between: 133A, 133B... Each goes in its place, but keeps its own link and stars.)
-      if (ORDER) grid.replaceChildren(...ORDER.map((i) => names[i][1]));
+      if (ORDER) grid.replaceChildren(...ORDER.filter((i) => !isSecret?.(i)).map((i) => names[i][1]));
       names.forEach(([nm, a, num], i) => {
         const label = PAGE_LABELS ? PAGE_LABELS[i] : i + 1;
         num.textContent = label;

@@ -15,7 +15,7 @@ document.createElement = (k) => { const el = create(k); if (k === 'canvas') { co
 const frame = () => { tiles = pics = 0; page.frame(); return tiles; };
 
 test('the board is painted once, then kept, and painted again when it changes', () => {
-  ants.start(R.PAGES - 1); frame(); assert.ok(made.length >= 1);
+  ants.start(R.SHOW_AT - 1); frame(); assert.ok(made.length >= 1);
   for (let i = 0; i < 5; i++) { assert.equal(frame(), 0); assert.ok(pics >= 1); }
   scale = 3; assert.ok(frame() >= 240); assert.equal(frame(), 0);
   ants.start(0); assert.ok(frame() >= 100); assert.equal(frame(), 0);

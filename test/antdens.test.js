@@ -9,14 +9,14 @@ import * as R from '../js/antlab/round.js';
 import { DENS, DENS_OF } from '../js/antlab/denmaps.js';
 import { wholeWay } from './nestrobot.js';
 
-const FIRST = N.MAPS.length - 36;
+const FIRST = 48;
 // To prove them again: call wholeWay(FIRST + n, assert) for n = 0 to 35 (about 5 seconds each), and if one can't be done, try
 // another number for it in denseeds.js. Then put the new fingerprint here.
 const PROVEN = '2d2f5286db4abcc7';
 
-test('84 sneaking levels, 36 of them in The Deep Down, six in each of six lands', () => {
-  assert.equal(N.MAPS.length, 84); assert.equal(R.NESTS.length, 84); assert.equal(DENS.length, 36); assert.ok(DENS.every(Boolean));
-  assert.equal(new Set(N.MAPS.map((m) => m.name)).size, 84); DENS_OF.forEach((P, k) => assert.ok(DENS.slice(k * 6, k * 6 + 6).every((m) => m.look === P.look)));
+test('36 sneaking levels in The Deep Down, six in each of six lands', () => {
+  assert.ok(DENS.every((m, n) => N.MAPS[FIRST + n] === m)); assert.ok(DENS.every((_, n) => R.isEmpire(R.NESTS[FIRST + n]))); assert.equal(DENS.length, 36); assert.ok(DENS.every(Boolean));
+  assert.equal(new Set(N.MAPS.map((m) => m.name)).size, N.MAPS.length); DENS_OF.forEach((P, k) => assert.ok(DENS.slice(k * 6, k * 6 + 6).every((m) => m.look === P.look)));
   DENS.forEach((m, n) => {
     assert.equal(m.candies.length, 10, m.name); assert.ok(m.baby && m.secrets.length && m.signs.length && m.keys.length === m.doors.length && m.doors.length, m.name);
     assert.equal(Boolean(m.dark), n % 6 === 2, m.name); assert.equal(Boolean(m.gates), n % 6 === 3, m.name); assert.equal(Boolean(m.queen), n % 6 === 5, m.name);
