@@ -96,17 +96,22 @@ and short words. Nobody gets hurt: castles are made of food, and "attacking" one
 - **New levels go at the end of the list**, so saved stars stay where they are.
 - **The map** gets a mountain with seven castles on it. Each one flies a dragon flag once it's finished.
 
+**Keep it a surprise.** No test level for him to try. Nothing in the game says the running and jumping is coming: not the
+level list, the map or the level names. It starts as a dragon game, and he finds out the first time he hops off the
+dragon's back. A grown-up can look first, on a different device, by adding `?all` to the address.
+
 **Order:**
 
-1. One running-and-jumping test level, just to get the jump right. Everything else depends on that, so he plays it first.
-2. Crumpet Keep, all four levels.
-3. Castles 2 and 3, and the mountain on the map.
-4. Castles 4 to 6.
-5. The King's Castle, and tea.
+1. Crumpet Keep, all four levels, with the running and jumping built for real in its later levels. The robot plays them,
+   and a grown-up checks the jump feels good before they go live.
+2. Castles 2 and 3, and the mountain on the map.
+3. Castles 4 to 6.
+4. The King's Castle, and tea.
 
 ## To decide
 
-1. **When does it open?** Suggested: Crumpet Keep is open to everybody from the start, like Dino Dig. The other choice is
-   after the mother dragon, which fits the story better but is a very long way down.
+1. **When does it open?** Suggested, since it's a surprise: it's hidden until he gets past the mother dragon, and then she
+   wakes up and asks for help. It's a long way down, so the other choice is to open Crumpet Keep to everybody from the
+   start, which gives away the dragons but not the running and jumping.
 2. **Is it part of Sugar Ants, or a game of its own?** Suggested: part of Sugar Ants, because the story carries straight on.
 3. **Buttons on a phone.** Suggested: left, right, jump, and one button for the power. No separate run button.
