@@ -103,7 +103,7 @@ import { royalPace, royalStop, royalTime } from './royals.js';
 import { newDay, openTree, winRing, xmasTime } from './xmas.js';
 import { boosted, dressDown, drag, guest, lit as warmed, plainAt, plainBuild, plainKinds, plainStats, plainTime, stopped as pausing, work, WORKS } from './plain.js';
 import { goodTime, hushedAll, kitOut, oneWay, openSwap, picksUp, quiet, safe, swapPace, swapTime, ticks, tryTrick, wantedPath } from './swap.js';
-import { MAPS } from './nestmaps.js';
+import { HOMES, MAPS } from './nestmaps.js';
 import { combSize, combWalk, middle, mid as spotOf, rounded, shiftOf, swoop, under as runsOver } from './layout.js';
 import { SONG_HELPERS, beatHold, clearSong, encore, loudness, newSong, openSong, songBuild, songHit, songKinds, songPace, songRest, songStop, songTime, tuneUp } from './song.js';
 import { clearSky, hangUp, openSky, podBuild, podRest, podTime, skyAt, skyLost, takeOff } from './pod.js';
@@ -2273,6 +2273,15 @@ export const STORY_PAGES = PAGES - EXTRAS.length - SPOTS.length;
 export const nestOf = (page) => NESTS.indexOf(page);
 export const levelOf = (page) => (nestOf(page) >= 0 ? -1 : page - NESTS.filter((n) => n < page).length);
 export const pageOf = (index) => NESTS.reduce((page, n) => (page >= n ? page + 1 : page), index);
+/**
+ * The tag on a level in the lists, or null: 'den' where the farmer sneaks about inside (most are under the
+ * anthill, a few are up a beanstalk, in a whale...), 'horde' where ants keep on pouring out.
+ */
+export function tagOf(page) {
+  const n = nestOf(page), L = LEVELS[levelOf(page)];
+  if (n >= 0) return { kind: 'den', icon: '🔦', text: n < HOMES || page >= EMPIRE_AT ? 'Under the anthill' : 'Sneak inside' };
+  return L?.horde || L?.endless ? { kind: 'horde', icon: '🐜', text: 'Horde' } : null;
+}
 /** What every page is called, sneaking levels too, in order. (The games page's "Pick a level" uses this.) */
 export const PAGE_NAMES = Array.from({ length: PAGES }, (_, i) => (nestOf(i) >= 0 ? MAPS[nestOf(i)] : LEVELS[levelOf(i)]).name);
 

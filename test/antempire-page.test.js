@@ -16,6 +16,13 @@ test('28 lands in the list, folded away till you tap one', () => {
   heads()[OLD_LANDS].onclick(); assert.deepEqual(shown(), Array.from({ length: 29 }, (_, i) => 777 + i)); assert.match(heads()[OLD_LANDS].innerHTML, /Levels 777 to 805 · 0 of 87/); assert.match(heads().at(-1).innerHTML, /976 to 1000/);
   const cards = $('levels').children.filter((b) => b.className === 'lv' && /<b>(277|278|302)\. /.test(b.innerHTML)); assert.deepEqual(cards.map((b) => Boolean(b.disabled)), [false, true, false]);
 });
+test('hordes and levels under the anthill are marked on the list, and every land says how many it has', () => {
+  $('levelsBtn').onclick();
+  const cards = $('levels').children.filter((b) => b.className === 'lv' && /<b>\d+[A-Z]?\. /.test(b.innerHTML));
+  assert.equal(cards.length, R.PAGES);
+  cards.forEach((b, k) => { for (const kind of ['den', 'horde']) assert.equal(b.innerHTML.includes(`class="${kind}"`), R.tagOf(R.ORDER[k])?.kind === kind, b.innerHTML); });
+  assert.doesNotMatch(heads()[0].innerHTML, /under the anthill/); assert.match(heads()[0].innerHTML, /🐜 2 hordes/); assert.match(heads()[OLD_LANDS].innerHTML, /🔦 6 under the anthill/);
+});
 test('one of every kind of level: starts, builds, marches, wins and loses without a slip', () => {
   Object.keys(SLOTS).forEach((slot, k) => {
     for (const land of [k % 20, 20 + (k % 8)]) {
