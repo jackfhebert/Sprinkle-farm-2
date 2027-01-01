@@ -29,7 +29,7 @@ export const SOUND = {
   jump: 'step', boing: 'whistle', thump: 'crunch', crunch: 'crunch', candy: 'harvest', key: 'unlock', cube: 'tick', door: 'plow', locked: 'rustle', lantern: 'ready',
   dressed: 'giggle', undressed: 'rip', antsOnly: 'rustle', hello: 'yip', hmm: 'tick', aboard: 'plow', roll: 'cannon', arrive: 'ready', lever: 'unlock', smash: 'boom',
   grab: 'step', plop: 'splash', splash: 'splash', bounce: 'whistle', crumbly: 'tick', crumble: 'crunch', monster: 'ufo', forgot: 'giggle', gum: 'pew', gummed: 'pop', splat: 'pop', noGum: 'rustle', blaster: 'unlock', secret: 'fanfare', baby: 'giggle', piece: 'unlock',
-  tube: 'cannon', tubeOut: 'pop', slide: 'splash', whee: 'whistle', tumble: 'crunch', hopOn: 'pop', achoo: 'ufo', pearl: 'cannon', pearlIn: 'fanfare', music: 'giggle', clerk: 'harvest',
+  tube: 'cannon', tubeOut: 'pop', slide: 'splash', whee: 'whistle', tumble: 'crunch', hotfoot: 'whistle', hopOn: 'pop', achoo: 'ufo', pearl: 'cannon', pearlIn: 'fanfare', music: 'giggle', clerk: 'harvest',
   castOff: 'whistle', docked: 'tick', puff: 'whistle', zapJump: 'pew', zip: 'ufo', ting: 'crystal', cranking: 'tick',
   pad: 'tick', squish: 'rustle', lullaby: 'crystal', alarm: 'ready', note: 'crystal',
   made: 'fanfare', noKey: 'rustle', liftGo: 'whistle', liftIn: 'ready', chime: 'crystal', soft: 'step', size: 'giggle', cling: 'step', sling: 'cannon', hoop: 'whistle', popped: 'pop', rubber: 'cannon', phew: 'harvest', pfft: 'rustle',
@@ -299,12 +299,15 @@ Object.assign(TIPS, {
 function denTips(p, once, say, s) {
   const m = s.map, by = (x, y, near = 1.4) => Math.abs(p.x - x - 0.5) < near && Math.abs(p.y - y) < 0.5;
   if (m.ropes.some(([x, top]) => by(x, top))) once('denRope', say('A liquorice rope! Hold the down button to climb down', 'A liquorice rope! Hold ↓ to climb down'), 4000);
-  if (m.vents.some(([x, y]) => by(x, y, 2.4))) once('denVent', m.look === 'circus' || m.look === 'giant' ? 'A CANNON! Hop in. 3, 2, 1... WHEE!' : 'Hop into the fizz! It blows you up, up, up', 3600);
+  if (m.vents.some(([x, y]) => by(x, y, 2.4))) once('denVent', m.hot ? 'A popcorn popper! Hop in, and POP!' : m.look === 'circus' || m.look === 'giant' ? 'A CANNON! Hop in. 3, 2, 1... WHEE!' : 'Hop into the fizz! It blows you up, up, up', 3600);
   if (m.pegs?.some(([x, y]) => by(x, y, 3)) && !p.dressed) once('denPeg', m.costume === 'clown' ? 'A clown costume! Walk up to the peg to put it on' : 'An ant costume! Walk up to the peg to put it on', 4500);
   const ride = m.movers?.find((_, i) => { const q = N.moverAt(s, i); return Math.abs(q.x - p.x) < 5 && Math.abs(q.y - p.y) < 4; })?.look;
-  if (ride) once(`den${ride}`, { trapeze: 'A trapeze! Jump on when it swings your way', neck: 'Hop on the long-neck\'s head, and up you go!', ptero: 'Pterosaurs give rides! Hop on its back', satellite: 'A satellite! Step on as it goes round' }[ride], 4500);
-  if (m.beetles?.some(([x, y]) => by(x, y, 3.5))) once('denBall', say('Bounce on the big ball! Hold the pink button for a BIG one', 'Bounce on the big ball! Hold Space for a BIG one'), 5000);
-  if (m.queen && N.roomAt(s, p.x, p.y)?.[4] === N.roomAt(s, m.queen.x, m.queen.y - 1)?.[4]) once('denQueen', 'The Queen is asleep! Crackers crunch, so tiptoe', 5000);
+  if (ride) once(`den${ride}`, { trapeze: 'A trapeze! Jump on when it swings your way', neck: 'Hop on the long-neck\'s head, and up you go!', ptero: 'Pterosaurs give rides! Hop on its back', satellite: 'A satellite! Step on as it goes round', mallow: 'A toasty marshmallow raft! Hop on', spout: 'A marshmallow on a spout of syrup! Ride it up', dragon: 'A baby dragon! Hop on its back' }[ride], 4500);
+  if (m.pools?.some(([x, y, w]) => p.y === y && p.x > x - 2 && p.x < x + w + 2)) once('hotPool', 'Hot syrup! It makes you HOP. Ride over it, or hop across', 5000);
+  if (m.flames?.some(([x, y]) => by(x, y, 3))) once('hotFire', 'When it glows, WAIT. Fire goes up, fire goes down, then GO!', 5000);
+  if (m.hot && m.beetles?.some(([x, y]) => by(x, y, 3.5))) once('denCorn', 'Bounce on the giant popcorn! BOING', 4500);
+  else if (m.beetles?.some(([x, y]) => by(x, y, 3.5))) once('denBall', say('Bounce on the big ball! Hold the pink button for a BIG one', 'Bounce on the big ball! Hold Space for a BIG one'), 5000);
+  if (m.queen && N.roomAt(s, p.x, p.y)?.[4] === N.roomAt(s, m.queen.x, m.queen.y - 1)?.[4]) once('denQueen', m.queen.dragon ? 'A mummy dragon, fast asleep! Crackers crunch, so tiptoe' : 'The Queen is asleep! Crackers crunch, so tiptoe', 5000);
   if (m.dark && s.t > 9 && s.ants.some((a) => Math.abs(a.x - p.x) < 9 && Math.abs(a.y - p.y) < 1)) once('denJar', say('Ants can see your light! Hold the down button to cover it up', 'Ants can see your light! Hold ↓ to cover it up'), 5000);
 }
 Object.assign(TIPS, {
@@ -471,7 +474,7 @@ export function createNestPage({ $, status, sound, onWin, save, extra = { babies
     else if (e.type === 'notYet') status(`This is the way out! ${e.left} more ${e.left === 1 ? 'candy' : 'candies'} to find first`, 3000);
     if (e.type === 'noPogo') status('Pogos don\'t work in the syrup! Swim out first', 2200);
     if (e.type === 'lantern') status('Lantern lit! You\'re safe in its glow', 2200);
-    if (e.type === 'caught') status(e.by === 'rubber' ? 'Squeak! You got a bit rubbed out. Back you float. You keep everything' : e.by === 'lamp' ? 'The lamplight found you! Back you float. You keep everything' : e.by === 'king' ? 'The King saw you! Back you float. You keep everything' : e.by === 'monster' ? 'Gulp! …Ptooey! He doesn\'t like farmers. Back you float' : e.by === 'queen' && s.map.queen.kitten ? 'Pat, pat! She only wants to play. Back you float. You keep everything' : e.by === 'queen' ? 'The Queen saw you! Back you float. You keep all your candy' : e.by === 'beam' ? 'Bonk! Duck under the stripy beams (hold down)' : e.by === 'crash' ? 'Crash! Jump into the other cart before the rails run out' : s.map.look === 'brig' ? 'Shhh! They popped you back outside, very politely. You keep all your candy' : 'Caught! Back you float. You keep all your candy', 2600);
+    if (e.type === 'caught') status(e.by === 'rubber' ? 'Squeak! You got a bit rubbed out. Back you float. You keep everything' : e.by === 'lamp' ? 'The lamplight found you! Back you float. You keep everything' : e.by === 'king' ? 'The King saw you! Back you float. You keep everything' : e.by === 'monster' ? 'Gulp! …Ptooey! He doesn\'t like farmers. Back you float' : e.by === 'queen' && s.map.queen.kitten ? 'Pat, pat! She only wants to play. Back you float. You keep everything' : e.by === 'queen' && s.map.queen.dragon ? 'She saw you, and blew you a smoke ring! Back you float. You keep everything' : e.by === 'queen' ? 'The Queen saw you! Back you float. You keep all your candy' : e.by === 'beam' ? 'Bonk! Duck under the stripy beams (hold down)' : e.by === 'crash' ? 'Crash! Jump into the other cart before the rails run out' : s.map.look === 'brig' ? 'Shhh! They popped you back outside, very politely. You keep all your candy' : 'Caught! Back you float. You keep all your candy', 2600);
     if (e.type === 'made') status(e.how === 'dryer' ? 'VRRRR! The paint\'s dry. It\'s a staircase! 💨' : (e.how === 'bell' && BELL_MADE[Math.round(music(s) * 4) - 1]) || (e.how === 'duet' && 'A real duet! And up pops a staircase of music 🎹') || (s.map.lenses && LENS_MADE[e.kind]) || (s.map.nap && NAP_MADE[e.kind]) || (MADE[e.kind] ?? 'You did it!'), 3600);
     if (e.type === 'rubber') status('RUN! 🩷 Here comes the giant rubber!', 2600);
     if (e.type === 'ting') status(['Doooong! All the cups float to LOW 🫖', 'Diiing! All the cups float to MIDDLE 🫖', 'Ting! All the cups float to HIGH 🫖'][e.n], 2400);
@@ -491,7 +494,7 @@ export function createNestPage({ $, status, sound, onWin, save, extra = { babies
     if (e.type === 'note') status(e.right ? e.n < e.of ? `♪ Lovely! Now stone ${e.n + 1}` : '♪ That\'s the whole tune!' : 'It wants to go 1, 2, 3. Start with stone 1', 2600);
     if (e.type === 'phew') once('phewed', 'Phew! It\'s rolled away', 2200);
     if (e.type === 'noKey') status('A wind-up box! It needs a gold key to turn it 🗝️', 3000);
-    if (e.type === 'tumble') once(`tumble${e.kind}`, e.kind === 'cuckoo' ? 'Cuckoo! You\'re all right. Duck for the next one!' : e.kind === 'swing' ? 'Bonk! You\'re all right. Get on top of it, or run past' : 'Oof! You\'re all right. Jump over the next one!', 2800);
+    if (e.type === 'tumble') once(`tumble${e.kind}`, e.kind === 'fire' ? 'Toasty trousers! You\'re all right. Wait till the fire goes down' : e.kind === 'cuckoo' ? 'Cuckoo! You\'re all right. Duck for the next one!' : e.kind === 'swing' ? 'Bonk! You\'re all right. Get on top of it, or run past' : 'Oof! You\'re all right. Jump over the next one!', 2800);
     if (e.type === 'hopOn') once('hopOn', 'Boing! Right on top', 1800);
     if (e.type === 'music') status('Everybody DANCE! 🎶 Go, go, go!', 2600);
     if (e.type === 'clerk') status('You found the lost postal clerk! He\'s been in here since Tuesday', 4200);

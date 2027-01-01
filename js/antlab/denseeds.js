@@ -2,3 +2,5 @@ export const DEN_SEEDS = [1000, 1977, 2954, 3931, 4908, 5885, 6862, 7839, 8816, 
 /** And for the places in showmaps.js. */
 export const SHOW_SEEDS = [97002, 97097, 97196, 97293, 97390, 97498, 96004, 96108, 96207, 96299, 96398, 96486, 98003, 98102, 98195, 98297, 98389, 98485, 99005, 99100, 99195, 99293, 99403, 99485];
 export const GIANT_SEED = 7;
+/** The four hot ones under it. */
+export const HOT_SEEDS = [1, 1, 2, 2];

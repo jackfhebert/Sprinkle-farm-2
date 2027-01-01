@@ -28,9 +28,9 @@ export const PLACES = Object.freeze([
   { art: 'tent', name: 'The Big Top', from: 90, tint: CANDY.cherry, sky: [CANDY.bubblegum, CANDY.cream] },
   { art: 'rocket', name: 'Moon Base', from: 96, tint: CANDY.sky, sky: [CANDY.blackberry, CANDY.blueberry], dark: true },
   { art: 'blocks', name: 'Secret Playroom', from: 102, tint: CANDY.bubblegum, sky: [CANDY.bubblegum, CANDY.lemon], babies: 10 },
-  { art: 'burrow', name: 'The Giant Burrow', from: 108, deep: true, tint: CANDY.tangerine, sky: [EARTH.soil, EARTH.soilDark], dark: true, babies: 25, hole: true }, // (hole: there's no path. You hop down a hole)
+  { art: 'burrow', name: 'The Giant Burrow', from: 108, deep: true, tint: CANDY.tangerine, sky: [EARTH.soil, EARTH.soilDark], dark: true, babies: 25, hole: true, tints: [CANDY.caramel, CANDY.tangerine, CANDY.toffee, CANDY.cherry, CANDY.berryRed] }, // (hole: there's no path. You hop down a hole. And what's under it is hidden till he's been through the one above. tints: hotter and hotter)
 ]);
-export const NEST_COUNT = 109;
+export const NEST_COUNT = 113;
 /** The sneaking levels in a place. */
 export const inPlace = (i) => Array.from({ length: (PLACES[i + 1]?.from ?? NEST_COUNT) - PLACES[i].from }, (_, k) => PLACES[i].from + k);
 /** The secret places, and how many baby ants wake each one up. */

@@ -15,6 +15,7 @@ import { bubble, hexGlyph } from './nestsky.js';
 import { bigPeg } from './nestnight.js';
 import * as P from './nestparty.js';
 import { ride } from './showart.js';
+import { ride as hotRide } from './hotart.js';
 import { CANDY, EARTH, SPRINKLES } from '../art/palette.js';
 import { ball, gloss, hash, litFill, mix, outline, oval, rrect, shade, shadow, sparkle, tube } from '../art/kit.js';
 
@@ -100,7 +101,7 @@ export function movers(ctx, s, t) {
   (s.map.movers ?? []).forEach((m, i) => {
     const q = N.moverAt(s, i), x = q.x * T, y = q.y * T, w = m.wide * T;
     if (m.from?.[0] < -900) return; // (in some other part of the map)
-    if (s.map.den) ride(ctx, m, x, y, w, t, N.moverAt(s, i, s.clock + 0.05).x >= q.x ? 1 : -1);
+    if (s.map.den) (s.map.hot ? hotRide : ride)(ctx, m, x, y, w, t, N.moverAt(s, i, s.clock + 0.05).x >= q.x ? 1 : -1);
     else if (m.look === 'teacup') P.teacup(ctx, x, y, w, i, t);
     else if (s.map.music) M.mover(ctx, s, m, i, x, y, w, t);
     else if (s.map.air) O.mover(ctx, s, m, i, x, y, w, t);
@@ -202,6 +203,8 @@ export function dark(ctx, s, W, H, k, x0, y0, t) {
   for (const q of s.candies) if (!q.got) hole(q.x, q.y - 0.6, 1.5, 0.75);
   for (const q of s.keys) if (!q.got) hole(q.x, q.y - 0.6, 1.5, 0.75);
   if (s.monster) hole(s.monster.x + s.monster.dir, s.monster.y, 2.8, 0.7);
+  for (const [x, y, w] of s.map.pools ?? []) for (let q = 1; q < w; q += 2.4) hole(x + q, y - 0.3, 3.1 + Math.sin(t * 2 + q) * 0.15, 0.9); for (const [x, y] of s.map.flames ?? []) hole(x + 0.5, y - 0.6, 2.1, 0.8);
+  for (const b of s.map.hot ? V.rollersOf(s) : []) hole(b.x, b.y - 0.5, 2, 0.9);
   hole(s.map.chute.x + 0.5, s.map.chute.y - 1.5, 2.6, 0.8); for (const [x, y] of s.map.beetles ?? []) hole(x, y - 0.6, 1.9, 0.7);
   ctx.save(); ctx.setTransform(ctx.getTransform().a / k, 0, 0, ctx.getTransform().d / k, 0, 0); ctx.imageSmoothingEnabled = true; ctx.drawImage(night, 0, 0, W, H); ctx.restore();
 }

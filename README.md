@@ -305,7 +305,7 @@ Live at **https://jackfhebert.github.io/Sprinkle-farm-2/**, published from
   Levels 118 and 119 go deeper under the anthill, as the farmer again. In The
   Ant School you dress up as an ant and march past the teachers; in The Mine
   Carts you ride carts, pull levers and duck. They open after Into the Anthill.
-  All 109 of these sneaking levels are on the World map, at the top of the level
+  All 113 of these sneaking levels are on the World map, at the top of the level
   list: 22 places along one path, each with its own map of doors. Places he
   hasn't got to are asleep; finished ones get a flag.
   Then come The Syrup Caves (dark, with a syrup lake that rises and falls, and
@@ -326,6 +326,8 @@ Live at **https://jackfhebert.github.io/Sprinkle-farm-2/**, published from
   open from the start: Dino Dig, The Big Top and Moon Base. A fourth, the
   Secret Playroom, only wakes up when you've found ten baby ants,
   and at 25 so does The Giant Burrow: one huge level, under the whole map.
+  Under that are four more hidden burrows, each hotter than the last, right
+  down to a sleeping dragon. Each one shows up when he beats the one above.
   In any sneaking level the ⌚ button (or G) opens Paddle Ants on the farmer's
   watch (`paddle.js`, `paddleart.js`): bat and ball with Mumbles, with bricks,
   surprises and a new trick every round. The level waits.
