@@ -31,7 +31,7 @@ test('one of every kind of level: starts, builds, marches, wins and loses withou
   });
   assert.deepEqual($('field').getContext('2d').__bad, []);
 });
-page.$('field').getContext('2d').getTransform = () => ({ a: 1, d: 1 }); // (the dark levels ask for it)
+page.$('field').getContext('2d').getTransform = () => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }); // (the dark levels ask for it)
 test('down the holes: a sneaking level in every kind of place starts, plays, says something and leads on', () => {
   R.NESTS.slice(48).forEach((p, n) => {
     if (n % 7 && n !== 35) return;

@@ -6,7 +6,7 @@ import { openPage } from './fake-page.js';
 const page = openPage('ants-lab.html');
 await import('../js/antlab/main.js');
 const { ants } = page.window, { R, nest } = ants, X = { key: 'x', code: 'KeyX' };
-page.$('field').getContext('2d').getTransform = () => ({ a: 1, d: 1 }); // (the dark levels ask for it)
+page.$('field').getContext('2d').getTransform = () => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }); // (the dark levels ask for it)
 const tap = (k = X) => { nest.key(k, true); nest.key(k, false); };
 
 test('a tap that\'s over before the next frame still counts, on every level, even when it\'s drawing slowly', () => {

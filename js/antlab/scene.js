@@ -1148,6 +1148,21 @@ function combs(ctx, s, ca, cb) {
     ctx.closePath(); ctx.fillStyle = shades[(a + (b % 2) * (s.comb.shift ? 2 : 1)) % 3]; ctx.fill();
   }
 }
+/** The parts of the board that never move are painted once and kept as a picture: painting 240 tiles every frame is slow on a phone. */
+const kept = { pic: null, was: [] };
+const EDGE = 30; // (a bit of room round the outside, for anything that pokes out)
+function keep(ctx, s, paint) {
+  const m = ctx.getTransform?.();
+  if (!(m?.a > 0) || m.b || m.c || typeof document === 'undefined' || !document.createElement) { paint(ctx); return; }
+  const w = Math.ceil((s.W + EDGE * 2) * m.a), h = Math.ceil((s.H + EDGE * 2) * m.a), now = [s.level, s.path, s.path.routes?.length, s.path.cells.length, s.comb, s.cols, s.rows, m.a];
+  if (!kept.pic || now.some((q, i) => q !== kept.was[i])) {
+    kept.pic ??= document.createElement('canvas'); const c = kept.pic.getContext?.('2d'); if (!c) { paint(ctx); return; }
+    kept.pic.width = w; kept.pic.height = h; c.setTransform(m.a, 0, 0, m.a, EDGE * m.a, EDGE * m.a); paint(c); kept.was = now;
+  }
+  ctx.save(); ctx.setTransform(1, 0, 0, 1, Math.round(m.e - EDGE * m.a), Math.round(m.f - EDGE * m.a)); ctx.drawImage(kept.pic, 0, 0); ctx.restore(); // (on whole pixels, so it's sharp)
+}
+const MOVES = new Set(['harbor', 'stage']); // (waves and twinkles: these do have to be painted every time)
+
 function board(ctx, s, t) {
   if (s.level.sea) { drawSeaBoard(ctx, s, t); return; }
   if (s.level.toy) { drawToyBoard(ctx, s, t); return; }
@@ -1157,6 +1172,12 @@ function board(ctx, s, t) {
   if (s.level.pod) { drawSkyBoard(ctx, s, t); return; }
   if (s.level.song) { drawSongBoard(ctx, s, t); return; }
   if (s.level.feast) { drawFeastBoard(ctx, s, t); return; }
+  keep(ctx, s, (c) => stillBoard(c, s));
+  const theme = s.level.theme ?? 'grass', places = s.level.zones ? true : MOVES.has(theme);
+  if (places) for (let c = 0; c < s.cols; c++) for (let r = 0; r < s.rows; r++) { const place = s.level.zones ? zoneAt(s, c, r) : theme; if (MOVES.has(place) && !s.path.keys.has(`${c},${r}`) && !(s.level.zone && !R.inZone(s, c, r))) placeBit(ctx, place, c, r, t); }
+  movingBoard(ctx, s, t, theme);
+}
+function stillBoard(ctx, s) {
   const T = R.TILE;
   const theme = s.level.theme ?? 'grass';
   const [ca, cb, edge] = THEMES[theme] ?? THEMES.grass;
@@ -1167,7 +1188,7 @@ function board(ctx, s, t) {
     for (let r = 0; r < s.rows; r++) {
       const place = s.level.zones ? zoneAt(s, c, r) : theme;
       if (!s.comb) { const own = place === theme ? null : THEMES[place]; ctx.fillStyle = (c + r) % 2 ? own?.[0] ?? ca : own?.[1] ?? cb; ctx.fillRect(c * T, r * T, T, T); }
-      if (PLACES[place]) { if (!s.path.keys.has(`${c},${r}`)) placeBit(ctx, place, c, r, t); continue; }
+      if (PLACES[place]) { if (!s.path.keys.has(`${c},${r}`) && !(MOVES.has(place) && !(s.level.zone && !R.inZone(s, c, r)))) placeBit(ctx, place, c, r, 0); continue; }
       if (place !== theme) { if (!s.path.keys.has(`${c},${r}`)) themeBit(ctx, place, c, r, T); continue; }
       if (!grassy) { if (!s.path.keys.has(`${c},${r}`)) themeBit(ctx, theme, c, r, T); continue; }
       // A few tufts and flowers for life.
@@ -1197,12 +1218,7 @@ function board(ctx, s, t) {
   ctx.strokeRect(1.5, 1.5, s.W - 3, s.H - 3);
   // The cookie-crumb path.
   // (Every route: all the edges first, then all the fills, so forks join up.)
-  const routes = (s.path.routes ?? [s.path]).filter((rt) => !rt.under && !rt.air);
-  const line = () => {
-    ctx.beginPath();
-    for (const rt of routes) rt.points.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
-  };
-  ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  const { routes, line } = ground(ctx, s);
   line(); ctx.strokeStyle = shade(CANDY.cookie, 0.35); ctx.lineWidth = T * 0.78; ctx.stroke();
   line(); ctx.strokeStyle = CANDY.cookie; ctx.lineWidth = T * 0.7; ctx.stroke();
   line(); ctx.strokeStyle = rgba(CANDY.peanut, 0.8); ctx.lineWidth = T * 0.36; ctx.stroke();
@@ -1215,6 +1231,19 @@ function board(ctx, s, t) {
       ctx.beginPath(); ctx.arc(x, y, j ? 2 : 1.5, 0, TAU); ctx.fill();
     }
   }
+}
+/** The paths on the ground, and how to trace them. */
+function ground(ctx, s) {
+  const routes = (s.path.routes ?? [s.path]).filter((rt) => !rt.under && !rt.air);
+  const line = () => {
+    ctx.beginPath();
+    for (const rt of routes) rt.points.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
+  };
+  ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  return { routes, line };
+}
+function movingBoard(ctx, s, t, theme) {
+  const T = R.TILE, { routes, line } = ground(ctx, s);
   // Conveyor Belt: grey stripes rolling along towards the basket.
   if (theme === 'belt') {
     ctx.save();

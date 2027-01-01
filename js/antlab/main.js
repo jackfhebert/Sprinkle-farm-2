@@ -982,6 +982,8 @@ function sing(...parts) {
 }
 $('trickBtn').onclick = () => { doTrick(); $('trickBtn').blur(); };
 
+/** What each picture in the dock last showed: the ones that are keeping still don't need painting again. */
+const shownIn = new WeakMap();
 function drawIcons(t) {
   if (R.isRaid(round)) {
     for (const b of $('insects').children) {
@@ -995,12 +997,14 @@ function drawIcons(t) {
     return;
   }
   for (const b of $('towers').children) {
-    const c = b.querySelector('canvas');
+    const c = b.querySelector('canvas'), on = b.classList.contains('on');
+    if (!on && shownIn.get(c) === b.dataset.kind) continue;
+    shownIn.set(c, on ? null : b.dataset.kind);
     const g = c.getContext('2d');
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.clearRect(0, 0, c.width, c.height);
     const tallOne = b.dataset.kind === 'umbrella';
-    drawTower(g, b.dataset.kind, 44, tallOne ? 58 : 44, tallOne ? 58 : 68, b.classList.contains('on') ? t : 0);
+    drawTower(g, b.dataset.kind, 44, tallOne ? 58 : 44, tallOne ? 58 : 68, on ? t : 0);
   }
 }
 
