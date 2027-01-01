@@ -7,6 +7,7 @@
 // last lantern in a bubble: every candy and key you found stays found.
 
 import { HOMES, MAPS } from './nestmaps.js';
+import { hotStep } from './nesthot.js';
 import { ENDING, blows, bouncers, landOnSlide, ontoSlide, sliding, tickle, tubesNow, valve, wetStep } from './nestwet.js';
 import { FLASH, beltPush, callLift, flip, isOut, lifting, makings, overlay, pushYarn, windMover, windStep, woolly, wound } from './nestwind.js';
 import { SLIDY, bonkDryer, chase, foldHere, slippy, splosh, springy, swapped } from './nestink.js';
@@ -696,6 +697,7 @@ export function step(s, keys, h) {
   }
   if (s.map.chases) { const by = chase(s, h); if (by) bubbleUp(s, by); }
   wetStep(s, keys, h);
+  if (s.map.pools) hotStep(s);
   if (s.map.toy) windStep(s, h);
   if (s.map.nap) napStep(s, h);
   if (s.map.air) airStep(s, h);

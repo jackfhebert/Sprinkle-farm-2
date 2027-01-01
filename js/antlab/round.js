@@ -99,7 +99,7 @@ import { ARC10 } from './arc10.js';
 import { FEAST_HELPERS, PAD, clearCourse, feastBuild, feastHit, feastKinds, feastPace, feastRest, feastSpot, feastStop, feastThere, feastTime, newCourse, oneMore, openFeast, resting, seatAt, sitDown, verve, moreParty } from './picnic.js';
 import { EXTRAS } from './extras.js';
 import { FIRST_NUMBER, SPOTS, denCard, makeEmpire } from './empire.js';
-import { GIANT, SHOWS as PLACED } from './denmaps.js';
+import { GIANT, HOTS, SHOWS as PLACED } from './denmaps.js';
 import { SHOWS_OF } from './showmaps.js';
 import { royalPace, royalStop, royalTime } from './royals.js';
 import { newDay, openTree, winRing, xmasTime } from './xmas.js';
@@ -520,7 +520,7 @@ export const TUNNEL_HALF = 2.5;      // a dug tunnel reaches this many tiles eit
 /** Is this level played as the ants? */
 /** The Emperor's 500 (empire.js). Their pages (the first is 295) come after the story's and the in-between ones'. */
 /** Where the Emperor's levels start. */
-const SHOWS = [...PLACED, GIANT];
+const SHOWS = [...PLACED, GIANT, ...HOTS];
 export const EMPIRE_AT = 295;
 const EMPIRE = makeEmpire(EMPIRE_AT);
 
@@ -2280,7 +2280,8 @@ export const showOf = (page) => (page >= SHOW_AT && page < PAGES ? Math.floor((p
 export const isSecret = (page) => Boolean(SHOWS_OF[showOf(page)]?.secret);
 /** One of them on the list. The first in each place is open from the start, but the secret ones only wake up when he's found enough baby ants (world.js). */
 const SHOW_SAY = ['Ride up, and get all 10 candies', 'Deeper in. More rides, more candy', 'It\'s dark! Follow your glow-bugs', 'Dress up, and march right past them', 'Two doors and two keys', 'The Queen\'s asleep. Shhh!'];
-const showCard = (page) => { const k = (page - SHOW_AT) % 6, secret = isSecret(page); return { show: true, sneak: true, number: secret ? `S${page - SHOW_AT - 17}` : FIRST_NUMBER + SPOTS.length + page - SHOW_AT, after: page - 1, blurb: PAGES - page === 1 ? 'Seven floors, under the whole world' : SHOW_SAY[k], ...(!k && !secret && { always: true }) }; };
+const UNDER_SAY = ['Seven floors, under the whole world', 'Under THAT! It\'s warm down here', 'Hotter! The corn is popping', 'Hotter still! Everything\'s bubbling', 'The hottest of ALL. Who lives here?'];
+const showCard = (page) => { const k = (page - SHOW_AT) % 6, secret = isSecret(page); return { show: true, sneak: true, number: secret ? `S${page - SHOW_AT - 17}` : FIRST_NUMBER + SPOTS.length + page - SHOW_AT, after: page - 1, blurb: showOf(page) === 4 ? UNDER_SAY[k] : SHOW_SAY[k], ...(!k && !secret && { always: true }) }; };
 export const nestOf = (page) => NESTS.indexOf(page);
 export const levelOf = (page) => (nestOf(page) >= 0 ? -1 : page - NESTS.filter((n) => n < page).length);
 export const pageOf = (index) => NESTS.reduce((page, n) => (page >= n ? page + 1 : page), index);

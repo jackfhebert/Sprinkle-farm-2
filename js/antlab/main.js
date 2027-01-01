@@ -175,12 +175,14 @@ function showMap(what, go, back) {
   $('candyStat').title = 'Stars from the sneaking levels'; $('sugarStat').title = 'Baby ants you have found';
   nest.openMap(what, go, back);
 }
+/** The levels in a place that he knows about: nobody says a word about what's under The Giant Burrow till he's been there. */
+const known = (i) => inPlace(i).filter((n, k) => !k || !PLACES[i].hole || unlocked(R.NESTS[n]));
 /** The whole world: every place with sneaking levels in it. */
 function openWorld(from = null) {
-  const doors = PLACES.map((p, i) => { const d = inPlace(i).map(doorTo); return { name: p.name, stars: d.reduce((a, q) => a + q.stars, 0), of: d.length * 3, open: d.some((q) => q.open), need: d[0].need, done: d.every((q) => q.stars > 0), ...(p.babies && { babies: Math.max(0, p.babies - progress.nestExtra.babies.length) }) }; });
+  const doors = PLACES.map((p, i) => { const d = known(i).map(doorTo); return { name: p.name, stars: d.reduce((a, q) => a + q.stars, 0), of: d.length * 3, open: d.some((q) => q.open), need: d[0].need, done: d.every((q) => q.stars > 0), ...(p.babies && { babies: Math.max(0, p.babies - progress.nestExtra.babies.length) }) }; });
   // (Anywhere that's woken up since he last looked is marked NEW. The first time he looks, nothing is.)
   const awake = doors.flatMap((d, i) => (d.open ? [i] : [])), seen = progress.worldSeen ?? awake;
-  for (const i of awake) doors[i].fresh = !seen.includes(i);
+  for (const i of awake) doors[i].fresh = !seen.includes(i) || Boolean(PLACES[i].hole && doors[i].of > 3 && !doors[i].done); // (or there's another burrow under that one)
   // (Dino Dig and the others were added later, and they're open from the start: so they're news to anybody who's been before.)
   if (!params.has('all')) { progress.worldSeen = [...new Set([...seen, ...awake])]; saveProgress(); }
   const n = R.nestOf(level), at = from ?? (n >= 0 ? placeOf(n) : Math.max(0, awake.filter((i) => !i || (!PLACES[i].babies && !R.alwaysOpen(R.NESTS[PLACES[i].from]))).at(-1) ?? 0)); // (as far along as he's got: not one that's open from the start)
@@ -188,15 +190,15 @@ function openWorld(from = null) {
 }
 /** One place on it, with a door to each level there. */
 function openPlace(i) {
-  const list = inPlace(i), n = R.nestOf(level);
-  if (list.length === 1) { start(R.NESTS[list[0]]); return; } // (The Giant Burrow: straight in)
+  const list = known(i), n = R.nestOf(level);
+  if (list.length === 1) { start(R.NESTS[list[0]]); return; } // (The Giant Burrow: straight in, till there's more of it)
   showMap({ doors: list.map(doorTo), at: Math.max(0, list.indexOf(n)), place: i, title: PLACES[i].name, babies: list.filter(babyIn).length }, (k) => start(R.NESTS[list[k]]), () => openWorld(i));
 }
 $('mapBack').onclick = () => { nest.back(); $('mapBack').blur(); };
 $('watchBtn').onclick = () => { nest.watch(); $('watchBtn').blur(); };
 for (const ev of ['pointerdown', 'pointermove']) canvas.addEventListener(ev, (e) => { if (nest.watching && $('intro').hidden) nest.point(W, H, e.clientX); });
 canvas.addEventListener('pointerdown', (e) => { if (nest.map && $('end').hidden && $('intro').hidden) nest.tap(W, H, e.clientX, e.clientY); });
-$('mapBtn').onclick = () => { const i = placeOf(R.nestOf(level)); if (inPlace(i).length === 1) openWorld(i); else openPlace(i); };
+$('mapBtn').onclick = () => { const i = placeOf(R.nestOf(level)); if (known(i).length === 1) openWorld(i); else openPlace(i); };
 // (Into the Anthill was the only one for a while, so it keeps its own place)
 const savedNest = (which) => (which ? progress.nests?.[which] : progress.nest) ?? null;
 function saveNest(what) {
@@ -213,15 +215,24 @@ function startNest() {
   nest.start(savedNest(R.nestOf(level)), R.labelOf(level), R.nestOf(level));
 }
 const NEST_WHOOSH = ['out of the top of the anthill', 'out of the school chimney', 'up out of the mine', 'up from the Syrup Caves', 'out of the factory chimney', '', 'off the top of the beanstalk', 'out of the letter box', 'out of the biggest organ pipe', 'up out of the vault', 'out over the hedge', 'off the drying yard', 'up through the stage trapdoor', '', 'out of the sunk ship', 'out of the blowhole', 'out of the biggest oyster', '', '', 'off the dollhouse roof', 'out of the cuckoo\'s door', 'out of the button tin', '', 'off the top of the drop', 'out past the biggest crystal', '', 'off the edge of the page', 'over the rooftops', 'out of the canyon', 'out of the frame', '', 'up over the orchard', 'out of the top of the pillow fort', 'out of the chimney', '', 'off the top of the lookout', 'out of the wool chute', 'out from under the hat', '', 'off the end of the bridge', 'out of the biggest pipe of all', 'off the top of the metronome', 'out of the belfry, singing', '', 'into the picnic basket, sandwiches and all', 'through the ninth door, and right back home', '', ''];
+/** The burrows under everything: what it says when he gets out of one, and that there's another. */
+const UNDER = {
+  giant: ['You went to the bottom of the WORLD!', 'But wait... the floor is WARM. There\'s ANOTHER burrow under this one! 🤫🔥'],
+  toasty: ['Toasty! You did it!', 'And there\'s a popping noise coming from underneath... 🍿'],
+  popcorn: ['POP! You did it!', 'Something\'s bubbling, even further down... 🌋'],
+  bubbly: ['Hot, hot, HOORAY!', 'There\'s one more, right at the bottom. Did something just SNORE? 🐉'],
+  dragon: ['You tiptoed past a DRAGON!', 'That\'s the very, very bottom. Nobody has ever been down this far! 🐉💛'],
+};
 function nestWon(sum) {
   result = { won: true, why: 'out', stars: sum.stars, kept: N.CANDIES, level };
   if (!embedded) { progress.best[level] = Math.max(progress.best[level] ?? 0, sum.stars); saveProgress(); }
   $('partyBtn').hidden = true;
   $('mapBtn').hidden = embedded; $('watchBtn').hidden = true;
-  $('endTitle').textContent = N.MAPS[R.nestOf(level)].pieces ? 'Sweet dreams, Your Majesty!' : N.MAPS[R.nestOf(level)].look === 'giant' ? 'You went to the bottom of the WORLD!' : 'You got it ALL back!';
+  $('endTitle').textContent = N.MAPS[R.nestOf(level)].pieces ? 'Sweet dreams, Your Majesty!' : UNDER[N.MAPS[R.nestOf(level)].look]?.[0] ?? 'You got it ALL back!';
   const end = N.MAPS[R.nestOf(level)].ending;
   const whoosh = end === 'hatch' ? `The hatch opened just a crack, and out came the sound of... a hundred and ONE of something? That's another story. You did it in ${clock(sum.secs)}!` : end === 'sunrise' ? `The sun came up on everybody you ever met, all dancing to the Ant King's lullaby. And Mumbles remembered your name. Thank you for playing! You did it in ${clock(sum.secs)}!` : end === 'duet' ? `One piano, two friends, and one very happy crab. Then: knock, knock! It's an invitation, and it's from EVERYBODY... You did it in ${clock(sum.secs)}!` : end === 'musicbox' ? `The hundred islands aren't floating in a sea at all. They're the PINS on one enormous golden music box... and somebody has just turned the handle! You did it in ${clock(sum.secs)}!` : end === 'grandpa' ? `There wasn't any baddie. It was Grandpa Beekeeper, with his radio tuned to the CLOUDS! And now something enormous is singing back... You did it in ${clock(sum.secs)}!` : end === 'clock' ? `Up the wet paint to the very last corner... and out of the smudge crawled a lot of little clock hands, ticking BACKWARDS. You did it in ${clock(sum.secs)}!` : end === 'tear' ? `Out of the spout, and straight through a rip in the SKY! Now everything's flat, and drawn on squared paper... You did it in ${clock(sum.secs)}!` : end === 'shrunk' ? `POP! Out came the plug... and the shrink-ray went the WRONG WAY! You're smaller than a sugar grain, inside a drop of syrup. And there are lights in here... You did it in ${clock(sum.secs)}!` : end === 'party' ? `They were never locking anybody up. It was Captain Taffybeard's surprise birthday! You did it in ${clock(sum.secs)}!` : end === 'dawn' ? `You're on the pier, and all the mail got through! But those soggy blueprints came from a tiny house... in OUR barn? You did it in ${clock(sum.secs)}!` : N.MAPS[R.nestOf(level)].window ? `The Burglar was never stealing. He was keeping watch! There are SIX glowing sea monsters out in the fog... You did it in ${clock(sum.secs)}!` : N.MAPS[R.nestOf(level)].pieces ? `The King is asleep at last, and the ants say sorry. They only took your candy because somebody has been taking THEIRS… You did it in ${clock(sum.secs)}!` : `Whoosh, ${NEST_WHOOSH[R.nestOf(level)] ?? 'up, up and out'} with all ${N.CANDIES} candies in ${clock(sum.secs)}!`;
   $('endLine').textContent = `${whoosh}${N.MAPS[R.nestOf(level)].look === 'vault' ? ' But the bees\' gold is gone, and who was THAT in the tiny wig?' : ''} ${sum.caught ? `The ${N.MAPS[R.nestOf(level)].feast ? 'ants' : N.MAPS[R.nestOf(level)].night ? 'night watch' : N.MAPS[R.nestOf(level)].nap ? 'sleepwalkers' : N.MAPS[R.nestOf(level)].ink ? 'doodles' : N.MAPS[R.nestOf(level)].drop ? 'bubble clumps' : N.MAPS[R.nestOf(level)].toy ? 'toys' : N.MAPS[R.nestOf(level)].wet ? { wreck: 'crabs', whale: 'barnacles', whirl: 'gulls' }[N.MAPS[R.nestOf(level)].look] ?? 'pirates' : N.MAPS[R.nestOf(level)].bees ? 'bees' : 'ants'} caught you ${sum.caught === 1 ? 'once' : `${sum.caught} times`}.` : 'And nobody ever caught you!'}${sum.stars < 3 ? ` For 3 stars, get caught ${N.STAR_CAUGHT[0]} times at most.` : ''} You found ${sum.cubes} of ${sum.allCubes} sugar cubes.${embedded ? ' Your farm gets a reward!' : ''}`;
+  if (!embedded && UNDER[N.MAPS[R.nestOf(level)].look]) $('endLine').textContent += ` ${UNDER[N.MAPS[R.nestOf(level)].look][1]}`;
   $('endStars').innerHTML = `${'★'.repeat(sum.stars)}<i>${'★'.repeat(3 - sum.stars)}</i>`;
   $('nextBtn').hidden = embedded || R.nextPage(level) < 0;
   $('againBtn').textContent = 'Play again';
@@ -664,6 +675,7 @@ function showCards(i) {
   const out = [], first = R.showOf(i - 1) !== R.showOf(i), P = PLACES[placeOf(R.nestOf(i))], h = document.createElement('div'); h.className = 'lvhead';
   if (first && P.babies && !unlocked(i)) { const more = P.babies - progress.nestExtra.babies.length; h.innerHTML = `??? 🤫<small>Shhh! It's a secret place. Find ${more} more baby ant${more === 1 ? '' : 's'} to wake it up. They hide in secret rooms</small>`; return [h]; }
   if (P.babies && !unlocked(R.NESTS[P.from])) return [];
+  if (P.hole && !unlocked(i)) return []; // (what's under it is a secret too)
   if (first) { h.innerHTML = `${{ dino: '🦕', tent: '🎪', rocket: '🌙', blocks: '🍼', burrow: '🌍' }[P.art]} ${P.name}<small>${{ dino: 'Past level 1,000! Ride on friendly dinosaurs', tent: 'Trapezes, cannons and clowns', rocket: 'One hop goes up, up, up', blocks: 'You woke up the secret place! BOING', burrow: 'The biggest secret of all, under everywhere' }[P.art]}</small>`; out.push(h); }
   out.push(levelCard({ name: nameOf(i), ...R.cardOf(i) }, i));
   return out;

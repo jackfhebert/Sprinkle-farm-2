@@ -5,8 +5,9 @@
 // down from floor to floor, and a locked door is always somewhere between where you come in and where you go on, with its key
 // left somewhere you can get to first. DEN_SEEDS are ones a robot's been all the way round (every candy, key and sugar cube,
 // and never stuck: test/antdens.test.js looks at them again).
-import { DEN_SEEDS, GIANT_SEED, SHOW_SEEDS } from './denseeds.js';
-import { SHOWS_OF } from './showmaps.js';
+import { DEN_SEEDS, GIANT_SEED, HOT_SEEDS, SHOW_SEEDS } from './denseeds.js';
+import { HOT, SHOWS_OF } from './showmaps.js';
+import { warmUp } from './warmup.js';
 
 function rng(seed) {
   let a = seed >>> 0;
@@ -129,7 +130,7 @@ export function makeDen(land, kind, seed) {
   }
   if (queen) {
     const p = places.find((o) => o.queen), mid = Math.round(p.h.x + p.h.w / 2); if (!p) return null;
-    m.queen = { x: mid, y: p.q.y, room: [p.h.x, p.q.y - p.h.h, p.h.w, p.h.h] }; m.crackers.push([mid - 4, p.q.y, 8]); m.mushrooms = m.mushrooms.filter(([x, y]) => y !== p.q.y || Math.abs(x - mid) > 5); m.mushrooms.push([mid - 6, p.q.y], [mid + 6, p.q.y]);
+    m.queen = { x: mid, y: p.q.y, room: [p.h.x, p.q.y - p.h.h, p.h.w, p.h.h], ...(P.dragon && { dragon: true }) }; m.crackers.push([mid - 4, p.q.y, 8]); m.mushrooms = m.mushrooms.filter(([x, y]) => y !== p.q.y || Math.abs(x - mid) > 5); m.mushrooms.push([mid - 6, p.q.y], [mid + 6, p.q.y]);
   }
   // Only ants past here: a gate, with a costume hanging on a peg before it.
   if (kind === 3) {
@@ -139,13 +140,14 @@ export function makeDen(land, kind, seed) {
   // A hidden room, with a lost baby ant in it.
   { const q = F[secretOn], y = q.y - 2, wall = secretEnd ? q.x1 : q.x0 - 1; m.secrets.push({ wall: [wall, y, 1, 2], room: secretEnd ? [wall + 1, y, 6, 2] : [wall - 6, y, 6, 2] }); m.baby = [secretEnd ? wall + 5 : wall - 4, q.y]; m.cubes.push([secretEnd ? wall + 1.5 : wall - 2.5, q.y, 2]); m.signs.push([secretEnd ? wall - 3.2 : wall + 4.2, q.y - 3.4, 'KNOCK KNOCK']); }
   for (const p of places.filter((_, i) => i % 3 === 1)) m.signs.push([p.h.x + p.h.w / 2, p.q.y - p.h.h + 1.2, pick(SIGNS)]);
-  return flip ? turned(m) : m;
+  const out = flip ? turned(m) : m; if (P.heat) { out.hot = P.heat; warmUp(out, P.heat, rand); }
+  return out;
 }
 /** The other way round, left to right. */
 function turned(m) {
   const C = m.cols, box = ([x, y, w, ...r]) => [C - x - w, y, w, ...r], dot = ([x, ...r]) => [C - x, ...r], tile = ([x, ...r]) => [C - 1 - x, ...r];
   Object.assign(m, { rooms: m.rooms.map(box), shelves: m.shelves.map(box), crumbly: m.crumbly.map(box), crackers: m.crackers.map(box), ropes: m.ropes.map(tile), mushrooms: m.mushrooms.map(tile), lanterns: m.lanterns.map(tile), vents: m.vents.map(tile), candies: m.candies.map(dot), signs: m.signs.map(dot), cubes: m.cubes.map(([x, y, n]) => [C - x - (n - 1), y, n]), keys: m.keys.map(([k, x, y]) => [k, C - x, y]), baby: dot(m.baby) });
-  if (m.movers) m.movers = m.movers.map((q) => ({ ...q, ...(q.swing && { swing: dot(q.swing) }), ...(q.ring && { ring: dot(q.ring) }), ...(q.from && { from: dot(q.from), to: dot(q.to) }) })); if (m.beetles) m.beetles = m.beetles.map(dot);
+  if (m.movers) m.movers = m.movers.map((q) => ({ ...q, ...(q.swing && { swing: dot(q.swing) }), ...(q.ring && { ring: dot(q.ring) }), ...(q.from && { from: dot(q.from), to: dot(q.to) }) })); if (m.beetles) m.beetles = m.beetles.map(dot); if (m.pools) m.pools = m.pools.map(([x, y, w]) => [C - x - w, y, w]);
   for (const d of m.doors) d.x = C - 1 - d.x; m.chute.x = C - 1 - m.chute.x;
   m.folk = m.folk.map(([k, x, y, lo, hi, d]) => (lo == null ? [k, C - x, y] : [k, C - x, y, C - hi, C - lo, -d]));
   m.secrets = m.secrets.map(({ wall, room }) => ({ wall: box(wall), room: box(room) }));
@@ -158,3 +160,5 @@ export const DENS = DEN_SEEDS.map((seed, n) => makeDen(Math.floor(n / 6), n % 6,
 export const SHOWS = SHOW_SEEDS.map((seed, n) => makeDen(6 + Math.floor(n / 6), n % 6, seed));
 /** And the biggest of all, right at the bottom: The Giant Burrow. */
 export const GIANT = makeDen(10, 5, GIANT_SEED);
+/** Under that, hotter and hotter. */
+export const HOTS = HOT_SEEDS.map((seed, n) => makeDen(11 + n, HOT[n].kind, seed));

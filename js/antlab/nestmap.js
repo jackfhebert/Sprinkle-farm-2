@@ -113,7 +113,7 @@ const arrow = (ctx, x, y, t) => { const b = Math.sin(t * 5) * 4; ctx.beginPath()
 /** One of the other places: its own colours, and its doors along a path. */
 function drawPlace(ctx, m, W, H, t, L, f) {
   const P = PLACES[m.place], edge = P.dark ? CANDY.cream : CANDY.chocolate;
-  wash(ctx, W, H, P.sky);
+  wash(ctx, W, H, P.tints ? [P.sky[0], mix(P.tints[m.doors.length - 1] ?? P.tint, EARTH.soilDark, 0.35)] : P.sky); // (the further down he's been, the hotter it gets)
   for (let i = 0; i < 26; i++) {
     const x = hash(i, 11) * W, y = hash(i, 12) * H;
     if (P.dark) { ctx.fillStyle = `rgba(255,243,214,${0.25 + 0.25 * Math.sin(t * 2 + i)})`; ctx.beginPath(); ctx.arc(x, y, 1.5 + hash(i, 13) * 2, 0, 7); ctx.fill(); } else if (i < 9) puff(ctx, (x + t * 6) % (W + 120) - 60, y, 26 + hash(i, 13) * 26, 0.35);
@@ -122,8 +122,7 @@ function drawPlace(ctx, m, W, H, t, L, f) {
   // (The place's own picture, big and faint, behind it all.)
   ctx.save(); ctx.globalAlpha *= 0.2; ctx.translate(L.w / 2, L.h * 0.72); ctx.scale(3.6, 3.6); ART[P.art](ctx, (c) => c); ctx.restore();
   for (let i = 1; i < L.at.length; i++) { stretch(ctx, L, i); line(ctx, shade(CANDY.cookie, 0.4), 34); line(ctx, CANDY.cookie, 27); if (!m.doors[i].open) { ctx.setLineDash([3, 20]); line(ctx, CANDY.caramel, 8); ctx.setLineDash([]); } else line(ctx, CANDY.peanut, 13); }
-  const wall = mix(P.tint, CANDY.blackberry, 0.5);
-  L.at.forEach(([x, y], i) => { ctx.beginPath(); ctx.moveTo(x - 84, y + 6); ctx.bezierCurveTo(x - 102, y - 134, x + 102, y - 134, x + 84, y + 6); ctx.closePath(); ctx.fillStyle = wall; ctx.fill(); outline(ctx, edge, 5); drawDoor(ctx, m, i, x, y, t, P.tint, L); });
+  L.at.forEach(([x, y], i) => { const tint = P.tints?.[i] ?? P.tint, wall = mix(tint, CANDY.blackberry, 0.5); ctx.beginPath(); ctx.moveTo(x - 84, y + 6); ctx.bezierCurveTo(x - 102, y - 134, x + 102, y - 134, x + 84, y + 6); ctx.closePath(); ctx.fillStyle = wall; ctx.fill(); outline(ctx, edge, 5); drawDoor(ctx, m, i, x, y, t, tint, L); });
 }
 
 /** All of it: the places up in the sunshine, and The Deep Down along the bottom. */

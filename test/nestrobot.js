@@ -4,6 +4,7 @@
 import * as N from '../js/antlab/nest.js';
 import * as M from '../js/antlab/nestmusic.js';
 import * as W from '../js/antlab/nestwind.js';
+import { hotFoot } from '../js/antlab/nesthot.js';
 
 const H = 1 / 60;
 const hold = (...names) => ({ left: names.includes('left'), right: names.includes('right'), up: names.includes('up'), down: names.includes('down'), pogo: names.includes('pogo') }); // (all with the same parts: it's a good deal quicker)
@@ -74,12 +75,12 @@ function hop(s, keys, still) {
     if (still) still &= still === 4 ? (idle(s) ? 4 : 0) : idle(s);
     const vy = s.me.vy; s.clock += H;
     if (s.me.cart != null || s.me.push) N.moveCarts(s, H);
-    if (!s.me.bubble) N.moveMe(s, keys, H);
+    if (!s.me.bubble) { N.moveMe(s, keys, H); if (s.map.pools) hotFoot(s); }
     if (s.me.vy < vy) still = 0; // (bounced)
   }
   return still;
 }
-function waitHere(s, keys, now) { for (let k = 0; k < 400 && (s.me.ground || s.me.swim) && moment(s, s.me) === now; k++) { s.clock += H; N.moveMe(s, keys, H); } }
+function waitHere(s, keys, now) { for (let k = 0; k < 400 && (s.me.ground || s.me.swim) && moment(s, s.me) === now; k++) { s.clock += H; N.moveMe(s, keys, H); if (s.map.pools) hotFoot(s); } }
 /** within: [top, bottom], for a tall map: only try things between those rows (going out of the top or bottom isn't being stuck).
  * across: [left, right], for a very wide one: stay between those (`over` says which ends you could get out of; there still
  * has to be a way back from everywhere).

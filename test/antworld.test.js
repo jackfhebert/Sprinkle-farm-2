@@ -20,7 +20,7 @@ test('every sneaking level is in one place, and the Deep Down ones are with thei
   assert.equal(NEST_COUNT, MAPS.length);
   assert.deepEqual(PLACES.flatMap((_, i) => inPlace(i)), MAPS.map((_, i) => i));
   MAPS.forEach((_, n) => assert.ok(inPlace(placeOf(n)).includes(n)));
-  PLACES.forEach((p, i) => { assert.ok(ART[p.art], p.art); if (p.deep) assert.equal(new Set(inPlace(i).map((n) => MAPS[n].look)).size, 1, p.name); });
+  PLACES.forEach((p, i) => { assert.ok(ART[p.art], p.art); if (p.deep && !p.hole) assert.equal(new Set(inPlace(i).map((n) => MAPS[n].look)).size, 1, p.name); });
   assert.equal(new Set(PLACES.map((p) => p.name)).size, PLACES.length);
 });
 test('both shapes of map: everything is on it, apart from everything else, and can be tapped', () => {

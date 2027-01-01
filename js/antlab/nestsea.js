@@ -105,6 +105,7 @@ export function ladder(ctx, x, top, bottom, t) {
 }
 
 // ---- Barrels, mail, slides, tubes and pearls ----------------------------------------------------------------
+export const rollersOf = W.rollers;
 export function rolling(ctx, s, t, sees) {
   for (const b of W.rollers(s)) {
     if (!sees(b.x, b.y)) continue;

@@ -66,9 +66,36 @@ const PLACES_OF = [
 ];
 /** The Giant Burrow goes under everywhere: seven floors, every one done up like a different place, with everybody's rides in it. */
 export const GIANT_LOOKS = ['garden', 'dino', 'circus', 'crystal', 'nursery', 'frost', 'royal'];
+const HOT_ROOMS = ['The Warm Hall', 'The Toast Rack', 'Ember Alley', 'The Oven Glove Store', 'Cinnamon Street', 'The Fan Room', 'Sizzle Corner', 'The Cocoa Pot', 'Glow-Worm Row', 'The Bubbling Bit', 'Spicy Step', 'The Lolly Shop', 'The Cool Spot', 'Hot Sock Lane', 'The Big Kettle', 'Crackle Court', 'The Chilli Cupboard', 'Flip-Flop Shelf', 'Steamy Steps', 'The Ice Cube Museum'];
+const hotter = (heat, look, name, start, more) => ({ look, secret: true, heat, cols: 74, names: Array(6).fill(name), starts: Array(6).fill(start), rooms: HOT_ROOMS, ...more, extra: { movers: [], beetles: [], pools: [], ...more.extra } });
+/** And under that, four more, each one found by getting out of the one above, and each one hotter (nesthot.js). kind: which sort of den (denmaps.js). */
+export const HOT = [
+  hotter(1, 'toasty', 'The Toasty Burrow', 'Ooh, it\'s WARM down here! Ride the marshmallow rafts 🔥', { kind: 4, floors: 4,
+    // A marshmallow raft, over a pool of hot syrup.
+    act: act(18, (m, x, y, shelf, keep) => {
+      m.pools.push([x + 4, y, 11]); for (let k = 3; k < 16; k++) keep(k); m.movers.push({ from: [x + 5, y - 1], to: [x + 14, y - 1], period: 9, wide: 2.8, look: 'mallow' });
+      shelf(6, 4, 3); shelf(11, 4, 3);
+    }) }),
+  hotter(2, 'popcorn', 'The Popcorn Burrow', 'POP! It\'s so hot, the corn is popping 🍿', { kind: 3, floors: 4,
+    // Up on a popper, and bounce on a big popcorn in the middle of the syrup.
+    act: act(18, (m, x, y, shelf, keep) => {
+      m.vents.push([x + 2, y, 6]); keep(2); shelf(4, 6, 3); m.pools.push([x + 6, y, 7]); for (let k = 5; k < 14; k++) keep(k); m.beetles.push([x + 9.5, y]); shelf(12, 6, 3);
+    }) }),
+  hotter(3, 'bubbly', 'The Bubbling Burrow', 'Only the hot syrup is glowing! Mind your toes 🌋', { kind: 2, floors: 5,
+    // Up and down on a marshmallow, on top of a spout of syrup.
+    act: act(18, (m, x, y, shelf, keep) => {
+      m.pools.push([x + 4, y, 10]); for (let k = 3; k < 15; k++) keep(k); for (const [k, phase] of [[6, 0], [11.5, 0.5]]) m.movers.push({ from: [x + k, y - 1], to: [x + k, y - 5], period: 6, phase, wide: 2.6, look: 'spout', floor: y });
+      shelf(1, 5, 3); shelf(14, 5, 3);
+    }) }),
+  hotter(4, 'dragon', 'The Dragon\'s Burrow', 'The hottest place of ALL! The baby dragons give rides 🐉', { kind: 5, floors: 5, dragon: true,
+    // Hop on a baby dragon, and fly across.
+    act: act(19, (m, x, y, shelf, keep) => {
+      shelf(0, 2, 3); shelf(3, 4, 3); m.pools.push([x + 7, y, 8]); for (let k = 6; k < 16; k++) keep(k); m.movers.push({ from: [x + 7.6, y - 4.4], to: [x + 13, y - 4.4], period: 7, wide: 2.6, look: 'dragon' }); shelf(15, 5, 3);
+    }) }),
+];
 export const SHOWS_OF = Object.freeze([...PLACES_OF, {
   look: 'giant', secret: true, floors: 7, cols: 92, extra: { movers: [], beetles: [] }, names: Array(6).fill('The Giant Burrow'),
   rooms: ['The Biggest Hall', 'Under Everything', 'The Long Way Down', 'Old Root Road', 'Grandma\'s Pantry', 'The Ten Thousand Beds', 'The Sock Mountain', 'Lost Property', 'The Bottom of the Sea', 'Under the Moon', 'The Crumb Bank', 'The Ant Museum', 'Echo Hall', 'The Warm Bit', 'The Very Long Table', 'Nearly There', 'Spare Candy', 'The Oldest Tunnel', 'The Jam Lake Path', 'Somebody\'s Kitchen', 'The Map Room', 'The Quiet Mile', 'The Big Snore', 'Left Foot Lane', 'Right Foot Road', 'The Button Hoard', 'The Secret Secret', 'Halfway House', 'The Wobbly Stairs', 'World\'s End'],
   starts: Array(6).fill('It goes under the WHOLE WORLD! 🌍 Seven floors, all the way down'),
   act: (m, p, rand) => PLACES_OF[p.f % 4].act(m, p, rand),
-}]);
+}, ...HOT]);
