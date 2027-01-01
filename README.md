@@ -305,6 +305,9 @@ Live at **https://jackfhebert.github.io/Sprinkle-farm-2/**, published from
   Levels 118 and 119 go deeper under the anthill, as the farmer again. In The
   Ant School you dress up as an ant and march past the teachers; in The Mine
   Carts you ride carts, pull levers and duck. They open after Into the Anthill.
+  All 84 of these sneaking levels are on the World map, at the top of the level
+  list: 17 places along one path, each with its own map of doors. Places he
+  hasn't got to are asleep; finished ones get a flag.
   Then come The Syrup Caves (dark, with a syrup lake that rises and falls, and
   Mumbles, who chases you and forgets why), The Horde Factory (ride balloons
   and snowballs, wear a trench coat, run while the band plays, stick ants down

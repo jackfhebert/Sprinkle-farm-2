@@ -70,7 +70,7 @@ test('it can be won, with stars, by a robot that only spends between days', () =
 });
 test('on the page: open from the start, with a way in at the top, and a ring button', async () => {
   const page = openPage('ants-lab.html'), $ = page.$; await import('../js/antlab/main.js'); const { ants } = page.window;
-  $('levelsBtn').onclick(); const card = $('levels').children[0]; assert.match(card.innerHTML, /Twelve Days of Christmas/); assert.ok(!card.disabled); card.onclick();
+  $('levelsBtn').onclick(); const card = $('levels').children.slice(0, 2).find((b) => /Twelve Days of Christmas/.test(b.innerHTML)); assert.ok(card, 'near the top (the world map is first)'); assert.ok(!card.disabled); card.onclick();
   assert.match($('lvlName').textContent, /^276\. /); assert.equal($('ringBtn').hidden, false); assert.equal($('ringBtn').disabled, true); assert.equal($('waveBtn').textContent, 'Day 1!');
   $('waveBtn').onclick(); ants.flush(); ants.hud(); assert.match($('status').textContent + $('status').children.join(' '), /first day of Christmas.*PARTRIDGE/); assert.match($('waveLine').textContent, /Day 1 of 12/);
   assert.equal($('ringBtn').disabled, false); $('ringBtn').onclick(); assert.ok(ants.round.xmas.ring); assert.equal(ants.round.xmas.rings, 0);

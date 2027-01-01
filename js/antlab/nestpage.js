@@ -415,11 +415,13 @@ export function createNestPage({ $, status, sound, onWin, save, extra = { babies
   const held = new Map(); // who's holding what: a key, or a finger
   const tapped = new Set(); // pressed since the last frame: a quick tap counts, even if it's over before the next one
   const press = (who, k) => { held.set(who, k); if (k !== 'left' && k !== 'right') tapped.add(k); };
-  let s = null, map = null, pick = null, told = {}, touch = matchMedia('(pointer: coarse)').matches, hudAt = 0, noted = -1, drummed = -1, barred = -1;
+  let s = null, map = null, pick = null, leave = null, told = {}, touch = matchMedia('(pointer: coarse)').matches, hudAt = 0, noted = -1, drummed = -1, barred = -1;
   const keys = () => Object.fromEntries([...held.values()].map((k) => [k, true]));
   const once = (id, text, ms = 3600) => { if (told[id]) return; told[id] = true; status(text, ms); };
 
-  function showTouch() { $('nestPad').hidden = !s || !touch; if (!$('gumBtn')) return; $('gumBtn').hidden = !s?.map.blasters && !s?.map.cloak; if (s) { $('gumBtn').innerHTML = s.map.cloak ? STAR : GUM; $('gumBtn').ariaLabel = s.map.cloak ? 'Play dead (while you duck)' : 'Bubblegum blaster'; } }
+  /** In at a door on the map, if it's open. */
+  function knock(i) { if (M.visit(map, i)) return; sound.play('rustle'); status(`${map.place === 'world' ? 'Shhh, it\'s still asleep!' : 'That door\'s still shut!'} Beat level ${map.doors[i].need} first`, 2600); }
+  function showTouch() { $('mapBack').hidden = !map; $('nestPad').hidden = !s || !touch; if (!$('gumBtn')) return; $('gumBtn').hidden = !s?.map.blasters && !s?.map.cloak; if (s) { $('gumBtn').innerHTML = s.map.cloak ? STAR : GUM; $('gumBtn').ariaLabel = s.map.cloak ? 'Play dead (while you duck)' : 'Bubblegum blaster'; } }
   for (const b of document.querySelectorAll('#nestPad button')) {
     b.addEventListener('pointerdown', (e) => { e.preventDefault(); b.setPointerCapture?.(e.pointerId); press(`f${e.pointerId}`, b.dataset.key); b.classList.add('on'); });
     for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(ev, (e) => { held.delete(`f${e.pointerId}`); b.classList.remove('on'); });
@@ -535,17 +537,24 @@ export function createNestPage({ $, status, sound, onWin, save, extra = { babies
       hud();
       if (N.found(s)) { told.start = told.move = true; status(`Welcome back! ${N.CANDIES - N.found(s)} more to find`, 3000); }
     },
-    /** The walk-around map. doors: [{ name, stars, open, baby }], at: which he's by, go: what to do with the one picked. */
-    openMap(doors, at, go) {
-      s = null; map = M.newMap(doors, at); pick = go; held.clear(); showTouch();
+    /**
+     * A walk-around map. doors: [{ name, stars, open, baby, need }] (need: the level to beat first). at: which he's by.
+     * place: which one of world.js's places, or 'world'. go: what to do with the one picked. back: the way out of it.
+     */
+    openMap({ doors, at, place, title, babies }, go, back) {
+      s = null; map = M.newMap(doors, at, place); pick = go; leave = back; held.clear(); showTouch();
       document.body.classList.add('nest'); $('dock').hidden = true;
-      $('lvlName').textContent = 'The Anthill'; $('waveLine').textContent = touch ? 'Tap a door to go in' : 'Arrows to walk, Space to go in'; $('nextLine').dataset.line = 'nest'; $('nextLine').textContent = '';
+      const word = place === 'world' ? 'place' : 'door';
+      $('lvlName').textContent = title; $('waveLine').textContent = touch ? `Tap a ${word} to go in` : 'Arrows to walk, Space to go in'; $('nextLine').dataset.line = 'nest'; $('nextLine').textContent = '';
       $('capStat').hidden = $('spinL').hidden = $('spinR').hidden = true;
-      $('candies').textContent = doors.reduce((n, d) => n + d.stars, 0); $('candyWord').textContent = 'STARS'; $('sugar').textContent = doors.filter((d) => d.baby).length; $('sugarWord').textContent = 'BABIES';
+      $('mapBack').textContent = place === 'world' ? '📋 Levels' : '🌍 World map';
+      $('candies').textContent = doors.reduce((n, d) => n + d.stars, 0); $('candyWord').textContent = 'STARS'; $('sugar').textContent = babies; $('sugarWord').textContent = 'BABIES';
     },
     get map() { return map; },
     /** A tap on the map. */
-    tap(W, H, x, y) { const i = map ? M.doorAt(W, H, x, y) : -1; if (i >= 0 && !M.visit(map, i)) { sound.play('rustle'); status('That door\'s still shut. Finish the one before!', 2200); } },
+    tap(W, H, x, y) { const i = map ? M.doorAt(W, H, x, y, map) : -1; if (i >= 0) knock(i); },
+    /** Out of a place to the world map, or out of that to the list. */
+    back() { if (map) leave(); },
     stop() { s = null; map = null; held.clear(); showTouch(); document.body.classList.remove('nest'); $('dock').hidden = false; },
     /** Back to the last lantern, any time you like. */
     goBack() { if (s?.phase === 'play' && !s.me.bubble) { N.goBack(s); status('Back to the last lantern!', 1600); } },
@@ -553,9 +562,10 @@ export function createNestPage({ $, status, sound, onWin, save, extra = { babies
       if (!down) return held.delete(e.code); // (by where the key is: its letter can change while it's held)
       const k = KEYS[e.key];
       if (map) {
-        if (e.key === ' ' || e.key === 'Enter') { if (!e.repeat) M.visit(map, map.to ?? map.at); return true; }
+        if (e.key === ' ' || e.key === 'Enter') { if (!e.repeat) knock(map.to ?? map.at); return true; }
+        if (e.key === 'Escape') { if (!e.repeat) leave(); return true; }
         const way = { left: [-1, 0], right: [1, 0], up: [0, -1], down: [0, 1] }[k];
-        if (way && M.push(map, ...way, M.layoutFor(innerWidth, innerHeight))) sound.play('step');
+        if (way && M.push(map, ...way, M.layoutFor(innerWidth, innerHeight, map))) sound.play('step');
         return Boolean(way);
       }
       if (!k) return false;
@@ -564,7 +574,7 @@ export function createNestPage({ $, status, sound, onWin, save, extra = { babies
     },
     frame(ctx, W, H, now, dt, paused) {
       if (map) {
-        const i = paused ? null : M.walk(map, dt, M.layoutFor(W, H));
+        const i = paused ? null : M.walk(map, dt, M.layoutFor(W, H, map));
         M.drawMap(ctx, map, W, H, now / 1000, WALLS);
         if (i != null) { sound.play('plow'); pick(i); }
         return;

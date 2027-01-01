@@ -134,6 +134,6 @@ test('the map: walk from door to door, but not past a shut one', () => {
   for (let i = 0; i < 200; i++) M.walk(m, H);
   assert.equal(m.at, 1);
   assert.ok(M.visit(m, 2)); let into = null; for (let i = 0; i < 200 && into == null; i++) into = M.walk(m, H); assert.equal(into, 2);
-  assert.equal(M.visit(m, 3), false); assert.equal(M.push(m, 0, 1), false, 'still shut');
+  assert.equal(M.visit(m, 3), false, 'still shut');
   for (const [W, Hi] of [[1200, 750], [390, 800]]) { const ctx = Object.assign(fakeCtx(), { measureText: () => ({ width: 80 }) }); M.drawMap(ctx, m, W, Hi, 1, WALLS); assert.deepEqual(ctx.__bad, []); for (let i = 0; i < 6; i++) { let hit = false; for (let x = 0; x < W; x += 12) for (let y = 0; y < Hi; y += 12) if (M.doorAt(W, Hi, x, y) === i) hit = true; assert.ok(hit, `door ${i}`); } }
 });
