@@ -305,6 +305,9 @@ Live at **https://jackfhebert.github.io/Sprinkle-farm-2/**, published from
   Levels 118 and 119 go deeper under the anthill, as the farmer again. In The
   Ant School you dress up as an ant and march past the teachers; in The Mine
   Carts you ride carts, pull levers and duck. They open after Into the Anthill.
+  All 109 of these sneaking levels are on the World map, at the top of the level
+  list: 22 places along one path, each with its own map of doors. Places he
+  hasn't got to are asleep; finished ones get a flag.
   Then come The Syrup Caves (dark, with a syrup lake that rises and falls, and
   Mumbles, who chases you and forgets why), The Horde Factory (ride balloons
   and snowballs, wear a trench coat, run while the band plays, stick ants down
@@ -318,7 +321,14 @@ Live at **https://jackfhebert.github.io/Sprinkle-farm-2/**, published from
   King Ant's Dad (can't be popped, but his jokes stop everybody) and the
   Emperor Ant. After them come eight more lands, The Deep Down (levels 777 to
   1000). Six of those have six sneaking levels each in among the towers, made
-  from numbers too (`denmaps.js`, drawn by `nestden.js`).
+  from numbers too (`denmaps.js`, drawn by `nestden.js`). After level 1,000
+  come three places that are all sneaking (`showmaps.js`, `showart.js`), each
+  open from the start: Dino Dig, The Big Top and Moon Base. A fourth, the
+  Secret Playroom, only wakes up when you've found ten baby ants,
+  and at 25 so does The Giant Burrow: one huge level, under the whole map.
+  In any sneaking level the ⌚ button (or G) opens Paddle Ants on the farmer's
+  watch (`paddle.js`, `paddleart.js`): bat and ball with Mumbles, with bricks,
+  surprises and a new trick every round. The level waits.
   On the farm, the Sugar Ants disaster asks "Build towers?". Yes sends
   the ants off the farm (dropping the crops they carry) and opens Sugar
   Ants over the farm, which waits, at that farm's level; "Not now" leaves

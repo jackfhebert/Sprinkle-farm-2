@@ -7,7 +7,7 @@ import { EMPIRE_COUNT, LANDS, LAND_SIZE, OLD_LANDS, SLOTS, firstOf, sizeOf } fro
 const page = openPage('ants-lab.html');
 await import('../js/antlab/main.js');
 const { ants } = page.window, { R } = ants, $ = page.$, E = R.LEVELS.slice(-EMPIRE_COUNT);
-const heads = () => $('levels').children.filter((b) => b.className === 'lvhead land'), shown = () => $('levels').children.filter((b) => b.className === 'lv' && !b.hidden && /<b>\d+\. /.test(b.innerHTML)).map((b) => Number(b.innerHTML.match(/<b>(\d+)/)[1])).filter((n) => n > 276);
+const heads = () => $('levels').children.filter((b) => b.className === 'lvhead land'), shown = () => $('levels').children.filter((b) => b.className === 'lv' && !b.hidden && /<b>\d+\. /.test(b.innerHTML)).map((b) => Number(b.innerHTML.match(/<b>(\d+)/)[1])).filter((n) => n > 276 && n <= 1000);
 
 test('28 lands in the list, folded away till you tap one', () => {
   $('levelsBtn').onclick(); assert.equal(heads().length, 28); LANDS.forEach((P, k) => assert.ok(heads()[k].innerHTML.includes(P.name))); assert.deepEqual(shown(), []);
@@ -19,7 +19,7 @@ test('28 lands in the list, folded away till you tap one', () => {
 test('hordes and levels under the anthill are marked on the list, and every land says how many it has', () => {
   $('levelsBtn').onclick();
   const cards = $('levels').children.filter((b) => b.className === 'lv' && /<b>\d+[A-Z]?\. /.test(b.innerHTML));
-  assert.equal(cards.length, R.PAGES);
+  assert.equal(cards.length, R.PAGES - 7); // (not the secret ones)
   cards.forEach((b, k) => { for (const kind of ['den', 'horde']) assert.equal(b.innerHTML.includes(`class="${kind}"`), R.tagOf(R.ORDER[k])?.kind === kind, b.innerHTML); });
   assert.doesNotMatch(heads()[0].innerHTML, /under the anthill/); assert.match(heads()[0].innerHTML, /🐜 2 hordes/); assert.match(heads()[OLD_LANDS].innerHTML, /🔦 6 under the anthill/);
 });
@@ -32,7 +32,7 @@ test('one of every kind of level: starts, builds, marches, wins and loses withou
         if (!R.isRaid(s)) for (let w = 0; w < 2; w++) { s.sugar = 400; if (w) Object.assign(s, { wave: s.waves - 1, phase: 'build', ants: [], queue: [] }); R.autoBuild(s); ants.flush(); if (R.canSendWave(s)) R.sendWave(s); for (let q = 0; q < 200; q++) { R.step(s, 1 / 30); ants.flush(); if (q % 30 === 0) page.frame(); } }
         for (const e of [{ type: 'dadJoke', x: 9, y: 9, n: 1, joke: 'Ha!' }, { type: 'trumpet', x: 9, y: 9 }, { type: 'waspBuzz', x: 9, y: 9 }]) { s.events.push(e); ants.flush(); page.frame(); }
         s.phase = 'won'; s.events.push({ type: 'win', why: L.endless ? 'held' : 'done' }); if (L.endless) { s.why = 'held'; s.endT = 90; } ants.flush(); page.frame();
-        assert.ok($('endLine').textContent.length > 5); assert.doesNotMatch($('endLine').textContent + $('status').textContent, /undefined|NaN/); assert.equal($('nextBtn').hidden, n === EMPIRE_COUNT - 1);
+        assert.ok($('endLine').textContent.length > 5); assert.doesNotMatch($('endLine').textContent + $('status').textContent, /undefined|NaN/); assert.equal($('nextBtn').hidden, false);
       } catch (e) { e.message = `${L.name}: ${e.message}`; throw e; }
     }
   });

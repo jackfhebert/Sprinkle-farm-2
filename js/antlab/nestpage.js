@@ -13,6 +13,9 @@ import { HIDE as FEAST_HIDE } from './nestparty.js';
 import { music } from './nestmusic.js';
 import { createNestScene } from './nestscene.js';
 import { WALLS } from './nestart.js';
+import { PLACES, SECRETS } from './world.js';
+import { TRICKS, newPaddle, step as stepPaddle, takeEvents as paddleEvents } from './paddle.js';
+import { courtAt, createFx, drawWatch } from './paddleart.js';
 import * as M from './nestmap.js';
 
 const HIDE = { ...NIGHT_HIDE, ...WET_HIDE, ...TOY_HIDE, ...DROP_HIDE, ...INK_HIDE, ...NAP_HIDE, ...AIR_HIDE, ...SONG_HIDE, ...FEAST_HIDE };
@@ -296,8 +299,11 @@ Object.assign(TIPS, {
 function denTips(p, once, say, s) {
   const m = s.map, by = (x, y, near = 1.4) => Math.abs(p.x - x - 0.5) < near && Math.abs(p.y - y) < 0.5;
   if (m.ropes.some(([x, top]) => by(x, top))) once('denRope', say('A liquorice rope! Hold the down button to climb down', 'A liquorice rope! Hold ↓ to climb down'), 4000);
-  if (m.vents.some(([x, y]) => by(x, y, 2.4))) once('denVent', 'Hop into the fizz! It blows you up, up, up', 3600);
-  if (m.pegs?.some(([x, y]) => by(x, y, 3)) && !p.dressed) once('denPeg', 'An ant costume! Walk up to the peg to put it on', 4500);
+  if (m.vents.some(([x, y]) => by(x, y, 2.4))) once('denVent', m.look === 'circus' || m.look === 'giant' ? 'A CANNON! Hop in. 3, 2, 1... WHEE!' : 'Hop into the fizz! It blows you up, up, up', 3600);
+  if (m.pegs?.some(([x, y]) => by(x, y, 3)) && !p.dressed) once('denPeg', m.costume === 'clown' ? 'A clown costume! Walk up to the peg to put it on' : 'An ant costume! Walk up to the peg to put it on', 4500);
+  const ride = m.movers?.find((_, i) => { const q = N.moverAt(s, i); return Math.abs(q.x - p.x) < 5 && Math.abs(q.y - p.y) < 4; })?.look;
+  if (ride) once(`den${ride}`, { trapeze: 'A trapeze! Jump on when it swings your way', neck: 'Hop on the long-neck\'s head, and up you go!', ptero: 'Pterosaurs give rides! Hop on its back', satellite: 'A satellite! Step on as it goes round' }[ride], 4500);
+  if (m.beetles?.some(([x, y]) => by(x, y, 3.5))) once('denBall', say('Bounce on the big ball! Hold the pink button for a BIG one', 'Bounce on the big ball! Hold Space for a BIG one'), 5000);
   if (m.queen && N.roomAt(s, p.x, p.y)?.[4] === N.roomAt(s, m.queen.x, m.queen.y - 1)?.[4]) once('denQueen', 'The Queen is asleep! Crackers crunch, so tiptoe', 5000);
   if (m.dark && s.t > 9 && s.ants.some((a) => Math.abs(a.x - p.x) < 9 && Math.abs(a.y - p.y) < 1)) once('denJar', say('Ants can see your light! Hold the down button to cover it up', 'Ants can see your light! Hold ↓ to cover it up'), 5000);
 }
@@ -410,16 +416,32 @@ const SONG = [0, 2, 4, 5, 7, 5, 4, 2, 4, 5, 7, 8, 7, 4];
 
 /** $: get an element. status, sound, onWin: the page's. save: how to keep where you are. extra: things
  * to remember for good ({ babies: [maps], letters }), and keep() to do it. */
-export function createNestPage({ $, status, sound, onWin, save, extra = { babies: [], letters: false, hexes: false }, keep = () => {} }) {
+export function createNestPage({ $, status, sound, onWin, save, extra = { babies: [], letters: false, hexes: false }, keep = () => {}, when = () => true }) {
   const scene = createNestScene();
   const held = new Map(); // who's holding what: a key, or a finger
   const tapped = new Set(); // pressed since the last frame: a quick tap counts, even if it's over before the next one
   const press = (who, k) => { held.set(who, k); if (k !== 'left' && k !== 'right') tapped.add(k); };
-  let s = null, map = null, pick = null, told = {}, touch = matchMedia('(pointer: coarse)').matches, hudAt = 0, noted = -1, drummed = -1, barred = -1;
+  let game = null, fx = null, finger = null; // (Paddle Ants, while he's looking at his watch: the level waits)
+  let s = null, map = null, pick = null, leave = null, told = {}, touch = matchMedia('(pointer: coarse)').matches, hudAt = 0, noted = -1, drummed = -1, barred = -1;
+  const room = (W, H) => ({ top: W <= 560 ? 112 : 62, bottom: touch && W < H ? 100 : 10 }); // (for the watch)
   const keys = () => Object.fromEntries([...held.values()].map((k) => [k, true]));
   const once = (id, text, ms = 3600) => { if (told[id]) return; told[id] = true; status(text, ms); };
 
-  function showTouch() { $('nestPad').hidden = !s || !touch; if (!$('gumBtn')) return; $('gumBtn').hidden = !s?.map.blasters && !s?.map.cloak; if (s) { $('gumBtn').innerHTML = s.map.cloak ? STAR : GUM; $('gumBtn').ariaLabel = s.map.cloak ? 'Play dead (while you duck)' : 'Bubblegum blaster'; } }
+  /** In at a door on the map, if it's open. */
+  function knock(i) { if (M.visit(map, i)) return; sound.play('rustle'); const d = map.doors[i]; status(d.babies ? `Shhh, it's a secret! Find ${d.babies} more baby ant${d.babies === 1 ? '' : 's'} to wake it up 🤫` : `${map.place === 'world' ? 'Shhh, it\'s still asleep!' : 'That door\'s still shut!'} Beat level ${d.need} first`, d.babies ? 4200 : 2600); }
+  /** Look at the watch, or stop looking. */
+  function watch(on = !game) {
+    if (on && !(s?.phase === 'play')) return;
+    game = on ? newPaddle(Math.min(extra.paddle ?? 0, TRICKS.length - 1)) : null; fx = createFx(); finger = null; held.clear(); tapped.clear(); showTouch();
+    sound.play(on ? 'ready' : 'tick'); if (on) { $('waveLine').textContent = 'Paddle Ants!'; $('nextLine').textContent = 'The level\'s waiting for you'; status(touch ? 'Paddle Ants! Slide your finger to move. First to 3 wins' : 'Paddle Ants! ← and → or the mouse to move. First to 3 wins', 4200); } else hud();
+  }
+  const TOCK = { tock: 'step', tuck: 'step', smash: 'pop', clink: 'tick', bop: 'yip', pop: 'pop', blow: 'rustle', gift: 'harvest', wig: 'giggle', nap: 'giggle', splosh: 'splash', stuck: 'plow', built: 'plant', point: 'ready', won: 'fanfare', lost: 'giggle' };
+  function playGame(dt) {
+    const hold = { ...keys(), up: keys().up || tapped.has('up') }; tapped.clear(); if (finger != null) { if (hold.left || hold.right) finger = null; else hold.x = finger; }
+    for (let i = 0; i < 4; i++) stepPaddle(game, hold, dt / 4); fx.step(dt);
+    for (const e of paddleEvents(game)) { fx.show(e); if (TOCK[e.type]) sound.play(e.type === 'point' && e.who === 'him' ? 'sneak' : TOCK[e.type]); if (e.type === 'won' && e.round + 1 > (extra.paddle ?? 0)) { extra.paddle = e.round + 1; keep(); } }
+  }
+  function showTouch() { $('mapBack').hidden = !map; $('watchBtn').hidden = !s; $('watchBtn').textContent = game ? '✖ Back' : '⌚ Play'; $('watchBtn').classList.toggle('on', Boolean(game)); document.body.classList.toggle('watching', Boolean(game)); $('nestPad').hidden = !s || !touch; if (!$('gumBtn')) return; $('gumBtn').hidden = !s?.map.blasters && !s?.map.cloak; if (s) { $('gumBtn').innerHTML = s.map.cloak ? STAR : GUM; $('gumBtn').ariaLabel = s.map.cloak ? 'Play dead (while you duck)' : 'Bubblegum blaster'; } }
   for (const b of document.querySelectorAll('#nestPad button')) {
     b.addEventListener('pointerdown', (e) => { e.preventDefault(); b.setPointerCapture?.(e.pointerId); press(`f${e.pointerId}`, b.dataset.key); b.classList.add('on'); });
     for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(ev, (e) => { held.delete(`f${e.pointerId}`); b.classList.remove('on'); });
@@ -481,18 +503,18 @@ export function createNestPage({ $, status, sound, onWin, save, extra = { babies
     if (e.type === 'stir') once('stir', 'Shhh! Crackers crunch. Tiptoe! (hold down)');
     if (e.type === 'queen') status(s.map.queen.kitten ? 'She\'s waking up! She\'ll want to PLAY. HIDE!' : s.map.queen.king ? 'He\'s opening his eyes! HIDE!' : 'She\'s waking up! HIDE!', 2200);
     if (e.type === 'queenSleeps') status(s.map.queen.kitten ? 'Phew. She\'s curled up again' : s.map.queen.king ? 'Phew. He\'s shut his eyes' : 'Phew. She\'s asleep again', 1800);
-    if (e.type === 'dressed') once('dressed', s.map.costume === 'star' ? 'What a STAR! Walk right past them. Jump, and your wig falls off' : s.map.costume === 'barrel' ? 'You\'re a barrel! Walk when nobody\'s looking, and stand still when they are' : s.map.choir ? 'Bzzz! You\'re a bee now! Move while they SING, and stand still when they stop' : s.map.costume ? 'You\'re three ants in a coat! Walk right past them. Jump, and it falls off' : 'You\'re an ant now! March slowly right past them. Jump, and it falls off', 5000);
-    if (e.type === 'undressed') once('undressed', s.map.costume === 'star' ? 'Oops, there goes the wig! There are more on the pegs' : s.map.costume === 'barrel' ? 'Out you pop! There are more barrels about' : s.map.choir ? 'You hummed off the beat! There are more masks on the pegs' : 'Oops, the costume fell off! There are more on the pegs', 3000);
-    if (e.type === 'antsOnly') status(s.map.costume === 'star' ? 'STARS ONLY! Find a wig and a bow tie to get in 🎩' : s.map.choir ? 'Choir bees only! Find a Buzz-Mask to get in 🐝' : 'Ants only! Find a costume to get in 🐜', 2800);
+    if (e.type === 'dressed') once('dressed', s.map.costume === 'clown' ? 'HONK! You\'re a clown! Walk right past them. Jump, and your nose falls off' : s.map.costume === 'star' ? 'What a STAR! Walk right past them. Jump, and your wig falls off' : s.map.costume === 'barrel' ? 'You\'re a barrel! Walk when nobody\'s looking, and stand still when they are' : s.map.choir ? 'Bzzz! You\'re a bee now! Move while they SING, and stand still when they stop' : s.map.costume ? 'You\'re three ants in a coat! Walk right past them. Jump, and it falls off' : 'You\'re an ant now! March slowly right past them. Jump, and it falls off', 5000);
+    if (e.type === 'undressed') once('undressed', s.map.costume === 'clown' ? 'Oops, your red nose fell off! There are more on the pegs' : s.map.costume === 'star' ? 'Oops, there goes the wig! There are more on the pegs' : s.map.costume === 'barrel' ? 'Out you pop! There are more barrels about' : s.map.choir ? 'You hummed off the beat! There are more masks on the pegs' : 'Oops, the costume fell off! There are more on the pegs', 3000);
+    if (e.type === 'antsOnly') status(s.map.costume === 'clown' ? 'CLOWNS ONLY! Find a red nose to get in 🤡' : s.map.costume === 'star' ? 'STARS ONLY! Find a wig and a bow tie to get in 🎩' : s.map.choir ? 'Choir bees only! Find a Buzz-Mask to get in 🐝' : 'Ants only! Find a costume to get in 🐜', 2800);
     if (e.type === 'hmm') once('hmm', s.map.costume === 'barrel' ? 'Stand still! Barrels don\'t walk' : s.map.choir ? 'Shhh! The song stopped. Stand still!' : 'Teachers are clever! Keep marching while they look at you', 4000);
     if (e.type === 'lever') { const q = NIGHT_LEVERS[s.map.look]; status((q ? q[e.kind] ?? q.red : LEVERS[e.kind])[e.on], 3200); }
     if (e.type === 'faint') once('faint', 'You\'re playing dead! They look right past you. Walk or jump to get up', 4500);
     if (e.type === 'duckFirst') status(touch ? 'Hold the down button, then tap the star to play dead' : 'Hold ↓, then press F to play dead', 2600);
     if (e.type === 'glare') once('glare', 'The light\'s on you! Get out of it, quick!', 2600);
     if (e.type === 'aboard') { if (s.map.zips) once('aboard', touch ? 'Wheee! Hold the down button to tuck up under the aprons' : 'Wheee! Hold ↓ to tuck up under the aprons', 4500); else if (s.map.tracks[e.track].crash) status('These rails are broken! When the other cart comes, JUMP ahead into it!', 4500); else once('aboard', 'Hold on! Duck under stripy beams, and jump for candy', 4000); }
-    if (e.type === 'out') { if (s.map.pieces) status('Shhh… listen… 🎵', 4200); else if (s.map.ending) status(s.map.ending === 'hatch' ? 'Click. Click. Click. CLICK... 🥒' : s.map.ending === 'sunrise' ? 'Here comes the sun! Everybody DANCE! ☀️' : s.map.ending === 'duet' ? 'Shall we? One, two, three... 🎹' : s.map.ending === 'musicbox' ? 'Look down there... what IS that? 🔭' : s.map.ending === 'grandpa' ? 'No baddie at all! Just a warm little room 🍯' : s.map.ending === 'clock' ? 'You made it to the corner. But... listen. Tick, tock... 🕰️' : s.map.ending === 'tear' ? 'Hold on to your haaaaat! 🫖' : s.map.ending === 'party' ? 'Quick, everybody hide! He\'s coming! 🎉' : 'Up you come! What a morning 🌅', 4000); else if (s.map.window) status('It\'s the Burglar! What\'s that, out in the fog? 👀', 5000); else status('Wheeeeee!', 2600); }
+    if (e.type === 'out') { $('watchBtn').hidden = true; if (s.map.pieces) status('Shhh… listen… 🎵', 4200); else if (s.map.ending) status(s.map.ending === 'hatch' ? 'Click. Click. Click. CLICK... 🥒' : s.map.ending === 'sunrise' ? 'Here comes the sun! Everybody DANCE! ☀️' : s.map.ending === 'duet' ? 'Shall we? One, two, three... 🎹' : s.map.ending === 'musicbox' ? 'Look down there... what IS that? 🔭' : s.map.ending === 'grandpa' ? 'No baddie at all! Just a warm little room 🍯' : s.map.ending === 'clock' ? 'You made it to the corner. But... listen. Tick, tock... 🕰️' : s.map.ending === 'tear' ? 'Hold on to your haaaaat! 🫖' : s.map.ending === 'party' ? 'Quick, everybody hide! He\'s coming! 🎉' : 'Up you come! What a morning 🌅', 4000); else if (s.map.window) status('It\'s the Burglar! What\'s that, out in the fog? 👀', 5000); else status('Wheeeeee!', 2600); }
     if (e.type === 'secret') status('A SECRET ROOM! 🤫', 3000);
-    if (e.type === 'baby') { status('You found a lost baby ant! It\'s coming with you', 3600); if (!extra.babies.includes(s.which)) { extra.babies.push(s.which); keep(); } }
+    if (e.type === 'baby') { const fresh = !extra.babies.includes(s.which); if (fresh) { extra.babies.push(s.which); keep(); } const n = extra.babies.length; const next = SECRETS.map((i) => PLACES[i].babies).find((q) => q >= n); status(fresh && n === next ? `${n} baby ants! Something's waking up on the world map... 🤫` : fresh && next ? `You found a lost baby ant! ${next - n} more, and a secret wakes up 🤫` : 'You found a lost baby ant! It\'s coming with you', fresh && next ? 5200 : 3600); }
     if (e.type === 'piece') status(N.pieces(s) < s.map.pieces.length ? `You found ${PIECE[e.kind]} of the music box! ${s.map.pieces.length - N.pieces(s)} to go` : 'That\'s the whole music box! 🎵', 3200);
     if (e.type === 'blaster') status(`Bubblegum! ${N.SHOTS} shots`, 2000);
     if (e.type === 'gummed') once('gummed', 'Stuck fast! Go, go, go!', 2000);
@@ -503,6 +525,7 @@ export function createNestPage({ $, status, sound, onWin, save, extra = { babies
   }
   /** First-time tips, when you get to the thing they're about. */
   function tips() {
+    if (s.t > 40 && !extra.watchTold && N.found(s)) { extra.watchTold = true; keep(); status(touch ? 'Want a break? Tap ⌚ to play Paddle Ants on your watch!' : 'Want a break? Press G to play Paddle Ants on your watch! ⌚', 5000); }
     const p = s.me, say = (t, m) => (touch ? t : m);
     if (s.t > 0.6) once('start', s.map.start ?? 'Ants steal, farmers sneak! Find all 10 candies 🍬', 3600);
     if (s.t > 4.6 && N.found(s) === 0) once('move', say('Tap the arrows to walk, and the pink button to jump', 'Arrow keys to walk, Space to jump'), 3400);
@@ -522,54 +545,73 @@ export function createNestPage({ $, status, sound, onWin, save, extra = { babies
   }
 
   return {
-    scene,
+    scene, watch,
+    get watching() { return Boolean(game); },
+    get game() { return game; },
+    /** Where his finger (or the mouse) is, for the bat on the watch. */
+    point(W, H, x) { const c = courtAt(W, H, room(W, H)); finger = (x - c.x) / c.k; },
     get on() { return Boolean(s || map); },
     get state() { return s; },
     /** which: the map. number: its level, for the top of the page. */
     start(saved, number, which = 0) {
       map = null; scene.babies = extra.babies.length; scene.letters = extra.letters; scene.hexes = extra.hexes;
-      s = N.newNest(saved, which); told = {}; held.clear(); tapped.clear();
+      s = N.newNest(saved, which); game = null; told = {}; held.clear(); tapped.clear();
       scene.reset(); showTouch();
       document.body.classList.add('nest'); $('dock').hidden = true;
       $('lvlName').textContent = `${number}. ${s.map.name}`;
       hud();
       if (N.found(s)) { told.start = told.move = true; status(`Welcome back! ${N.CANDIES - N.found(s)} more to find`, 3000); }
     },
-    /** The walk-around map. doors: [{ name, stars, open, baby }], at: which he's by, go: what to do with the one picked. */
-    openMap(doors, at, go) {
-      s = null; map = M.newMap(doors, at); pick = go; held.clear(); showTouch();
+    /**
+     * A walk-around map. doors: [{ name, stars, open, baby, need }] (need: the level to beat first). at: which he's by.
+     * place: which one of world.js's places, or 'world'. go: what to do with the one picked. back: the way out of it.
+     */
+    openMap({ doors, at, place, title, babies }, go, back) {
+      s = null; game = null; map = M.newMap(doors, at, place); pick = go; leave = back; held.clear(); showTouch();
       document.body.classList.add('nest'); $('dock').hidden = true;
-      $('lvlName').textContent = 'The Anthill'; $('waveLine').textContent = touch ? 'Tap a door to go in' : 'Arrows to walk, Space to go in'; $('nextLine').dataset.line = 'nest'; $('nextLine').textContent = '';
+      const word = place === 'world' ? 'place' : 'door';
+      $('lvlName').textContent = title; $('waveLine').textContent = touch ? `Tap a ${word} to go in` : 'Arrows to walk, Space to go in'; $('nextLine').dataset.line = 'nest'; $('nextLine').textContent = '';
       $('capStat').hidden = $('spinL').hidden = $('spinR').hidden = true;
-      $('candies').textContent = doors.reduce((n, d) => n + d.stars, 0); $('candyWord').textContent = 'STARS'; $('sugar').textContent = doors.filter((d) => d.baby).length; $('sugarWord').textContent = 'BABIES';
+      $('mapBack').textContent = place === 'world' ? '📋 Levels' : '🌍 World map';
+      $('candies').textContent = doors.reduce((n, d) => n + d.stars, 0); $('candyWord').textContent = 'STARS'; $('sugar').textContent = babies; $('sugarWord').textContent = 'BABIES';
     },
     get map() { return map; },
     /** A tap on the map. */
-    tap(W, H, x, y) { const i = map ? M.doorAt(W, H, x, y) : -1; if (i >= 0 && !M.visit(map, i)) { sound.play('rustle'); status('That door\'s still shut. Finish the one before!', 2200); } },
-    stop() { s = null; map = null; held.clear(); showTouch(); document.body.classList.remove('nest'); $('dock').hidden = false; },
+    tap(W, H, x, y) { const i = map ? M.doorAt(W, H, x, y, map) : -1; if (i >= 0) knock(i); },
+    /** Out of a place to the world map, or out of that to the list. */
+    back() { if (map) leave(); },
+    stop() { s = null; map = null; game = null; held.clear(); showTouch(); document.body.classList.remove('nest'); $('dock').hidden = false; },
     /** Back to the last lantern, any time you like. */
-    goBack() { if (s?.phase === 'play' && !s.me.bubble) { N.goBack(s); status('Back to the last lantern!', 1600); } },
+    goBack() { if (game) { watch(false); return; } if (s?.phase === 'play' && !s.me.bubble) { N.goBack(s); status('Back to the last lantern!', 1600); } },
     key(e, down) {
       if (!down) return held.delete(e.code); // (by where the key is: its letter can change while it's held)
       const k = KEYS[e.key];
       if (map) {
-        if (e.key === ' ' || e.key === 'Enter') { if (!e.repeat) M.visit(map, map.to ?? map.at); return true; }
+        if (e.key === ' ' || e.key === 'Enter') { if (!e.repeat) knock(map.to ?? map.at); return true; }
+        if (e.key === 'Escape') { if (!e.repeat) leave(); return true; }
         const way = { left: [-1, 0], right: [1, 0], up: [0, -1], down: [0, 1] }[k];
-        if (way && M.push(map, ...way, M.layoutFor(innerWidth, innerHeight))) sound.play('step');
+        if (way && M.push(map, ...way, M.layoutFor(innerWidth, innerHeight, map))) sound.play('step');
         return Boolean(way);
       }
+      if (s && !e.repeat && when() && (e.key === 'g' || e.key === 'G' || (game && e.key === 'Escape'))) { watch(); return true; }
       if (!k) return false;
       if (!e.repeat) press(e.code, k);
       return true;
     },
     frame(ctx, W, H, now, dt, paused) {
       if (map) {
-        const i = paused ? null : M.walk(map, dt, M.layoutFor(W, H));
+        const i = paused ? null : M.walk(map, dt, M.layoutFor(W, H, map));
         M.drawMap(ctx, map, W, H, now / 1000, WALLS);
         if (i != null) { sound.play('plow'); pick(i); }
         return;
       }
       if (paused) tapped.clear();
+      if (game) {
+        if (!paused) playGame(dt);
+        scene.draw(ctx, s, W, H, now / 1000, 0, { top: W <= 560 ? 110 : 60, bottom: touch ? (W < H ? 170 : 40) : 10 });
+        drawWatch(ctx, game, W, H, now / 1000, room(W, H), extra.paddle ?? 0, fx);
+        return;
+      }
       if (!paused && s.phase !== 'won') {
         const n = Math.max(tapped.size ? 3 : 1, Math.round(dt / (1 / 120))), holding = keys(), taps = [...tapped]; tapped.clear();
         // (a tap is let go first, then pressed: so it's a new press, even if it was down a moment ago)

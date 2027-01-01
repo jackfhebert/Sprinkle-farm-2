@@ -15,6 +15,7 @@ import * as O from './nestcloud.js';
 import * as M from './nestsong.js';
 import * as P from './nestparty.js';
 import * as Den from './nestden.js';
+import * as Show from './showart.js';
 import { standingAnt } from './under.js';
 import { CANDY, EARTH, SPRINKLES } from '../art/palette.js';
 import { ball, gloss, hash, litFill, mix, outline, oval, rrect, shade, shadow, sparkle, tube } from '../art/kit.js';
@@ -179,6 +180,7 @@ function farmer(ctx, s, t) {
   else drawFarmer(ctx, 0, 0, S, t, { dir: p.dir, step: running ? p.gait : null });
   if (p.dressed && s.map.costume === 'star') M.starry(ctx, p);
   else if (p.dressed && s.map.costume === 'mask') K.mask(ctx, p, t);
+  else if (p.dressed && s.map.costume === 'clown') Show.clown(ctx, p, t);
   else if (p.dressed && s.map.costume === 'barrel') V.inBarrel(ctx, p);
   else if (p.dressed) A.costume(ctx, p, t, s.map.costume); // (squashed with him when he ducks)
   ctx.restore();
@@ -324,7 +326,7 @@ export function createNestScene() {
       // The rooms: a crust, a dark rim, then the wall behind.
       caves(ctx, m, 9, s.secrets); ctx.fillStyle = mix(EARTH.soilLight, CANDY.cookie, 0.5); ctx.fill();
       caves(ctx, m, 4, s.secrets); ctx.fillStyle = EARTH.soilDark; ctx.fill();
-      caves(ctx, m, 0, s.secrets); ctx.fillStyle = WALLS[m.deco ?? m.look]; ctx.fill();
+      caves(ctx, m, 0, s.secrets); ctx.fillStyle = m.look === 'giant' ? Den.manyWalls(ctx, m) : WALLS[m.deco ?? m.look]; ctx.fill();
       ctx.save(); caves(ctx, m, 0, s.secrets); ctx.clip();
       ctx.strokeStyle = rgba(EARTH.soil, 0.35); ctx.lineWidth = 3; ctx.lineCap = 'round';
       for (let r = r0; r < r1; r++) for (let c = c0; c < c1; c++) if (!m.ink && !m.nap && !m.air && !m.music && m.look !== 'frost' && hash(c, r, 5) > 0.6) { const x = (c + hash(c, r, 6)) * T, y = (r + hash(c, r, 7)) * T; ctx.beginPath(); ctx.arc(x, y, 8 + hash(c, r, 8) * 9, 0.4, 2.2); ctx.stroke(); }
@@ -370,7 +372,7 @@ export function createNestScene() {
       if (m.nap) U.things(ctx, s, t, sees);
       if (m.air) O.things(ctx, s, t, sees);
       if (m.music) M.things(ctx, s, t, sees);
-      for (const [x, y, n, period] of m.vents) if (m.air) { if (seesX(x)) O.rising(ctx, (x + 0.5) * T, y * T, n * T, t); } else if (m.nap) { if (seesX(x)) U.rising(ctx, m.look, (x + 0.5) * T, y * T, n * T, t, !m.clocks || p.odd); } else if (sees(x, y)) fizz(ctx, (x + 0.5) * T, y * T, (m.choir && !N.loud(s)) || !Wet.blows(s, [x, y, n, period]) ? 20 : n * T, t, m.bees ? '#ffffff' : CANDY.sky);
+      for (const [x, y, n, period] of m.vents) if (m.look === 'circus' || m.look === 'giant') { if (sees(x, y)) Show.cannon(ctx, (x + 0.5) * T, y * T, t); } else if (m.air) { if (seesX(x)) O.rising(ctx, (x + 0.5) * T, y * T, n * T, t); } else if (m.nap) { if (seesX(x)) U.rising(ctx, m.look, (x + 0.5) * T, y * T, n * T, t, !m.clocks || p.odd); } else if (sees(x, y)) fizz(ctx, (x + 0.5) * T, y * T, (m.choir && !N.loud(s)) || !Wet.blows(s, [x, y, n, period]) ? 20 : n * T, t, m.bees ? '#ffffff' : CANDY.sky);
       if (m.pieces) { if (sees(m.chute.x, m.chute.y)) D.musicBox(ctx, s, t); } else if (m.ending === 'shrunk') Y.plug(ctx, (m.chute.x + 0.5) * T, m.chute.y * T, t, N.ready(s)); else if (m.feast === 'barn') { if (sees(m.chute.x, m.chute.y)) P.hatch(ctx, s, (m.chute.x + 0.5) * T, m.chute.y * T, t); } else if (sees(m.chute.x, m.chute.y)) fizz(ctx, (m.chute.x + 0.5) * T, m.chute.y * T, N.ready(s) ? 9 * T : 90, t, CANDY.mint, N.ready(s) ? 2 : 1);
       if (m.feast === 'basket' && sees(m.chute.x, m.chute.y)) P.basket(ctx, (m.chute.x + 0.5) * T, m.chute.y * T, t, N.ready(s));
       m.lanterns.forEach(([x, y], i) => { if (sees(x, y)) lantern(ctx, (x + 0.5) * T, y * T, t, i === s.lantern); });
@@ -384,8 +386,8 @@ export function createNestScene() {
         ctx.restore();
       }
       if (s.queen && (sees(s.queen.x, s.queen.y) || Math.abs(s.queen.x * T - x0 - vw / 2) < vw)) (s.queen.kitten ? Y.kitten : s.queen.king ? D.king : queen)(ctx, s, t);
-      for (const [x, y] of m.pegs ?? []) if (sees(x, y)) (m.costume === 'star' ? M.starPeg : m.costume === 'barrel' ? V.barrelPeg : m.costume === 'mask' ? K.maskPeg : A.peg)(ctx, (x + 0.5) * T, y * T, t, p.dressed && Math.abs(p.x - x - 0.5) < 1.2 && Math.abs(p.y - y) < 1, m.costume);
-      for (const g of m.gates ?? []) if (sees(g.x, g.y + 1)) A.gate(ctx, g, t, p.dressed, m.choir ? 'BEES' : m.costume === 'star' ? 'STARS' : 'ANTS');
+      for (const [x, y] of m.pegs ?? []) if (sees(x, y)) (m.costume === 'clown' ? Show.clownPeg : m.costume === 'star' ? M.starPeg : m.costume === 'barrel' ? V.barrelPeg : m.costume === 'mask' ? K.maskPeg : A.peg)(ctx, (x + 0.5) * T, y * T, t, p.dressed && Math.abs(p.x - x - 0.5) < 1.2 && Math.abs(p.y - y) < 1, m.costume);
+      for (const g of m.gates ?? []) if (sees(g.x, g.y + 1)) A.gate(ctx, g, t, p.dressed, m.choir ? 'BEES' : m.costume === 'star' ? 'STARS' : m.costume === 'clown' ? 'CLOWNS' : 'ANTS');
       if (m.lamps) G.lamps(ctx, s, t);
       if (m.zips) G.lines(ctx, s, t); else if (m.tracks) A.tracks(ctx, s);
       for (const l of m.levers ?? []) if (sees(l.x, l.y)) (m.look === 'pearl' ? V.valveWheel : A.lever)(ctx, l, s.levers[l.kind], t);
@@ -397,7 +399,7 @@ export function createNestScene() {
       D.movers(ctx, s, t);
       (m.gramophones ?? []).forEach(([x, y], i) => { if (sees(x, y)) V.gramophone(ctx, x * T, y * T, t, s.records[i] > 0); });
       if (m.clerk && sees(...m.clerk)) V.clerk(ctx, m.clerk[0] * T, m.clerk[1] * T, t, s.met);
-      Wet.bouncers(s).forEach(([x, y], i) => { squash[i] = Math.max(0, (squash[i] ?? 0) - dt * 3.5); const pot = i - (m.beetles?.length ?? 0); if (sees(x, y) && m.feast === 'tea') P.guest(ctx, 'moflin', x * T, y * T, t, { i, hat: true, k: 1.5 - squash[i] * 0.3 }); else if (sees(x, y) && m.air) O.sheep(ctx, x * T, y * T, t, squash[i], i, p.fuzz); else if (sees(x, y) && m.nap) { if (m.jars) U.apple(ctx, m.jars[pot], s.made[m.jars[pot].kind], t, squash[i]); else U.sock(ctx, x * T, y * T, t, squash[i], i); } else if (sees(x, y) && m.jars && pot >= 0) I.jar(ctx, m.jars[pot], s.made[m.jars[pot].kind], t, squash[i]); else if (sees(x, y)) (m.ink ? I.spiral : m.drop ? Z.globule : m.toy ? Y.cushion : m.look === 'whale' ? V.trampoline : m.jellies ? V.jelly : m.bees || m.zips ? K.dew : D.beetle)(ctx, x * T, y * T, t, squash[i]); });
+      Wet.bouncers(s).forEach(([x, y], i) => { squash[i] = Math.max(0, (squash[i] ?? 0) - dt * 3.5); const pot = i - (m.beetles?.length ?? 0); if (m.look === 'nursery' || m.look === 'giant') { if (sees(x, y)) Show.bigBall(ctx, x * T, y * T, t, squash[i], i); } else if (sees(x, y) && m.feast === 'tea') P.guest(ctx, 'moflin', x * T, y * T, t, { i, hat: true, k: 1.5 - squash[i] * 0.3 }); else if (sees(x, y) && m.air) O.sheep(ctx, x * T, y * T, t, squash[i], i, p.fuzz); else if (sees(x, y) && m.nap) { if (m.jars) U.apple(ctx, m.jars[pot], s.made[m.jars[pot].kind], t, squash[i]); else U.sock(ctx, x * T, y * T, t, squash[i], i); } else if (sees(x, y) && m.jars && pot >= 0) I.jar(ctx, m.jars[pot], s.made[m.jars[pot].kind], t, squash[i]); else if (sees(x, y)) (m.ink ? I.spiral : m.drop ? Z.globule : m.toy ? Y.cushion : m.look === 'whale' ? V.trampoline : m.jellies ? V.jelly : m.bees || m.zips ? K.dew : D.beetle)(ctx, x * T, y * T, t, squash[i]); });
       for (const g of s.blasters) if (!g.away && sees(g.x, g.y)) D.blaster(ctx, g.x * T, (g.y - 0.7) * T, t);
       if (s.baby && !s.baby.got && sees(s.baby.x, s.baby.y) && !hidden(s, s.baby.x, s.baby.y - 0.5)) D.baby(ctx, s.baby.x * T, s.baby.y * T, t);
       for (const c of s.cubes) if (!c.got && !(m.secrets && hidden(s, c.x, c.y - 0.5)) && sees(c.x, c.y)) { if (m.feast === 'barn') { P.crumb(ctx, c.x * T, (c.y - 0.3) * T, t, c.id); continue; } const x = c.x * T, y = (c.y - 0.42) * T + Math.sin(t * 2.4 + c.id) * 2.5; rrect(ctx, x - 7, y - 7, 14, 14, 3); ctx.fillStyle = litFill(ctx, x - 3, y - 3, 11, '#ffffff'); ctx.fill(); outline(ctx, CANDY.sky, 1.2); }

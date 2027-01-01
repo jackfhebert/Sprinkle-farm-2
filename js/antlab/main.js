@@ -23,6 +23,7 @@ import { canTrick, trickOn, tryTrick } from './swap.js';
 import { plainOpts } from './swapart.js';
 import { createSound } from '../game/sound.js';
 import { LANDS, OLD_LANDS } from './empire.js';
+import { NEST_COUNT, PLACES, SECRETS, babiesFor, inPlace, placeOf } from './world.js';
 import { APP_VERSION } from '../version.js';
 import { installTouchText } from '../touchtext.js';
 
@@ -59,7 +60,9 @@ function saveProgress() {
 }
 // (Endless Horde opens with The Horde: no need to go down the anthill first. And
 // the levels under the anthill open once you've been in it, hordes or no hordes)
-const unlocked = (i) => R.alwaysOpen(i) || (progress.best[R.opensAfter(i)] ?? 0) > 0 || (i === NEST + 1 && (progress.best[NEST - 1] ?? 0) > 0) || (i === R.NESTS[1] && (progress.best[NEST] ?? 0) > 0) || params.has('all');
+/** (The secret places wake up when he's found enough baby ants, and no other way.) */
+const gate = (i) => (R.nestOf(i) >= 0 ? babiesFor(R.nestOf(i)) : 0);
+const unlocked = (i) => (gate(i) ? (progress.nestExtra?.babies?.length ?? 0) >= gate(i) || params.has('all') : R.alwaysOpen(i) || (progress.best[R.opensAfter(i)] ?? 0) > 0 || (i === NEST + 1 && (progress.best[NEST - 1] ?? 0) > 0) || (i === R.NESTS[1] && (progress.best[NEST] ?? 0) > 0) || params.has('all'));
 
 // ---- Sound -----------------------------------------------------------------------------------------
 
@@ -160,18 +163,40 @@ function start(i = level) {
   status(startTip(round), round.level.start ? 7000 : 4000);
 }
 
-const nest = createNestPage({ $, status, sound, onWin: nestWon, save: saveNest, extra: (progress.nestExtra = { babies: [], letters: false, hexes: false, ...progress.nestExtra }), keep: saveProgress });
-/** The walk-around map of the anthill, with a door to each sneaking level. */
-function openMap() {
+const nest = createNestPage({ $, status, sound, onWin: nestWon, save: saveNest, extra: (progress.nestExtra = { babies: [], letters: false, hexes: false, ...progress.nestExtra }), keep: saveProgress, when: () => $('end').hidden });
+const babyIn = (n) => progress.nestExtra.babies.includes(n);
+/** A door on a map: how many stars, and is it open yet? (If not, which level to beat first.) */
+const doorTo = (n) => { const page = R.NESTS[n]; return { name: `${R.labelOf(page)}. ${N.MAPS[n].name}`, stars: progress.best[page] ?? 0, open: unlocked(page), need: R.labelOf(Math.max(0, R.opensAfter(page))), baby: babyIn(n) }; };
+function showMap(what, go, back) {
   playing = true; paused = false; endAt = 0; result = null;
   $('intro').hidden = $('end').hidden = true;
   closePop();
   document.body.classList.remove('raid');
-  $('candyStat').title = 'Stars from under the anthill'; $('sugarStat').title = 'Baby ants you have found';
-  nest.openMap(R.NESTS.slice(0, N.HOMES).map((page, i) => ({ name: N.MAPS[i].name, stars: progress.best[page] ?? 0, open: unlocked(page), baby: progress.nestExtra.babies.includes(i) })), Math.max(0, R.nestOf(level)) % N.HOMES, (i) => start(R.NESTS[i]));
+  $('candyStat').title = 'Stars from the sneaking levels'; $('sugarStat').title = 'Baby ants you have found';
+  nest.openMap(what, go, back);
 }
+/** The whole world: every place with sneaking levels in it. */
+function openWorld(from = null) {
+  const doors = PLACES.map((p, i) => { const d = inPlace(i).map(doorTo); return { name: p.name, stars: d.reduce((a, q) => a + q.stars, 0), of: d.length * 3, open: d.some((q) => q.open), need: d[0].need, done: d.every((q) => q.stars > 0), ...(p.babies && { babies: Math.max(0, p.babies - progress.nestExtra.babies.length) }) }; });
+  // (Anywhere that's woken up since he last looked is marked NEW. The first time he looks, nothing is.)
+  const awake = doors.flatMap((d, i) => (d.open ? [i] : [])), seen = progress.worldSeen ?? awake;
+  for (const i of awake) doors[i].fresh = !seen.includes(i);
+  // (Dino Dig and the others were added later, and they're open from the start: so they're news to anybody who's been before.)
+  if (!params.has('all')) { progress.worldSeen = [...new Set([...seen, ...awake])]; saveProgress(); }
+  const n = R.nestOf(level), at = from ?? (n >= 0 ? placeOf(n) : Math.max(0, awake.filter((i) => !i || (!PLACES[i].babies && !R.alwaysOpen(R.NESTS[PLACES[i].from]))).at(-1) ?? 0)); // (as far along as he's got: not one that's open from the start)
+  showMap({ doors, at, place: 'world', title: 'The World Map', babies: progress.nestExtra.babies.length }, openPlace, () => { nest.stop(); playing = false; showLevels(); });
+}
+/** One place on it, with a door to each level there. */
+function openPlace(i) {
+  const list = inPlace(i), n = R.nestOf(level);
+  if (list.length === 1) { start(R.NESTS[list[0]]); return; } // (The Giant Burrow: straight in)
+  showMap({ doors: list.map(doorTo), at: Math.max(0, list.indexOf(n)), place: i, title: PLACES[i].name, babies: list.filter(babyIn).length }, (k) => start(R.NESTS[list[k]]), () => openWorld(i));
+}
+$('mapBack').onclick = () => { nest.back(); $('mapBack').blur(); };
+$('watchBtn').onclick = () => { nest.watch(); $('watchBtn').blur(); };
+for (const ev of ['pointerdown', 'pointermove']) canvas.addEventListener(ev, (e) => { if (nest.watching && $('intro').hidden) nest.point(W, H, e.clientX); });
 canvas.addEventListener('pointerdown', (e) => { if (nest.map && $('end').hidden && $('intro').hidden) nest.tap(W, H, e.clientX, e.clientY); });
-$('mapBtn').onclick = openMap;
+$('mapBtn').onclick = () => { const i = placeOf(R.nestOf(level)); if (inPlace(i).length === 1) openWorld(i); else openPlace(i); };
 // (Into the Anthill was the only one for a while, so it keeps its own place)
 const savedNest = (which) => (which ? progress.nests?.[which] : progress.nest) ?? null;
 function saveNest(what) {
@@ -192,8 +217,8 @@ function nestWon(sum) {
   result = { won: true, why: 'out', stars: sum.stars, kept: N.CANDIES, level };
   if (!embedded) { progress.best[level] = Math.max(progress.best[level] ?? 0, sum.stars); saveProgress(); }
   $('partyBtn').hidden = true;
-  $('mapBtn').hidden = embedded || R.nestOf(level) >= N.HOMES;
-  $('endTitle').textContent = N.MAPS[R.nestOf(level)].pieces ? 'Sweet dreams, Your Majesty!' : 'You got it ALL back!';
+  $('mapBtn').hidden = embedded; $('watchBtn').hidden = true;
+  $('endTitle').textContent = N.MAPS[R.nestOf(level)].pieces ? 'Sweet dreams, Your Majesty!' : N.MAPS[R.nestOf(level)].look === 'giant' ? 'You went to the bottom of the WORLD!' : 'You got it ALL back!';
   const end = N.MAPS[R.nestOf(level)].ending;
   const whoosh = end === 'hatch' ? `The hatch opened just a crack, and out came the sound of... a hundred and ONE of something? That's another story. You did it in ${clock(sum.secs)}!` : end === 'sunrise' ? `The sun came up on everybody you ever met, all dancing to the Ant King's lullaby. And Mumbles remembered your name. Thank you for playing! You did it in ${clock(sum.secs)}!` : end === 'duet' ? `One piano, two friends, and one very happy crab. Then: knock, knock! It's an invitation, and it's from EVERYBODY... You did it in ${clock(sum.secs)}!` : end === 'musicbox' ? `The hundred islands aren't floating in a sea at all. They're the PINS on one enormous golden music box... and somebody has just turned the handle! You did it in ${clock(sum.secs)}!` : end === 'grandpa' ? `There wasn't any baddie. It was Grandpa Beekeeper, with his radio tuned to the CLOUDS! And now something enormous is singing back... You did it in ${clock(sum.secs)}!` : end === 'clock' ? `Up the wet paint to the very last corner... and out of the smudge crawled a lot of little clock hands, ticking BACKWARDS. You did it in ${clock(sum.secs)}!` : end === 'tear' ? `Out of the spout, and straight through a rip in the SKY! Now everything's flat, and drawn on squared paper... You did it in ${clock(sum.secs)}!` : end === 'shrunk' ? `POP! Out came the plug... and the shrink-ray went the WRONG WAY! You're smaller than a sugar grain, inside a drop of syrup. And there are lights in here... You did it in ${clock(sum.secs)}!` : end === 'party' ? `They were never locking anybody up. It was Captain Taffybeard's surprise birthday! You did it in ${clock(sum.secs)}!` : end === 'dawn' ? `You're on the pier, and all the mail got through! But those soggy blueprints came from a tiny house... in OUR barn? You did it in ${clock(sum.secs)}!` : N.MAPS[R.nestOf(level)].window ? `The Burglar was never stealing. He was keeping watch! There are SIX glowing sea monsters out in the fog... You did it in ${clock(sum.secs)}!` : N.MAPS[R.nestOf(level)].pieces ? `The King is asleep at last, and the ants say sorry. They only took your candy because somebody has been taking THEIRS… You did it in ${clock(sum.secs)}!` : `Whoosh, ${NEST_WHOOSH[R.nestOf(level)] ?? 'up, up and out'} with all ${N.CANDIES} candies in ${clock(sum.secs)}!`;
   $('endLine').textContent = `${whoosh}${N.MAPS[R.nestOf(level)].look === 'vault' ? ' But the bees\' gold is gone, and who was THAT in the tiny wig?' : ''} ${sum.caught ? `The ${N.MAPS[R.nestOf(level)].feast ? 'ants' : N.MAPS[R.nestOf(level)].night ? 'night watch' : N.MAPS[R.nestOf(level)].nap ? 'sleepwalkers' : N.MAPS[R.nestOf(level)].ink ? 'doodles' : N.MAPS[R.nestOf(level)].drop ? 'bubble clumps' : N.MAPS[R.nestOf(level)].toy ? 'toys' : N.MAPS[R.nestOf(level)].wet ? { wreck: 'crabs', whale: 'barnacles', whirl: 'gulls' }[N.MAPS[R.nestOf(level)].look] ?? 'pirates' : N.MAPS[R.nestOf(level)].bees ? 'bees' : 'ants'} caught you ${sum.caught === 1 ? 'once' : `${sum.caught} times`}.` : 'And nobody ever caught you!'}${sum.stars < 3 ? ` For 3 stars, get caught ${N.STAR_CAUGHT[0]} times at most.` : ''} You found ${sum.cubes} of ${sum.allCubes} sugar cubes.${embedded ? ' Your farm gets a reward!' : ''}`;
@@ -592,7 +617,7 @@ function levelCard(L, i) {
   b.disabled = !unlocked(i);
   const best = progress.best[i] ?? 0;
   const tag = R.tagOf(i); // (so you can spot the hordes, and the ones inside the anthill)
-  b.innerHTML = `<b>${R.labelOf(i)}. ${L.name}</b>${tag ? `<em class="${tag.kind}">${tag.icon} ${tag.text}</em>` : ''}<span>${b.disabled ? (L.extra || L.empire ? `🔒 Beat level ${R.labelOf(L.after)}` : '🔒 Beat the one before') : `${L.blurb ?? BLURBS[i] ?? ''}${recordLine(i)}`}</span><div class="stars">${'★'.repeat(best)}${'☆'.repeat(3 - best)}</div>`;
+  b.innerHTML = `<b>${R.labelOf(i)}. ${L.name}</b>${tag ? `<em class="${tag.kind}">${tag.icon} ${tag.text}</em>` : ''}<span>${b.disabled ? (L.extra || L.empire || L.show ? `🔒 Beat level ${R.labelOf(L.after)}` : '🔒 Beat the one before') : `${L.blurb ?? BLURBS[i] ?? ''}${recordLine(i)}`}</span><div class="stars">${'★'.repeat(best)}${'☆'.repeat(3 - best)}</div>`;
   b.onclick = () => start(i);
   return b;
 }
@@ -634,6 +659,22 @@ function empireDoor() {
   b.onclick = () => openLand(at);
   return b;
 }
+/** The places after level 1,000: a heading each, and six sneaking levels. The secret one only says how to wake it up. */
+function showCards(i) {
+  const out = [], first = R.showOf(i - 1) !== R.showOf(i), P = PLACES[placeOf(R.nestOf(i))], h = document.createElement('div'); h.className = 'lvhead';
+  if (first && P.babies && !unlocked(i)) { const more = P.babies - progress.nestExtra.babies.length; h.innerHTML = `??? 🤫<small>Shhh! It's a secret place. Find ${more} more baby ant${more === 1 ? '' : 's'} to wake it up. They hide in secret rooms</small>`; return [h]; }
+  if (P.babies && !unlocked(R.NESTS[P.from])) return [];
+  if (first) { h.innerHTML = `${{ dino: '🦕', tent: '🎪', rocket: '🌙', blocks: '🍼', burrow: '🌍' }[P.art]} ${P.name}<small>${{ dino: 'Past level 1,000! Ride on friendly dinosaurs', tent: 'Trapezes, cannons and clowns', rocket: 'One hop goes up, up, up', blocks: 'You woke up the secret place! BOING', burrow: 'The biggest secret of all, under everywhere' }[P.art]}</small>`; out.push(h); }
+  out.push(levelCard({ name: nameOf(i), ...R.cardOf(i) }, i));
+  return out;
+}
+/** And the way in to the map of everywhere the farmer sneaks about. */
+function worldDoor() {
+  const b = document.createElement('button');
+  b.className = 'lv world'; b.type = 'button'; b.innerHTML = `<b>🌍 World map</b><span>Walk to all ${NEST_COUNT} sneaking levels, in ${PLACES.length} places. ${SECRETS.length} of them are SECRET 🤫</span>`;
+  b.onclick = () => openWorld();
+  return b;
+}
 function showLevels() {
   paused = playing && !endAt && $('end').hidden;
   if (embedded) {
@@ -647,9 +688,10 @@ function showLevels() {
   $('startBtn').hidden = !paused;
   $('startBtn').textContent = 'Keep going';
   // (The Christmas level's at the very end of the list, but it's open to everybody: so there's a way in at the top as well.)
-  const treat = R.ORDER.filter((i) => i && R.alwaysOpen(i) && !R.isEmpire(i)).map((i) => { const b = document.createElement('button'), L = R.LEVELS[R.levelOf(i)]; b.className = 'lv'; b.type = 'button'; b.innerHTML = `<b>🎄 ${L.name}</b><span>${L.blurb}</span>`; b.onclick = () => start(i); return b; });
-  $('levels').replaceChildren(...treat, empireDoor(), ...R.ORDER.flatMap((i) => {
+  const treat = R.ORDER.filter((i) => i && R.alwaysOpen(i) && i < R.EMPIRE_AT).map((i) => { const b = document.createElement('button'), L = R.LEVELS[R.levelOf(i)]; b.className = 'lv'; b.type = 'button'; b.innerHTML = `<b>🎄 ${L.name}</b><span>${L.blurb}</span>`; b.onclick = () => start(i); return b; });
+  $('levels').replaceChildren(worldDoor(), ...treat, empireDoor(), ...R.ORDER.flatMap((i) => {
     if (R.isEmpire(i)) return empireCards(R.cardOf(i), i);
+    if (R.showOf(i) >= 0) return showCards(i);
     const L = R.LEVELS[R.levelOf(i)] ?? { name: nameOf(i), sneak: true }, out = [];
     if (L.extra) return [levelCard(L, i)]; // (in between: it's still the same adventure, so no heading)
     if (i === R.NESTS[1]) {
@@ -661,7 +703,7 @@ function showLevels() {
         const m = document.createElement('button');
         m.className = 'lv'; m.type = 'button';
         m.innerHTML = '<b>🗺️ Walk around the anthill</b><span>A door to every place down there</span>';
-        m.onclick = openMap;
+        m.onclick = () => openPlace(0);
         out.push(m);
       }
     }
@@ -1790,5 +1832,5 @@ requestAnimationFrame(frame);
 document.addEventListener('visibilitychange', () => { last = performance.now(); });
 
 // For screenshots and trying things out.
-window.ants = { get round() { return round; }, start, R, scene, flush, hud, nest };
+window.ants = { get round() { return round; }, start, R, scene, flush, hud, nest, nestWon, best: (i, n) => { progress.best[i] = n; } };
 installTouchText();

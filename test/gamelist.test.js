@@ -94,9 +94,9 @@ test('games.html offers a level picker for every game with levels', () => {
 });
 
 test('the pickers mark the Sugar Ants hordes and the levels inside the anthill, and only those', async () => {
-  const { PAGES, NESTS, EMPIRE_AT, LEVELS, PAGE_NAMES, pageOf, tagOf } = await import('../js/antlab/round.js');
+  const { PAGES, NESTS, EMPIRE_AT, SHOW_AT, LEVELS, PAGE_NAMES, pageOf, tagOf } = await import('../js/antlab/round.js');
   for (let i = 0; i < PAGES; i++) assert.equal(tagOf(i)?.kind === 'den', NESTS.includes(i), `page ${i}`);
-  for (const i of [111, 117, 121, ...NESTS.filter((p) => p >= EMPIRE_AT)]) assert.equal(tagOf(i).text, 'Under the anthill');
+  for (const i of [111, 117, 121, ...NESTS.filter((p) => p >= EMPIRE_AT && p < SHOW_AT)]) assert.equal(tagOf(i).text, 'Under the anthill');
   assert.equal(tagOf(133).text, 'Sneak inside'); // (up the beanstalk)
   LEVELS.forEach((L, i) => {
     const horde = tagOf(pageOf(i))?.kind === 'horde';
