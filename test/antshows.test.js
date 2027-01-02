@@ -27,7 +27,7 @@ test('The Giant Burrow: seven floors, everybody\'s rides, and four hotter ones u
   assert.equal(N.MAPS[108], GIANT); assert.equal(GIANT.ropes.length, 6); assert.ok(GIANT.cols * GIANT.rows > 7000); assert.ok(Math.max(...SHOWS.map((m) => m.cols * m.rows)) < 3000); assert.ok(GIANT.queen && GIANT.queen.y === 75);
   for (const look of ['neck', 'ptero', 'trapeze', 'satellite']) assert.ok(GIANT.movers.some((q) => q.look === look), look); assert.ok(GIANT.beetles.length);
   const p = UNDER; assert.equal(R.labelOf(p), 'S7'); assert.equal(R.nestOf(p), 108); assert.equal(R.nextPage(p - 1), -1); assert.ok(R.isSecret(p) && !R.alwaysOpen(p));
-  for (let k = 1; k < 5; k++) { assert.equal(R.labelOf(p + k), `S${7 + k}`); assert.equal(R.nextPage(p + k - 1), p + k); assert.equal(R.opensAfter(p + k), p + k - 1); assert.ok(R.isSecret(p + k) && !R.alwaysOpen(p + k)); } assert.equal(R.nextPage(p + 4), -1); assert.equal(R.PAGES, p + 5);
+  for (let k = 1; k < 5; k++) { assert.equal(R.labelOf(p + k), `S${7 + k}`); assert.equal(R.nextPage(p + k - 1), p + k); assert.equal(R.opensAfter(p + k), p + k - 1); assert.ok(R.isSecret(p + k) && !R.alwaysOpen(p + k)); } assert.equal(R.nextPage(p + 4), R.CASTLE_AT); assert.equal(R.CASTLE_AT, p + 5); // (she's got something to ask him: castle.test.js)
   HOTS.forEach((m, n) => { assert.equal(N.MAPS[109 + n], m); assert.equal(m.hot, n + 1); assert.ok(m.pools.length >= 3 && m.flames.length > 4 && m.candies.length === 10 && m.baby); assert.equal(m.rollers.length > 0, n > 0); }); assert.ok(HOTS[3].queen.dragon && HOTS[2].dark && HOTS[1].gates.length);
 });
 test('they\'re the very ones the robot has been round', () => {
@@ -78,7 +78,7 @@ test('each burrow stays a secret till he\'s been through the one above it', () =
   for (let k = 1; k < 5; k++) {
     for (const hide of HOTS.slice(k)) assert.ok(!list().includes(hide.name)); assert.ok(list().includes(HOTS[k - 1].name));
     const d = go(); assert.equal(d.fresh, true, 'NEW!'); assert.equal(d.of, 3 * (k + 1)); assert.equal(nest.map.place, BURROW); assert.equal(nest.map.doors.length, k + 1); assert.ok(nest.map.doors.every((q) => q.open)); page.frame();
-    ants.start(UNDER + k); ants.nestWon({ stars: 3, caught: 0, cubes: 1, allCubes: 2, secs: 60 }); assert.equal($('nextBtn').hidden, k === 4);
+    ants.start(UNDER + k); ants.nestWon({ stars: 3, caught: 0, cubes: 1, allCubes: 2, secs: 60 }); assert.equal($('nextBtn').hidden, false); // (even after the last one: she wants to ask him something)
   }
   assert.match($('endTitle').textContent, /DRAGON/); const d = go(); assert.equal(d.done, true); assert.equal(d.fresh, false); assert.deepEqual($('field').getContext('2d').__bad, []);
 });

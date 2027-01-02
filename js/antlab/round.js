@@ -82,6 +82,7 @@
 // World: a grid of COLS x ROWS tiles (TILE px each), x right, y down. On a
 // phone held upright the level is turned on its side (tall: ROWS x COLS).
 
+import { CASTLES, CASTLE_MAPS, LEVELS as CASTLE_LEVELS, PER } from './castlemaps.js';
 import { delta, gap, tileAt, widthAt, wrapX, wrapY } from './globe.js';
 import { SPAN, newRings, seat, turnRings, wayIn } from './orbit.js';
 import { ARC1 } from './arc1.js';
@@ -2270,20 +2271,25 @@ export const LEVELS = Object.freeze([
 const STORY_NESTS = [111, 117, 118, 119, 120, 121, 133, 134, 135, 136, 148, 149, 150, 151, 163, 164, 165, 166, 167, 179, 180, 181, 182, 194, 195, 196, 208, 209, 210, 211, 212, 224, 225, 226, 227, 239, 240, 241, 242, 254, 255, 256, 257, 258, 270, 271, 272, 273]; // (133 on: The Wax Tax's. 148 on: The Midnight Tailors'. 163 on: The Saltwater Postal Service's. 179 on: The Toybox Coup's. 194 on: The Sugar-Microbe Bazaar's. 208 on: The Unfinished Margins'. 224 on: The Backwards Harvest's. 239 on: The Cloud-Whale Observatory's. 254 on: The Grand Orchestra's)
 export const NESTS = [...STORY_NESTS, ...SPOTS.flatMap((q, k) => (q.den == null ? [] : [EMPIRE_AT + k])), ...SHOWS.map((_, k) => LEVELS.length + STORY_NESTS.length + SPOTS.filter((q) => q.den != null).length + k)]; // (and the ones in The Deep Down: empire.js. And the places after 1,000, at the very end, so nobody's stars move: showmaps.js)
 export const NEST_AT = NESTS[0];
-export const PAGES = LEVELS.length + NESTS.length;
+/** Where the Dragon Castles (castlemaps.js) start: 28 more pages, right at the very end, where the farmer runs and jumps. */
+export const CASTLE_AT = LEVELS.length + NESTS.length;
+export const PAGES = CASTLE_AT + CASTLE_LEVELS;
+/** Which castle level a page is (-1: it isn't one). */
+export const castleOf = (page) => (page >= CASTLE_AT && page < PAGES ? page - CASTLE_AT : -1);
 /** The story's own pages. (The in-between levels, extras.js, come after them: their pages are only where stars are kept.) */
-export const STORY_PAGES = PAGES - EXTRAS.length - SPOTS.length - SHOWS.length;
+export const STORY_PAGES = CASTLE_AT - EXTRAS.length - SPOTS.length - SHOWS.length;
 /** Where the places after level 1,000 start (showmaps.js): four of them, with six sneaking levels in each, and then The Giant Burrow. */
-export const SHOW_AT = PAGES - SHOWS.length;
+export const SHOW_AT = CASTLE_AT - SHOWS.length;
 /** Which of those places a page is in (-1: none), and is it the secret one? */
-export const showOf = (page) => (page >= SHOW_AT && page < PAGES ? Math.floor((page - SHOW_AT) / 6) : -1);
-export const isSecret = (page) => Boolean(SHOWS_OF[showOf(page)]?.secret);
+export const showOf = (page) => (page >= SHOW_AT && page < CASTLE_AT ? Math.floor((page - SHOW_AT) / 6) : -1);
+export const isSecret = (page) => castleOf(page) >= 0 || Boolean(SHOWS_OF[showOf(page)]?.secret);
 /** One of them on the list. The first in each place is open from the start, but the secret ones only wake up when he's found enough baby ants (world.js). */
 const SHOW_SAY = ['Ride up, and get all 10 candies', 'Deeper in. More rides, more candy', 'It\'s dark! Follow your glow-bugs', 'Dress up, and march right past them', 'Two doors and two keys', 'The Queen\'s asleep. Shhh!'];
 const UNDER_SAY = ['Seven floors, under the whole world', 'Under THAT! It\'s warm down here', 'Hotter! The corn is popping', 'Hotter still! Everything\'s bubbling', 'The hottest of ALL. Who lives here?'];
 const showCard = (page) => { const k = (page - SHOW_AT) % 6, secret = isSecret(page); return { show: true, sneak: true, number: secret ? `S${page - SHOW_AT - 17}` : FIRST_NUMBER + SPOTS.length + page - SHOW_AT, after: page - 1, blurb: showOf(page) === 4 ? UNDER_SAY[k] : SHOW_SAY[k], ...(!k && !secret && { always: true }) }; };
 export const nestOf = (page) => NESTS.indexOf(page);
-export const levelOf = (page) => (nestOf(page) >= 0 ? -1 : page - NESTS.filter((n) => n < page).length);
+const castleCard = (page) => { const k = castleOf(page), C = CASTLES[Math.floor(k / PER)]; return { castle: true, number: `C${k + 1}`, after: page - 1, blurb: C.starts[k % PER] }; };
+export const levelOf = (page) => (nestOf(page) >= 0 || castleOf(page) >= 0 ? -1 : page - NESTS.filter((n) => n < page).length);
 export const pageOf = (index) => NESTS.reduce((page, n) => (page >= n ? page + 1 : page), index);
 /**
  * The tag on a level in the lists, or null: 'den' where the farmer sneaks about inside (most are under the
@@ -2291,28 +2297,29 @@ export const pageOf = (index) => NESTS.reduce((page, n) => (page >= n ? page + 1
  */
 export function tagOf(page) {
   const n = nestOf(page), L = LEVELS[levelOf(page)];
+  if (castleOf(page) >= 0) return { kind: 'den', icon: '🏰', text: 'Dragon castle' };
   if (n >= 0) return { kind: 'den', icon: '🔦', text: n < HOMES || isEmpire(page) ? 'Under the anthill' : 'Sneak inside' };
   return L?.horde || L?.endless ? { kind: 'horde', icon: '🐜', text: 'Horde' } : null;
 }
 /** What every page is called, sneaking levels too, in order. (The games page's "Pick a level" uses this.) */
-export const PAGE_NAMES = Array.from({ length: PAGES }, (_, i) => (nestOf(i) >= 0 ? MAPS[nestOf(i)] : LEVELS[levelOf(i)]).name);
+export const PAGE_NAMES = Array.from({ length: PAGES }, (_, i) => (castleOf(i) >= 0 ? CASTLE_MAPS[castleOf(i)] : nestOf(i) >= 0 ? MAPS[nestOf(i)] : LEVELS[levelOf(i)]).name);
 
-const extraOf = (page) => (showOf(page) >= 0 ? showCard(page) : page >= STORY_PAGES ? EXTRAS[page - STORY_PAGES] ?? (nestOf(page) >= 0 ? denCard(page - EMPIRE_AT, EMPIRE_AT) : LEVELS[levelOf(page)]) ?? null : null);
+const extraOf = (page) => (castleOf(page) >= 0 ? castleCard(page) : showOf(page) >= 0 ? showCard(page) : page >= STORY_PAGES ? EXTRAS[page - STORY_PAGES] ?? (nestOf(page) >= 0 ? denCard(page - EMPIRE_AT, EMPIRE_AT) : LEVELS[levelOf(page)]) ?? null : null);
 /** Is this page one of the Emperor's (or The Deep Down's)? And which land's it in? */
 export const isEmpire = (page) => page >= EMPIRE_AT && page < SHOW_AT;
 export const landOf = (page) => SPOTS[page - EMPIRE_AT]?.land ?? -1;
 /** One of those on the list: its name, its number and so on. (Sneaking ones too, which aren't in LEVELS.) */
-export const cardOf = (page) => (nestOf(page) >= 0 && page >= EMPIRE_AT ? { name: PAGE_NAMES[page], ...extraOf(page) } : extraOf(page));
+export const cardOf = (page) => ((nestOf(page) >= 0 || castleOf(page) >= 0) && page >= EMPIRE_AT ? { name: PAGE_NAMES[page], ...extraOf(page) } : extraOf(page));
 /** Is this page an in-between level? */
 export const isExtra = (page) => Boolean(extraOf(page));
 /** Every page, in the order you play them: each in-between level goes right after the level it borrows its number from. */
-export const ORDER = Object.freeze(Array.from({ length: STORY_PAGES }, (_, i) => [i, ...EXTRAS.flatMap((L, k) => (L.after === i ? [STORY_PAGES + k] : []))]).flat().concat(SPOTS.map((_, k) => EMPIRE_AT + k), SHOWS.map((_, k) => SHOW_AT + k)));
+export const ORDER = Object.freeze(Array.from({ length: STORY_PAGES }, (_, i) => [i, ...EXTRAS.flatMap((L, k) => (L.after === i ? [STORY_PAGES + k] : []))]).flat().concat(SPOTS.map((_, k) => EMPIRE_AT + k), SHOWS.map((_, k) => SHOW_AT + k), CASTLE_MAPS.map((_, k) => CASTLE_AT + k)));
 /** What number to show for a page: "134", or "133B" for one that's in between. (The ones at the very end get the next plain numbers.) */
 export function labelOf(page) { const L = extraOf(page); return L?.number ? `${L.number}` : L ? (L.tag ? `${L.after + 1}${L.tag}` : `${L.after + 2}`) : `${page + 1}`; }
 /** What every page's number looks like, by page. */
 export const PAGE_LABELS = Object.freeze(Array.from({ length: PAGES }, (_, i) => labelOf(i)));
 /** The page to play after this one, or -1 at the end. */
-export const nextPage = (page) => { const next = ORDER[ORDER.indexOf(page) + 1] ?? -1; return isSecret(next) && showOf(next) !== showOf(page) ? -1 : next; }; // (nobody tells you about the secret places)
+export const nextPage = (page) => { const next = ORDER[ORDER.indexOf(page) + 1] ?? -1; return isSecret(next) && showOf(next) !== showOf(page) && next !== CASTLE_AT ? -1 : next; }; // (nobody tells you about the secret places. But whoever's at the bottom of the last burrow has something to ask him)
 /** The page you have to beat to open this one (-1: it's always open). In-between levels never hold up the story. */
 export const opensAfter = (page) => extraOf(page)?.after ?? page - 1;
 /** Is it open from the start? (The Christmas level is: nobody should have to wait for Christmas.) */

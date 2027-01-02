@@ -10,7 +10,7 @@ const pageOf = (name) => R.pageOf(R.LEVELS.findIndex((L) => L.name === name));
 
 test('the list shows every level in order, with its own number', () => {
   $('levelsBtn').onclick(); const names = $('levels').children.filter((b) => b.className === 'lv').map((b) => b.innerHTML.match(/<b>(\S+)\. /)?.[1]).filter(Boolean);
-  assert.deepEqual(names, R.ORDER.slice(0, -11).map(R.labelOf)); // (not the secret ones)
+  assert.deepEqual(names, R.ORDER.slice(0, -11 - 28).map(R.labelOf)); // (not the secret ones)
   const i = names.indexOf('133'); assert.deepEqual(names.slice(i, i + 4), ['133', '133A', '133B', '134']);
   assert.match($('levels').children.find((b) => b.innerHTML.includes('133A.')).innerHTML, /Beat level 133/);
 });

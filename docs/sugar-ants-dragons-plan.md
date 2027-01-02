@@ -3,7 +3,7 @@
 Two things in one place: how the whole Sugar Ants story fits together, and a plan for what comes next. The farmer helps
 the dragons break into a series of castles, and castle by castle the game turns into a run-and-jump adventure.
 
-**Built:** everything in "The story so far" (1,048 levels, version 0.173.0). **Not built:** the Dragon Castles. Names and
+**Built:** everything in "The story so far" (1,048 levels, version 0.173.0). **Built, not live yet:** the Dragon Castles (0.174.0). Names and
 numbers there can change once a level is playable.
 
 The first ten arcs have their own, much longer plan: [`sugar-ants-story-plan.md`](sugar-ants-story-plan.md).
