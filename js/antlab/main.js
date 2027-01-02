@@ -23,6 +23,8 @@ import { canTrick, trickOn, tryTrick } from './swap.js';
 import { plainOpts } from './swapart.js';
 import { createSound } from '../game/sound.js';
 import { LANDS, OLD_LANDS } from './empire.js';
+import { createCastlePage } from './castlepage.js';
+import { CASTLES, CASTLE_MAPS, PER } from './castlemaps.js';
 import { NEST_COUNT, PLACES, SECRETS, babiesFor, inPlace, placeOf } from './world.js';
 import { APP_VERSION } from '../version.js';
 import { installTouchText } from '../touchtext.js';
@@ -128,7 +130,7 @@ const pad = () => ({ top: innerWidth <= 560 ? 130 : $('dock').offsetHeight > 90 
 // In some levels the farmer sneaks into the anthill instead (nest.js). level is
 // its place on the page; R.levelOf turns that into one of the tower levels.
 const NEST = R.NEST_AT, COUNT = R.PAGES;
-const nameOf = (i) => (R.nestOf(i) >= 0 ? N.MAPS[R.nestOf(i)].name : R.LEVELS[R.levelOf(i)].name);
+const nameOf = (i) => (R.castleOf(i) >= 0 ? CASTLE_MAPS[R.castleOf(i)].name : R.nestOf(i) >= 0 ? N.MAPS[R.nestOf(i)].name : R.LEVELS[R.levelOf(i)].name);
 let level = Math.max(0, Math.min(COUNT - 1, Number(params.get('level')) || 0));
 // A phone held upright gets the board turned on its side.
 const tall = () => H > W * 1.1;
@@ -146,6 +148,9 @@ function start(i = level) {
   calling = null;
   seen = {};
   level = i;
+  $('mountBtn').hidden = true;
+  if (R.castleOf(level) >= 0) { startCastle(); return; }
+  if (keep.on) keep.stop();
   if (R.nestOf(level) >= 0) { startNest(); return; }
   if (nest.on) nest.stop();
   round = R.newRound(R.levelOf(level), { tall: tall(), seed: seed() });
@@ -166,8 +171,42 @@ function start(i = level) {
 const nest = createNestPage({ $, status, sound, onWin: nestWon, save: saveNest, extra: (progress.nestExtra = { babies: [], letters: false, hexes: false, ...progress.nestExtra }), keep: saveProgress, when: () => $('end').hidden });
 const babyIn = (n) => progress.nestExtra.babies.includes(n);
 /** A door on a map: how many stars, and is it open yet? (If not, which level to beat first.) */
+/** And the Dragon Castles, where he runs and jumps (castle.js). Nobody knows about them till he's been right past the mother dragon. */
+const keep = createCastlePage({ $, status, sound, onWin: castleWon, keep: saveProgress, saved: (progress.castles = { got: {}, told: [], ...progress.castles }), when: () => $('end').hidden });
+/** The sneaking levels or the castles, if one of those is on: they do their own keys, drawing and so on. */
+const side = () => (keep.on ? keep : nest.on ? nest : null);
+function startCastle() {
+  if (nest.on) nest.stop();
+  playing = true; paused = false; endAt = 0; result = null;
+  $('intro').hidden = $('end').hidden = $('mountBtn').hidden = true;
+  closePop(); document.body.classList.remove('raid');
+  $('candyStat').title = 'Golden crumpets you have found'; $('sugarStat').title = 'Candy you have picked up';
+  keep.start(R.castleOf(level), R.labelOf(level));
+}
+/** The mountain with the seven castles on. */
+function openMountain() {
+  if (nest.on) nest.stop();
+  playing = true; paused = false; endAt = 0;
+  $('intro').hidden = $('end').hidden = $('mountBtn').hidden = true; closePop(); document.body.classList.remove('raid');
+  const doors = CASTLE_MAPS.map((m, k) => ({ open: unlocked(R.CASTLE_AT + k), stars: progress.best[R.CASTLE_AT + k] ?? 0, name: `${CASTLES[m.castle].name}: ${m.name}` }));
+  let at = R.castleOf(level); if (at < 0) { at = doors.findIndex((d) => d.open && !d.stars); if (at < 0) at = 0; }
+  keep.openMap(doors, at, (k) => start(R.CASTLE_AT + k), () => { keep.stop(); openWorld(); });
+}
+function castleWon(sum) {
+  const m = CASTLE_MAPS[R.castleOf(level)], C = CASTLES[m.castle], top = m.n === PER - 1, last = R.nextPage(level) < 0;
+  result = { won: true, why: 'out', stars: sum.stars, kept: sum.crumpets, level };
+  if (!embedded) { progress.best[level] = Math.max(progress.best[level] ?? 0, sum.stars); saveProgress(); }
+  $('partyBtn').hidden = $('watchBtn').hidden = true; $('mapBtn').hidden = embedded;
+  $('endTitle').textContent = last ? 'All SEVEN baby dragons! 🐉💛' : top ? `You found ${C.baby}!` : 'Hooray! Further in!';
+  $('endLine').textContent = `${last ? 'Every castle has a dragon flag, and dragons come to tea on Tuesdays. Thank you for playing!' : top ? `There's a dragon flag on ${C.name} now. ${CASTLES[m.castle + 1].name} is next!` : `You did it in ${clock(sum.secs)}.`} You have ${sum.crumpets} of 3 golden crumpets.${sum.crumpets < 3 ? ' Find them all for three stars!' : ''}`;
+  $('endStars').innerHTML = `${'★'.repeat(sum.stars)}<i>${'★'.repeat(3 - sum.stars)}</i>`;
+  $('nextBtn').hidden = embedded || last; $('againBtn').textContent = 'Play again'; endAt = performance.now() + 300;
+}
+$('mountBtn').onclick = () => { openMountain(); $('mountBtn').blur(); };
 const doorTo = (n) => { const page = R.NESTS[n]; return { name: `${R.labelOf(page)}. ${N.MAPS[n].name}`, stars: progress.best[page] ?? 0, open: unlocked(page), need: R.labelOf(Math.max(0, R.opensAfter(page))), baby: babyIn(n) }; };
 function showMap(what, go, back) {
+  if (keep.on) keep.stop();
+  $('mountBtn').hidden = what.place !== 'world' || embedded || !unlocked(R.CASTLE_AT); // (the way to Dragon Mountain, once he's been asked)
   playing = true; paused = false; endAt = 0; result = null;
   $('intro').hidden = $('end').hidden = true;
   closePop();
@@ -186,7 +225,7 @@ function openWorld(from = null) {
   // (Dino Dig and the others were added later, and they're open from the start: so they're news to anybody who's been before.)
   if (!params.has('all')) { progress.worldSeen = [...new Set([...seen, ...awake])]; saveProgress(); }
   const n = R.nestOf(level), at = from ?? (n >= 0 ? placeOf(n) : Math.max(0, awake.filter((i) => !i || (!PLACES[i].babies && !R.alwaysOpen(R.NESTS[PLACES[i].from]))).at(-1) ?? 0)); // (as far along as he's got: not one that's open from the start)
-  showMap({ doors, at, place: 'world', title: 'The World Map', babies: progress.nestExtra.babies.length }, openPlace, () => { nest.stop(); playing = false; showLevels(); });
+  showMap({ doors, at, place: 'world', title: 'The World Map', babies: progress.nestExtra.babies.length }, openPlace, () => { $('mountBtn').hidden = true; nest.stop(); playing = false; showLevels(); });
 }
 /** One place on it, with a door to each level there. */
 function openPlace(i) {
@@ -194,11 +233,11 @@ function openPlace(i) {
   if (list.length === 1) { start(R.NESTS[list[0]]); return; } // (The Giant Burrow: straight in, till there's more of it)
   showMap({ doors: list.map(doorTo), at: Math.max(0, list.indexOf(n)), place: i, title: PLACES[i].name, babies: list.filter(babyIn).length }, (k) => start(R.NESTS[list[k]]), () => openWorld(i));
 }
-$('mapBack').onclick = () => { nest.back(); $('mapBack').blur(); };
+$('mapBack').onclick = () => { side()?.back(); $('mapBack').blur(); };
 $('watchBtn').onclick = () => { nest.watch(); $('watchBtn').blur(); };
 for (const ev of ['pointerdown', 'pointermove']) canvas.addEventListener(ev, (e) => { if (nest.watching && $('intro').hidden) nest.point(W, H, e.clientX); });
-canvas.addEventListener('pointerdown', (e) => { if (nest.map && $('end').hidden && $('intro').hidden) nest.tap(W, H, e.clientX, e.clientY); });
-$('mapBtn').onclick = () => { const i = placeOf(R.nestOf(level)); if (known(i).length === 1) openWorld(i); else openPlace(i); };
+canvas.addEventListener('pointerdown', (e) => { if (keep.on) { if ($('end').hidden && $('intro').hidden) keep.tap(W, H, e.clientX, e.clientY); return; } if (nest.map && $('end').hidden && $('intro').hidden) nest.tap(W, H, e.clientX, e.clientY); });
+$('mapBtn').onclick = () => { if (R.castleOf(level) >= 0) { openMountain(); return; } const i = placeOf(R.nestOf(level)); if (known(i).length === 1) openWorld(i); else openPlace(i); };
 // (Into the Anthill was the only one for a while, so it keeps its own place)
 const savedNest = (which) => (which ? progress.nests?.[which] : progress.nest) ?? null;
 function saveNest(what) {
@@ -221,7 +260,7 @@ const UNDER = {
   toasty: ['Toasty! You did it!', 'And there\'s a popping noise coming from underneath... 🍿'],
   popcorn: ['POP! You did it!', 'Something\'s bubbling, even further down... 🌋'],
   bubbly: ['Hot, hot, HOORAY!', 'There\'s one more, right at the bottom. Did something just SNORE? 🐉'],
-  dragon: ['You tiptoed past a DRAGON!', 'That\'s the very, very bottom. Nobody has ever been down this far! 🐉💛'],
+  dragon: ['You tiptoed past a DRAGON!', 'That\'s the very, very bottom. But wait... she\'s opening one eye. She wants to ask you something! 🐉'],
 };
 function nestWon(sum) {
   result = { won: true, why: 'out', stars: sum.stars, kept: N.CANDIES, level };
@@ -680,6 +719,14 @@ function showCards(i) {
   out.push(levelCard({ name: nameOf(i), ...R.cardOf(i) }, i));
   return out;
 }
+/** The Dragon Castles. They're not on the list at all till he's been asked, and then only as far as he's got. */
+function castleCards(i) {
+  if (!unlocked(i)) return [];
+  const out = [], k = R.castleOf(i), C = CASTLES[Math.floor(k / PER)];
+  if (!k) { const b = document.createElement('button'); b.className = 'lv world'; b.type = 'button'; b.innerHTML = '<b>🐉 Dragon Mountain</b><span>Seven castles, and a baby dragon in every one</span>'; b.onclick = () => openMountain(); out.push(b); }
+  if (k % PER === 0) { const h = document.createElement('div'); h.className = 'lvhead'; h.innerHTML = `${C.icon} ${C.name}<small>Find ${C.baby}, the baby dragon</small>`; out.push(h); }
+  out.push(levelCard(R.cardOf(i), i)); return out;
+}
 /** And the way in to the map of everywhere the farmer sneaks about. */
 function worldDoor() {
   const b = document.createElement('button');
@@ -703,6 +750,7 @@ function showLevels() {
   const treat = R.ORDER.filter((i) => i && R.alwaysOpen(i) && i < R.EMPIRE_AT).map((i) => { const b = document.createElement('button'), L = R.LEVELS[R.levelOf(i)]; b.className = 'lv'; b.type = 'button'; b.innerHTML = `<b>🎄 ${L.name}</b><span>${L.blurb}</span>`; b.onclick = () => start(i); return b; });
   $('levels').replaceChildren(worldDoor(), ...treat, empireDoor(), ...R.ORDER.flatMap((i) => {
     if (R.isEmpire(i)) return empireCards(R.cardOf(i), i);
+    if (R.castleOf(i) >= 0) return castleCards(i);
     if (R.showOf(i) >= 0) return showCards(i);
     const L = R.LEVELS[R.levelOf(i)] ?? { name: nameOf(i), sneak: true }, out = [];
     if (L.extra) return [levelCard(L, i)]; // (in between: it's still the same adventure, so no heading)
@@ -862,7 +910,7 @@ $('againBtn').onclick = () => start(level);
 /** The party goes on: same towers, same candy, and more guests, till it's all been eaten. */
 $('partyBtn').onclick = () => { if (!R.keepPartying(round)) return; endAt = 0; result = null; $('end').hidden = true; flush(); hud(); };
 $('nextBtn').onclick = () => { const next = R.nextPage(level); if (next >= 0) start(next); };
-$('restartBtn').onclick = () => { if (nest.on) nest.goBack(); else start(level); $('restartBtn').blur(); };
+$('restartBtn').onclick = () => { if (side()) side().goBack(); else start(level); $('restartBtn').blur(); };
 
 // ---- HUD ----------------------------------------------------------------------------------------------------
 
@@ -959,7 +1007,7 @@ function pick(kind) {
 const DICE_SAY = ['🎲 The table tips: they walk uphill!', '🎲 A ruler moved: one path is shut!', '🎲 Bonus dominoes: TAP them!', '🎲 The kitten rolls over: fur tornado!', '🎲 Marbles everywhere!', '🎲 Sugar! +18'];
 const clock = (secs) => `${Math.floor(secs / 60)}:${String(Math.floor(secs % 60)).padStart(2, '0')}`;
 function hud() {
-  if (nest.on) return; // (it does its own)
+  if (side()) return; // (it does its own)
   const s = round;
   if (R.isRaid(s)) { $('spinL').hidden = $('spinR').hidden = true; return raidHud(s); }
   $('candies').textContent = s.candies;
@@ -1479,11 +1527,11 @@ for (const [id, way] of [['spinL', -1], ['spinR', 1]]) {
   $(id).addEventListener('click', () => { if (playing && R.flipRing(round, way < 0 ? 0 : 1)) { flush(); hud(); } $(id).blur(); });
   for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) $(id).addEventListener(ev, () => { scene.turning = 0; });
 }
-window.addEventListener('keyup', (e) => { if (nest.on) nest.key(e, false); if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') scene.turning = 0; });
+window.addEventListener('keyup', (e) => { side()?.key(e, false); if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') scene.turning = 0; });
 
 let pinning = null; // (a rubber band that's waiting for its other pin)
 function tap(e) {
-  if (nest.on) return;
+  if (side()) return;
   if (!playing || scene.tipping || round.phase === 'won' || round.phase === 'lost') return;
   if (onStar(e) && throwRing()) return;
   const [c, r] = scene.toCell(e.clientX, e.clientY);
@@ -1782,7 +1830,7 @@ $('fastBtn').onclick = () => { fast = !fast; $('fastBtn').classList.toggle('on',
 
 window.addEventListener('keydown', (e) => {
   if (!playing || !$('intro').hidden) return;
-  if (nest.on) { if ($('end').hidden && !e.metaKey && !e.ctrlKey && nest.key(e, true)) e.preventDefault(); return; }
+  if (side()) { if ($('end').hidden && !e.metaKey && !e.ctrlKey && side().key(e, true)) e.preventDefault(); return; }
   if (R.isRaid(round)) {
     const kinds = R.insectKinds(round);
     if (e.key >= '1' && e.key <= '9' && kinds[Number(e.key) - 1]) send(kinds[Number(e.key) - 1]);
@@ -1812,10 +1860,10 @@ let hudAt = 0;
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
-  if (nest.on) {
+  if (side()) {
     requestAnimationFrame(frame); // (first, so one bad frame can never freeze the game)
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    nest.frame(ctx, W, H, now, dt, paused || document.visibilityState !== 'visible');
+    side().frame(ctx, W, H, now, dt, paused || document.visibilityState !== 'visible');
     if (endAt && now >= endAt) { endAt = 0; $('end').hidden = false; }
     return;
   }
@@ -1844,5 +1892,5 @@ requestAnimationFrame(frame);
 document.addEventListener('visibilitychange', () => { last = performance.now(); });
 
 // For screenshots and trying things out.
-window.ants = { get round() { return round; }, start, R, scene, flush, hud, nest, nestWon, best: (i, n) => { progress.best[i] = n; } };
+window.ants = { get round() { return round; }, start, R, scene, flush, hud, nest, keep, nestWon, castleWon, openMountain, best: (i, n) => { progress.best[i] = n; } };
 installTouchText();

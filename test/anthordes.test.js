@@ -20,7 +20,7 @@ test('Into the Anthill keeps its place, and the new hordes come after it', () =>
   assert.deepEqual(NEW.map((n) => R.pageOf(level(n)) + 1), [113, 114, 115, 116, 117]);
   assert.ok(R.PAGES >= 122); // (the story goes on after these: antwax.test.js)
   assert.deepEqual(R.NESTS.map((p) => R.levelOf(p)), R.NESTS.map(() => -1));
-  for (let p = 0; p < R.PAGES; p++) if (!R.NESTS.includes(p)) assert.equal(R.pageOf(R.levelOf(p)), p);
+  for (let p = 0; p < R.PAGES; p++) if (!R.NESTS.includes(p) && p < R.CASTLE_AT) assert.equal(R.pageOf(R.levelOf(p)), p);
 });
 
 test('every new horde has a way in from every hill, whichever way round it is', () => {

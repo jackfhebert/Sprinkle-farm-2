@@ -19,9 +19,9 @@ test('level counts and save keys match the games', async () => {
   for (const g of GAME_LIST.filter((q) => q.levels)) {
     const page = read(g.file);
     const dir = page.match(/src="js\/([a-z]+)\/main\.js"/)[1];
-    const { LEVELS, NESTS = [], PAGE_NAMES = LEVELS.map((L) => L.name) } = await import(`../js/${dir}/round.js`);
-    // (Sugar Ants has some without towers too: js/antlab/nest.js)
-    assert.equal(g.levels, LEVELS.length + NESTS.length, g.name);
+    const { LEVELS, NESTS = [], PAGES, CASTLE_AT, PAGE_NAMES = LEVELS.map((L) => L.name) } = await import(`../js/${dir}/round.js`);
+    // (Sugar Ants has some without towers too: js/antlab/nest.js and castle.js)
+    assert.equal(g.levels, LEVELS.length + NESTS.length + (CASTLE_AT ? PAGES - CASTLE_AT : 0), g.name);
     // Every level has a name under "Pick a level", right to the last one.
     assert.equal(PAGE_NAMES.length, g.levels, g.name);
     if (g.file === 'ants-lab.html') for (const [i, n] of PAGE_NAMES.entries()) assert.ok(n, `${g.name} level ${i + 1} has a name`);
@@ -94,8 +94,8 @@ test('games.html offers a level picker for every game with levels', () => {
 });
 
 test('the pickers mark the Sugar Ants hordes and the levels inside the anthill, and only those', async () => {
-  const { PAGES, NESTS, EMPIRE_AT, SHOW_AT, LEVELS, PAGE_NAMES, pageOf, tagOf } = await import('../js/antlab/round.js');
-  for (let i = 0; i < PAGES; i++) assert.equal(tagOf(i)?.kind === 'den', NESTS.includes(i), `page ${i}`);
+  const { PAGES, CASTLE_AT, NESTS, EMPIRE_AT, SHOW_AT, LEVELS, PAGE_NAMES, pageOf, tagOf } = await import('../js/antlab/round.js');
+  for (let i = 0; i < PAGES; i++) assert.equal(tagOf(i)?.kind === 'den', NESTS.includes(i) || i >= CASTLE_AT, `page ${i}`);
   for (const i of [111, 117, 121, ...NESTS.filter((p) => p >= EMPIRE_AT && p < SHOW_AT)]) assert.equal(tagOf(i).text, 'Under the anthill');
   assert.equal(tagOf(133).text, 'Sneak inside'); // (up the beanstalk)
   LEVELS.forEach((L, i) => {

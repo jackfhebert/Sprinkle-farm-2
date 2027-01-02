@@ -19,7 +19,7 @@ test('28 lands in the list, folded away till you tap one', () => {
 test('hordes and levels under the anthill are marked on the list, and every land says how many it has', () => {
   $('levelsBtn').onclick();
   const cards = $('levels').children.filter((b) => b.className === 'lv' && /<b>\d+[A-Z]?\. /.test(b.innerHTML));
-  assert.equal(cards.length, R.PAGES - 11); // (not the secret ones)
+  assert.equal(cards.length, R.PAGES - 11 - 28); // (not the secret ones)
   cards.forEach((b, k) => { for (const kind of ['den', 'horde']) assert.equal(b.innerHTML.includes(`class="${kind}"`), R.tagOf(R.ORDER[k])?.kind === kind, b.innerHTML); });
   assert.doesNotMatch(heads()[0].innerHTML, /under the anthill/); assert.match(heads()[0].innerHTML, /🐜 2 hordes/); assert.match(heads()[OLD_LANDS].innerHTML, /🔦 6 under the anthill/);
 });

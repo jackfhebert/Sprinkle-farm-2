@@ -308,6 +308,10 @@ Live at **https://jackfhebert.github.io/Sprinkle-farm-2/**, published from
   All 113 of these sneaking levels are on the World map, at the top of the level
   list: 22 places along one path, each with its own map of doors. Places he
   hasn't got to are asleep; finished ones get a flag.
+  **Spoiler:** after the very last burrow come the Dragon Castles (`castle.js`,
+  `castlemaps.js`): 28 levels in seven castles, flown on a dragon and then run
+  and jumped. They're a surprise, so nothing in the game mentions them until
+  he's past the mother dragon. To look first: `ants-lab.html?all`.
   Then come The Syrup Caves (dark, with a syrup lake that rises and falls, and
   Mumbles, who chases you and forgets why), The Horde Factory (ride balloons
   and snowballs, wear a trench coat, run while the band plays, stick ants down
